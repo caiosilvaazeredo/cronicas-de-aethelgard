@@ -1,8 +1,7 @@
 import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
-import { crouchTasks } from '../game/crouch';
-import { BAT_KING_PALETTE, BAT_PRINCE_PALETTE, BEE_KING_PALETTE, BEE_PRINCE_PALETTE, MINO_BOSS_PALETTE, SPIDER_QUEEN_PALETTE, recolorSheet, shrinkSheet, swimSheet, makeShamanOrb } from '../game/sheets';
-import { MINO_SCALE, TROLL_SCALE } from '../game/characters';
+import { BEASTS, RAW_CHARS, installLazy } from '../game/lazytex';
+import { makeShamanOrb } from '../game/sheets';
 import { variantTasks } from '../game/variants';
 import { makeSeaArt, makeSeaTiles } from '../game/sea';
 import { makeFieldArt, makeFieldTiles } from '../game/field';
@@ -50,6 +49,17 @@ export class BootScene extends Phaser.Scene {
     for (const id of Object.keys(CHARS) as CharId[]) {
       const d = CHARS[id];
       const fs = { frameWidth: d.frame, frameHeight: d.frame };
+      // Bichos só de algumas fases: cada fase baixa os seus (só o retrato vem agora).
+      if (BEASTS.includes(id)) {
+        this.load.image(`${id}_avatar`, `chars/${id}_avatar.png`);
+        continue;
+      }
+      // Minotauro (e Troll): desenho original com outro nome (o encolhido sai dele sob demanda).
+      if (RAW_CHARS.includes(id)) {
+        for (const p of ['idle', 'run', 'attack', 'guard', 'dead'] as const) if (p === 'idle' || p === 'run' || p === 'attack' || d[p]) this.load.spritesheet(`${id}_raw_${p}`, `chars/${id}_${p}.png`, fs);
+        this.load.image(`${id}_avatar`, `chars/${id}_avatar.png`);
+        continue;
+      }
       this.load.spritesheet(`${id}_idle`, `chars/${id}_idle.png`, fs);
       this.load.spritesheet(`${id}_run`, `chars/${id}_run.png`, fs);
       if (d.attackSheets) for (const p of d.attackSheets) this.load.spritesheet(p.key, `chars/${p.key}.png`, fs);
@@ -97,8 +107,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('res_tree', 'res/tree.png', { frameWidth: 192, frameHeight: 192 });
     this.load.image('rock2', 'terrain/rock2.png');
     this.load.image('stump', 'terrain/stump.png');
-    // Logo (opcional: gerada por scripts/build-logo.py). Carregada em 2x para ficar nítida em pé.
-    this.load.svg('logo', 'logo/logo.svg', { width: 2400, height: 1280 });
+    // Logo (opcional: gerada por scripts/build-logo.py). No tamanho em que aparece (no máximo
+    // ~1180 px de largura): em 2400 px eram 11,7 MB de memória à toa.
+    this.load.svg('logo', 'logo/logo.svg', { width: 1200, height: 640 });
     // Silhueta do controle (tela Como jogar): fica fora de assets/ porque é arte própria.
     this.load.svg('xbox', '../ui/xbox-controller.svg', { width: 960, height: 640 });
     this.load.svg('keyboard_sil', '../ui/keyboard.svg', { width: 1120, height: 480 });
@@ -117,25 +128,8 @@ export class BootScene extends Phaser.Scene {
     // Gera as artes em etapas, algumas por quadro, para a animação do carregamento não congelar.
     this.runTasks([
       () => {
-        // Chefes: folhas recoloridas à mão (antes de encolher o Minotauro comum).
-        for (const k of ['idle', 'run', 'attack']) {
-          recolorSheet(this, `minotaur_${k}`, `boss_mino_${k}`, 320, 320, MINO_BOSS_PALETTE);
-          recolorSheet(this, `spider_${k}`, `boss_spider_${k}`, 192, 192, SPIDER_QUEEN_PALETTE);
-          // Príncipes e reis (morcegos e abelhas), também com paletas feitas à mão.
-          recolorSheet(this, `bat_${k}`, `prince_bat_${k}`, 192, 192, BAT_PRINCE_PALETTE);
-          recolorSheet(this, `bat_${k}`, `king_bat_${k}`, 192, 192, BAT_KING_PALETTE);
-          recolorSheet(this, `bee_${k}`, `prince_bee_${k}`, 192, 192, BEE_PRINCE_PALETTE);
-          recolorSheet(this, `bee_${k}`, `king_bee_${k}`, 192, 192, BEE_KING_PALETTE);
-        }
-      },
-      () => {
-        // O Minotauro comum fica menor (72%), com os pés no mesmo lugar.
-        for (const k of ['idle', 'run', 'attack', 'guard']) shrinkSheet(this, `minotaur_${k}`, 320, 320, MINO_SCALE, CHARS.minotaur.feetY);
-        // O Troll também (é o maior desenho do Enemy Pack).
-        for (const k of ['idle', 'run', 'attack', 'dead']) shrinkSheet(this, `troll_${k}`, 384, 384, TROLL_SCALE, CHARS.troll.feetY);
-      },
-      () => {
         for (const id of Object.keys(CHARS) as CharId[]) {
+          if (RAW_CHARS.includes(id) || BEASTS.includes(id)) continue; // sob demanda (lazytex)
           const d = CHARS[id];
           this.anim(`${id}_idle`, d.idle.n, d.idle.fps, -1);
           this.anim(`${id}_run`, d.run.n, d.run.fps, -1);
@@ -158,22 +152,7 @@ export class BootScene extends Phaser.Scene {
         this.anim('sheep_idle', 6, 8, -1);
         this.anim('sheep_move', 4, 10, -1);
         this.anim('res_tree', 8, 8, -1);
-        this.anim('boss_mino_idle', 16, 12, -1);
-        this.anim('boss_mino_run', 8, 12, -1);
-        this.anim('boss_mino_attack', 12, 14, 0);
-        this.anim('boss_spider_idle', 8, 10, -1);
-        this.anim('boss_spider_run', 5, 14, -1);
-        this.anim('boss_spider_attack', 8, 16, 0);
-        this.anim('prince_bat_idle', CHARS.bat.idle.n, CHARS.bat.idle.fps, -1);
-        this.anim('prince_bat_attack', CHARS.bat.attack.n, CHARS.bat.attack.fps, 0);
-        this.anim('king_bat_idle', CHARS.bat.idle.n, CHARS.bat.idle.fps, -1);
-        this.anim('king_bat_attack', CHARS.bat.attack.n, CHARS.bat.attack.fps, 0);
-        this.anim('prince_bee_idle', CHARS.bee.idle.n, CHARS.bee.idle.fps, -1);
-        this.anim('prince_bee_attack', CHARS.bee.attack.n, CHARS.bee.attack.fps, 0);
-        this.anim('king_bee_idle', CHARS.bee.idle.n, CHARS.bee.idle.fps, -1);
-        this.anim('king_bee_attack', CHARS.bee.attack.n, CHARS.bee.attack.fps, 0);
       },
-      ...crouchTasks(this),
       () => {
         this.anim('bone', 4, 16, -1);
         this.anim('water_rocks', 16, 8, -1);
@@ -245,20 +224,6 @@ export class BootScene extends Phaser.Scene {
         makeShamanOrb(this);
       },
       () => {
-        // Tubarões (e variantes) ganham folhas de nado: corpo deitado e ondulando, sem a sombra do chão.
-        // (Depois das variantes; uma etapa por tubarão.)
-        return (Object.keys(CHARS) as CharId[])
-          .filter((id) => id.startsWith('shark'))
-          .map((id) => () => {
-            const d = CHARS[id];
-            const pivot: [number, number] = [d.frame / 2 - 11, d.feetY - 34];
-            swimSheet(this, `${id}_run`, `${id}_swim`, d.frame, pivot, 9);
-            swimSheet(this, `${id}_attack`, `${id}_swim_attack`, d.frame, pivot, 2);
-            this.anim(`${id}_swim`, d.run.n, 11, -1);
-            this.anim(`${id}_swim_attack`, d.attack.n, d.attack.fps, 0);
-          });
-      },
-      () => {
         for (let i = 1; i <= 4; i++) this.anim(`bush${i}`, 8, 8, -1);
       },
       () => {
@@ -324,7 +289,11 @@ export class BootScene extends Phaser.Scene {
       this.prep?.(i / tasks.length);
       if (i < tasks.length) this.time.delayedCall(0, step);
       // Fica pelo menos um instante para dar tempo de ver a animação e ler a dica.
-      else this.time.delayedCall(Math.max(0, 2600 - (Date.now() - this.t0)), () => this.scene.start('menu'));
+      else {
+        // Daqui em diante, variações, poses agachadas, nado e chefes são gerados sob demanda.
+        installLazy(this);
+        this.time.delayedCall(Math.max(0, 2600 - (Date.now() - this.t0)), () => this.scene.start('menu'));
+      }
     };
     this.time.delayedCall(0, step);
   }

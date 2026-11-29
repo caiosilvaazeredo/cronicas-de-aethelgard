@@ -15,7 +15,9 @@ export class PreloadScene extends Phaser.Scene {
   preload(): void {
     watchLoader(this);
     this.load.setPath('assets');
+    // (O Minotauro não entra na animação do carregamento: o desenho dele é trocado depois.)
     for (const id of LOADING_CHARS) {
+      if (id === 'minotaur') continue;
       const fs = { frameWidth: CHARS[id].frame, frameHeight: CHARS[id].frame };
       this.load.spritesheet(`${id}_run`, `chars/${id}_run.png`, fs);
     }

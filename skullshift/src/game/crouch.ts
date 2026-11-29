@@ -18,9 +18,10 @@ export function makeCrouchAnims(scene: Phaser.Scene): void {
 /** Uma etapa por personagem (para gerar aos poucos na tela de carregamento). */
 export function crouchTasks(scene: Phaser.Scene): Array<() => void> {
   return (Object.keys(CHARS) as CharId[]).filter((id) => id !== 'spider').map((id) => () => crouchOne(scene, id));
+  // (Não usado ao abrir: as poses agachadas são geradas sob demanda, ver lazytex.ts.)
 }
 
-function crouchOne(scene: Phaser.Scene, id: CharId): void {
+export function crouchOne(scene: Phaser.Scene, id: CharId): void {
   {
     const d = CHARS[id];
     // Cabeça (e o que fica acima dela: armas, cristas, chifres) não deforma: só a parte de

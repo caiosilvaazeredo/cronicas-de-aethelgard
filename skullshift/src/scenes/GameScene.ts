@@ -1,3 +1,4 @@
+import { watchLoader } from '../game/health';
 import { DEATH_Y } from '../config';
 import { getCoins } from '../game/progress';
 import { buzz } from '../game/settings';
@@ -43,6 +44,7 @@ import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
+import { charsIn, finishBeasts, prepareLazy, queueBeasts } from '../game/lazytex';
 
 type Mode = 'story' | 'versus';
 
@@ -244,6 +246,14 @@ export class GameScene extends Phaser.Scene {
     this.victoryInfo = undefined;
   }
 
+  /** Baixa só os bichos que esta fase usa (os outros não vêm no carregamento inicial). */
+  preload(): void {
+    const raw = levelFor(LEVELS[this.levelIndex], this.mode === 'story');
+    const def = raw.finale && this.mode === 'story' ? finaleWorldDef(raw, this.finalePhase) : raw;
+    watchLoader(this);
+    queueBeasts(this, charsIn(def));
+  }
+
   create(): void {
     // Estado das casas é por fase (a cena é reaproveitada ao reiniciar).
     this.housePrompt = undefined;
@@ -258,6 +268,11 @@ export class GameScene extends Phaser.Scene {
     const raw = levelFor(LEVELS[this.levelIndex], this.mode === 'story');
     // Luta final: a arena é o mundo da vez (chão, céu e clima daquele mundo).
     const def = raw.finale && this.mode === 'story' ? finaleWorldDef(raw, this.finalePhase) : raw;
+    // Memória: libera as folhas geradas que esta fase não usa e já gera as que ela cita
+    // (os bichos citados foram baixados no preload).
+    const need = new Set(['skull', ...charsIn(def)]);
+    finishBeasts(need);
+    prepareLazy(need);
     this.level = new Level(this, def);
     this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;
     this.beatsLeft = this.mode === 'story' ? [...(BEATS[def.id] ?? [])] : [];

@@ -27,11 +27,15 @@ function serviceWorker(): Plugin {
       };
       walk(outDir);
       const list = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('LICENSE.txt')).sort();
+      // Guardados já na instalação: o jogo em si. Os 11 dicionários de idioma e os instrumentos
+      // da música (~5 MB) entram no cache na primeira vez em que são usados (só o idioma em uso).
+      const later = (f: string) => /^assets\/sf\//.test(f) || /^assets\/(de|en|es|fr|it|ja|pl|pt-PT|ru|tr|zh-CN)-[\w-]+\.js$/.test(f);
+      const core = list.filter((f) => !later(f));
       const h = createHash('sha1');
       for (const f of list) h.update(f).update(readFileSync(join(outDir, f)));
       const version = h.digest('hex').slice(0, 12);
       const tpl = readFileSync('src/sw-template.js', 'utf8');
-      writeFileSync(join(outDir, 'sw.js'), tpl.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(['./', ...list.map((f) => `./${f}`)])));
+      writeFileSync(join(outDir, 'sw.js'), tpl.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(['./', ...core.map((f) => `./${f}`)])));
     },
   };
 }

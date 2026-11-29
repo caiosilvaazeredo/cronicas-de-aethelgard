@@ -63,13 +63,18 @@ export async function checkStorage(): Promise<void> {
 
 /** Liga o carregador de uma cena: arquivos que falharem viram um aviso no fim. */
 export function watchLoader(scene: Phaser.Scene): void {
+  // Uma vez por cena (cenas reiniciadas reaproveitam o mesmo carregador).
+  const ld = scene.load as Phaser.Loader.LoaderPlugin & { __watched?: boolean };
+  if (ld.__watched) return;
+  ld.__watched = true;
   const failed: string[] = [];
   scene.load.on('loaderror', (f: Phaser.Loader.File) => failed.push(String(f.key)));
-  scene.load.once('complete', () => {
+  scene.load.on('complete', () => {
     if (!failed.length) return;
     if (navigator.onLine === false) healthToast('offline');
     else healthToast('download');
     console.warn('[skullshift] arquivos que não carregaram:', failed);
+    failed.length = 0;
   });
 }
 

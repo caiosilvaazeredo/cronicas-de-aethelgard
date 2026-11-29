@@ -63,6 +63,9 @@ function boot(): void {
     height: VIEW.h,
     backgroundColor: '#0e1a2b',
     pixelArt: true,
+    // Celular: pede a GPU de alto desempenho; sem contexto de menu no toque longo.
+    render: { powerPreference: 'high-performance' },
+    disableContextMenu: true,
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },

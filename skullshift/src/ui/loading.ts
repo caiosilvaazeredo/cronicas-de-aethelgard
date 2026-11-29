@@ -44,9 +44,7 @@ function actor(scene: Phaser.Scene, id: CharId, x: number, ground: number, mode:
   const d = CHARS[id];
   const tex = `${id}_${mode}`;
   const a = mode === 'run' ? d.run : d.idle;
-  // No carregamento inicial o Minotauro ainda não foi encolhido.
-  const k = id === 'minotaur' && !scene.textures.exists('boss_mino_run') ? 0.72 : 1;
-  const s = scale * k;
+  const s = scale;
   return scene.add
     .sprite(x, ground - (d.feetY - d.frame / 2) * s, tex)
     .setScale(s)
@@ -98,7 +96,7 @@ export function loadingVignette(
 
   // No carregamento inicial a folha do Minotauro ainda vai ser trocada (encolhida) no meio da
   // animação; um sprite usando a folha antiga quebraria o desenho. Então ele só entra depois.
-  const minoReady = scene.textures.exists('boss_mino_run');
+  const minoReady = scene.textures.exists('minotaur_run');
   const pool0: CharId[] = ['gnoll', 'shark', 'goblin', 'spider', 'lizard', 'torchgob', 'imp', 'sgnome', ...(minoReady ? (['minotaur'] as CharId[]) : [])];
   let foe: CharId = (opts.area && AREA_CHAR[opts.area]) || Phaser.Utils.Array.GetRandom(pool0);
   if (foe === 'minotaur' && !minoReady) foe = 'gnoll';

@@ -445,7 +445,7 @@ originais (extraídas com PIL do PNG).
 ## Otimização (celular): carregar e gerar só o que é usado
 
 Medido no celular simulado (Pixel 7, processador 4x mais lento), build de produção:
-antes 45,9 s até o menu e 654 MB de textura; agora 18,6 s e 159 MB (depois de passar pelas 127 fases: 178 MB).
+antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de passar pelas 127 fases: 148 MB).
 
 - `src/game/lazytex.ts`: o TextureManager e o AnimationManager são interceptados (`installLazy`, no fim da BootScene). Pedir uma chave que falta e que sabemos gerar a gera na hora: variações de cor (`variantTextures`), poses agachadas (`*_c_*` / `*_crouch_*`, `crouchOne`), nado dos tubarões (`*_swim`), chefes recoloridos (`boss_mino`, `boss_spider`, `prince_*`, `king_bat/bee`) e Minotauro/Troll encolhidos (saem de `*_raw_*`). Nada disso é feito ao abrir.
 - `prepareLazy(ids)` no início de cada fase (GameScene): libera o que a fase nova não cita (variações, poses, nado, chefes, bichos) e já gera o que ela cita (`charsIn(def)` procura os ids de CHARS dentro da definição da fase).
@@ -455,3 +455,4 @@ antes 45,9 s até o menu e 654 MB de textura; agora 18,6 s e 159 MB (depois de p
 - Logo em 1200×640 (antes 2400×1280 = 11,7 MB). `render.powerPreference: 'high-performance'`.
 - Service worker: a instalação guarda só o jogo; os 11 idiomas e os instrumentos da música (~5 MB) entram no cache na primeira vez que são usados.
 - Testes: as 127 fases abertas e percorridas sem textura faltando nem erro; menu, mapas de todas as áreas, mundo (e Terras de Fogo), vila, diário, loja, créditos, memórias, saves, escolha do versus e partidas de versus sem textura faltando.
+- `registerLazy(id, chaves, animações, gerar, sticky)`: artes que a BootScene registra em vez de gerar ao abrir (fundos caverna/céu alto/vulcão/casa assombrada, onda de lava, blocos de chão do mar e da pradaria/mina/bosque/pântano, reis tubarão/gnoll/gnomo/goblin da tocha/lagarto). O céu comum é `sticky` (não é liberado). Na troca de fase, ficam as que a fase cita (`lazyKeysIn(def)`) e o fundo do tema dela.

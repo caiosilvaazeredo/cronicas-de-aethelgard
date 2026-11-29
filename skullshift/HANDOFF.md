@@ -441,3 +441,17 @@ originais (extraídas com PIL do PNG).
 - Protótipos removidos (`houseStyle`, pátio, opção "Casas (teste)" dos Ajustes). Toda construção (casas, quartel, torre, castelo, mosteiro, casa de saída das fases de chave) fica em cima de uma camada de fundo: `backLayer` desenha um patamar `BACK_DY` (52 px) mais alto e mais escuro SÓ embaixo da construção (36 px a mais de cada lado), cortado 14 px antes das pontas do trecho de chão (nunca sobre buraco). A base do prédio fica na frente dessa camada, quase na borda do chão da frente (`backFoot`), e o chão da frente cobre a parte de baixo dela. Construções em `BACK_SCALE` (62%) do tamanho com a porta do Ossian.
 - Prédio sem chão embaixo (sobre buraco) não é desenhado. Bater/entrar continua pelo chão da frente (`door.ground`).
 - Placas desviam dos prédios (`blds`, inclusive a casa de saída das fases de chave, reservada antes): vão para o lado mais perto, no mesmo chão. As placas são desenhadas por último.
+
+## Otimização (celular): carregar e gerar só o que é usado
+
+Medido no celular simulado (Pixel 7, processador 4x mais lento), build de produção:
+antes 45,9 s até o menu e 654 MB de textura; agora 18,6 s e 159 MB (depois de passar pelas 127 fases: 178 MB).
+
+- `src/game/lazytex.ts`: o TextureManager e o AnimationManager são interceptados (`installLazy`, no fim da BootScene). Pedir uma chave que falta e que sabemos gerar a gera na hora: variações de cor (`variantTextures`), poses agachadas (`*_c_*` / `*_crouch_*`, `crouchOne`), nado dos tubarões (`*_swim`), chefes recoloridos (`boss_mino`, `boss_spider`, `prince_*`, `king_bat/bee`) e Minotauro/Troll encolhidos (saem de `*_raw_*`). Nada disso é feito ao abrir.
+- `prepareLazy(ids)` no início de cada fase (GameScene): libera o que a fase nova não cita (variações, poses, nado, chefes, bichos) e já gera o que ela cita (`charsIn(def)` procura os ids de CHARS dentro da definição da fase).
+- Bichos só de algumas fases (`BEASTS`: urso, peixe-bomba, tubarão do remo, panda, cobra, ladrão, troll, tartaruga, gnomo, porco, goblin montado): não são baixados ao abrir (só o retrato); `GameScene.preload` baixa os que a fase cita (`queueBeasts`) e `finishBeasts` cria as animações. A dungeon grava a fase gerada em `LEVELS[DUNGEON_SLOT]` antes, então entra no mesmo caminho.
+- Minotauro: o desenho original (`minotaur_raw_*`) fica carregado (o Minotauro Rubro é gerado dele quando a fase do chefe volta). Troll: o original some depois de encolhido.
+- Variantes: os dados (CHARS) continuam registrados ao abrir (`registerVariant`); só as folhas são sob demanda.
+- Logo em 1200×640 (antes 2400×1280 = 11,7 MB). `render.powerPreference: 'high-performance'`.
+- Service worker: a instalação guarda só o jogo; os 11 idiomas e os instrumentos da música (~5 MB) entram no cache na primeira vez que são usados.
+- Testes: as 127 fases abertas e percorridas sem textura faltando nem erro; menu, mapas de todas as áreas, mundo (e Terras de Fogo), vila, diário, loja, créditos, memórias, saves, escolha do versus e partidas de versus sem textura faltando.

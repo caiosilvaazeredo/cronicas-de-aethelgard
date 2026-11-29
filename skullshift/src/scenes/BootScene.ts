@@ -1,6 +1,6 @@
 import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
-import { BEASTS, RAW_CHARS, installLazy } from '../game/lazytex';
+import { BEASTS, RAW_CHARS, installLazy, registerLazy } from '../game/lazytex';
 import { makeShamanOrb } from '../game/sheets';
 import { variantTasks } from '../game/variants';
 import { makeSeaArt, makeSeaTiles } from '../game/sea';
@@ -172,10 +172,20 @@ export class BootScene extends Phaser.Scene {
         this.anim('x_cave_mouth', 8, 8, -1);
       },
       () => {
-        this.makeSky();
-      },
-      () => {
-        this.makeCaveAndHighSky();
+        // Fundos de cenário, reis e blocos de chão: gerados só quando uma fase/tela pede
+        // (ver lazytex.ts). Antes eram ~42 MB feitos ao abrir.
+        registerLazy('sky', ['sky'], [], () => this.makeSky(), true);
+        registerLazy('cavesky', ['cave_bg', 'sky_high', 'drop'], [], () => this.makeCaveAndHighSky());
+        registerLazy('volcano_bg', ['volcano_bg'], [], () => this.registry.set('volcanoCraters', makeVolcanoBackdrop(this, 'volcano_bg', W, H).craters));
+        registerLazy('lava_wave', ['lava_wave'], ['lava_wave'], () => makeLavaWave(this));
+        registerLazy('sea_tiles', ['tiles_ship', 'tiles_sand'], [], () => makeSeaTiles(this));
+        registerLazy('field_tiles', ['tiles_mine', 'tiles_forest', 'tiles_swamp', 'tiles_prairie'], [], () => makeFieldTiles(this));
+        const king = (n: string) => ['idle', 'run', 'attack'].map((p) => `king_${n}_${p}`);
+        registerLazy('king_shark', king('shark'), king('shark'), () => makeKingShark(this));
+        registerLazy('king_gnoll', king('gnoll'), king('gnoll'), () => makeGnollKing(this));
+        const kings = ['gnome', 'torchgob', 'lizard'].flatMap(king);
+        registerLazy('kings', kings, kings, () => makeKings(this));
+        registerLazy('haunt_bg', ['haunt_bg'], [], () => makeHauntBackdrop(this, 'haunt_bg', W, H));
       },
       () => {
         this.anim('acorn', 4, 14, -1);
@@ -214,9 +224,6 @@ export class BootScene extends Phaser.Scene {
         makeBossFx(this);
       },
       () => {
-        makeLavaWave(this);
-      },
-      () => {
         makePuzzleArt(this);
       },
       ...variantTasks(this),
@@ -230,31 +237,13 @@ export class BootScene extends Phaser.Scene {
         this.makeVillagerAvatar();
       },
       () => {
-        makeSeaTiles(this);
-      },
-      () => {
-        makeFieldTiles(this);
-      },
-      () => {
         makeFieldArt(this);
       },
       () => {
         makeSeaArt(this);
       },
       () => {
-        makeKingShark(this);
-      },
-      () => {
-        makeGnollKing(this);
-      },
-      () => {
-        makeKings(this);
-      },
-      () => {
         makeHauntArt(this);
-      },
-      () => {
-        makeHauntBackdrop(this, 'haunt_bg', W, H);
       },
       () => {
         makeMapMansion(this, 'map_mansion');
@@ -656,8 +645,7 @@ export class BootScene extends Phaser.Scene {
 
   /** Fundo do vulcão e o chifre do Minotauro. */
   private makeVolcano(): void {
-    const { craters } = makeVolcanoBackdrop(this, 'volcano_bg', W, H);
-    this.registry.set('volcanoCraters', craters);
+    // (O fundo do vulcão é gerado sob demanda: ver registerLazy.)
     makeSmoke(this);
     makeLavaTextures(this);
     this.anims.create({ key: 'lava_bubble', frames: [0, 1, 2, 3, 4, 5].map((frame) => ({ key: 'lava_bubble', frame })), frameRate: 11 });

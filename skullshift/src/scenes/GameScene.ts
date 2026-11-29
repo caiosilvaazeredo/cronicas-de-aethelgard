@@ -44,7 +44,7 @@ import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
-import { charsIn, finishBeasts, prepareLazy, queueBeasts } from '../game/lazytex';
+import { charsIn, finishBeasts, lazyKeysIn, prepareLazy, queueBeasts } from '../game/lazytex';
 
 type Mode = 'story' | 'versus';
 
@@ -272,7 +272,9 @@ export class GameScene extends Phaser.Scene {
     // (os bichos citados foram baixados no preload).
     const need = new Set(['skull', ...charsIn(def)]);
     finishBeasts(need);
-    prepareLazy(need);
+    // Fundos/blocos que esta fase usa (não precisam ser refeitos na troca).
+    const BG: Record<string, string> = { cave: 'cave_bg', volcano: 'volcano_bg', sky: 'sky_high', haunted: 'haunt_bg' };
+    prepareLazy(need, [...lazyKeysIn(def), BG[def.theme] ?? 'sky']);
     this.level = new Level(this, def);
     this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;
     this.beatsLeft = this.mode === 'story' ? [...(BEATS[def.id] ?? [])] : [];

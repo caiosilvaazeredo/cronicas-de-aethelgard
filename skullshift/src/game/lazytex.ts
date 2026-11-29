@@ -19,7 +19,23 @@ import { VARIANTS, variantTextures } from './variants';
  * inimigo comum) e o Minotauro Rubro (chefe, do desenho grande) saem dela.
  */
 
-type Group = { id: string; make: () => void; keys: string[]; anims: string[] };
+type Group = { id: string; make: () => void; keys: string[]; anims: string[]; sticky?: boolean };
+
+/**
+ * Artes registradas pela BootScene para gerar sob demanda (fundos de cenário, reis, blocos de
+ * chão): chave → grupo. `sticky`: comum demais para liberar na troca de fase.
+ */
+const REG = new Map<string, Group>();
+export function registerLazy(id: string, keys: string[], anims: string[], make: () => void, sticky = false): void {
+  const g: Group = { id: `reg:${id}`, keys, anims, make, sticky };
+  for (const k of [...keys, ...anims]) REG.set(k, g);
+}
+
+/** Chaves registradas citadas num objeto (ex.: `tiles: 'tiles_sand'` na fase). */
+export function lazyKeysIn(obj: unknown): string[] {
+  const txt = JSON.stringify(obj) ?? '';
+  return [...REG.keys()].filter((k) => txt.includes(`"${k}"`));
+}
 
 const SHRINK: Partial<Record<CharId, { k: number; parts: string[] }>> = {
   minotaur: { k: MINO_SCALE, parts: ['idle', 'run', 'attack', 'guard'] },
@@ -60,6 +76,8 @@ const isBase = (id: string): id is CharId => !!CHARS[id as CharId] && !CHARS[id 
 
 /** Descobre de qual grupo é uma chave de textura/animação (ou null se não é gerada aqui). */
 function groupOf(key: string): Group | null {
+  const reg = REG.get(key);
+  if (reg) return reg;
   let m: RegExpMatchArray | null;
   // Poses agachadas: textura `${id}_c_${parte}`, animação `${id}_crouch_${parte}`.
   if ((m = key.match(/^(.+?)_(?:c|crouch)_(idle|run|attack)$/)) && isBase(m[1]) && m[1] !== 'spider') {
@@ -306,7 +324,7 @@ export function prepareLazy(idsIn: Iterable<string>, extraKeys: string[] = []): 
 export function releaseLazy(keep: Set<string> = new Set()): void {
   if (!scene) return;
   for (const [id, g] of [...made]) {
-    if (keep.has(id) || id.startsWith('shrink:')) continue;
+    if (keep.has(id) || id.startsWith('shrink:') || g.sticky) continue;
     for (const a of g.anims) if (origAnimExists(a)) scene.anims.remove(a);
     for (const k of g.keys) if (origTexExists(k)) scene.textures.remove(k);
     made.delete(id);

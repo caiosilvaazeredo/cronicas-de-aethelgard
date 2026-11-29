@@ -44,6 +44,7 @@ import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
+import { Culler } from '../game/cull';
 import { charsIn, finishBeasts, lazyKeysIn, prepareLazy, queueBeasts } from '../game/lazytex';
 
 type Mode = 'story' | 'versus';
@@ -276,6 +277,7 @@ export class GameScene extends Phaser.Scene {
     const BG: Record<string, string> = { cave: 'cave_bg', volcano: 'volcano_bg', sky: 'sky_high', haunted: 'haunt_bg' };
     prepareLazy(need, [...lazyKeysIn(def), BG[def.theme] ?? 'sky']);
     this.level = new Level(this, def);
+    this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
     this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;
     this.beatsLeft = this.mode === 'story' ? [...(BEATS[def.id] ?? [])] : [];
     // Rachadura na memória: só para quem viu o sonho (e uma vez só).
@@ -528,6 +530,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private cam2?: Phaser.Cameras.Scene2D.Camera;
+  /** Corta o cenário fora da tela (ver cull.ts). */
+  private culler?: Culler;
 
   private setupCamera(): void {
     const cam = this.cameras.main;
@@ -625,6 +629,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    this.culler?.update();
     if (this.ended) {
       this.updateVictory(delta);
       return;

@@ -410,3 +410,17 @@ export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
     [64, 63, 62, 61].forEach((m, i) => flute.start({ note: m, time: t + i * 0.22, duration: 0.3, velocity: 70 }));
   }
 }
+
+/** Ferramenta: notas usadas por instrumento em todas as músicas possíveis (faixas de scripts/trim-soundfonts.py). */
+export function __notesUsed(variants: string[]): Record<string, number[]> {
+  const out: Record<string, Set<number>> = { flute: new Set(), guitar: new Set(), harp: new Set() };
+  for (const t of Object.keys(STYLES) as Track[]) {
+    for (const v of [undefined, ...variants]) {
+      const st = v ? variantOf(STYLES[t], v) : STYLES[t];
+      for (const bar of compose(st)) for (const ev of bar.events) out[ev.inst].add(ev.midi);
+    }
+  }
+  for (const m of [76, 72, 79, 60, 64, 67, 57, 63, 66, 69]) out.harp.add(m);
+  for (const m of [79, 74, 64, 63, 62, 61]) out.flute.add(m);
+  return Object.fromEntries(Object.entries(out).map(([k, s]) => [k, [...s].sort((a, b) => a - b)]));
+}

@@ -438,5 +438,5 @@ originais (extraídas com PIL do PNG).
 
 ## Casas na camada de fundo (estilo LittleBigPlanet) — definitivo
 
-- Protótipos removidos (`houseStyle`, pátio, opção "Casas (teste)" dos Ajustes). Agora toda construção (casas, quartel, torre, castelo, mosteiro, casa de saída das fases de chave) fica numa camada de fundo: `backLayer(span, ...)` desenha um patamar `BACK_DY` (52 px) mais alto e mais escuro, do tamanho do trecho de chão INTEIRO em que o prédio está (14 px para dentro das pontas; nunca passa por cima de buraco). Um patamar por trecho (`layers`), mesmo com vários prédios. O chão da frente cobre a base dele.
+- Protótipos removidos (`houseStyle`, pátio, opção "Casas (teste)" dos Ajustes). Toda construção (casas, quartel, torre, castelo, mosteiro, casa de saída das fases de chave) fica em cima de uma camada de fundo: `backLayer` desenha um patamar `BACK_DY` (52 px) mais alto e mais escuro SÓ embaixo da construção (36 px a mais de cada lado), cortado 14 px antes das pontas do trecho de chão (nunca sobre buraco). A base do prédio fica dentro da grama dessa camada (`backFoot`), e o chão da frente cobre a parte de baixo dela. Construções em `BACK_SCALE` (62%) do tamanho com a porta do Ossian.
 - Prédio sem chão embaixo (sobre buraco) não é desenhado. Bater/entrar continua pelo chão da frente (`door.ground`).

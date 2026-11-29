@@ -1,3 +1,4 @@
+import { storageFailed } from './health';
 import Phaser from 'phaser';
 import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 
@@ -78,8 +79,8 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
   current = { ...current, [key]: value };
   try {
     window.localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    /* vale só nesta sessão */
+  } catch (e) {
+    storageFailed(e);
   }
   applySettings();
 }
@@ -88,8 +89,8 @@ export function resetSettings(): void {
   current = { ...DEFAULTS };
   try {
     window.localStorage.setItem(KEY, JSON.stringify(current));
-  } catch {
-    /* vale só nesta sessão */
+  } catch (e) {
+    storageFailed(e);
   }
   applySettings();
 }

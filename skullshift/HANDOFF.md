@@ -428,3 +428,10 @@ originais (extraídas com PIL do PNG).
 
 - `MemoryScene` refeita: faixas de cinema (texto na de baixo), cartão de título que sobe, grão/riscos/tremulação de projetor, câmera lenta (o container `world` aproxima e desliza), fundo com cordilheira achatada + morros (`drawMountains`/`drawHills`), céu noturno com lua e estrelas (ou nuvens pesadas na chuva).
 - `beat(scene, i)`: cada fala dispara uma ação. Casa: a janela acende e ele vai até a porta. Lenha: golpes com lascas, depois o cheiro subindo. Ovelhas: a irmã segue, o sol se põe e eles voltam. Vila: ele atravessa e a câmera vai até a ponte. Lanternas: soltam lanternas, a luz quente enche a tela. Chuva: escorrega e o raio mostra a irmã. Roxo: a figura surge, estende a mão, clarão e queda. Água: afunda e a nuvem roxa desce. Nome: as letras de OSSIAN caem e fica a "?".
+
+## Avisos de problemas (sem espaço, save bloqueado, download, memória)
+
+- `index.html` tem um script próprio (fora do bundle) com `window.__ssHealth`: `panel(tipo)` (tela de aviso com "Tentar de novo" e "Limpar cache (mantém o progresso)": apaga só os caches `skullshift-*` e o service worker, não o localStorage) e `toast(tipo)` (aviso pequeno, some em 12 s, uma vez por tipo). Mensagens nos 12 idiomas ali mesmo (não dependem do dicionário do jogo, que pode não ter baixado). Pega script/estilo que não baixou, erro antes do jogo abrir e demora de 45 s.
+- `src/game/health.ts`: `storageFailed` (save/ajustes que falham: "espaço insuficiente" se for QuotaExceeded, senão "navegador não deixa salvar"), `checkStorage` ao abrir (teste de gravação + `navigator.storage.estimate`, aviso abaixo de 25 MB livres), `watchLoader` (Preload/Boot: arquivos que não carregaram), `watchCanvas` (WebGL perdido = falta de memória), `watchErrors` (import dinâmico que falhou, aviso do service worker).
+- Service worker: se não couber o jogo offline (QuotaExceeded no cache), avisa as abas (`sw-quota`).
+- Testado (build): abertura normal sem avisos; localStorage com cota estourada; imagem 404; JS do jogo 404.

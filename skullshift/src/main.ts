@@ -25,6 +25,7 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { applySettings, settings } from './game/settings';
 import { applyResolution } from './game/platform';
 import { initPwa } from './game/pwa';
+import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
 
@@ -71,6 +72,10 @@ function boot(): void {
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;
   game.events.once('ready', () => {
     document.getElementById('boot')?.remove();
+    markReady();
+    watchErrors();
+    watchCanvas(game.canvas);
+    void checkStorage();
     applySettings();
     applyResolution(settings().resolution);
   });

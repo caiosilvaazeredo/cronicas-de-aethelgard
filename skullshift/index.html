@@ -29,6 +29,120 @@
   <body>
     <div id="boot"><img src="./icons/icon-192.png" alt="" onerror="this.style.display='none'" /><i></i></div>
     <div id="game"></div>
+    <script>
+      /*
+       * Saúde do jogo (fora do bundle: funciona mesmo se o JS do jogo não baixar).
+       * window.__ssHealth.panel(tipo, detalhe) mostra um aviso que trava a tela (com "tentar de novo"
+       * e "limpar cache"); .toast(tipo, extra) mostra um aviso pequeno que some sozinho.
+       * Tipos: storage, blocked, lowspace, offlinecache, download, memory, crash, slow, offline.
+       */
+      (function () {
+        var M = {
+          'pt-BR': { storage: 'Espaço insuficiente no aparelho: o progresso NÃO está sendo salvo. Libere espaço (fotos, vídeos ou apps) e abra o jogo de novo.', blocked: 'O navegador não deixa o jogo salvar (modo anônimo ou dados de sites bloqueados). O progresso vale só até fechar a página.', lowspace: 'Pouco espaço livre para o jogo ({0}). Ele pode não abrir ou não salvar. Libere espaço no aparelho.', offlinecache: 'Sem espaço para guardar o jogo para jogar sem internet. Com internet ele continua funcionando.', download: 'Não foi possível baixar partes do jogo. Verifique a internet e o espaço livre e tente de novo.', memory: 'A tela do jogo parou: o aparelho ficou sem memória. Feche outros apps e tente de novo.', crash: 'Algo deu errado ao abrir o jogo.', slow: 'O jogo está demorando para abrir. Pode ser internet lenta ou falta de espaço no aparelho.', offline: 'Sem internet. Partes do jogo ainda não guardadas podem não carregar.', title: 'Ops!', retry: 'Tentar de novo', clear: 'Limpar cache (mantém o progresso)', close: 'Fechar' },
+          'pt-PT': { storage: 'Espaço insuficiente no dispositivo: o progresso NÃO está a ser guardado. Liberte espaço (fotos, vídeos ou apps) e abra o jogo de novo.', blocked: 'O navegador não deixa o jogo guardar (modo privado ou dados de sites bloqueados). O progresso vale só até fechar a página.', lowspace: 'Pouco espaço livre para o jogo ({0}). Pode não abrir ou não guardar. Liberte espaço no dispositivo.', offlinecache: 'Sem espaço para guardar o jogo para jogar sem internet. Com internet continua a funcionar.', download: 'Não foi possível descarregar partes do jogo. Verifique a internet e o espaço livre e tente de novo.', memory: 'O ecrã do jogo parou: o dispositivo ficou sem memória. Feche outras apps e tente de novo.', crash: 'Algo correu mal ao abrir o jogo.', slow: 'O jogo está a demorar a abrir. Pode ser internet lenta ou falta de espaço no dispositivo.', offline: 'Sem internet. Partes do jogo ainda não guardadas podem não carregar.', title: 'Ups!', retry: 'Tentar de novo', clear: 'Limpar cache (mantém o progresso)', close: 'Fechar' },
+          en: { storage: 'Not enough storage on this device: your progress is NOT being saved. Free up space (photos, videos or apps) and open the game again.', blocked: 'The browser is not letting the game save (private mode or site data blocked). Progress only lasts until you close the page.', lowspace: 'Little free space for the game ({0}). It may fail to open or to save. Free up space on the device.', offlinecache: 'Not enough space to keep the game for offline play. It still works online.', download: 'Could not download parts of the game. Check your connection and free space, then try again.', memory: 'The game screen stopped: the device ran out of memory. Close other apps and try again.', crash: 'Something went wrong while opening the game.', slow: 'The game is taking a long time to open. The connection may be slow or the device may be low on space.', offline: 'No internet. Parts of the game not stored yet may not load.', title: 'Oops!', retry: 'Try again', clear: 'Clear cache (keeps progress)', close: 'Close' },
+          es: { storage: 'No hay espacio suficiente en el dispositivo: tu progreso NO se está guardando. Libera espacio (fotos, vídeos o apps) y vuelve a abrir el juego.', blocked: 'El navegador no deja que el juego guarde (modo incógnito o datos de sitios bloqueados). El progreso solo dura hasta cerrar la página.', lowspace: 'Poco espacio libre para el juego ({0}). Puede que no abra o no guarde. Libera espacio en el dispositivo.', offlinecache: 'No hay espacio para guardar el juego sin conexión. Con internet sigue funcionando.', download: 'No se pudieron descargar partes del juego. Revisa la conexión y el espacio libre e inténtalo de nuevo.', memory: 'La pantalla del juego se detuvo: el dispositivo se quedó sin memoria. Cierra otras apps e inténtalo de nuevo.', crash: 'Algo salió mal al abrir el juego.', slow: 'El juego tarda en abrir. Puede ser una conexión lenta o falta de espacio.', offline: 'Sin internet. Partes del juego aún no guardadas pueden no cargar.', title: '¡Uy!', retry: 'Reintentar', clear: 'Borrar caché (mantiene el progreso)', close: 'Cerrar' },
+          fr: { storage: "Espace insuffisant sur l'appareil : la progression N'EST PAS sauvegardée. Libérez de l'espace (photos, vidéos ou applis) et relancez le jeu.", blocked: "Le navigateur empêche le jeu de sauvegarder (navigation privée ou données de sites bloquées). La progression dure jusqu'à la fermeture de la page.", lowspace: "Peu d'espace libre pour le jeu ({0}). Il risque de ne pas s'ouvrir ou de ne pas sauvegarder. Libérez de l'espace.", offlinecache: "Pas assez d'espace pour garder le jeu hors ligne. Il fonctionne toujours en ligne.", download: "Impossible de télécharger certaines parties du jeu. Vérifiez la connexion et l'espace libre, puis réessayez.", memory: "L'écran du jeu s'est arrêté : l'appareil manque de mémoire. Fermez d'autres applis et réessayez.", crash: "Un problème est survenu à l'ouverture du jeu.", slow: "Le jeu met du temps à s'ouvrir. Connexion lente ou manque d'espace possible.", offline: 'Pas de connexion. Certaines parties du jeu pas encore stockées peuvent ne pas se charger.', title: 'Oups !', retry: 'Réessayer', clear: 'Vider le cache (garde la progression)', close: 'Fermer' },
+          de: { storage: 'Nicht genug Speicher auf dem Gerät: Dein Fortschritt wird NICHT gespeichert. Gib Speicher frei (Fotos, Videos oder Apps) und öffne das Spiel erneut.', blocked: 'Der Browser lässt das Spiel nicht speichern (privater Modus oder Website-Daten blockiert). Der Fortschritt gilt nur bis zum Schließen der Seite.', lowspace: 'Wenig freier Speicher für das Spiel ({0}). Es startet oder speichert eventuell nicht. Gib Speicher frei.', offlinecache: 'Kein Platz, um das Spiel offline zu speichern. Online funktioniert es weiter.', download: 'Teile des Spiels konnten nicht geladen werden. Prüfe Verbindung und freien Speicher und versuche es erneut.', memory: 'Der Spielbildschirm ist stehen geblieben: Dem Gerät ging der Arbeitsspeicher aus. Schließe andere Apps und versuche es erneut.', crash: 'Beim Öffnen des Spiels ist etwas schiefgelaufen.', slow: 'Das Spiel braucht lange zum Öffnen. Langsame Verbindung oder zu wenig Speicher?', offline: 'Kein Internet. Noch nicht gespeicherte Teile des Spiels laden eventuell nicht.', title: 'Hoppla!', retry: 'Erneut versuchen', clear: 'Cache leeren (Fortschritt bleibt)', close: 'Schließen' },
+          it: { storage: 'Spazio insufficiente sul dispositivo: i progressi NON vengono salvati. Libera spazio (foto, video o app) e riapri il gioco.', blocked: 'Il browser non permette al gioco di salvare (modalità privata o dati dei siti bloccati). I progressi valgono solo finché la pagina è aperta.', lowspace: 'Poco spazio libero per il gioco ({0}). Potrebbe non aprirsi o non salvare. Libera spazio sul dispositivo.', offlinecache: 'Spazio insufficiente per conservare il gioco offline. Online continua a funzionare.', download: 'Impossibile scaricare parti del gioco. Controlla la connessione e lo spazio libero e riprova.', memory: 'La schermata del gioco si è fermata: il dispositivo ha esaurito la memoria. Chiudi altre app e riprova.', crash: "Qualcosa è andato storto nell'aprire il gioco.", slow: 'Il gioco ci mette molto ad aprirsi. Connessione lenta o poco spazio?', offline: 'Nessuna connessione. Parti del gioco non ancora salvate potrebbero non caricarsi.', title: 'Ops!', retry: 'Riprova', clear: 'Svuota cache (mantiene i progressi)', close: 'Chiudi' },
+          ja: { storage: '端末の空き容量が足りません。進行状況は保存されていません。写真・動画・アプリなどを削除して空きを作り、もう一度開いてください。', blocked: 'ブラウザがゲームの保存を許可していません（プライベートモード、またはサイトデータのブロック）。進行状況はページを閉じるまでしか残りません。', lowspace: 'ゲーム用の空き容量が少なくなっています（{0}）。起動や保存ができないことがあります。端末の空きを増やしてください。', offlinecache: 'オフライン用にゲームを保存する空き容量がありません。オンラインならそのまま遊べます。', download: 'ゲームの一部をダウンロードできませんでした。通信と空き容量を確認して、もう一度お試しください。', memory: 'ゲーム画面が止まりました。端末のメモリが不足しています。ほかのアプリを閉じて、もう一度お試しください。', crash: 'ゲームを開くときに問題が起きました。', slow: 'ゲームの起動に時間がかかっています。通信が遅いか、空き容量が足りない可能性があります。', offline: 'インターネットに接続されていません。まだ保存されていない部分は読み込めないことがあります。', title: 'エラー', retry: 'もう一度', clear: 'キャッシュを消す（進行状況は残ります）', close: '閉じる' },
+          'zh-CN': { storage: '设备存储空间不足：进度没有被保存。请清理空间（照片、视频或应用）后重新打开游戏。', blocked: '浏览器不允许游戏保存（无痕模式或网站数据被阻止）。进度只在关闭页面前有效。', lowspace: '游戏可用空间很少（{0}）。可能无法打开或保存。请清理设备空间。', offlinecache: '空间不足，无法保存离线游戏。联网时仍可正常游玩。', download: '无法下载部分游戏文件。请检查网络和剩余空间后重试。', memory: '游戏画面停止了：设备内存不足。请关闭其他应用后重试。', crash: '打开游戏时出错了。', slow: '游戏打开得很慢。可能是网络较慢或设备空间不足。', offline: '没有网络。尚未保存的游戏内容可能无法加载。', title: '出错了', retry: '重试', clear: '清除缓存（保留进度）', close: '关闭' },
+          ru: { storage: 'Недостаточно места на устройстве: прогресс НЕ сохраняется. Освободите место (фото, видео или приложения) и откройте игру снова.', blocked: 'Браузер не даёт игре сохраняться (режим инкогнито или данные сайтов заблокированы). Прогресс действует только до закрытия страницы.', lowspace: 'Мало свободного места для игры ({0}). Она может не открыться или не сохраниться. Освободите место на устройстве.', offlinecache: 'Не хватает места, чтобы сохранить игру для офлайн-режима. С интернетом она работает.', download: 'Не удалось загрузить часть игры. Проверьте интернет и свободное место и попробуйте снова.', memory: 'Экран игры остановился: устройству не хватило памяти. Закройте другие приложения и попробуйте снова.', crash: 'При открытии игры что-то пошло не так.', slow: 'Игра долго открывается. Возможно, медленный интернет или мало места.', offline: 'Нет интернета. Ещё не сохранённые части игры могут не загрузиться.', title: 'Ой!', retry: 'Попробовать снова', clear: 'Очистить кэш (прогресс сохранится)', close: 'Закрыть' },
+          pl: { storage: 'Za mało miejsca na urządzeniu: postęp NIE jest zapisywany. Zwolnij miejsce (zdjęcia, filmy lub aplikacje) i otwórz grę ponownie.', blocked: 'Przeglądarka nie pozwala grze zapisywać (tryb prywatny lub zablokowane dane witryn). Postęp działa tylko do zamknięcia strony.', lowspace: 'Mało wolnego miejsca dla gry ({0}). Może się nie otworzyć lub nie zapisać. Zwolnij miejsce na urządzeniu.', offlinecache: 'Za mało miejsca, by zapisać grę offline. Z internetem nadal działa.', download: 'Nie udało się pobrać części gry. Sprawdź połączenie i wolne miejsce, a potem spróbuj ponownie.', memory: 'Ekran gry się zatrzymał: urządzeniu zabrakło pamięci. Zamknij inne aplikacje i spróbuj ponownie.', crash: 'Coś poszło nie tak przy otwieraniu gry.', slow: 'Gra długo się otwiera. Może to wolne połączenie lub brak miejsca.', offline: 'Brak internetu. Niezapisane jeszcze części gry mogą się nie wczytać.', title: 'Ups!', retry: 'Spróbuj ponownie', clear: 'Wyczyść pamięć podręczną (postęp zostaje)', close: 'Zamknij' },
+          tr: { storage: 'Cihazda yeterli alan yok: ilerlemen KAYDEDİLMİYOR. Yer aç (fotoğraf, video veya uygulama) ve oyunu yeniden aç.', blocked: 'Tarayıcı oyunun kaydetmesine izin vermiyor (gizli mod veya site verileri engelli). İlerleme yalnızca sayfayı kapatana kadar geçerli.', lowspace: 'Oyun için az boş alan var ({0}). Açılmayabilir veya kaydetmeyebilir. Cihazda yer aç.', offlinecache: 'Oyunu çevrimdışı saklamak için yer yok. İnternetle çalışmaya devam eder.', download: 'Oyunun bazı parçaları indirilemedi. Bağlantını ve boş alanı kontrol edip tekrar dene.', memory: 'Oyun ekranı durdu: cihazın belleği bitti. Diğer uygulamaları kapatıp tekrar dene.', crash: 'Oyun açılırken bir şeyler ters gitti.', slow: 'Oyunun açılması uzun sürüyor. Bağlantı yavaş veya yer az olabilir.', offline: 'İnternet yok. Henüz saklanmamış parçalar yüklenmeyebilir.', title: 'Hay aksi!', retry: 'Tekrar dene', clear: 'Önbelleği temizle (ilerleme kalır)', close: 'Kapat' },
+        };
+        function lang() {
+          var id = '';
+          try { id = new URLSearchParams(location.search).get('lang') || localStorage.getItem('skullshift.lang') || ''; } catch (e) {}
+          if (M[id]) return id;
+          var nav = (navigator.language || 'pt-BR');
+          if (M[nav]) return nav;
+          var b = nav.split('-')[0].toLowerCase();
+          if (b === 'pt') return 'pt-BR';
+          if (b === 'zh') return 'zh-CN';
+          return M[b] ? b : 'en';
+        }
+        function t(k, extra) { var d = M[lang()] || M.en; return (d[k] || M.en[k] || k).replace('{0}', extra || ''); }
+        var css = 'position:fixed;z-index:9999;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff7dc;';
+        function btn(label, bg, fg, fn) {
+          var b = document.createElement('button');
+          b.textContent = label;
+          b.style.cssText = 'display:block;width:100%;margin-top:10px;padding:12px 14px;border:3px solid #10223a;border-radius:12px;font-weight:800;font-size:16px;cursor:pointer;background:' + bg + ';color:' + fg + ';';
+          b.onclick = fn;
+          return b;
+        }
+        function clearCache() {
+          var jobs = [];
+          try { if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k.indexOf('skullshift-') === 0; }).map(function (k) { return caches.delete(k); })); })); } catch (e) {}
+          try { if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); })); } catch (e) {}
+          Promise.all(jobs).then(reload, reload);
+        }
+        function reload() { location.reload(); }
+        var shown = null;
+        var H = (window.__ssHealth = {
+          t: t,
+          ready: false,
+          panel: function (kind, detail) {
+            if (shown) return;
+            var bg = document.createElement('div');
+            bg.style.cssText = css + 'inset:0;background:rgba(8,14,26,.92);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;touch-action:auto;';
+            var box = document.createElement('div');
+            box.style.cssText = 'max-width:420px;width:100%;background:#16304f;border:4px solid #10223a;border-radius:18px;padding:20px;box-shadow:0 8px 0 #0b1830;text-align:center;';
+            var h = document.createElement('div');
+            h.textContent = '💀 ' + t('title');
+            h.style.cssText = 'font-size:26px;font-weight:900;color:#ffe066;margin-bottom:10px;';
+            var p = document.createElement('div');
+            p.textContent = t(kind, detail && detail.extra);
+            p.style.cssText = 'font-size:17px;line-height:1.4;';
+            box.appendChild(h);
+            box.appendChild(p);
+            if (detail && detail.info) {
+              var s = document.createElement('div');
+              s.textContent = detail.info;
+              s.style.cssText = 'margin-top:10px;font-size:12px;opacity:.6;word-break:break-word;font-family:monospace;';
+              box.appendChild(s);
+            }
+            box.appendChild(btn(t('retry'), '#ffe066', '#10223a', reload));
+            box.appendChild(btn(t('clear'), '#fff7dc', '#10223a', clearCache));
+            if (H.ready) box.appendChild(btn(t('close'), '#2a4466', '#fff7dc', function () { bg.remove(); shown = null; }));
+            bg.appendChild(box);
+            document.body.appendChild(bg);
+            shown = bg;
+            var boot = document.getElementById('boot');
+            if (boot) boot.style.display = 'none';
+          },
+          toast: function (kind, extra) {
+            var key = 'k' + kind;
+            if (H[key]) return;
+            H[key] = 1;
+            var d = document.createElement('div');
+            d.style.cssText = css + 'left:50%;top:12px;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));background:#16304f;border:3px solid #10223a;border-radius:14px;padding:12px 40px 12px 16px;font-size:15px;line-height:1.35;box-shadow:0 5px 0 #0b1830;pointer-events:auto;';
+            d.textContent = '⚠ ' + t(kind, extra);
+            var x = document.createElement('span');
+            x.textContent = '✕';
+            x.style.cssText = 'position:absolute;right:12px;top:10px;cursor:pointer;font-weight:900;';
+            x.onclick = function () { d.remove(); };
+            d.appendChild(x);
+            document.body.appendChild(d);
+            setTimeout(function () { d.remove(); H[key] = 0; }, 12000);
+          },
+        });
+        // Arquivo do jogo (script/estilo) que não baixou: o jogo nem chega a rodar.
+        window.addEventListener('error', function (e) {
+          var el = e.target;
+          if (el && el !== window && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) H.panel('download', { info: (el.src || el.href || '').split('/').pop() });
+          else if (!H.ready) H.panel(/quota|storage/i.test(String(e.message)) ? 'storage' : 'crash', { info: String(e.message || '') });
+        }, true);
+        window.addEventListener('unhandledrejection', function (e) {
+          if (H.ready) return;
+          var m = String((e.reason && (e.reason.message || e.reason)) || '');
+          H.panel(/quota|storage/i.test(m) ? 'storage' : /fetch|import|load|network/i.test(m) ? 'download' : 'crash', { info: m });
+        });
+        window.addEventListener('offline', function () { H.toast('offline'); });
+        // Demorou demais e o jogo não abriu.
+        setTimeout(function () { if (!H.ready) H.panel(navigator.onLine === false ? 'offline' : 'slow'); }, 45000);
+      })();
+    </script>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

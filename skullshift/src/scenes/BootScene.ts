@@ -1,3 +1,4 @@
+import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
 import { crouchTasks } from '../game/crouch';
 import { BAT_KING_PALETTE, BAT_PRINCE_PALETTE, BEE_KING_PALETTE, BEE_PRINCE_PALETTE, MINO_BOSS_PALETTE, SPIDER_QUEEN_PALETTE, recolorSheet, shrinkSheet, swimSheet, makeShamanOrb } from '../game/sheets';
@@ -23,6 +24,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   preload(): void {
+    watchLoader(this);
     // Tela de carregamento: cena animada com os personagens, dica/curiosidade e barra de ossos.
     this.t0 = Date.now();
     const HH = this.scale.height;

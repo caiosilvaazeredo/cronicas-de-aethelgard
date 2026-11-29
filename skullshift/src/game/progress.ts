@@ -1,3 +1,4 @@
+import { storageFailed } from './health';
 import { LEVELS } from './level';
 
 /**
@@ -67,8 +68,9 @@ function write(key: string, value: string | null): void {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
-  } catch {
-    /* vale só nesta sessão */
+  } catch (e) {
+    // Vale só nesta sessão; avisa (sem espaço ou navegador bloqueando).
+    storageFailed(e);
   }
 }
 

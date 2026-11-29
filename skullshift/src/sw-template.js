@@ -5,7 +5,23 @@ const FILES = __FILES__;
 self.addEventListener('install', (e) => {
   // Guarda tudo; se um arquivo falhar, os outros ficam (e ele é buscado depois).
   e.waitUntil(
-    caches.open(CACHE).then((c) => Promise.all(FILES.map((f) => c.add(new Request(f, { cache: 'reload' })).catch(() => undefined)))).then(() => self.skipWaiting()),
+    caches
+      .open(CACHE)
+      .then((c) => {
+        let full = false;
+        return Promise.all(
+          FILES.map((f) =>
+            c.add(new Request(f, { cache: 'reload' })).catch((err) => {
+              // Sem espaço para guardar o jogo offline: avisa as abas abertas (uma vez).
+              if (!full && err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)))) {
+                full = true;
+                self.clients.matchAll({ includeUncontrolled: true }).then((cs) => cs.forEach((cl) => cl.postMessage({ type: 'sw-quota' })));
+              }
+            }),
+          ),
+        );
+      })
+      .then(() => self.skipWaiting()),
   );
 });
 

@@ -1,3 +1,4 @@
+import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
 import { CHARS } from '../game/characters';
 import { LOADING_CHARS } from '../ui/loading';
@@ -12,6 +13,7 @@ export class PreloadScene extends Phaser.Scene {
   }
 
   preload(): void {
+    watchLoader(this);
     this.load.setPath('assets');
     for (const id of LOADING_CHARS) {
       const fs = { frameWidth: CHARS[id].frame, frameHeight: CHARS[id].frame };

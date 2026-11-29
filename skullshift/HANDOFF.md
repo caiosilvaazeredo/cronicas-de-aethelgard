@@ -435,3 +435,8 @@ originais (extraídas com PIL do PNG).
 - `src/game/health.ts`: `storageFailed` (save/ajustes que falham: "espaço insuficiente" se for QuotaExceeded, senão "navegador não deixa salvar"), `checkStorage` ao abrir (teste de gravação + `navigator.storage.estimate`, aviso abaixo de 25 MB livres), `watchLoader` (Preload/Boot: arquivos que não carregaram), `watchCanvas` (WebGL perdido = falta de memória), `watchErrors` (import dinâmico que falhou, aviso do service worker).
 - Service worker: se não couber o jogo offline (QuotaExceeded no cache), avisa as abas (`sw-quota`).
 - Testado (build): abertura normal sem avisos; localStorage com cota estourada; imagem 404; JS do jogo 404.
+
+## Casas na camada de fundo (estilo LittleBigPlanet) — definitivo
+
+- Protótipos removidos (`houseStyle`, pátio, opção "Casas (teste)" dos Ajustes). Agora toda construção (casas, quartel, torre, castelo, mosteiro, casa de saída das fases de chave) fica numa camada de fundo: `backLayer(span, ...)` desenha um patamar `BACK_DY` (52 px) mais alto e mais escuro, do tamanho do trecho de chão INTEIRO em que o prédio está (14 px para dentro das pontas; nunca passa por cima de buraco). Um patamar por trecho (`layers`), mesmo com vários prédios. O chão da frente cobre a base dele.
+- Prédio sem chão embaixo (sobre buraco) não é desenhado. Bater/entrar continua pelo chão da frente (`door.ground`).

@@ -1,6 +1,5 @@
 import Phaser from 'phaser';
 import { say } from './buttons';
-import { settings } from './settings';
 import { noTr } from '../i18n';
 import { HOUSE_SPECS, drawHouse, houseWidth, type HouseDoor } from './houses';
 import { BODY_FONT, DEATH_Y, DEPTH, FLOOR_Y, GRASS_Y, H, TILE, W, WATER_Y } from '../config';
@@ -31,12 +30,8 @@ const BUILDING_COLOR: Record<string, string> = {
 };
 /** Onde fica a base de cada construção dentro do desenho (fração da altura). */
 const BUILDING_FOOT: Record<string, number> = { castle: 249 / 256, tower: 230 / 256, house1: 173 / 192, house2: 178 / 192, house3: 172 / 192, monastery: 310 / 320, barracks: 245 / 256, archery: 240 / 256 };
-/** Estilo de profundidade das casas (protótipo; `window.__houseStyle` troca para comparar). */
-export type HouseStyle = 'atual' | 'borda' | 'camadas' | 'patio';
-export function houseStyle(): HouseStyle {
-  const forced = typeof window !== 'undefined' ? (window as unknown as { __houseStyle?: HouseStyle }).__houseStyle : undefined;
-  return forced ?? (['atual', 'borda', 'camadas', 'patio'] as const)[settings().houseStyle] ?? 'camadas';
-}
+/** Altura da camada de fundo (estilo LittleBigPlanet) acima do chão da frente. */
+const BACK_DY = 52;
 
 /** Prédios a mais no fundo de algumas fases: [cenário, tipo]. */
 const EXTRA_BUILDINGS: Record<string, Array<[number, DecoKind]>> = {
@@ -4419,31 +4414,38 @@ export class Level {
   }
 
   /**
-   * Segunda camada de piso, atrás do chão jogável (inacessível): um patamar mais escuro sob a
-   * construção, do tamanho dela, que desce até a água. Assim nada fica "flutuando" quando o
-   * prédio é mais largo que o trecho de chão em que está.
+   * Camada de fundo (estilo LittleBigPlanet): um patamar mais alto e mais escuro atrás do chão
+   * jogável, do tamanho do trecho de chão inteiro (nunca passa da beirada, então não fica nada
+   * pendurado sobre os buracos). As construções ficam em cima dela, e o chão da frente cobre a
+   * parte de baixo. Um por trecho, mesmo com vários prédios.
    */
-  private backLedge(x: number, w: number, ground: number, lift = 0): void {
+  private backLayer(span: [number, number] | null, x: number, w: number, ground: number): void {
     const s = this.scene;
     const key = this.def.tiles;
     if (!key || this.def.theme === 'sky' || this.def.theme === 'haunted' || !s.textures.exists(key)) return;
+    const [x0, x1] = span ?? [x - w / 2 - 40, x + w / 2 + 40];
+    const id = `${Math.round(x0)}:${Math.round(x1)}:${Math.round(ground)}`;
+    if (this.layers.has(id)) return;
+    this.layers.add(id);
     const COLS = 9;
-    const t0 = Math.floor((x - w / 2 - 12) / TILE);
-    const t1 = Math.ceil((x + w / 2 + 12) / TILE);
-    const n = t1 - t0;
-    // Mesma altura do chão da frente (o desenho do topo começa 40 px acima da linha da grama).
-    const top = ground - 40;
-    const rows = Math.max(1, Math.round((FLOOR_Y - ground) / TILE) + 1);
-    void lift;
-    // Mais escuro: lê como um patamar ao fundo, atrás do chão da frente.
-    const tint = Phaser.Display.Color.ValueToColor(this.rockTint).darken(28).color;
+    // Um pouco para dentro das pontas do trecho (a borda da frente aparece dos dois lados).
+    const inset = span ? 14 : 0;
+    const width = x1 - x0 - inset * 2;
+    const n = Math.max(1, Math.round(width / TILE));
+    const tw = width / n;
+    const top = ground - BACK_DY - 40;
+    const rows = Math.max(1, Math.ceil((FLOOR_Y + TILE - top) / TILE));
+    const tint = Phaser.Display.Color.ValueToColor(this.rockTint).darken(30).color;
     for (let i = 0; i < n; i++) {
       const col = n === 1 ? 8 : i === 0 ? 5 : i === n - 1 ? 7 : 6;
-      const px = (t0 + i) * TILE;
-      s.add.image(px, top, key, 3 * COLS + col).setOrigin(0).setDepth(DEPTH.terrain - 0.5).setTint(tint);
-      for (let r = 1; r <= rows; r++) s.add.image(px, top + r * TILE, key, (r === rows ? 5 : 4) * COLS + col).setOrigin(0).setDepth(DEPTH.terrain - 0.5).setTint(tint);
+      const px = x0 + inset + i * tw;
+      s.add.image(px, top, key, 3 * COLS + col).setOrigin(0).setDisplaySize(tw + 0.5, TILE).setDepth(DEPTH.terrain - 0.5).setTint(tint);
+      for (let r = 1; r <= rows; r++) s.add.image(px, top + r * TILE, key, (r === rows ? 5 : 4) * COLS + col).setOrigin(0).setDisplaySize(tw + 0.5, TILE).setDepth(DEPTH.terrain - 0.5).setTint(tint);
     }
   }
+
+  /** Camadas de fundo já desenhadas (uma por trecho de chão). */
+  private readonly layers = new Set<string>();
 
   /** Casa de saída das fases de chave: a porta fica exatamente no x pedido. */
   drawExitHouse(doorX: number, ground: number): HouseDoor {
@@ -4454,47 +4456,11 @@ export class Level {
     const texW = (this.scene.textures.get(key).getSourceImage() as HTMLImageElement).width;
     const w = houseWidth('house1', texW);
     const cx = doorX - ((sp.door[0] + sp.door[2]) / 2 - texW / 2) * sp.scale;
-    const style = houseStyle();
-    if (style !== 'atual') {
-      let base = ground - 30;
-      let scale = sp.scale;
-      if (style === 'camadas') {
-        this.backLedge(cx, w + 120, ground - 52, 0);
-        base = ground - 82;
-        scale *= 0.9;
-      }
-      const d = drawHouse(this.scene, key, 'house1', cx, base, { doorAt: doorX, tint, scale, depth: DEPTH.terrain - 0.2 });
-      if (style === 'patio') this.yardPath(d, ground);
-      d.ground = ground;
-      return d;
-    }
-    this.backLedge(cx, w, ground);
-    return drawHouse(this.scene, key, 'house1', cx, ground, { doorAt: doorX, tint });
-  }
-
-  /**
-   * Pátio: um caminho de terra em perspectiva, da porta (estreito, lá no fundo) até a borda de
-   * baixo da grama da frente (largo, perto de quem joga). Lê como chão visto de cima.
-   */
-  private yardPath(d: HouseDoor, ground: number): void {
-    const g = this.scene.add.graphics().setDepth(DEPTH.terrain + 0.3);
-    const y0 = d.bottom - 2;
-    const y1 = ground - 2;
-    const w0 = d.w * 0.95;
-    const w1 = d.w * 2.1;
-    g.fillStyle(0x1d1a2b, 0.9).fillPoints([{ x: d.x - w0 / 2 - 3, y: y0 }, { x: d.x + w0 / 2 + 3, y: y0 }, { x: d.x + w1 / 2 + 3, y: y1 + 3 }, { x: d.x - w1 / 2 - 3, y: y1 + 3 }], true);
-    g.fillStyle(0xb88a5a, 1).fillPoints([{ x: d.x - w0 / 2, y: y0 }, { x: d.x + w0 / 2, y: y0 }, { x: d.x + w1 / 2, y: y1 }, { x: d.x - w1 / 2, y: y1 }], true);
-    // Pedras do caminho, maiores perto de quem joga.
-    for (let k = 0; k < 6; k++) {
-      const t = (k + 0.5) / 6;
-      const yy = y0 + (y1 - y0) * t;
-      const ww = w0 + (w1 - w0) * t;
-      for (const sx of [-0.22, 0.22]) {
-        const px = d.x + sx * ww + (k % 2 ? 6 : -6) * t;
-        g.fillStyle(0x8a6a48, 1).fillEllipse(px, yy, 10 + 14 * t, 4 + 5 * t);
-        g.fillStyle(0xd8b888, 1).fillEllipse(px - 1, yy - 1, 8 + 10 * t, 2 + 3 * t);
-      }
-    }
+    // Em cima da camada de fundo; bate e entra pelo chão da frente.
+    this.backLayer(this.groundSpan(doorX, ground), cx, w, ground);
+    const d = drawHouse(this.scene, key, 'house1', cx, ground - BACK_DY - 30, { doorAt: doorX, tint, scale: sp.scale * 0.9, depth: DEPTH.terrain - 0.2 });
+    d.ground = ground;
+    return d;
   }
 
   /** Casas com porta (para bater ou entrar), na ordem em que aparecem. */
@@ -4585,7 +4551,9 @@ export class Level {
         // Inteiro em cima do chão: encaixa no trecho onde está (antes metade podia ficar no ar);
         // se o trecho for estreito demais, o prédio encolhe para caber.
         const span = this.groundSpan(x, ground);
-        if (span) {
+        // Sem chão embaixo (em cima de um buraco): não desenha, senão ficaria no ar.
+        if (!span) break;
+        {
           const room = span[1] - span[0] - 12;
           if (w > room) {
             sc *= room / w;
@@ -4598,37 +4566,21 @@ export class Level {
         const limit = DEATH_Y - high - 24;
         const lift = high && ground > limit ? Math.ceil((ground - limit) / TILE) * TILE : 0;
         ground -= lift;
-        // Estilo de profundidade (protótipos para comparar; ver houseStyle()).
-        const style = houseStyle();
-        if (spec && style !== 'atual') {
-          let base = ground - 30;
-          let scale = sc;
-          if (style === 'camadas') {
-            // Estilo LittleBigPlanet: um patamar de fundo mais alto (outra camada de terreno), com a
-            // frente dele visível acima da grama da frente; a casa fica em cima dessa camada.
-            const DY = 52;
-            this.backLedge(x, w + 120, ground - DY, 0);
-            base = ground - DY - 30;
-            scale = sc * 0.9;
-          }
-          const door = drawHouse(s, key, name, x, base, { scale, tint, depth: DEPTH.terrain - 0.2 });
-          if (style === 'patio') this.yardPath(door, ground);
-          // Bate e entra pelo chão da frente.
-          door.ground = ground;
-          if (!lift && sc >= spec.scale * 0.85) this.houses.push(door);
-          break;
-        }
-        this.backLedge(x, w, ground, lift);
+        // Estilo LittleBigPlanet: o prédio fica na camada de fundo (mais alta, do trecho inteiro).
+        this.backLayer(span, x, w, ground);
+        const top = ground - BACK_DY - 30;
         if (spec) {
-          const door = drawHouse(s, key, name, x, ground, { scale: sc, tint });
-          // Encolhida demais (trecho estreito) ou suspensa pela maré: só enfeite.
+          const door = drawHouse(s, key, name, x, top, { scale: sc * 0.9, tint, depth: DEPTH.terrain - 0.2 });
+          // Bate e entra pelo chão da frente. Encolhida demais (trecho estreito) ou suspensa pela
+          // maré: só enfeite.
+          door.ground = ground;
           if (!lift && sc >= spec.scale * 0.85) this.houses.push(door);
           break;
         }
         const img = s.add.image(x, 0, key);
         const foot = BUILDING_FOOT[name] ?? 0.9;
-        s.add.ellipse(x, ground + 2, w * 0.85, 18, 0x10223a, 0.22).setDepth(DEPTH.deco - 0.25);
-        img.setOrigin(0.5, foot).setPosition(x, ground + 6).setScale(sc).setDepth(DEPTH.deco - 0.2).setTint(tint);
+        s.add.ellipse(x, top + 2, w * 0.8, 16, 0x10223a, 0.22).setDepth(DEPTH.terrain - 0.25);
+        img.setOrigin(0.5, foot).setPosition(x, top + 6).setScale(sc * 0.9).setDepth(DEPTH.terrain - 0.2).setTint(tint);
         break;
       }
       default:

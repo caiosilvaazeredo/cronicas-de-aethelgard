@@ -34,8 +34,8 @@ const BUILDING_FOOT: Record<string, number> = { castle: 249 / 256, tower: 230 / 
 const BACK_DY = 52;
 /** Tamanho das construções na camada de fundo (em relação ao tamanho com a porta do Ossian). */
 const BACK_SCALE = 0.62;
-/** Onde fica a base do prédio: dentro da grama da camada de fundo, não na beirada. */
-const backFoot = (ground: number) => ground - BACK_DY - 12;
+/** Base do prédio: bem na frente da camada de fundo (quase na borda do chão da frente), ocupando ela toda. */
+const backFoot = (ground: number) => ground - BACK_DY + 2;
 
 /** Prédios a mais no fundo de algumas fases: [cenário, tipo]. */
 const EXTRA_BUILDINGS: Record<string, Array<[number, DecoKind]>> = {

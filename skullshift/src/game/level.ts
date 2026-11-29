@@ -4172,6 +4172,12 @@ export class Level {
 
     // Porta das fases de chave: a própria casa de saída é desenhada pelo puzzle.
     const pz = this.def.puzzle?.door;
+    const signs: Array<[number, string]> = [];
+    // A casa de saída das fases de chave é desenhada depois (pelo puzzle), mas já ocupa o lugar.
+    if (pz) {
+      const dx = this.tileX(pz[0], pz[1]);
+      this.blds.push([dx - 140, dx + 140]);
+    }
     this.def.screens.forEach((sc, i) => {
       for (const [tile, kind] of sc.deco ?? []) {
         if (pz && (kind === 'house' || kind === 'hut') && pz[0] === i && Math.abs(pz[1] - tile) < 5) continue;
@@ -4195,11 +4201,10 @@ export class Level {
         const tile = [...taken].some((t) => Math.abs(t - right) < 3) || (sc.sign && Math.abs(sc.sign[0] - right) < 3) ? left : right;
         this.addDeco(this.tileX(i, tile), kind, tile | 0, FLOOR_Y - (h ?? 0) * TILE);
       }
-      if (sc.sign) {
-        const x = this.tileX(i, sc.sign[0]);
-        this.addSign(x, this.groundY(x) ?? FLOOR_Y, sc.sign[1]);
-      }
+      if (sc.sign) signs.push([this.tileX(i, sc.sign[0]), sc.sign[1]]);
     });
+    // Placas por último, já sabendo onde ficam os prédios (para não tampar portas).
+    for (const [x, text] of signs) this.addSign(x, this.groundY(x) ?? FLOOR_Y, text);
 
     // Fase comum com uma casa no fim: ela é a saída (entra-se nela em vez de ir até a nuvem).
     const d = this.def;
@@ -4400,6 +4405,16 @@ export class Level {
       .setOrigin(0.5);
     const w = Math.ceil((label.width + 24) / 4) * 4;
     const h = Math.ceil((label.height + 16) / 4) * 4;
+    // Não tampa prédio (nem a porta): vai para o lado mais perto, no mesmo chão.
+    for (let tries = 0; tries < 3; tries++) {
+      const hit = this.blds.find(([a, b]) => x + w / 2 + 10 > a && x - w / 2 - 10 < b);
+      if (!hit) break;
+      const opts = [hit[0] - w / 2 - 18, hit[1] + w / 2 + 18].sort((p, q) => Math.abs(p - x) - Math.abs(q - x));
+      const ok = opts.find((nx) => nx > w / 2 && nx < this.width - w / 2 && this.groundY(nx) === ground) ?? opts.find((nx) => nx > w / 2 && nx < this.width - w / 2 && this.groundY(nx) !== null);
+      if (ok === undefined) break;
+      x = ok;
+      ground = this.groundY(x) ?? ground;
+    }
     const g = s.add.graphics();
     const INK = 0x1d1a2b;
     // Poste.
@@ -4463,6 +4478,9 @@ export class Level {
     d.ground = ground;
     return d;
   }
+
+  /** Onde há prédio no cenário ([x0, x1]): as placas desviam deles. */
+  private readonly blds: Array<[number, number]> = [];
 
   /** Casas com porta (para bater ou entrar), na ordem em que aparecem. */
   readonly houses: HouseDoor[] = [];
@@ -4569,6 +4587,7 @@ export class Level {
         ground -= lift;
         // Estilo LittleBigPlanet: o prédio fica em cima da camada de fundo (só embaixo dele).
         this.backLayer(span, x, w, ground);
+        this.blds.push([x - w / 2, x + w / 2]);
         const top = backFoot(ground);
         if (spec) {
           const door = drawHouse(s, key, name, x, top, { scale: sc, tint, depth: DEPTH.terrain - 0.2 });

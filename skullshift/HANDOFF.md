@@ -440,3 +440,4 @@ originais (extraídas com PIL do PNG).
 
 - Protótipos removidos (`houseStyle`, pátio, opção "Casas (teste)" dos Ajustes). Toda construção (casas, quartel, torre, castelo, mosteiro, casa de saída das fases de chave) fica em cima de uma camada de fundo: `backLayer` desenha um patamar `BACK_DY` (52 px) mais alto e mais escuro SÓ embaixo da construção (36 px a mais de cada lado), cortado 14 px antes das pontas do trecho de chão (nunca sobre buraco). A base do prédio fica dentro da grama dessa camada (`backFoot`), e o chão da frente cobre a parte de baixo dela. Construções em `BACK_SCALE` (62%) do tamanho com a porta do Ossian.
 - Prédio sem chão embaixo (sobre buraco) não é desenhado. Bater/entrar continua pelo chão da frente (`door.ground`).
+- Placas desviam dos prédios (`blds`, inclusive a casa de saída das fases de chave, reservada antes): vão para o lado mais perto, no mesmo chão. As placas são desenhadas por último.

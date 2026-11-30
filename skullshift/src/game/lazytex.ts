@@ -330,3 +330,65 @@ export function releaseLazy(keep: Set<string> = new Set()): void {
     made.delete(id);
   }
 }
+
+/**
+ * Folhas de ação (ataque, defesa, queda, golpe sofrido) das criaturas principais. O menu só usa
+ * "parado" e "correndo", então elas não vêm no carregamento inicial: o menu as baixa em segundo
+ * plano depois de aparecer, e a fase confere no próprio preload (caso o jogador saia logo do menu).
+ * Ficam de fora: caveira e aldeão (usados no menu e nas memórias), os bichos do Enemy Pack
+ * (já são por fase) e Minotauro/Troll (o encolhido sai do desenho inteiro).
+ */
+const ACT_KEEP: string[] = ['skull', 'villager'];
+export const deferActions = (id: CharId): boolean => !ACT_KEEP.includes(id) && !BEASTS.includes(id) && !RAW_CHARS.includes(id) && !CHARS[id].base;
+
+function actionFiles(): Array<{ key: string; frame: number }> {
+  const out: Array<{ key: string; frame: number }> = [];
+  for (const id of Object.keys(CHARS) as CharId[]) {
+    if (!deferActions(id)) continue;
+    const d = CHARS[id];
+    if (d.attackSheets) for (const p of d.attackSheets) out.push({ key: p.key, frame: d.frame });
+    else out.push({ key: `${id}_attack`, frame: d.frame });
+    for (const part of ['guard', 'dead', 'hit'] as const) if (d[part]) out.push({ key: `${id}_${part}`, frame: d.frame });
+  }
+  return out;
+}
+
+/** Põe na fila do loader da cena as folhas de ação que ainda faltam; diz se havia alguma. */
+export function queueActions(sc: Phaser.Scene): boolean {
+  const exists = scene ? origTexExists : (k: string) => sc.textures.exists(k);
+  let any = false;
+  for (const f of actionFiles()) {
+    if (exists(f.key)) continue;
+    sc.load.spritesheet(f.key, `assets/chars/${f.key}.png`, { frameWidth: f.frame, frameHeight: f.frame });
+    any = true;
+  }
+  return any;
+}
+
+/** Depois de baixadas: cria as animações que faltam. Se criou alguma, descarta o que foi gerado
+ *  antes delas (variações etc. feitas só com parado/correndo), para gerar de novo completo. */
+export function finishActions(): void {
+  if (!scene) return;
+  let created = false;
+  for (const id of Object.keys(CHARS) as CharId[]) {
+    if (!deferActions(id)) continue;
+    const d = CHARS[id];
+    if (d.attackSheets) {
+      if (!origAnimExists(`${id}_attack`) && d.attackSheets.every((p) => origTexExists(p.key))) {
+        scene.anims.create({ key: `${id}_attack`, frames: d.attackSheets.flatMap((p) => scene!.anims.generateFrameNumbers(p.key, { start: 0, end: p.n - 1 })), frameRate: d.attack.fps, repeat: 0 });
+        created = true;
+      }
+    } else if (!origAnimExists(`${id}_attack`) && origTexExists(`${id}_attack`)) {
+      anim(`${id}_attack`, `${id}_attack`, d.attack.n, d.attack.fps, 0);
+      created = true;
+    }
+    const parts: Array<['guard' | 'dead' | 'hit', number]> = [['guard', d.guardHold ? 0 : -1], ['dead', 0], ['hit', 0]];
+    for (const [p, rep] of parts) {
+      const a = d[p];
+      if (!a || origAnimExists(`${id}_${p}`) || !origTexExists(`${id}_${p}`)) continue;
+      anim(`${id}_${p}`, `${id}_${p}`, a.n, a.fps, rep);
+      created = true;
+    }
+  }
+  if (created) releaseLazy();
+}

@@ -46,7 +46,7 @@ import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
-import { charsIn, finishBeasts, lazyKeysIn, prepareLazy, queueBeasts } from '../game/lazytex';
+import { charsIn, finishActions, finishBeasts, lazyKeysIn, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 
 type Mode = 'story' | 'versus';
 
@@ -254,6 +254,8 @@ export class GameScene extends Phaser.Scene {
     const def = raw.finale && this.mode === 'story' ? finaleWorldDef(raw, this.finalePhase) : raw;
     watchLoader(this);
     queueBeasts(this, charsIn(def));
+    // Ataques etc. das criaturas principais (normalmente já baixados em segundo plano no menu).
+    queueActions(this);
     loadBld(this, bldKeysForLevel(def));
   }
 
@@ -275,6 +277,7 @@ export class GameScene extends Phaser.Scene {
     // (os bichos citados foram baixados no preload).
     const need = new Set(['skull', ...charsIn(def)]);
     finishBeasts(need);
+    finishActions();
     // Fundos/blocos que esta fase usa (não precisam ser refeitos na troca).
     const BG: Record<string, string> = { cave: 'cave_bg', volcano: 'volcano_bg', sky: 'sky_high', haunted: 'haunt_bg' };
     prepareLazy(need, [...lazyKeysIn(def), BG[def.theme] ?? 'sky']);

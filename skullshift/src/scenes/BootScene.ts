@@ -1,6 +1,6 @@
 import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
-import { BEASTS, RAW_CHARS, installLazy, registerLazy } from '../game/lazytex';
+import { BEASTS, RAW_CHARS, deferActions, installLazy, registerLazy } from '../game/lazytex';
 import { MENU_BLD } from '../game/bld';
 import { makeShamanOrb } from '../game/sheets';
 import { variantTasks } from '../game/variants';
@@ -63,6 +63,11 @@ export class BootScene extends Phaser.Scene {
       }
       this.load.spritesheet(`${id}_idle`, `chars/${id}_idle.png`, fs);
       this.load.spritesheet(`${id}_run`, `chars/${id}_run.png`, fs);
+      // Ataque, defesa, queda e golpe das criaturas principais: depois do menu (lazytex: queueActions).
+      if (deferActions(id)) {
+        this.load.image(`${id}_avatar`, `chars/${id}_avatar.png`);
+        continue;
+      }
       if (d.attackSheets) for (const p of d.attackSheets) this.load.spritesheet(p.key, `chars/${p.key}.png`, fs);
       else this.load.spritesheet(`${id}_attack`, `chars/${id}_attack.png`, fs);
       // Folhas extras: defesa, morte e golpe sofrido (a defesa do esqueleto é carregada à parte).
@@ -134,6 +139,7 @@ export class BootScene extends Phaser.Scene {
           const d = CHARS[id];
           this.anim(`${id}_idle`, d.idle.n, d.idle.fps, -1);
           this.anim(`${id}_run`, d.run.n, d.run.fps, -1);
+          if (deferActions(id)) continue;
           if (d.attackSheets) {
             // Ataque montado de várias folhas, em sequência.
             this.anims.create({

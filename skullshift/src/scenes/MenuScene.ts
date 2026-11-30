@@ -11,6 +11,7 @@ import { CHARS, type CharId } from '../game/characters';
 import { SHAMAN_ORB_OFFSET } from '../game/sheets';
 import { LEVELS } from '../game/level';
 import { MENU_BLD, loadBld } from '../game/bld';
+import { finishActions, queueActions } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
 import { sfx } from '../game/settings';
 
@@ -53,6 +54,11 @@ export class MenuScene extends Phaser.Scene {
 
   create(): void {
     playMusic('menu');
+    // Com o menu já na tela: baixa em segundo plano o que as fases vão precisar (ataques etc.).
+    if (queueActions(this)) {
+      this.load.once('complete', () => finishActions());
+      this.load.start();
+    }
     this.texts = [];
     this.levelRow = [];
     this.setupMunch();

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -45,14 +46,15 @@ export default defineConfig({
   base: './',
   server: { port: 5173, host: true },
   plugins: [serviceWorker()],
-  // Phaser sem o Matter.js (o jogo só usa a física Arcade): ~110 KB a menos.
-  resolve: { alias: [{ find: /^phaser$/, replacement: 'phaser/dist/phaser-arcade-physics.min.js' }] },
+  // Phaser enxuto (vendor/phaser-lite.js, gerado por scripts/build-phaser.mjs): só a física Arcade
+  // e só os objetos/arquivos que o jogo usa. 1086 → 910 KB (282 → 246 KB compactado).
+  resolve: { alias: [{ find: /^phaser$/, replacement: fileURLToPath(new URL('./vendor/phaser-lite.js', import.meta.url)) }] },
   build: {
     rollupOptions: {
       output: {
         // Phaser num arquivo à parte: baixa em paralelo com o jogo e, como quase nunca muda,
         // continua no cache quando sai uma versão nova do jogo.
-        manualChunks: (id) => (id.includes('node_modules/phaser') ? 'phaser' : id.includes('node_modules/') ? 'vendor' : undefined),
+        manualChunks: (id) => (id.includes('node_modules/phaser') || id.includes('vendor/phaser-lite') ? 'phaser' : id.includes('node_modules/') ? 'vendor' : undefined),
       },
     },
   },

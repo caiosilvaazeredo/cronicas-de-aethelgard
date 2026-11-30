@@ -161,3 +161,6 @@ for i in 1 2 3 4; do
   cp "$F/Terrain/Decorations/Bushes/Bushe$i.png" "$A/terrain/bush$i.png"
 done
 cp "$F/Terrain/Tileset/Tilemap_color2.png" "$A/terrain/tiles_meadow.png"
+
+# Recomprime os PNGs (sem perda) e converte as fontes para woff2.
+python3 "$(dirname "$0")/optimize-assets.py"

@@ -113,9 +113,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('res_tree', 'res/tree.png', { frameWidth: 192, frameHeight: 192 });
     this.load.image('rock2', 'terrain/rock2.png');
     this.load.image('stump', 'terrain/stump.png');
-    // Logo (opcional: gerada por scripts/build-logo.py). No tamanho em que aparece (no máximo
-    // ~1180 px de largura): em 2400 px eram 11,7 MB de memória à toa.
-    this.load.svg('logo', 'logo/logo.svg', { width: 1200, height: 640 });
+    // (O logo só aparece nos créditos: é baixado lá, no preload da CreditsScene.)
     // Silhueta do controle (tela Como jogar): fica fora de assets/ porque é arte própria.
     this.load.svg('xbox', '../ui/xbox-controller.svg', { width: 960, height: 640 });
     this.load.svg('keyboard_sil', '../ui/keyboard.svg', { width: 1120, height: 480 });

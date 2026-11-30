@@ -49,8 +49,8 @@ async function loadFont(): Promise<void> {
   // '' = nenhuma: o navegador usa a fonte do aparelho (japonês, chinês, coreano).
   const l = langInfo();
   const jobs: Array<Promise<void>> = [];
-  if (l.display !== '') jobs.push(loadFace('Anak Manja PT', `./fonts/${l.display ?? 'anak-manja-pt.ttf'}`));
-  if (l.body !== '') jobs.push(loadFace('Matcha Style', `./fonts/${l.body ?? 'matcha-style.ttf'}`));
+  if (l.display !== '') jobs.push(loadFace('Anak Manja PT', `./fonts/${l.display ?? 'anak-manja-pt.woff2'}`));
+  if (l.body !== '') jobs.push(loadFace('Matcha Style', `./fonts/${l.body ?? 'matcha-style.woff2'}`));
   await Promise.all(jobs);
 }
 let game: Phaser.Game;

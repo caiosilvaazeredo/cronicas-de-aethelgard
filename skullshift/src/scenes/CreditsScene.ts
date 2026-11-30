@@ -36,6 +36,12 @@ export class CreditsScene extends Phaser.Scene {
     this.leaving = false;
   }
 
+  /** Logo (gerado por scripts/build-logo.py): só aqui, então só baixa ao abrir os créditos. No
+   *  tamanho em que aparece (no máximo ~1180 px de largura). */
+  preload(): void {
+    if (!this.textures.exists('logo')) this.load.svg('logo', 'assets/logo/logo.svg', { width: 1200, height: 640 });
+  }
+
   create(): void {
     playMusic('memory');
     if ((this.lastData.data as { ending?: boolean } | undefined)?.ending) return this.roll();

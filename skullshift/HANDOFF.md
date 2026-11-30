@@ -458,3 +458,14 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
 - `registerLazy(id, chaves, animações, gerar, sticky)`: artes que a BootScene registra em vez de gerar ao abrir (fundos caverna/céu alto/vulcão/casa assombrada, onda de lava, blocos de chão do mar e da pradaria/mina/bosque/pântano, reis tubarão/gnoll/gnomo/goblin da tocha/lagarto). O céu comum é `sticky` (não é liberado). Na troca de fase, ficam as que a fase cita (`lazyKeysIn(def)`) e o fundo do tema dela.
 - `src/game/cull.ts` (`Culler`, chamado no update do GameScene): a cada 6 quadros, o cenário fora de todas as câmeras do mundo (sem corpo físico, scrollFactor 1, tamanho conhecido) sai do desenho pelo bit da câmera no `cameraFilter` (não mexe em `visible`) e a animação pausa; volta a 320 px da borda. Bosque: 507 → 222 objetos desenhados e 225 → 120 animações por quadro. `window.__noCull = true` desliga para comparar; `obj.noCull = true` deixa um objeto de fora.
 - Música: `scripts/trim-soundfonts.py` (já aplicado; marca os arquivos como otimizados) deixa só a faixa de notas usada (medida com `__notesUsed` em music.ts), uma nota a cada tom inteiro, mono, 22 kHz, até 2,5 s com esmaecimento. 3,2 MB → 0,9 MB de download e 135,8 → 22,2 MB de áudio decodificado na memória; todas as notas usadas continuam com amostra.
+
+## Carregamento mais curto: construções por tela e etapas maiores
+- **Construções (`src/game/bld.ts`)**: o Boot só baixa as 6 do menu (`MENU_BLD`). Cada tela que usa
+  construções baixa as suas no próprio `preload()` com `loadBld` (Mundo, Mapa, Vila, Loja, Memória,
+  Menu). A fase baixa as 8 da cor do reino da área + as fixas (`bldKeysForLevel` em level.ts). O Mapa
+  também baixa os marcos das áreas bônus (`bldKeysIn(LEVELS)`). **Ao usar uma construção nova numa
+  tela, ponha a chave na lista do `preload` dela.**
+- **BootScene.runTasks**: 40 ms de trabalho por quadro (antes 12). Menos quadros desperdiçados no
+  celular; a animação de carregamento fica a ~25 quadros/s só nesse trecho.
+- Medido (Pixel 7 simulado, CPU ×4, build de produção, mesma máquina): até o menu 14,7 s → 12,9 s;
+  memória de texturas no menu 122 → 116 MB.

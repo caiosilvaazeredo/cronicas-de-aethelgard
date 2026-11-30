@@ -7,6 +7,7 @@ import { playMusic } from '../game/music';
 import { UPGRADES, buyUpgrade, hasUpgrade } from '../game/upgrades';
 import { pillButton } from '../ui/devices';
 import { announceAchievements } from '../game/achievements';
+import { loadBld } from '../game/bld';
 
 /**
  * Empório da Orelha-Preta: a loja de aprimoramentos (no espírito do Empório do Cuphead).
@@ -42,6 +43,11 @@ export class ShopScene extends Phaser.Scene {
 
   /** Escala de cada cartão (em pé os cartões ficam maiores, em grade). */
   private cardScale = 1;
+
+  /** Construções desta tela (baixadas só quando ela abre). */
+  preload(): void {
+    loadBld(this, ['bld_yellow_house2']);
+  }
 
   create(): void {
     playMusic('pradaria', 'emporio');

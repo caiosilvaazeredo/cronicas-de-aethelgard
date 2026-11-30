@@ -8,6 +8,7 @@ import { markSeen } from '../game/progress';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
 import { drawHills, drawMountains } from '../ui/props';
+import { loadBld } from '../game/bld';
 
 const INK = 0x1d1a2b;
 const COLS = 9;
@@ -54,6 +55,11 @@ export class MemoryScene extends Phaser.Scene {
     this.prevA = true;
     this.leaving = false;
     this.cast = {};
+  }
+
+  /** Construções desta tela (baixadas só quando ela abre). */
+  preload(): void {
+    loadBld(this, ['bld_blue_house1', 'bld_blue_house2', 'bld_blue_house3', 'bld_blue_tower']);
   }
 
   create(): void {

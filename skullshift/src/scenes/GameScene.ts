@@ -16,7 +16,8 @@ import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
 import { PICK_LABEL, PlayerController, emptyIntent, type Controller, type DeviceId } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
-import { LEVELS, Level, SKY_FALL_Y, levelFor } from '../game/level';
+import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor } from '../game/level';
+import { loadBld } from '../game/bld';
 import { MinotaurBoss, SpiderQueenBoss, type Boss } from '../game/boss';
 import { PrincesBoss } from '../game/princes';
 import { SeaSystem } from '../game/sea';
@@ -253,6 +254,7 @@ export class GameScene extends Phaser.Scene {
     const def = raw.finale && this.mode === 'story' ? finaleWorldDef(raw, this.finalePhase) : raw;
     watchLoader(this);
     queueBeasts(this, charsIn(def));
+    loadBld(this, bldKeysForLevel(def));
   }
 
   create(): void {

@@ -9,6 +9,7 @@ import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, 
 import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, worldFree } from '../game/progress';
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
+import { loadBld } from '../game/bld';
 
 const MW = 1280;
 const MH = 720;
@@ -86,6 +87,11 @@ export class WorldScene extends Phaser.Scene {
     if (i >= 0) return i;
     const j = this.list.findIndex((a) => a !== PROLOGUE && a.levels.length > 0);
     return isFreePlay() && j >= 0 ? j : 0;
+  }
+
+  /** Construções desta tela (baixadas só quando ela abre). */
+  preload(): void {
+    loadBld(this, ['bld_black_castle', 'bld_black_tower', 'bld_blue_house1', 'bld_blue_house3', 'bld_purple_monastery', 'bld_purple_tower', 'bld_red_castle', 'bld_red_house1', 'bld_yellow_castle', 'bld_yellow_house2', 'bld_yellow_house3']);
   }
 
   create(): void {

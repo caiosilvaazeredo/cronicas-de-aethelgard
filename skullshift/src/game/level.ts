@@ -7,6 +7,7 @@ import type { CharId, EnemyId, ItemId } from './characters';
 import type { PuzzleDef } from './puzzle';
 import type { SeaDef } from './sea';
 import type { FieldDef } from './field';
+import { bldOfColor, bldKeysIn } from './bld';
 
 /**
  * Plataforma: início e comprimento em tiles de 64px (locais à tela, 0..19) e altura h
@@ -28,6 +29,11 @@ const BUILDING_COLOR: Record<string, string> = {
   tiles_sky: 'red',
   tiles_cave: 'black',
 };
+/** Construções que uma fase pode desenhar (a cor do reino da área, mais as fixas de alguns cenários). */
+export function bldKeysForLevel(def: LevelDef): string[] {
+  const color = BUILDING_COLOR[def.tiles ?? 'tilemap'] ?? 'blue';
+  return [...bldOfColor(color), 'bld_black_tower', 'bld_red_tower', 'bld_yellow_house1', 'bld_yellow_house2', 'bld_yellow_house3', ...bldKeysIn(def)];
+}
 /** Onde fica a base de cada construção dentro do desenho (fração da altura). */
 const BUILDING_FOOT: Record<string, number> = { castle: 249 / 256, tower: 230 / 256, house1: 173 / 192, house2: 178 / 192, house3: 172 / 192, monastery: 310 / 320, barracks: 245 / 256, archery: 240 / 256 };
 /** Altura da camada de fundo (estilo LittleBigPlanet) acima do chão da frente. */

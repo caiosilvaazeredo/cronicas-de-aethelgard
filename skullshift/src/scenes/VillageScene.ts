@@ -16,6 +16,7 @@ import { buzz, sfx } from '../game/settings';
 import { rollNumber } from '../ui/juice';
 import { pillButton } from '../ui/devices';
 import { cloudRider } from '../game/cloudrider';
+import { loadBld } from '../game/bld';
 
 const INK = 0x10223a;
 /** Largura da vila (3 telas). */
@@ -136,6 +137,11 @@ export class VillageScene extends Phaser.Scene {
     this.idleSince = -1;
     this.napEv = undefined;
     this.prevPad = { a: true, b: true };
+  }
+
+  /** Construções desta tela (baixadas só quando ela abre). */
+  preload(): void {
+    loadBld(this, ['bld_blue_barracks', 'bld_red_barracks', 'bld_red_house1', 'bld_yellow_archery', 'bld_yellow_house2']);
   }
 
   create(): void {

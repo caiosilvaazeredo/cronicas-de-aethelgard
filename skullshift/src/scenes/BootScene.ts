@@ -1,6 +1,7 @@
 import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
 import { BEASTS, RAW_CHARS, installLazy, registerLazy } from '../game/lazytex';
+import { MENU_BLD } from '../game/bld';
 import { makeShamanOrb } from '../game/sheets';
 import { variantTasks } from '../game/variants';
 import { makeSeaArt, makeSeaTiles } from '../game/sea';
@@ -69,8 +70,8 @@ export class BootScene extends Phaser.Scene {
       if (id !== 'villager') this.load.image(`${id}_avatar`, `chars/${id}_avatar.png`);
     }
     // Free Pack: construções (mapa do mundo e cenários), pedras e arbustos animados.
-    for (const c of ['blue', 'red', 'yellow', 'purple', 'black'])
-      for (const n of ['castle', 'monastery', 'tower', 'house1', 'house2', 'house3', 'barracks', 'archery']) this.load.image(`bld_${c}_${n}`, `bld/${c}_${n}.png`);
+    // (Só as do menu; as outras telas baixam as suas no próprio preload: game/bld.ts.)
+    for (const k of MENU_BLD) this.load.image(k, `bld/${k.slice(4)}.png`);
     for (let i = 1; i <= 4; i++) {
       this.load.image(`stone${i}`, `terrain/stone${i}.png`);
       this.load.spritesheet(`bush${i}`, `terrain/bush${i}.png`, { frameWidth: 128, frameHeight: 128 });
@@ -266,12 +267,13 @@ export class BootScene extends Phaser.Scene {
     ]);
   }
 
-  /** Roda as etapas com um orçamento de tempo por quadro e avança a barra; no fim, vai ao menu. */
+  /** Roda as etapas com um orçamento de tempo por quadro (40 ms: menos quadros perdidos no
+   *  celular; a animação fica a ~25 quadros/s só nesse trecho) e avança a barra; no fim, vai ao menu. */
   private runTasks(tasks: Array<() => void | Array<() => void>>): void {
     let i = 0;
     const step = () => {
       const t = performance.now();
-      while (i < tasks.length && (performance.now() - t < 12 || i === 0)) {
+      while (i < tasks.length && (performance.now() - t < 40 || i === 0)) {
         const more = tasks[i++]();
         if (more) tasks.splice(i, 0, ...more);
       }

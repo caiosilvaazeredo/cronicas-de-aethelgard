@@ -5,6 +5,7 @@ import { chapterFor } from '../data/lore';
 import type { DeviceId } from '../game/controls';
 import { currentSlot, getPact, giftsOf, hasPact, hasSecret, isDone, isFreePlay, isSecretDone } from '../game/progress';
 import { LEVELS, type LevelDef } from '../game/level';
+import { bldKeysIn, loadBld } from '../game/bld';
 import { AREAS, AREA_GOAL, CENTER, PROLOGUE, areaById, areaCleared, areaOfLevel, areaTitle, kingSealed, levelIndex, levelUnlocked, recommendedLevel, type AreaDef } from '../game/areas';
 import { getRun, startRun } from '../game/dungeon';
 import { getLevel, isDungeonDone } from '../game/progress';
@@ -98,6 +99,11 @@ export class MapScene extends Phaser.Scene {
     this.prevPad = { u: false, d: false, l: false, r: false, a: true, b: true };
     this.bonusSpots = [];
     this.atBonus = undefined;
+  }
+
+  /** Construções desta tela (baixadas só quando ela abre). */
+  preload(): void {
+    loadBld(this, ['bld_blue_house2', 'bld_purple_monastery', 'bld_purple_tower', 'bld_yellow_house1', ...bldKeysIn(LEVELS)]);
   }
 
   create(): void {

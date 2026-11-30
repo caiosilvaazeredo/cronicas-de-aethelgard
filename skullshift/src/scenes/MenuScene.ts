@@ -10,6 +10,7 @@ import { canInstall, install, iosHint, onInstallChange } from '../game/pwa';
 import { CHARS, type CharId } from '../game/characters';
 import { SHAMAN_ORB_OFFSET } from '../game/sheets';
 import { LEVELS } from '../game/level';
+import { MENU_BLD, loadBld } from '../game/bld';
 import { setFreePlay } from '../game/progress';
 import { sfx } from '../game/settings';
 
@@ -44,6 +45,10 @@ export class MenuScene extends Phaser.Scene {
     this.level = data.level ?? this.level;
     this.stage = data.stage ?? 'title';
     this.prevPad = { up: false, down: false, ok: true };
+  }
+
+  preload(): void {
+    loadBld(this, MENU_BLD);
   }
 
   create(): void {

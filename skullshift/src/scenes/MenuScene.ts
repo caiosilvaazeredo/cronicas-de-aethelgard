@@ -10,8 +10,8 @@ import { canInstall, install, iosHint, onInstallChange } from '../game/pwa';
 import { CHARS, type CharId } from '../game/characters';
 import { SHAMAN_ORB_OFFSET } from '../game/sheets';
 import { LEVELS } from '../game/level';
-import { MENU_BLD, loadBld } from '../game/bld';
-import { finishActions, queueActions } from '../game/lazytex';
+import { MENU_BLD, loadBld, releaseBld } from '../game/bld';
+import { finishActions, queueActions, releaseLevelArt } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
 import { sfx } from '../game/settings';
 
@@ -49,10 +49,17 @@ export class MenuScene extends Phaser.Scene {
   }
 
   preload(): void {
-    loadBld(this, MENU_BLD);
+    loadBld(this, this.bldKeys());
+  }
+
+  private bldKeys(): string[] {
+    return [...MENU_BLD];
   }
 
   create(): void {
+    // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
+    releaseLevelArt();
+    releaseBld(this, this.bldKeys());
     playMusic('menu');
     // Com o menu já na tela: baixa em segundo plano o que as fases vão precisar (ataques etc.).
     if (queueActions(this)) {

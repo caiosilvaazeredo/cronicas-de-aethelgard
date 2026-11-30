@@ -5,7 +5,8 @@ import { chapterFor } from '../data/lore';
 import type { DeviceId } from '../game/controls';
 import { currentSlot, getPact, giftsOf, hasPact, hasSecret, isDone, isFreePlay, isSecretDone } from '../game/progress';
 import { LEVELS, type LevelDef } from '../game/level';
-import { bldKeysIn, loadBld } from '../game/bld';
+import { bldKeysIn, loadBld, releaseBld } from '../game/bld';
+import { releaseLevelArt } from '../game/lazytex';
 import { AREAS, AREA_GOAL, CENTER, PROLOGUE, areaById, areaCleared, areaOfLevel, areaTitle, kingSealed, levelIndex, levelUnlocked, recommendedLevel, type AreaDef } from '../game/areas';
 import { getRun, startRun } from '../game/dungeon';
 import { getLevel, isDungeonDone } from '../game/progress';
@@ -103,10 +104,17 @@ export class MapScene extends Phaser.Scene {
 
   /** Construções desta tela (baixadas só quando ela abre). */
   preload(): void {
-    loadBld(this, ['bld_blue_house2', 'bld_purple_monastery', 'bld_purple_tower', 'bld_yellow_house1', ...bldKeysIn(LEVELS)]);
+    loadBld(this, this.bldKeys());
+  }
+
+  private bldKeys(): string[] {
+    return ['bld_blue_house2', 'bld_purple_monastery', 'bld_purple_tower', 'bld_yellow_house1', ...bldKeysIn(LEVELS)];
   }
 
   create(): void {
+    // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
+    releaseLevelArt();
+    releaseBld(this, this.bldKeys());
     playMusic((this.area === PROLOGUE ? 'world' : this.area.id) as Track);
     const cam = this.cameras.main;
     cam.setBackgroundColor('#39b5fd');

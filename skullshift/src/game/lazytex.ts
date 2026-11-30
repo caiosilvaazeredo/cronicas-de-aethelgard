@@ -127,12 +127,16 @@ function groupOf(key: string): Group | null {
     const id = m[1] as CharId;
     const sh = SHRINK[id]!;
     const d = CHARS[id];
+    // Minotauro: parado/correndo (usados no menu) separados de ataque/defesa (só nas fases), que
+    // podem ser liberados (o desenho original fica). O Troll gera tudo de uma vez (o original some).
+    const act = id === 'minotaur' && (m[2] === 'attack' || m[2] === 'guard');
+    const parts = id === 'minotaur' ? sh.parts.filter((p) => (p === 'attack' || p === 'guard') === act) : sh.parts;
     return {
-      id: `shrink:${id}`,
-      keys: sh.parts.map((p) => `${id}_${p}`),
-      anims: sh.parts.map((p) => `${id}_${p}`),
+      id: act ? `minoact:${id}` : `shrink:${id}`,
+      keys: parts.map((p) => `${id}_${p}`),
+      anims: parts.map((p) => `${id}_${p}`),
       make: () => {
-        for (const p of sh.parts) {
+        for (const p of parts) {
           const raw = `${id}_raw_${p}`;
           if (!origTexExists(raw)) continue;
           recolorSheet(scene!, raw, `${id}_${p}`, d.frame, d.frame, {});
@@ -391,4 +395,15 @@ export function finishActions(): void {
     }
   }
   if (created) releaseLazy();
+}
+
+/**
+ * Volta às telas de navegação (menu, mundo, mapa, vila): descarta o que foi gerado ou baixado só
+ * para as fases (variações, poses agachadas, chefes, fundos de caverna/céu, bichos, ataque do
+ * Minotauro). A fase seguinte gera/baixa de novo o que precisar.
+ */
+export function releaseLevelArt(): void {
+  if (!scene) return;
+  releaseLazy();
+  releaseBeasts([]);
 }

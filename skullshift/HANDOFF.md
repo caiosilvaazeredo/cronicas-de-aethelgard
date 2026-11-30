@@ -469,3 +469,26 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   celular; a animação de carregamento fica a ~25 quadros/s só nesse trecho.
 - Medido (Pixel 7 simulado, CPU ×4, build de produção, mesma máquina): até o menu 14,7 s → 12,9 s;
   memória de texturas no menu 122 → 116 MB.
+
+## Otimização, rodada 3: ataques depois do menu, arquivos menores, Phaser enxuto, memória entre áreas
+- **Ataques depois do menu** (`lazytex.ts`: `deferActions`, `queueActions`, `finishActions`): as
+  folhas de ataque/defesa/queda/golpe das criaturas principais não vêm no carregamento inicial (o
+  menu só usa parado/correndo). O menu baixa em segundo plano; a fase confere no `preload` (caso o
+  jogador saia logo do menu). Ficam no início: caveira, aldeão, Minotauro/Troll (desenho original) e
+  os bichos do Enemy Pack (já por fase). Ao criar as animações, descarta o que foi gerado antes delas.
+- **Arquivos menores**: `scripts/optimize-assets.py` (chamado no fim do `import-assets.sh`) recomprime
+  os PNGs sem perda (oxipng; 2,0 → 0,9 MB, conferido pixel a pixel) e converte as fontes para
+  **woff2** (489 → 159 KB; o jogo pede `.woff2`). Rodar de novo depois de `build-font.py`/`build-icons.py`.
+  O logo (SVG pesado) só é baixado na tela de créditos (`CreditsScene.preload`).
+- **Phaser enxuto**: `vendor/phaser-lite.js`, gerado por `node scripts/build-phaser.mjs` a partir de
+  `scripts/phaser-lite/*.cjs` (só física Arcade; objetos: image, sprite, text, graphics, container,
+  group, partículas, render texture, tile sprite, zone e formas arc/ellipse/line/rectangle/triangle;
+  arquivos: image, spritesheet, svg; **sem o som do Phaser**, a música/efeitos são próprios). O
+  `vite.config.ts` aponta `phaser` para ele. 282 → 234 KB compactado. **Ao usar um objeto ou tipo de
+  arquivo novo do Phaser, acrescente nos .cjs e rode o script.** (`META=1` mostra o que mais pesa.)
+- **Memória entre áreas**: menu, mundo, mapa e vila chamam `releaseLevelArt()` (variações, agachados,
+  chefes, fundos, bichos e o ataque/defesa do Minotauro, agora num grupo à parte `minoact:`) e
+  `releaseBld(this, lista)` (construções que a tela não usa). Depois de jogar todas as fases e voltar
+  ao menu: 144 → 119 MB de textura.
+- Medido (Pixel 7 simulado, CPU ×4, produção): até o menu 14,4 s (v108) → 10,9 s; memória de textura
+  no menu 122 → 100 MB; download na 1ª visita até o menu 6,4 → 3,7 MB.

@@ -9,7 +9,8 @@ import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, 
 import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, worldFree } from '../game/progress';
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
-import { loadBld } from '../game/bld';
+import { loadBld, releaseBld } from '../game/bld';
+import { releaseLevelArt } from '../game/lazytex';
 
 const MW = 1280;
 const MH = 720;
@@ -91,10 +92,17 @@ export class WorldScene extends Phaser.Scene {
 
   /** Construções desta tela (baixadas só quando ela abre). */
   preload(): void {
-    loadBld(this, ['bld_black_castle', 'bld_black_tower', 'bld_blue_house1', 'bld_blue_house3', 'bld_purple_monastery', 'bld_purple_tower', 'bld_red_castle', 'bld_red_house1', 'bld_yellow_castle', 'bld_yellow_house2', 'bld_yellow_house3']);
+    loadBld(this, this.bldKeys());
+  }
+
+  private bldKeys(): string[] {
+    return ['bld_black_castle', 'bld_black_tower', 'bld_blue_house1', 'bld_blue_house3', 'bld_purple_monastery', 'bld_purple_tower', 'bld_red_castle', 'bld_red_house1', 'bld_yellow_castle', 'bld_yellow_house2', 'bld_yellow_house3'];
   }
 
   create(): void {
+    // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
+    releaseLevelArt();
+    releaseBld(this, this.bldKeys());
     playMusic('world');
     const cam = this.cameras.main;
     cam.setBackgroundColor('#39b5fd');

@@ -16,7 +16,8 @@ import { buzz, sfx } from '../game/settings';
 import { rollNumber } from '../ui/juice';
 import { pillButton } from '../ui/devices';
 import { cloudRider } from '../game/cloudrider';
-import { loadBld } from '../game/bld';
+import { loadBld, releaseBld } from '../game/bld';
+import { releaseLevelArt } from '../game/lazytex';
 
 const INK = 0x10223a;
 /** Largura da vila (3 telas). */
@@ -141,10 +142,17 @@ export class VillageScene extends Phaser.Scene {
 
   /** Construções desta tela (baixadas só quando ela abre). */
   preload(): void {
-    loadBld(this, ['bld_blue_barracks', 'bld_red_barracks', 'bld_red_house1', 'bld_yellow_archery', 'bld_yellow_house2']);
+    loadBld(this, this.bldKeys());
+  }
+
+  private bldKeys(): string[] {
+    return ['bld_blue_barracks', 'bld_red_barracks', 'bld_red_house1', 'bld_yellow_archery', 'bld_yellow_house2'];
   }
 
   create(): void {
+    // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
+    releaseLevelArt();
+    releaseBld(this, this.bldKeys());
     playMusic('pradaria', 'vila');
     const cam = this.cameras.main;
     const P = VIEW.portrait;

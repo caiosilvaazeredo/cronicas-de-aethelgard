@@ -11,6 +11,15 @@ const flags = {
     // Igual ao DefinePlugin do webpack do Phaser: troca "typeof FLAG" pelo valor.
     b.onLoad({ filter: /node_modules[\\/]phaser[\\/]src[\\/].*\.js$/ }, async (a) => {
       let src = await readFile(a.path, 'utf8');
+      // CanvasTexture: não copia os pixels ao nascer (a cópia ficava na memória para sempre, ~23 MB
+      // numa fase, e custava uma leitura do canvas inteiro). Só getPixel usa; ele copia na hora.
+      if (/[\\/]textures[\\/]CanvasTexture\.js$/.test(a.path)) {
+        const before = src;
+        src = src
+          .replace('this.imageData = this.context.getImageData(0, 0, width, height);', 'this.imageData = null;')
+          .replace('var data = this.data;', 'if (!this.data) { this.update(); }\n\n            var data = this.data;');
+        if (src === before || src.includes('getImageData(0, 0, width, height)')) throw new Error('CanvasTexture.js mudou: revisar o ajuste');
+      }
       src = src.replace(/typeof (CANVAS_RENDERER|WEBGL_RENDERER|WEBGL_DEBUG|EXPERIMENTAL|PLUGIN_3D|PLUGIN_CAMERA3D|PLUGIN_FBINSTANT|FEATURE_SOUND)\b/g, (_, f) => String(FLAGS[f]));
       return { contents: src, loader: 'js' };
     });

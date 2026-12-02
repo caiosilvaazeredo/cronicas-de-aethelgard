@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 
-/** Copia uma folha de sprites para um canvas comum (para mexer nos pixels). */
+/** Copia uma folha de sprites para um canvas comum (para mexer nos pixels). 'willReadFrequently': o
+ * canvas fica na memória comum, e ler os pixels não precisa trazê-los de volta da placa de vídeo
+ * (no celular, cada leitura assim parava tudo). Vale para todo canvas que usa getImageData. */
 function toCanvas(scene: Phaser.Scene, key: string): HTMLCanvasElement {
   const img = scene.textures.get(key).getSourceImage() as HTMLImageElement | HTMLCanvasElement;
   const c = document.createElement('canvas');
@@ -173,7 +175,7 @@ export function swimSheet(scene: Phaser.Scene, src: string, dst: string, frame: 
     const c = document.createElement('canvas');
     c.width = frame;
     c.height = frame;
-    const x = c.getContext('2d')!;
+    const x = c.getContext('2d', { willReadFrequently: true })!;
     x.imageSmoothingEnabled = false;
     return [c, x] as const;
   };
@@ -246,7 +248,7 @@ export function makeShamanOrb(scene: Phaser.Scene): void {
   const empty = document.createElement('canvas');
   empty.width = src.width;
   empty.height = src.height;
-  const ectx = empty.getContext('2d')!;
+  const ectx = empty.getContext('2d', { willReadFrequently: true })!;
   ectx.drawImage(src, 0, 0);
   const all = ectx.getImageData(0, 0, src.width, src.height);
   const octx = orb.getContext('2d')!;

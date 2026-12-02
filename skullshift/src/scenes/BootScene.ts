@@ -765,7 +765,7 @@ function pinkSheet(scene: Phaser.Scene, src: string, dst: string, frame: number)
   const c = document.createElement('canvas');
   c.width = img.width;
   c.height = img.height;
-  const ctx = c.getContext('2d')!;
+  const ctx = c.getContext('2d', { willReadFrequently: true })!;
   ctx.drawImage(img, 0, 0);
   const id = ctx.getImageData(0, 0, c.width, c.height);
   const d = id.data;

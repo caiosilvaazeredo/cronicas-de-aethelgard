@@ -525,3 +525,13 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   do mapa enquanto prepara: ~0,3 s (sem preparar, ~0,15 s).
 - **Música**: os instrumentos já estavam cortados (`scripts/trim-soundfonts.py`: só as notas usadas,
   mono, 22 kHz, 2,5 s); tirar o base64 economizaria só ~12 KB compactado. Reduzir mais mudaria o som.
+
+## Leitura de pixels sem travar e imagens desenhadas sem cópia
+- Todo canvas que usa `getImageData` é criado com `willReadFrequently: true` (`sheets.ts`: `toCanvas`,
+  nado, chama do Xamã; `BootScene`: folhas rosa). O canvas fica na memória comum e ler os pixels não
+  precisa trazê-los da placa de vídeo (no celular, cada leitura assim parava tudo). Some o aviso
+  "Multiple readback operations..." do navegador. **Canvas novo que lê pixels: use a mesma opção.**
+- `CanvasTexture` do Phaser (toda `textures.createCanvas`) guardava, ao nascer, uma cópia dos pixels
+  (`imageData`) que o jogo nunca usa. O `scripts/build-phaser.mjs` agora gera o Phaser sem essa cópia
+  (`getPixel` copia na hora, se um dia for usado). Memória do JavaScript: menu 24 → 15 MB, numa fase
+  89 → 76 MB. (Se o Phaser for atualizado e o trecho mudar, o script para com erro: revisar.)

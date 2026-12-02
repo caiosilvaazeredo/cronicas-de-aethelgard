@@ -18,6 +18,7 @@ import { pillButton } from '../ui/devices';
 import { cloudRider } from '../game/cloudrider';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
+import { nextStoryLevel, warmLevel } from '../game/warm';
 
 const INK = 0x10223a;
 /** Largura da vila (3 telas). */
@@ -154,6 +155,11 @@ export class VillageScene extends Phaser.Scene {
     releaseLevelArt();
     releaseBld(this, this.bldKeys());
     playMusic('pradaria', 'vila');
+    // Enquanto passeia na vila: prepara em segundo plano a próxima fase da história.
+    this.time.delayedCall(800, () => {
+      const n = nextStoryLevel();
+      if (n >= 0) warmLevel(this, n);
+    });
     const cam = this.cameras.main;
     const P = VIEW.portrait;
     this.skyTop = 0;

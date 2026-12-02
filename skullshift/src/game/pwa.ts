@@ -24,10 +24,22 @@ export function initPwa(): void {
     deferred = null;
     listeners.forEach((f) => f());
   });
+}
+
+let registered = false;
+/**
+ * Guarda o jogo para abrir sem internet (service worker). Chamado pelo menu depois que ele aparece
+ * e termina os downloads dele: assim a cópia offline não disputa a internet com o carregamento.
+ */
+export function registerOffline(): void {
+  if (registered || isDesktop()) return;
+  registered = true;
   if (!import.meta.env.PROD || !('serviceWorker' in navigator) || (location.protocol !== 'https:' && location.hostname !== 'localhost')) return;
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js').catch(() => undefined);
-  });
+  // update(): confere se saiu versão nova (só o sw.js; se mudou, baixa apenas os arquivos alterados).
+  navigator.serviceWorker
+    .register('./sw.js')
+    .then((r) => r.update())
+    .catch(() => undefined);
 }
 
 /** Já está aberto como app instalado (sem barra do navegador)? */

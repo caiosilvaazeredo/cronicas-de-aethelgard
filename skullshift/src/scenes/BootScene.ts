@@ -4,11 +4,11 @@ import { BEASTS, RAW_CHARS, deferActions, installLazy, registerLazy } from '../g
 import { MENU_BLD } from '../game/bld';
 import { makeShamanOrb } from '../game/sheets';
 import { variantTasks } from '../game/variants';
-import { makeSeaArt, makeSeaTiles } from '../game/sea';
-import { makeFieldArt, makeFieldTiles } from '../game/field';
-import { makeKingShark } from '../game/sharkking';
-import { makeGnollKing } from '../game/gnollking';
-import { makeKings } from '../game/kings';
+import { makeSeaArt, makeSeaTiles } from '../game/seaart';
+import { makeFieldArt, makeFieldTiles } from '../game/fieldart';
+import { makeKingShark } from '../game/sharkart';
+import { makeGnollKing } from '../game/gnollart';
+import { makeKings } from '../game/kingsart';
 import { makeBossFx, makeCocoon, makeLavaWave, makePuzzleArt, makeHauntArt, makeHauntBackdrop, makeMapMansion, makeLavaTextures, makeMapVolcano, makeSmoke, makeTorch, makeVolcanoBackdrop } from '../ui/pixelart';
 import { makeProps } from '../ui/props';
 import { FONT, H, W } from '../config';

@@ -24,7 +24,13 @@ export function bldKeysIn(obj: unknown): string[] {
 export const MENU_BLD = ['bld_blue_castle', 'bld_blue_house1', 'bld_blue_tower', 'bld_purple_house1', 'bld_red_house1', 'bld_yellow_house1'];
 
 /** Descarta as construções baixadas que a tela atual não usa (a próxima tela baixa as suas). */
+/** Construções da fase preparada no mapa (src/game/warm.ts): as telas de navegação não as soltam. */
+let warmBld: string[] = [];
+export function setWarmBld(keys: string[]): void {
+  warmBld = [...keys];
+}
+
 export function releaseBld(scene: Phaser.Scene, keep: Iterable<string>): void {
-  const k = new Set(keep);
+  const k = new Set([...keep, ...warmBld]);
   for (const key of scene.textures.getTextureKeys()) if (key.startsWith('bld_') && !k.has(key)) scene.textures.remove(key);
 }

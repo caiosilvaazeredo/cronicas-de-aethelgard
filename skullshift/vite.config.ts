@@ -33,10 +33,23 @@ function serviceWorker(): Plugin {
       const later = (f: string) => /^assets\/sf\//.test(f) || /^assets\/(de|en|es|fr|it|ja|pl|pt-PT|ru|tr|zh-CN)-[\w-]+\.js$/.test(f);
       const core = list.filter((f) => !later(f));
       const h = createHash('sha1');
-      for (const f of list) h.update(f).update(readFileSync(join(outDir, f)));
+      // Marca de conteúdo de cada arquivo: numa versão nova, o service worker copia do cache antigo
+      // tudo o que tem a mesma marca e só baixa o que mudou.
+      const marks: Record<string, string> = {};
+      for (const f of list) {
+        const data = readFileSync(join(outDir, f));
+        h.update(f).update(data);
+        marks[`./${f}`] = createHash('sha1').update(data).digest('hex').slice(0, 10);
+      }
       const version = h.digest('hex').slice(0, 12);
       const tpl = readFileSync('src/sw-template.js', 'utf8');
-      writeFileSync(join(outDir, 'sw.js'), tpl.replace('__VERSION__', version).replace('__FILES__', JSON.stringify(['./', ...core.map((f) => `./${f}`)])));
+      writeFileSync(
+        join(outDir, 'sw.js'),
+        tpl
+          .replace('__VERSION__', version)
+          .replace('__FILES__', JSON.stringify(['./', ...core.map((f) => `./${f}`)]))
+          .replace('__MARKS__', JSON.stringify(marks)),
+      );
     },
   };
 }

@@ -12,10 +12,9 @@ import { JournalScene } from './scenes/JournalScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { BootScene } from './scenes/BootScene';
 import { ControlsScene } from './scenes/ControlsScene';
-import { GameScene } from './scenes/GameScene';
+import type { GameScene } from './scenes/GameScene';
 import { HowToScene } from './scenes/HowToScene';
 import { MenuScene } from './scenes/MenuScene';
-import { UIScene } from './scenes/UIScene';
 import { MapScene } from './scenes/MapScene';
 import { WorldScene } from './scenes/WorldScene';
 import { MemoryScene } from './scenes/MemoryScene';
@@ -25,12 +24,15 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { applySettings, settings } from './game/settings';
 import { applyResolution } from './game/platform';
 import { initPwa } from './game/pwa';
+import { installLazyGame } from './game/gamechunk';
 import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
 
 Object.assign(VIEW, computeView());
 initPwa();
+// A fase vem num arquivo à parte (src/game/gamechunk.ts).
+installLazyGame();
 
 /** Carrega a fonte antes de desenhar qualquer texto (sem ela, usa a reserva). */
 async function loadFace(family: string, url: string): Promise<void> {
@@ -69,7 +71,7 @@ function boot(): void {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },
-    scene: [PreloadScene, BootScene, MenuScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, GameScene, UIScene, SettingsScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, TRANSITION_SCENE],
+    scene: [PreloadScene, BootScene, MenuScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, TRANSITION_SCENE],
   });
   installTransitions(game);
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;

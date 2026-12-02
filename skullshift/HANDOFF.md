@@ -492,3 +492,36 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   ao menu: 144 → 119 MB de textura.
 - Medido (Pixel 7 simulado, CPU ×4, produção): até o menu 14,4 s (v108) → 10,9 s; memória de textura
   no menu 122 → 100 MB; download na 1ª visita até o menu 6,4 → 3,7 MB.
+
+## Otimização, rodada 4: modo offline por partes, código da fase à parte, fase pronta no mapa
+- **Modo offline** (`vite.config.ts` → `dist/sw.js`, modelo em `src/sw-template.js`): cada arquivo do
+  build leva uma marca de conteúdo (`MARKS`). Numa versão nova, o service worker copia do cache antigo
+  tudo o que tem a mesma marca (e todo arquivo com hash no nome) e **só baixa o que mudou** (antes,
+  ~220 arquivos a cada versão). Arquivos sem hash no nome são conferidos com `no-cache` (304 se não
+  mudaram). O registro (`registerOffline` em `pwa.ts`) é chamado pelo **menu** depois que ele termina os
+  downloads em segundo plano (ou ao sair do menu), não mais no `load` da página; `update()` confere se
+  saiu versão nova a cada abertura.
+- **Código da fase à parte** (`src/game/gamechunk.ts`): `GameScene` + `UIScene` e tudo que só elas usam
+  (chefes, mar, nave, quebra-cabeça, fuga, mausoléu...) vão num arquivo separado (~92 KB compactado),
+  baixado em segundo plano quando o menu aparece (`prefetchGame`). `installLazyGame()` (em `main.ts`)
+  faz `scene.start/launch/run/switch('game' | 'ui')` esperarem o arquivo, se ainda não chegou (só vale o
+  último pedido), e as cenas entram na mesma ordem de desenho (logo abaixo de `settings`). Código
+  principal: 283 → 195 KB compactado. **Não importe `GameScene`/`UIScene` (nem os sistemas das fases)
+  em outras telas**: só `import type`. As artes geradas que a BootScene/o mapa usam saíram dos
+  sistemas para módulos próprios: `seaart.ts`, `fieldart.ts`, `crabart.ts`, `sharkart.ts`,
+  `gnollart.ts`, `kingsart.ts`.
+- **Fase pronta no mapa** (`src/game/warm.ts`, `warmLevel`): o mapa (fase onde a caveira está, de novo
+  a cada parada), o mundo (próxima fase da área selecionada, 0,7 s depois de parar) e a vila (próxima
+  fase da história) baixam o que a fase usa (bichos, ataques, construções) e geram as texturas dela
+  um pouco a cada quadro (`postupdate`, ~6 ms por quadro; um temporizador do Phaser dispararia várias
+  vezes num quadro lento). As pesadas (Minotauro, Troll, Tartaruga — quadro ≥ 320 — e o fundo do
+  vulcão: até 1,6 s cada no celular) ficam para a **tela de carregamento** e a **cena de história**
+  (`warmLevel(..., true)`), onde um tranco não aparece. O que foi preparado fica protegido das limpezas
+  das telas de navegação (`setWarmKeep`, `setWarmBld`); a fase que começar decide o que fica
+  (`prepareLazy`). A conta do que uma fase gera é uma só: `levelArt(def)` (usada também pelo GameScene).
+- Medido (Pixel 7 simulado, CPU ×4, produção): fase aberta direto do mapa depois de preparar: Bosque
+  1,9 → 0,9 s, Maré 1,45 → 1,0 s, Minas 1,46 → 1,1 s; pela tela de carregamento, a fase fica jogável
+  0,6–0,9 s depois da barra (antes 1,9–3,0 s). Até o menu: ~11,1 → ~10,6 s (média de 5). Pior quadro
+  do mapa enquanto prepara: ~0,3 s (sem preparar, ~0,15 s).
+- **Música**: os instrumentos já estavam cortados (`scripts/trim-soundfonts.py`: só as notas usadas,
+  mono, 22 kHz, 2,5 s); tirar o base64 economizaria só ~12 KB compactado. Reduzir mais mudaria o som.

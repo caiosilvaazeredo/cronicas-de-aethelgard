@@ -7,12 +7,13 @@ import { currentSlot, getPact, giftsOf, hasPact, hasSecret, isDone, isFreePlay, 
 import { LEVELS, type LevelDef } from '../game/level';
 import { bldKeysIn, loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
+import { warmLevel } from '../game/warm';
 import { AREAS, AREA_GOAL, CENTER, PROLOGUE, areaById, areaCleared, areaOfLevel, areaTitle, kingSealed, levelIndex, levelUnlocked, recommendedLevel, type AreaDef } from '../game/areas';
 import { getRun, startRun } from '../game/dungeon';
 import { getLevel, isDungeonDone } from '../game/progress';
 import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
-import { makeCrabArt } from '../game/puzzle';
+import { makeCrabArt } from '../game/crabart';
 
 const MW = 1280;
 const MH = 720;
@@ -116,6 +117,8 @@ export class MapScene extends Phaser.Scene {
     releaseLevelArt();
     releaseBld(this, this.bldKeys());
     playMusic((this.area === PROLOGUE ? 'world' : this.area.id) as Track);
+    // Prepara em segundo plano a fase onde a caveira está (e a cada parada nova: walkTo).
+    this.time.delayedCall(400, () => warmLevel(this, this.levelAt(this.current)));
     const cam = this.cameras.main;
     cam.setBackgroundColor('#39b5fd');
     // O mapa é uma faixa larga: a câmera acompanha o esqueleto na horizontal.
@@ -917,6 +920,7 @@ export class MapScene extends Phaser.Scene {
         this.walkTween = undefined;
         this.hero.anims.timeScale = 1;
         this.current = to;
+        warmLevel(this, this.levelAt(this.current));
         this.hero.play('skull_idle');
         this.updateInfo();
         this.refreshBonusArrows();

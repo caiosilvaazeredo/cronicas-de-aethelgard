@@ -1,27 +1,55 @@
 /* Service worker do Skullshift (gerado no build a partir de src/sw-template.js). */
 const CACHE = 'skullshift-__VERSION__';
 const FILES = __FILES__;
+// Marca de conteúdo de cada arquivo do build (inclusive os guardados só quando usados).
+const MARKS = __MARKS__;
+const MARKS_KEY = './__marks.json';
+// Nome com hash do Vite (assets/nome-AbCd1234.js): mesmo nome = mesmo conteúdo.
+const hashedName = (f) => /^\.\/assets\/[^/]+-[\w-]{8}\.(js|css)$/.test(f);
 
 self.addEventListener('install', (e) => {
-  // Guarda tudo; se um arquivo falhar, os outros ficam (e ele é buscado depois).
   e.waitUntil(
-    caches
-      .open(CACHE)
-      .then((c) => {
-        let full = false;
-        return Promise.all(
-          FILES.map((f) =>
-            c.add(new Request(f, { cache: 'reload' })).catch((err) => {
-              // Sem espaço para guardar o jogo offline: avisa as abas abertas (uma vez).
-              if (!full && err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)))) {
-                full = true;
-                self.clients.matchAll({ includeUncontrolled: true }).then((cs) => cs.forEach((cl) => cl.postMessage({ type: 'sw-quota' })));
-              }
-            }),
-          ),
-        );
-      })
-      .then(() => self.skipWaiting()),
+    (async () => {
+      const c = await caches.open(CACHE);
+      // Versões anteriores: o que não mudou é copiado de lá em vez de baixado de novo.
+      const prev = [];
+      for (const k of await caches.keys()) {
+        if (!k.startsWith('skullshift-') || k === CACHE) continue;
+        const oc = await caches.open(k);
+        const m = await oc.match(MARKS_KEY);
+        prev.push({ c: oc, marks: m ? await m.json().catch(() => ({})) : {} });
+      }
+      const reuse = async (f) => {
+        for (const p of prev) {
+          if (!(hashedName(f) || (p.marks[f] && p.marks[f] === MARKS[f]))) continue;
+          const r = await p.c.match(f, { ignoreSearch: true });
+          if (r) {
+            await c.put(f, r);
+            return true;
+          }
+        }
+        return false;
+      };
+      // Idiomas e instrumentos já usados antes: copia se não mudaram (não baixa os que faltam).
+      for (const f of Object.keys(MARKS)) if (!FILES.includes(f)) await reuse(f).catch(() => false);
+      let full = false;
+      await Promise.all(
+        FILES.map(async (f) => {
+          if (f !== './' && (await reuse(f).catch(() => false))) return;
+          // Com hash no nome, o cache do navegador já serve (o jogo acabou de baixar). Sem hash,
+          // 'no-cache' só confere com o servidor (304) e baixa de novo apenas se mudou.
+          await c.add(new Request(f, { cache: hashedName(f) ? 'default' : 'no-cache' })).catch((err) => {
+            // Sem espaço para guardar o jogo offline: avisa as abas abertas (uma vez).
+            if (!full && err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)))) {
+              full = true;
+              self.clients.matchAll({ includeUncontrolled: true }).then((cs) => cs.forEach((cl) => cl.postMessage({ type: 'sw-quota' })));
+            }
+          });
+        }),
+      );
+      await c.put(MARKS_KEY, new Response(JSON.stringify(MARKS), { headers: { 'content-type': 'application/json' } }));
+      await self.skipWaiting();
+    })(),
   );
 });
 

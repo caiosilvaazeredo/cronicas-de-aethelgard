@@ -8,6 +8,7 @@ import { areaOfLevel, areaTitle } from '../game/areas';
 import { CHARS } from '../game/characters';
 import type { DeviceId } from '../game/controls';
 import { LEVELS } from '../game/level';
+import { warmLevel } from '../game/warm';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
 import { typeDelay } from '../game/settings';
 
@@ -78,6 +79,8 @@ export class StoryScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Enquanto a conversa corre: prepara a fase que vem depois (inclusive as artes pesadas).
+    if (LEVELS[this.level]) this.time.delayedCall(300, () => warmLevel(this, this.level, true));
     playMusic(this.epilogue ? 'memory' : LEVELS[this.level]?.id === 'finale' ? 'centro' : 'story');
     const H = VIEW.h;
     const theme = this.epilogue ? 'shore' : LEVELS[this.level].theme;

@@ -6,7 +6,8 @@ import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
 import { pillButton } from '../ui/devices';
 import { isDesktop, quitGame } from '../game/platform';
-import { canInstall, install, iosHint, onInstallChange } from '../game/pwa';
+import { canInstall, install, iosHint, onInstallChange, registerOffline } from '../game/pwa';
+import { prefetchGame } from '../game/gamechunk';
 import { CHARS, type CharId } from '../game/characters';
 import { SHAMAN_ORB_OFFSET } from '../game/sheets';
 import { LEVELS } from '../game/level';
@@ -61,11 +62,19 @@ export class MenuScene extends Phaser.Scene {
     releaseLevelArt();
     releaseBld(this, this.bldKeys());
     playMusic('menu');
-    // Com o menu já na tela: baixa em segundo plano o que as fases vão precisar (ataques etc.).
+    // Com o menu já na tela: baixa em segundo plano o código da fase e o que ela vai precisar
+    // (ataques etc.).
+    prefetchGame(this.game).catch(() => undefined);
+    // Depois disso, começa a guardar o jogo para jogar sem internet.
     if (queueActions(this)) {
-      this.load.once('complete', () => finishActions());
+      this.load.once('complete', () => {
+        finishActions();
+        registerOffline();
+      });
       this.load.start();
-    }
+      // Saiu do menu antes de terminar: registra mesmo assim (a fase baixa o que faltar).
+      this.events.once('shutdown', registerOffline);
+    } else registerOffline();
     this.texts = [];
     this.levelRow = [];
     this.setupMunch();

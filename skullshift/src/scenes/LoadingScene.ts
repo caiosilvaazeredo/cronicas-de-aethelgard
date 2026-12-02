@@ -3,6 +3,7 @@ import { BODY_FONT, FONT, H, W } from '../config';
 import { LEVELS } from '../game/level';
 import { areaOfLevel, areaTitle } from '../game/areas';
 import { loadingVignette, tipCard } from '../ui/loading';
+import { warmLevel } from '../game/warm';
 
 /**
  * Tela de entrada de fase (como um "carregando"): nome da área e da fase, uma cena curtinha
@@ -73,6 +74,8 @@ export class LoadingScene extends Phaser.Scene {
       this.input.gamepad?.once('down', () => this.go(next, data));
     });
     this.cameras.main.fadeIn(250, 14, 26, 43);
+    // Enquanto a barra enche: baixa e gera o que a fase usa (inclusive as artes pesadas).
+    if (typeof data.level === 'number' && (next === 'game' || next === 'vn')) this.time.delayedCall(300, () => warmLevel(this, level, true));
   }
 
   private go(next: string, data: Record<string, unknown>): void {

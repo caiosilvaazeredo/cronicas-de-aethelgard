@@ -1,0 +1,102 @@
+import Phaser from 'phaser';
+import { recolorSheet } from './sheets';
+import { Px } from '../ui/pixelart';
+// Arte do bosque/minas/pradaria (separada de field.ts: o resto só baixa com as fases).
+
+/** Arte do bosque e da mina (pixel art em código). */
+export function makeFieldArt(scene: Phaser.Scene): void {
+  if (scene.textures.exists('mushroom')) return;
+  const INK = 0x1d1a2b;
+  // Cogumelo vermelho de bolinhas (mola).
+  const m = new Px(22, 18);
+  for (let y = 0; y < 9; y++) {
+    const half = Math.round(Math.sqrt(Math.max(0, 100 - (9 - y) * (9 - y) * 1.2)));
+    for (let x = 11 - half; x <= 10 + half; x++) m.set(x, y, 0xd42a3c);
+  }
+  for (const [x, y] of [[6, 4], [14, 3], [10, 6], [17, 6]]) m.rect(x, y, 2, 2, 0xfff7dc);
+  m.rect(1, 8, 20, 2, 0xa01e30);
+  m.rect(8, 10, 6, 8, 0xf4ead0);
+  m.rect(8, 10, 6, 1, 0xd8c8a0);
+  m.outline(INK);
+  m.toTexture(scene, 'mushroom', 3);
+  // Tora rolando (vista de lado: anéis do tronco).
+  const lg = new Px(18, 18);
+  lg.disc(9, 9, 8, 0x8a5a2a);
+  lg.disc(9, 9, 6, 0xc89a5a);
+  lg.disc(9, 9, 4, 0xa0703a);
+  lg.disc(9, 9, 2, 0xc89a5a);
+  lg.outline(INK);
+  lg.toTexture(scene, 'log_roll', 3);
+  // Tora boiando (plataforma no rio).
+  const lf = new Px(21, 10);
+  lf.rect(0, 1, 21, 8, 0x8a5a2a);
+  lf.rect(0, 1, 21, 2, 0xb07a40);
+  lf.rect(2, 4, 6, 1, 0x6a4020);
+  lf.rect(12, 6, 6, 1, 0x6a4020);
+  lf.disc(20, 5, 3, 0xc89a5a);
+  lf.outline(INK);
+  lf.toTexture(scene, 'log_float', 3);
+  // Meteoro (rocha em brasa com rastro).
+  const met = new Px(16, 16);
+  met.disc(9, 9, 6, 0x4a2a2a);
+  met.disc(9, 9, 4, 0xd84a2a);
+  met.disc(8, 8, 2, 0xffe066);
+  for (let k = 0; k < 4; k++) met.set(2 + k, 2 + k, k % 2 ? 0xff7a1a : 0xffe066);
+  met.outline(INK);
+  met.toTexture(scene, 'meteor', 3);
+  // Nuvem de brasa (se desfaz ao pisar).
+  const cp = new Px(21, 7);
+  for (let x = 0; x < 21; x++) {
+    const h = 3 + Math.round(Math.sin((x / 20) * Math.PI) * 3);
+    cp.rect(x, 7 - h, 1, h, 0xffd0b0);
+  }
+  cp.rect(0, 5, 21, 2, 0xe89070);
+  cp.outline(INK);
+  cp.toTexture(scene, 'cloud_plank', 3);
+  // Vitória-régia (afunda ao pisar, na lagoa).
+  const lily = new Px(21, 6);
+  for (let x = 0; x < 21; x++) {
+    const h = x < 3 || x > 17 ? 2 : 4;
+    lily.rect(x, 5 - h, 1, h, x === 10 ? 0x2a5a2a : 0x5aa83a);
+  }
+  lily.rect(3, 1, 15, 1, 0x8ad86a);
+  lily.set(15, 2, 0xff9ac0);
+  lily.set(16, 2, 0xffd0e0);
+  lily.outline(INK);
+  lily.toTexture(scene, 'lily', 3);
+}
+
+/** Capim dourado (recolor do tileset de grama) para a Pradaria. */
+export function makeFieldTiles(scene: Phaser.Scene): void {
+  // Minas: terra e rocha em tons de ocre (a caverna das teias é azul-esverdeada).
+  recolorSheet(scene, 'tiles_cave', 'tiles_mine', 64, 64, {
+    0x569b8d: 0x9a7a4a,
+    0x528e89: 0x8a6a3a,
+    0x63a486: 0xb08a50,
+    0x669d9d: 0x7a6a5a,
+    0x506a69: 0x5a4a3a,
+    0x3e4c56: 0x3a2e2a,
+    0x3b6566: 0x4a3a2a,
+    0x8cc3c4: 0xa89a8a,
+    0xc6f0db: 0xe8d8b0,
+    0x47777c: 0x6a5a3a,
+  });
+  // Bosque: grama verde-escura. Lagoa: verde-musgo, pedra limosa.
+  recolorSheet(scene, 'tilemap', 'tiles_forest', 64, 64, { 0x9bb94e: 0x5a9a3a, 0x80ac5e: 0x3f7a32, 0xb8b958: 0x7ab84a, 0x618559: 0x2f5a2a });
+  recolorSheet(scene, 'tilemap', 'tiles_swamp', 64, 64, {
+    0x9bb94e: 0x7a8a3a,
+    0x80ac5e: 0x5a6a32,
+    0xb8b958: 0x9aa85a,
+    0x618559: 0x3a4a2a,
+    0x669d9d: 0x5a7a5a,
+    0x506a69: 0x3a5a4a,
+    0x8cc3c4: 0x7a9a7a,
+    0xc6f0db: 0xa8c8a0,
+  });
+  recolorSheet(scene, 'tilemap', 'tiles_prairie', 64, 64, {
+    0x9bb94e: 0xc8b85a,
+    0x80ac5e: 0xa89a4a,
+    0xb8b958: 0xe0d070,
+    0x618559: 0x7a6a30,
+  });
+}

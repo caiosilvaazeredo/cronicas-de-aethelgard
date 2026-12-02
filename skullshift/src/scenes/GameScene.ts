@@ -46,7 +46,8 @@ import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
-import { charsIn, finishActions, finishBeasts, lazyKeysIn, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
+import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
+import { levelArt } from '../game/warm';
 
 type Mode = 'story' | 'versus';
 
@@ -275,12 +276,11 @@ export class GameScene extends Phaser.Scene {
     const def = raw.finale && this.mode === 'story' ? finaleWorldDef(raw, this.finalePhase) : raw;
     // Memória: libera as folhas geradas que esta fase não usa e já gera as que ela cita
     // (os bichos citados foram baixados no preload).
-    const need = new Set(['skull', ...charsIn(def)]);
+    // (Fundos/blocos incluídos; a mesma conta que o mapa usa para preparar a fase: src/game/warm.ts.)
+    const { ids: need, extra } = levelArt(def);
     finishBeasts(need);
     finishActions();
-    // Fundos/blocos que esta fase usa (não precisam ser refeitos na troca).
-    const BG: Record<string, string> = { cave: 'cave_bg', volcano: 'volcano_bg', sky: 'sky_high', haunted: 'haunt_bg' };
-    prepareLazy(need, [...lazyKeysIn(def), BG[def.theme] ?? 'sky']);
+    prepareLazy(need, extra);
     this.level = new Level(this, def);
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
     this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;

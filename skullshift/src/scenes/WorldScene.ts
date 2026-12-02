@@ -11,6 +11,7 @@ import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
+import { nextStoryLevel, warmLevel } from '../game/warm';
 
 const MW = 1280;
 const MH = 720;
@@ -51,6 +52,7 @@ const isLink = (a: AreaDef): boolean => a === LINK_FIRE || a === LINK_BACK;
 export class WorldScene extends Phaser.Scene {
   private devices: DeviceId[] = ['kb-full'];
   private sel = 0;
+  private warmTimer?: Phaser.Time.TimerEvent;
   private hero!: Phaser.GameObjects.Sprite;
   private ring!: Phaser.GameObjects.Graphics;
   private infoTitle!: Phaser.GameObjects.Text;
@@ -338,6 +340,13 @@ export class WorldScene extends Phaser.Scene {
     this.sel = i;
     const a = this.list[i];
     const open = areaUnlocked(a);
+    // Parou numa área aberta: prepara em segundo plano a próxima fase dela (src/game/warm.ts).
+    this.warmTimer?.remove();
+    if (open && a.levels.length > 0)
+      this.warmTimer = this.time.delayedCall(700, () => {
+        const n = nextStoryLevel(a);
+        if (n >= 0) warmLevel(this, n);
+      });
     const t = areaTitle(a);
     const done = a.levels.filter((id) => isDone(id)).length;
     if (!open) {

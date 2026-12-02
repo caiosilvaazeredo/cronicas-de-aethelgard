@@ -307,8 +307,18 @@ export function charsIn(obj: unknown): Set<string> {
  */
 export function prepareLazy(idsIn: Iterable<string>, extraKeys: string[] = []): void {
   if (!scene) return;
+  const plan = lazyPlan(idsIn, extraKeys);
+  // A fase começou: o que foi preparado no mapa para outra fase deixa de ser protegido.
+  warmKeep.groups = new Set();
+  warmKeep.beasts = [];
+  releaseLazy(plan.groups);
+  releaseBeasts(plan.beasts);
+  for (const k of plan.keys) lazyMake(k);
+}
+
+/** O que uma fase com estes personagens (e chaves extras: fundos, reis...) vai gerar. */
+export function lazyPlan(idsIn: Iterable<string>, extraKeys: string[] = []): { keys: string[]; groups: Set<string>; beasts: CharId[] } {
   const ids = [...idsIn];
-  const want = new Set<string>();
   const keys: string[] = [...extraKeys];
   for (const id of ids) {
     const d = CHARS[id as CharId];
@@ -317,15 +327,27 @@ export function prepareLazy(idsIn: Iterable<string>, extraKeys: string[] = []): 
     if (!d.base) keys.push(`${id}_crouch_idle`);
     if (id.startsWith('shark')) keys.push(`${id}_swim`);
   }
-  const groups = keys.map((k) => groupOf(k)).filter((g): g is Group => !!g);
-  for (const g of groups) want.add(g.id);
-  releaseLazy(want);
-  releaseBeasts(beastsOf(ids));
-  for (const k of keys) lazyMake(k);
+  const groups = new Set(keys.map((k) => groupOf(k)?.id).filter((g): g is string => !!g));
+  return { keys, groups, beasts: beastsOf(ids) };
+}
+
+/**
+ * Fase preparada em segundo plano numa tela de navegação (src/game/warm.ts): as outras telas
+ * de navegação não a descartam; a fase que começar decide o que fica.
+ */
+const warmKeep: { groups: Set<string>; beasts: CharId[] } = { groups: new Set(), beasts: [] };
+export function setWarmKeep(groups: Set<string>, beasts: CharId[]): void {
+  warmKeep.groups = new Set(groups);
+  warmKeep.beasts = [...beasts];
+}
+
+/** Gera agora o grupo de uma chave (se ainda não existe). Devolve se havia o que gerar. */
+export function makeLazy(key: string): boolean {
+  return lazyMake(key);
 }
 
 /** Remove texturas e animações geradas que não estão em `keep` (a próxima chamada gera de novo). */
-export function releaseLazy(keep: Set<string> = new Set()): void {
+export function releaseLazy(keep: Set<string> = warmKeep.groups): void {
   if (!scene) return;
   for (const [id, g] of [...made]) {
     if (keep.has(id) || id.startsWith('shrink:') || g.sticky) continue;
@@ -404,6 +426,6 @@ export function finishActions(): void {
  */
 export function releaseLevelArt(): void {
   if (!scene) return;
-  releaseLazy();
-  releaseBeasts([]);
+  releaseLazy(warmKeep.groups);
+  releaseBeasts(warmKeep.beasts);
 }

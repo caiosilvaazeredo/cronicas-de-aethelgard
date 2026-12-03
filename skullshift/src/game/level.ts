@@ -10,6 +10,47 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 
+/** Altura das pontas claras dos pilares de rocha (topo de cada tile de rocha) e do miolo liso. */
+/** Pedra na água com espuma (1 a 4); a 1 é a 'water_rocks' original. */
+export function waterRock(n: number): string {
+  return n <= 1 ? 'water_rocks' : `water_rocks${n}`;
+}
+
+/**
+ * Cada mundo tem a sua árvore (e o toco dela): Bosque = pinheiro claro, Pradaria = árvore
+ * redonda, Lagoa = árvore de outono; Maré e o resto, o pinheiro escuro ('tree').
+ */
+const AREA_TREE: Record<string, number> = { bosque: 2, pradaria: 3, lagoa: 4 };
+let decoTree = 1;
+/** Mundo da fase que vai ser montada (o GameScene avisa antes de criar a Level). */
+export function setDecoArea(area: string | undefined): void {
+  decoTree = (area && AREA_TREE[area]) || 1;
+}
+const treeKey = (n = decoTree): string => (n === 1 ? 'tree' : `tree${n}`);
+/** Árvore de um mundo (para o mapa do mundo e o mapa da área). */
+export const areaTree = (area: string): string => treeKey(AREA_TREE[area] || 1);
+const stumpKey = (n = decoTree): string => (n === 1 ? 'stump' : `stump${n}`);
+
+const CLIFF_CAP = 6;
+const CLIFF_BODY = 44;
+/**
+ * Pedaços do tile de rocha (fileiras 4 e 5 do tileset) para montar um paredão contínuo:
+ * `cap` = pontas de cima, `body` = miolo (repete sem emenda), `base` = tile da última fileira
+ * sem as pontas (termina na espuma). Cada coluna de tile (borda esquerda, meio, direita, única).
+ */
+function cliffFrames(s: Phaser.Scene, key: string, col: number): { cap: string; body: string; base: string } {
+  const tex = s.textures.get(key);
+  const names = { cap: `cliff_cap_${col}`, body: `cliff_body_${col}`, base: `cliff_base_${col}` };
+  if (!tex.has(names.cap)) {
+    const T = 64;
+    const x = col * T;
+    tex.add(names.cap, 0, x, 4 * T, T, CLIFF_CAP);
+    tex.add(names.body, 0, x, 4 * T + CLIFF_CAP, T, CLIFF_BODY);
+    tex.add(names.base, 0, x, 5 * T + CLIFF_CAP, T, T - CLIFF_CAP);
+  }
+  return names;
+}
+
 /** Informa a área de um desenho vetorial para o corte de fora da tela (src/game/cull.ts). */
 function cullArea(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
   (g as unknown as { cullRect: [number, number, number, number] }).cullRect = [x, y, w, h];
@@ -3488,8 +3529,8 @@ export class Level {
   private cloudSpan = 0;
   /** Fases de fuga: o chão desaba coluna por coluna (guardamos as peças de cada coluna). */
   private readonly collapsible: boolean;
-  private colObjs = new Map<number, Array<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite>>();
-  private home = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite, [number, number]>();
+  private colObjs = new Map<number, Array<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.TileSprite>>();
+  private home = new Map<Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.TileSprite, [number, number]>();
   private solidZones: Phaser.GameObjects.Zone[] = [];
   private origSegments: Segment[] = [];
   private origFloats: Segment[] = [];
@@ -3686,7 +3727,7 @@ export class Level {
         [0.4, 0x3f7a4a, 0.95, 490, 0.7],
       ] as const) {
         for (let x = -100; x < span(f); x += rng.between(70, 120)) {
-          s.add.sprite(x, y, 'tree').setOrigin(0.5, 1).setScale(sc * rng.realInRange(0.85, 1.15)).setTint(tint).setAlpha(a).setScrollFactor(f, 1).setDepth(D + f).play({ key: 'tree', startFrame: rng.between(0, 7) });
+          s.add.sprite(x, y, treeKey()).setOrigin(0.5, 1).setScale(sc * rng.realInRange(0.85, 1.15)).setTint(tint).setAlpha(a).setScrollFactor(f, 1).setDepth(D + f).play({ key: treeKey(), startFrame: rng.between(0, 7) });
         }
       }
     } else if (tiles === 'tiles_swamp') {
@@ -4060,12 +4101,13 @@ export class Level {
     this.trackWater(before);
     const rr = new Phaser.Math.RandomDataGenerator(['skullshift-rocks']);
     for (let x = 300; x < this.width; x += rr.between(300, 560)) {
+      const k = waterRock(rr.between(1, 4));
       s.add
-        .sprite(x, rr.between(WATER_Y + 60, H - 30), 'water_rocks')
+        .sprite(x, rr.between(WATER_Y + 60, H - 30), k)
         .setDepth(DEPTH.waterRocks)
         .setScale(rr.realInRange(1.1, 1.5))
         .setTint(dark ? 0x8fb4bd : 0xffffff)
-        .play({ key: 'water_rocks', startFrame: rr.between(0, 15) });
+        .play({ key: k, startFrame: rr.between(0, 15) });
     }
   }
 
@@ -4149,10 +4191,19 @@ export class Level {
         const x = (start + i) * TILE;
         this.reg(start + i, s.add.image(x, gy, key, 3 * COLS + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
         // Rocha até a base (a última fileira tem a borda com espuma).
-        for (let r = 1; r <= h + 1; r++) {
-          const row = r === h + 1 ? 5 : 4;
-          this.reg(start + i, s.add.image(x, gy + r * TILE, key, row * COLS + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
+        if (h === 0) {
+          this.reg(start + i, s.add.image(x, gy + TILE, key, 5 * COLS + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
+          continue;
         }
+        // Bloco alto: um paredão só, sem a emenda (borda de baixo + topo claro) que aparecia
+        // entre um tile de rocha e outro. Pontas dos pilares logo abaixo da grama, miolo de rocha
+        // repetido e, por fim, a base com espuma (a mesma do tile da última fileira).
+        const f = cliffFrames(s, key, col);
+        const y0 = gy + TILE;
+        const t = this.rockTint;
+        this.reg(start + i, s.add.image(x, y0, key, f.cap).setOrigin(0).setDepth(DEPTH.terrain).setTint(t));
+        this.reg(start + i, s.add.tileSprite(x, y0 + CLIFF_CAP, TILE, h * TILE, key, f.body).setOrigin(0).setDepth(DEPTH.terrain).setTint(t));
+        this.reg(start + i, s.add.image(x, y0 + CLIFF_CAP + h * TILE, key, f.base).setOrigin(0).setDepth(DEPTH.terrain).setTint(t));
       }
       if (this.theme === 'shore') {
         for (let t = start + 0.9; t < start + n - 0.4; t += 2.45) {
@@ -4257,7 +4308,7 @@ export class Level {
   }
 
   /** Guarda uma peça do desenho na sua coluna (para desabar junto). */
-  private reg(col: number, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite): void {
+  private reg(col: number, o: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite | Phaser.GameObjects.TileSprite): void {
     if (!this.collapsible) return;
     const list = this.colObjs.get(col) ?? [];
     list.push(o);
@@ -4522,7 +4573,10 @@ export class Level {
     const tint = this.theme === 'cave' ? 0x9fb7bd : 0xffffff;
     switch (kind) {
       case 'tree':
-        s.add.sprite(x, base + 18, 'tree').setOrigin(0.5, 1).setScale(0.8).setDepth(DEPTH.deco).play({ key: 'tree', startFrame: seed % 8 });
+        s.add.sprite(x, base + 18, treeKey()).setOrigin(0.5, 1).setScale(0.8).setDepth(DEPTH.deco).play({ key: treeKey(), startFrame: seed % 8 });
+        break;
+      case 'stump':
+        s.add.image(x, base + 8, stumpKey()).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint);
         break;
       case 'dead_tree':
         s.add.image(x, base + 30, 'dead_tree').setOrigin(0.5, 1).setScale(0.62).setDepth(DEPTH.deco);

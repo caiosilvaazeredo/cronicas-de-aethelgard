@@ -556,3 +556,26 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   mapa 2,3 mil → 0,1 mil. Quadros por segundo no teste sem placa de vídeo: céu ~10–12 → ~15–16,
   vila 16 → 25 (o mundo e o mapa ficaram iguais nesse teste: lá o gargalo é a pintura da tela, que o
   teste faz no processador; no celular, quem refaz os triângulos é o processador).
+
+## Cenário: paredão sem emenda, arbustos, pedras, árvores por mundo e efeitos novos
+- **Paredão alto** (`level.ts`, `buildTerrain`, `cliffFrames`): bloco com altura ≥ 1 não empilha mais
+  tiles de rocha (cada um tinha borda de baixo e topo claro, e aparecia um "rejunte"). Agora: pontas
+  dos pilares (6 px do tile de rocha), miolo repetido (`TileSprite` com 44 px do meio do tile) e a
+  base com espuma. Bloco de altura 0 continua igual.
+- **Arbustos no lugar do tufo de grama**: `prop_tuft` (tufo vetorial de 3 folhas) saiu do jogo; menu e
+  vila usam `bush2`/`bush4` animados (na vila eles ainda balançam quando a caveira passa). Portal,
+  cerca e placa perderam os tufos desenhados neles. (O arquivo Bushes.aseprite é igual a
+  `bush1–4`, que o jogo já tinha.)
+- **Pedras** (Water_Rocks_01–04.aseprite): `stone1–4` agora são a rocha nova (só a pedra, para usar em
+  terra). Na água, as 4 pedras animadas com espuma são sorteadas (`waterRock(n)`: `water_rocks`,
+  `water_rocks2..4`) nas fases, no mapa da área e no mapa do mundo; o mar do menu também usa elas.
+- **Árvores por mundo** (Trees.aseprite; `setDecoArea`, `areaTree` em `level.ts`): Bosque = pinheiro
+  claro (`tree2`), Pradaria (e o sonho dela no prólogo) = árvore redonda (`tree3`), Lagoa = árvore de
+  outono (`tree4`), Maré e o resto = pinheiro escuro (`tree`). Os tocos acompanham (`stump2..4`).
+  O GameScene avisa o mundo antes de montar a fase (mesma conta da música). Reino das Asas não tem
+  árvores nas fases, por isso a de outono foi para a Lagoa.
+- **Efeitos** (Particle_FX.aseprite → `public/assets/fx/fx_*.png`, `src/game/fx.ts`, `playFx`):
+  poeira pequena nos passos e derrapadas, poeira grande nos pousos e marteladas, chaminha no pouso
+  no vulcão/céu de brasa, labareda ao cair na lava, respingo novo na água (queda, mergulho, nado),
+  explosão grande nas bombas e na derrota dos chefes, explosão pequena na nave (tiros e inimigos) e
+  explosão + fogo no chão onde cai meteoro.

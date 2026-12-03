@@ -15,6 +15,7 @@ import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
 import { makeCrabArt } from '../game/crabart';
 import { bakeGfx } from '../game/bake';
+import { areaTree, waterRock } from '../game/level';
 
 const MW = 1280;
 const MH = 720;
@@ -300,11 +301,12 @@ export class MapScene extends Phaser.Scene {
     this.tweens.add({ targets: s, tilePositionX: 256, duration: 9000, repeat: -1 });
     const rng = new Phaser.Math.RandomDataGenerator(['map-rocks']);
     for (let i = 0; i < Math.round(this.WORLD_W / 70); i++) {
+      const k = waterRock(rng.between(1, 4));
       this.add
-        .sprite(rng.between(20, this.WORLD_W - 20), rng.between(90, MH - 140), 'water_rocks')
+        .sprite(rng.between(20, this.WORLD_W - 20), rng.between(90, MH - 140), k)
         .setScale(rng.realInRange(1, 1.5))
         .setDepth(1)
-        .play({ key: 'water_rocks', startFrame: rng.between(0, 15) });
+        .play({ key: k, startFrame: rng.between(0, 15) });
     }
     for (let i = 0; i < Math.round(this.WORLD_W / 320); i++) {
       this.add.image(rng.between(0, this.WORLD_W), rng.between(60, 260), `cloud_0${(i % 8) + 1}`).setAlpha(0.5).setScale(0.6).setDepth(25);
@@ -417,7 +419,7 @@ export class MapScene extends Phaser.Scene {
     const tint = l.theme === 'volcano' ? 0xd28e78 : l.id === 'nest' ? 0x8a9aa8 : l.id === 'queen' ? 0x7a7088 : 0xffffff;
     this.island(tx, ty, 4, 3, key, tint);
     if (l.id === 'shore') {
-      this.add.sprite(x - 90, y - 20, 'tree').setOrigin(0.5, 1).setScale(0.5).setDepth(6).play('tree');
+      this.add.sprite(x - 90, y - 20, areaTree(this.area.id)).setOrigin(0.5, 1).setScale(0.5).setDepth(6).play(areaTree(this.area.id));
       deco('skull_spike', 80, 30, 0.6);
     }
     if (l.id === 'cave') {
@@ -481,7 +483,7 @@ export class MapScene extends Phaser.Scene {
       this.tweens.add({ targets: crown, y: crown.y - 8, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
     // Bosque dos Gnomos.
-    if (l.tiles === 'tiles_forest') this.add.sprite(x - 70, y - 14, 'tree').setOrigin(0.5, 1).setScale(0.4).setDepth(6).play('tree');
+    if (l.tiles === 'tiles_forest') this.add.sprite(x - 70, y - 14, areaTree(this.area.id)).setOrigin(0.5, 1).setScale(0.4).setDepth(6).play(areaTree(this.area.id));
     if (l.field?.mushrooms) deco('mushroom', 40, 0, 0.8);
     if (l.sea?.crateTex === 'log_float') deco('log_float', 30, 0, 0.7);
     if (l.id === 'gnomevillage') this.add.image(x + 40, y + 4, 'bld_blue_house2').setOrigin(0.5, 1).setScale(0.45).setDepth(6);

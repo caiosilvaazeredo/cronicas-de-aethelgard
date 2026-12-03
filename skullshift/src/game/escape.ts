@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playFx } from './fx';
 import { DEPTH, FLOOR_Y, TILE, W, WATER_Y } from '../config';
 import type { Fighter } from './Fighter';
 import type { Level } from './level';
@@ -270,8 +271,9 @@ export class EscapeSystem {
       }
       const ground = this.host.level.groundY(m.x) ?? WATER_Y + 20;
       if (m.y >= ground - 10) {
-        const b = s.add.sprite(m.x, ground - 20, 'boom').setDepth(DEPTH.fx).play('boom');
-        b.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => b.destroy());
+        // Meteoro no chão: explosão e o fogo que fica queimando um pouco.
+        playFx(s, 'fx_boom1', m.x, ground - 30, 1.3);
+        playFx(s, 'fx_fire2', m.x, ground + 2, 1.2);
         sfx('boom');
         m.obj.destroy();
         return false;

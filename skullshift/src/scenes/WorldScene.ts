@@ -13,6 +13,7 @@ import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
 import { bakeGfx, ellipseImage } from '../game/bake';
+import { areaTree, waterRock } from '../game/level';
 
 const MW = 1280;
 const MH = 720;
@@ -516,7 +517,8 @@ export class WorldScene extends Phaser.Scene {
       const c = rng.between(0, 19);
       const r = rng.between(0, 10);
       if (this.isLand(c, r) || this.isLand(c, r + 1) || this.isLand(c, r - 1)) continue;
-      const rock = this.add.sprite(c * 64 + 32, r * 64 + 32, 'water_rocks').setScale(1.1).setDepth(1).play({ key: 'water_rocks', startFrame: rng.between(0, 15) });
+      const k = waterRock(rng.between(1, 4));
+      const rock = this.add.sprite(c * 64 + 32, r * 64 + 32, k).setScale(1.1).setDepth(1).play({ key: k, startFrame: rng.between(0, 15) });
       if (this.region === 'fire') rock.setTint(0x6a3a30);
     }
     this.drawLand();
@@ -602,7 +604,8 @@ export class WorldScene extends Phaser.Scene {
     const open = areaUnlocked(a);
     const deco = (key: string, dx: number, dy: number, sc = 1) => this.add.image(x + dx, y + dy, key).setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000);
     const bush = (dx: number, dy: number, k = 1) => this.add.sprite(x + dx, y + dy, `bush${k}`).setOrigin(0.5, 0.75).setScale(0.45).setDepth(6 + (y + dy) / 1000).play({ key: `bush${k}`, startFrame: (dx + 99) % 8 });
-    const tree = (dx: number, dy: number, sc = 0.42) => this.add.sprite(x + dx, y + dy, 'tree').setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000).play({ key: 'tree', startFrame: Math.abs(dx) % 4 });
+    const tk = areaTree(a.id);
+    const tree = (dx: number, dy: number, sc = 0.42) => this.add.sprite(x + dx, y + dy, tk).setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000).play({ key: tk, startFrame: Math.abs(dx) % 4 });
     switch (a.id) {
       case 'mare':
         deco('bld_blue_house1', -30, 4, 0.5);

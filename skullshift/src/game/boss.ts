@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playFx } from './fx';
 import { DEPTH, FONT } from '../config';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
@@ -441,8 +442,7 @@ export abstract class Boss {
 
   protected boom(x: number, y: number, scale = 1): void {
     sfx('boom');
-    const b = this.scene.add.sprite(x, y, 'boom').setScale(scale).setDepth(DEPTH.fx + 1).play('boom');
-    b.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => b.destroy());
+    playFx(this.scene, 'fx_boom2', x, y, scale * 0.8, DEPTH.fx + 1);
   }
 
   private sparkAt(x: number, y: number): void {

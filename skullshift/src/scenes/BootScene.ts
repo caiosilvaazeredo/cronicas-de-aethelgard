@@ -1,5 +1,6 @@
 import { watchLoader } from '../game/health';
 import Phaser from 'phaser';
+import { loadFx } from '../game/fx';
 import { BEASTS, RAW_CHARS, deferActions, installLazy, registerLazy } from '../game/lazytex';
 import { MENU_BLD } from '../game/bld';
 import { makeShamanOrb } from '../game/sheets';
@@ -92,11 +93,18 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('tiles_volcano', 'terrain/tiles_volcano.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('acorn', 'chars/acorn.png', { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('water_rocks', 'terrain/water_rocks.png', { frameWidth: 64, frameHeight: 64 });
+    // Outras três pedras na água (com espuma animada), sorteadas junto com a primeira.
+    for (let i = 2; i <= 4; i++) this.load.spritesheet(`water_rocks${i}`, `terrain/water_rocks${i}.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('bush', 'terrain/bush.png', { frameWidth: 128, frameHeight: 128 });
     for (let i = 1; i <= 8; i++) this.load.image(`cloud_0${i}`, `terrain/cloud_0${i}.png`);
     this.load.image('skull_spike', 'terrain/skull_spike.png');
     this.load.image('bones', 'terrain/bones.png');
     this.load.spritesheet('tree', 'terrain/tree.png', { frameWidth: 192, frameHeight: 256 });
+    // Árvores e tocos de cada mundo (game/level.ts: setDecoArea).
+    for (let i = 2; i <= 4; i++) {
+      this.load.spritesheet(`tree${i}`, `terrain/tree${i}.png`, { frameWidth: 192, frameHeight: 256 });
+      this.load.image(`stump${i}`, `terrain/stump${i}.png`);
+    }
     this.load.image('dead_tree', 'terrain/dead_tree.png');
     // Construções do Enemy Pack usadas como decoração (algumas animadas).
     this.load.spritesheet('x_fish_hut', 'extra/fish_hut.png', { frameWidth: 192, frameHeight: 192 });
@@ -120,6 +128,7 @@ export class BootScene extends Phaser.Scene {
 
     this.load.spritesheet('splash', 'fx/splash.png', { frameWidth: 192, frameHeight: 192 });
     this.load.spritesheet('dust', 'fx/dust.png', { frameWidth: 64, frameHeight: 64 });
+    loadFx(this.load);
     this.load.spritesheet('transform', 'fx/transform.png', { frameWidth: 192, frameHeight: 192 });
     this.load.spritesheet('shaman_idle', 'chars/shaman_idle.png', { frameWidth: 192, frameHeight: 192 });
     this.load.spritesheet('shaman_attack', 'chars/shaman_attack.png', { frameWidth: 192, frameHeight: 192 });
@@ -161,8 +170,9 @@ export class BootScene extends Phaser.Scene {
       () => {
         this.anim('bone', 4, 16, -1);
         this.anim('water_rocks', 16, 8, -1);
+        for (let i = 2; i <= 4; i++) this.anim(`water_rocks${i}`, 16, 8, -1);
         this.anim('bush', 8, 8, -1);
-        this.anim('tree', 8, 8, -1);
+        for (const k of ['tree', 'tree2', 'tree3', 'tree4']) this.anim(k, 8, 8, -1);
         this.anim('splash', 9, 18, 0);
         this.anim('dust', 8, 18, 0);
         this.anim('transform', 11, 22, 0);

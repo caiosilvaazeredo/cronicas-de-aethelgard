@@ -386,7 +386,7 @@ export class VillageScene extends Phaser.Scene {
   /** Quem vira a cabeça para a caveira quando ela passa perto (e o lado de antes). */
   private lookers: Array<{ spr: Phaser.GameObjects.Sprite; flip: boolean }> = [];
   private birds: Array<{ spr: Phaser.GameObjects.Image; home: [number, number]; away: boolean }> = [];
-  private tufts: Phaser.GameObjects.Image[] = [];
+  private tufts: Phaser.GameObjects.Sprite[] = [];
   private torches: Phaser.GameObjects.Sprite[] = [];
   private bard?: Phaser.GameObjects.Sprite;
   private hammer?: Phaser.GameObjects.Image;
@@ -395,9 +395,11 @@ export class VillageScene extends Phaser.Scene {
 
   /** Pássaros, tufos de grama e tochas espalhados pela rua. */
   private dressStreet(): void {
-    // Tufos de grama que se abrem quando a caveira passa.
-    for (let x = 140; x < VW - 100; x += Phaser.Math.Between(70, 130)) {
-      this.tufts.push(this.add.image(x, GY + 2, 'prop_tuft').setOrigin(0.5, 0.95).setDepth(6.5).setScale(Phaser.Math.FloatBetween(0.9, 1.3)));
+    // Arbustinhos que balançam quando a caveira passa.
+    for (const k of ['bush2', 'bush4']) if (!this.anims.exists(`vil_${k}`)) this.anims.create({ key: `vil_${k}`, frames: this.anims.generateFrameNumbers(k, { start: 0, end: 7 }), frameRate: 8, repeat: -1 });
+    for (let x = 140; x < VW - 100; x += Phaser.Math.Between(110, 190)) {
+      const k = Math.random() < 0.5 ? 'bush2' : 'bush4';
+      this.tufts.push(this.add.sprite(x, GY + 2, k).setOrigin(0.5, 0.6).setDepth(6.5).setScale(Phaser.Math.FloatBetween(0.45, 0.6)).play({ key: `vil_${k}`, startFrame: Phaser.Math.Between(0, 7) }));
     }
     // Passarinhos no chão e nos telhados: levantam voo quando a caveira chega perto.
     for (const [x, y] of [[420, GY - 2], [900, GY - 2], [1700, GY - 2], [2470, GY - 2], [3020, GY - 2], [600, GY - 150], [3260, GY - 175]] as Array<[number, number]>) {
@@ -476,11 +478,11 @@ export class VillageScene extends Phaser.Scene {
         },
       });
     }
-    // Grama: abre para os lados dos pés da caveira e volta balançando.
+    // Arbustos: inclinam para os lados dos pés da caveira e voltam balançando.
     for (const t of this.tufts) {
       const dx = t.x - hx;
       if (Math.abs(dx) < 34 && this.onGround) {
-        const want = (dx < 0 ? -1 : 1) * 32;
+        const want = (dx < 0 ? -1 : 1) * 14;
         if (!this.tweens.isTweening(t)) this.tweens.add({ targets: t, angle: want, duration: 90, onComplete: () => this.tweens.add({ targets: t, angle: 0, duration: 900, ease: 'Elastic.easeOut' }) });
       }
     }

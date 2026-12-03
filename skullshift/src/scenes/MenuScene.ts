@@ -173,14 +173,19 @@ export class MenuScene extends Phaser.Scene {
       for (let k = -1; k <= 0; k++) this.add.image(sheepX + k * 64 * 0.7 * bs - 20, base + 4, 'prop_fence').setOrigin(0, 1).setScale(0.7 * bs).setDepth(3.1);
       this.add.sprite(sheepX - 10, base, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.75 * bs).setDepth(3.3).play('sheep_idle');
     }
-    // Tufos de grama espalhados (sem padrão fixo).
-    if (this.textures.exists('prop_tuft')) for (let x = 60; x < W; x += 70 + ((x * 37) % 60)) this.add.image(x, base + 4, 'prop_tuft').setOrigin(0.5, 0.95).setScale((0.8 + ((x * 13) % 5) / 10) * bs * 0.8).setDepth(3.4);
-    // Pedras no mar, com espuma.
-    for (const [x, dy, k] of (P ? [[150, 220, 2], [1080, 380, 1]] : [[90, 150, 2], [1190, 120, 3]]) as Array<[number, number, number]>) {
-      if (!this.textures.exists(`stone${k}`)) continue;
-      const st = this.add.image(x, gy + 68 + dy, `stone${k}`).setScale(0.7 * bs).setDepth(5);
-      this.add.ellipse(x, st.y + st.displayHeight * 0.3, st.displayWidth * 1.2, 10 * bs, 0xffffff, 0.45).setDepth(5.1);
-      this.tweens.add({ targets: st, y: st.y + 3, duration: 1600 + x, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Arbustinhos espalhados no gramado (sem padrão fixo), entre os maiores.
+    for (let x = 60, n = 0; x < W; x += 110 + ((x * 37) % 70), n++) {
+      const k = n % 2 ? 'bush4' : 'bush2';
+      if (!this.textures.exists(k) || !free(x, 24 * bs) || BUSH.some(([bx]) => Math.abs(bx - x) < 70)) continue;
+      if (!this.anims.exists(`menu_${k}`)) this.anims.create({ key: `menu_${k}`, frames: this.anims.generateFrameNumbers(k, { start: 0, end: 7 }), frameRate: 8, repeat: -1 });
+      this.add.sprite(x, base + 4, k).setOrigin(0.5, 0.6).setScale((0.45 + ((x * 13) % 5) / 40) * bs).setDepth(3.4).play({ key: `menu_${k}`, startFrame: x % 8 });
+    }
+    // Pedras no mar, com a espuma batendo (animadas).
+    for (const [x, dy, n] of (P ? [[150, 220, 2], [1080, 380, 1]] : [[90, 150, 2], [1190, 120, 4]]) as Array<[number, number, number]>) {
+      const k = n <= 1 ? 'water_rocks' : `water_rocks${n}`;
+      if (!this.textures.exists(k)) continue;
+      if (!this.anims.exists(`menu_${k}`)) this.anims.create({ key: `menu_${k}`, frames: this.anims.generateFrameNumbers(k, { start: 0, end: 15 }), frameRate: 8, repeat: -1 });
+      this.add.sprite(x, gy + 68 + dy, k).setScale(1.1 * bs).setDepth(5).play({ key: `menu_${k}`, startFrame: x % 16 });
     }
     // Gente da vila andando pelo gramado. O Xamã, lá de cima, escolhe um de vez em quando e o
     // transforma de longe: um raio roxo desce até ele, raios giram em volta e, no clarão, o

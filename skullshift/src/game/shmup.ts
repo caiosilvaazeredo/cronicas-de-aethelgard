@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { playFx } from './fx';
 import { stageOf, stagePool } from './boss';
 import { DEPTH, FONT } from '../config';
 import type { Intent } from './controls';
@@ -565,8 +566,7 @@ export class ShmupSystem {
     this.alive = false;
     sfx('death');
     for (let i = 0; i < 5; i++) {
-      const b = s.add.sprite(this.x + Phaser.Math.Between(-30, 30), this.y + Phaser.Math.Between(-50, 10), 'boom').setDepth(DEPTH.fx).play('boom');
-      b.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => b.destroy());
+      s.time.delayedCall(i * 90, () => playFx(s, i === 0 ? 'fx_boom2' : 'fx_boom1', this.x + Phaser.Math.Between(-30, 30), this.y + Phaser.Math.Between(-50, 10), i === 0 ? 0.9 : 1.1));
     }
     s.cameras.main.shake(200, 0.01);
     this.rider.setVisible(false);
@@ -588,8 +588,7 @@ export class ShmupSystem {
   private pop(x: number, y: number): void {
     const s = this.host.scene;
     sfx('hit');
-    const b = s.add.sprite(x, y, 'boom').setScale(0.8).setDepth(DEPTH.fx).play('boom');
-    b.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => b.destroy());
+    playFx(s, 'fx_boom1', x, y, 0.9);
   }
 
   /** Dica no começo da fase. */

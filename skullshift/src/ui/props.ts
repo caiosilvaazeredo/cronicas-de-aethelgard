@@ -45,15 +45,6 @@ export function rock(g: G, x: number, y: number, r: number, pal = STONE): void {
   g.fillStyle(pal[1]).fillEllipse(x - r * 0.3, y - r * 0.28, r * 0.95, r * 0.55);
 }
 
-/** Tufo de grama (três folhas pontudas). */
-function tuft(g: G, x: number, y: number, s = 1): void {
-  const blade = (dx: number, h: number, lean: number) => poly(g, [x + dx - 4 * s, y, x + dx + lean * s, y - h * s, x + dx + 4 * s, y], 0x5aa040, 2);
-  blade(-6, 14, -6);
-  blade(6, 12, 6);
-  blade(0, 18, 1);
-  g.fillStyle(0x8ad45a).fillTriangle(x - 1 * s, y - 2, x + 1 * s, y - 15 * s, x + 2 * s, y - 2);
-}
-
 /** Juncos com taboas, na beira da água. */
 function reeds(g: G, x: number, y: number, n: number, R: () => number): void {
   for (let i = 0; i < n; i++) {
@@ -327,7 +318,6 @@ export function makeProps(scene: Phaser.Scene): void {
 
   // Portal das dungeons (base em y=236).
   drawArch(g, 104, 236, { outer: 86, inner: 56, pillar: 112, block: 30, void: 0x1a0e2c, gem: [0x9b6bf0, 0xe0c8ff], rune: 0xd8b8ff, moss: true, seed: 4 });
-  for (const x of [8, 196]) tuft(g, x, 236, 1);
   done('prop_portal', 208, 240);
   swirl(g, 128, [0x2a1240, 0x4a2280, 0x7a46d0, 0x9b6bf0, 0xc8a8ff]);
   done('prop_swirl', 128, 128);
@@ -353,10 +343,8 @@ export function makeProps(scene: Phaser.Scene): void {
     g.fillStyle(INK).fillCircle(10, ry, 2.2).fillCircle(18, ry, 2.2);
     g.fillStyle(0xc4beca).fillCircle(10, ry - 0.5, 1).fillCircle(18, ry - 0.5, 1);
   }
-  tuft(g, 14, 72, 0.8);
   done('prop_fence', 64, 74);
   post(4);
-  tuft(g, 12, 72, 0.8);
   done('prop_fencepost', 26, 74);
 
   // Placa de madeira com ponta de seta (texto vai por cima, centro em 80,42).
@@ -372,8 +360,6 @@ export function makeProps(scene: Phaser.Scene): void {
     g.fillStyle(INK).fillCircle(nx, ny, 3.5);
     g.fillStyle(0xc4beca).fillCircle(nx - 0.5, ny - 0.5, 2);
   }
-  tuft(g, 72, 128, 1);
-  tuft(g, 98, 128, 0.8);
   done('prop_sign', 170, 132);
 
   // Bigorna sobre o toco, com uma barra em brasa.
@@ -419,10 +405,6 @@ export function makeProps(scene: Phaser.Scene): void {
   done('prop_bird', 44, 38);
   bird(true);
   done('prop_bird_fly', 44, 38);
-
-  // Tufo de grama solto (balança quando alguém passa).
-  tuft(g, 16, 30, 1.1);
-  done('prop_tuft', 32, 32);
 
   // ---------- Mapa do mundo ----------
   // Boca de caverna vulcânica (leva às Terras de Fogo).

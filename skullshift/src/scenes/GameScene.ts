@@ -5,6 +5,7 @@ import { buzz } from '../game/settings';
 import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
+import { playFx } from '../game/fx';
 import { duckMusic, jingle, playMusic, type Track } from '../game/music';
 import { BEATS, type Beat } from '../data/beats';
 import { announceAchievements } from '../game/achievements';
@@ -16,7 +17,7 @@ import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
 import { PICK_LABEL, PlayerController, emptyIntent, type Controller, type DeviceId } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
-import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor } from '../game/level';
+import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea } from '../game/level';
 import { loadBld } from '../game/bld';
 import { MinotaurBoss, SpiderQueenBoss, type Boss } from '../game/boss';
 import { PrincesBoss } from '../game/princes';
@@ -281,6 +282,8 @@ export class GameScene extends Phaser.Scene {
     finishBeasts(need);
     finishActions();
     prepareLazy(need, extra);
+    // Árvores do mundo da fase (a mesma conta da música).
+    setDecoArea((def.dungeon ? getRun()?.area : undefined) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.levelIndex)?.id);
     this.level = new Level(this, def);
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
     this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;
@@ -1008,17 +1011,20 @@ export class GameScene extends Phaser.Scene {
     const scale = kind === 'step' ? 0.35 + power * 0.25 : kind === 'skid' ? 0.9 : 0.7 + power * 1.1;
     const x = kind === 'skid' ? f.x + f.facing * 14 : f.x - (kind === 'step' ? f.facing * 12 : 0);
     const tint = def.swamp ? 0x9fd8ff : undefined;
-    const d = this.add.sprite(x, f.feet - 6 * scale, 'dust').setDepth(DEPTH.fighters - 1).setScale(scale).setAlpha(kind === 'step' ? 0.7 : 1).play('dust');
-    if (tint !== undefined) d.setTint(tint);
-    if (kind === 'skid') d.setFlipX(f.facing < 0);
-    d.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => d.destroy());
+    // Passo e derrapada: nuvenzinha; pouso: nuvem grande.
+    const key = kind === 'land' ? 'fx_dust2' : 'fx_dust1';
+    const d = playFx(this, key, x, f.feet - 10 * scale, kind === 'land' ? scale : scale * 1.5, DEPTH.fighters - 1);
+    if (d) {
+      d.setAlpha(kind === 'step' ? 0.75 : 1);
+      if (tint !== undefined) d.setTint(tint);
+      if (kind === 'skid') d.setFlipX(f.facing < 0);
+    }
     if (kind === 'land' && power > 0.4) {
       // Queda grande: mais uma nuvem para cada lado.
-      for (const s of [-1, 1]) {
-        const side = this.add.sprite(f.x + s * 26, f.feet - 8, 'dust').setDepth(DEPTH.fighters - 1).setScale(0.7).setFlipX(s < 0).play('dust');
-        side.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => side.destroy());
-      }
+      for (const s of [-1, 1]) playFx(this, 'fx_dust1', f.x + s * 26, f.feet - 10, 1.1, DEPTH.fighters - 1)?.setFlipX(s < 0);
     }
+    // No vulcão e no céu de brasa, o pouso solta uma chaminha.
+    if (kind === 'land' && (def.ember || this.level.isLava)) playFx(this, 'fx_fire1', x, f.feet + 2, 0.8 + power * 0.6, DEPTH.fighters - 1);
     if (def.ember || this.level.isLava) {
       const n = kind === 'step' ? 2 : 6;
       this.add
@@ -1089,7 +1095,7 @@ export class GameScene extends Phaser.Scene {
         if (Math.abs(o.x - cx) < R && !this.tweens.isTweening(o)) this.tweens.add({ targets: o, angle: { from: dir * 28, to: 0 }, duration: 600, ease: 'Elastic.easeOut' });
         continue;
       }
-      if (!(key.startsWith('bush') || key === 'tree' || key === 'res_tree' || key === 'dead_tree')) continue;
+      if (!(key.startsWith('bush') || /^tree\d?$/.test(key) || key === 'res_tree' || key === 'dead_tree')) continue;
       const dx = o.x - cx;
       if (Math.abs(dx) > R || dx * dir < -60 || Math.abs(o.y - f.feet) > 220) continue;
       if (this.tweens.isTweening(o)) continue;
@@ -1598,8 +1604,7 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       if (this.level.hasWater && !LEVELS[this.levelIndex].undersea && p.sprite.y > this.level.waterY + 4) {
-        const sp = this.add.sprite(p.sprite.x, this.level.waterY + 2, 'splash').setScale(0.5).setDepth(DEPTH.fx).play('splash');
-        sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+        playFx(this, 'fx_splash', p.sprite.x, this.level.waterY - 20, 0.9);
         p.life = 0;
         continue;
       }
@@ -1769,8 +1774,10 @@ export class GameScene extends Phaser.Scene {
   private lavaBurn(x: number, victim: Fighter): void {
     victim.sprite.setMask(this.aboveWater);
     victim.sprite.setTint(0xff6a1a);
-    const s = this.add.sprite(x, this.level.waterY + 2, 'splash').setScale(1.3).setTint(0xffa040).setDepth(DEPTH.fx).play('splash');
-    s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());
+    // Labareda subindo da lava.
+    playFx(this, 'fx_fire3', x, this.level.waterY + 6, 2.2);
+    playFx(this, 'fx_fire2', x - 30, this.level.waterY + 6, 1.3);
+    playFx(this, 'fx_fire2', x + 30, this.level.waterY + 6, 1.3)?.setFlipX(true);
     this.smokeBurst(x, this.level.waterY - 4, 0xff6a1a, 1);
     for (let i = 0; i < 10; i++) {
       const e = this.add.image(x, this.level.waterY, 'spark').setTint(Phaser.Math.RND.pick([0xffe066, 0xff9f1c, 0xff5a1a])).setScale(0.35).setDepth(DEPTH.fx);
@@ -1789,8 +1796,7 @@ export class GameScene extends Phaser.Scene {
   /** Queda na água: respingo na superfície, ondas, bolhas e o corpo afundando (recortado). */
   private waterSplash(x: number, victim: Fighter): void {
     victim.sprite.setMask(this.aboveWater);
-    const s = this.add.sprite(x, this.level.waterY + 2, 'splash').setScale(1.35).setDepth(DEPTH.fx).play('splash');
-    s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());
+    playFx(this, 'fx_splash', x, this.level.waterY - 30, 2.2);
     for (let i = 0; i < 3; i++) {
       const ring = this.add.ellipse(x, this.level.waterY + 8, 60, 14).setStrokeStyle(3, 0xd8f4ff, 0.9).setDepth(DEPTH.waterRocks).setScale(0.3);
       this.tweens.add({ targets: ring, scale: 2 + i * 0.6, alpha: 0, delay: i * 180, duration: 900, ease: 'Quad.easeOut', onComplete: () => ring.destroy() });
@@ -1998,8 +2004,7 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: r, scale: size, alpha: 0, delay, duration: 700, ease: 'Quad.easeOut', onComplete: () => r.destroy() });
     };
     if (kind === 'enter' || kind === 'exit') {
-      const sp = this.add.sprite(x, this.level.waterY + 2, 'splash').setScale(kind === 'enter' ? 0.9 : 0.6).setDepth(DEPTH.fighters + 0.6).play('splash');
-      sp.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => sp.destroy());
+      playFx(this, 'fx_splash', x, this.level.waterY - 24, kind === 'enter' ? 1.5 : 1.1, DEPTH.fighters + 0.6);
       ring(x, 0, 2);
       ring(x, 120, 2.6);
       for (let i = 0; i < 6; i++) {
@@ -3375,8 +3380,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Bomba do Goblin Bombardeiro: explode e derruba quem estiver perto (menos o dono). */
   private explode(x: number, y: number, owner: Fighter): void {
-    const b = this.add.sprite(x, y - 20, 'boom').setScale(1.4).setDepth(DEPTH.fx).play('boom');
-    b.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => b.destroy());
+    playFx(this, 'fx_boom2', x, y - 30, 1.3);
     sfx('boom');
     this.cameras.main.shake(160, 0.008);
     for (const f of this.fighters) {
@@ -3640,6 +3644,12 @@ export class GameScene extends Phaser.Scene {
   // ---------- efeitos ----------
 
   private fx(key: string, x: number, y: number, scale: number, tint?: number): void {
+    // Poeira e respingo: os efeitos desenhados à mão (Particle FX).
+    if (key === 'dust' || key === 'splash') {
+      const s = playFx(this, key === 'dust' ? 'fx_dust2' : 'fx_splash', x, y, key === 'dust' ? scale * 1.1 : scale * 1.7);
+      if (s && tint !== undefined) s.setTint(tint);
+      return;
+    }
     const s = this.add.sprite(x, y, key).setDepth(DEPTH.fx).setScale(scale).play(key);
     if (tint !== undefined) s.setTint(tint);
     s.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => s.destroy());

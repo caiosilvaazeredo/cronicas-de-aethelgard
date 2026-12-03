@@ -14,6 +14,7 @@ import { getLevel, isDungeonDone } from '../game/progress';
 import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
 import { makeCrabArt } from '../game/crabart';
+import { bakeGfx } from '../game/bake';
 
 const MW = 1280;
 const MH = 720;
@@ -616,6 +617,12 @@ export class MapScene extends Phaser.Scene {
         g.fillStyle(open ? 0xe8d9a8 : 0x8a95a3, planned ? 0.5 : 1).fillRect(x - 4, y - 4, 8, 8);
       }
     }
+    // Centenas de quadradinhos parados: viram imagem (mesma aparência).
+    const xs = this.PATH.map((p) => p[0]);
+    const ys = this.PATH.map((p) => p[1]);
+    const x0 = Math.min(...xs) - 8;
+    const y0 = Math.min(...ys) - 8;
+    bakeGfx(g, x0, y0, Math.max(...xs) + 8 - x0, Math.max(...ys) + 8 - y0);
   }
 
   /** Medalhão de cada fase: dourado; concluída com ✓, liberada pulsando, trancada com cadeado. */

@@ -12,6 +12,7 @@ import { pillButton } from '../ui/devices';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
+import { bakeGfx, ellipseImage } from '../game/bake';
 
 const MW = 1280;
 const MH = 720;
@@ -725,10 +726,12 @@ export class WorldScene extends Phaser.Scene {
     // Áreas trancadas ficam no ESCURO (terra, casas e rei apagados) até chegar a vez delas.
     // O santuário do Xamã, no meio do mar interno, fica numa tempestade escura até o fim.
     if (!open) {
-      const fog = this.add.graphics().setDepth(9);
+      // Elipses em imagem (um Graphics com elas era refeito a cada quadro, em cada área).
+      const fog = this.add.container(0, 0).setDepth(9);
       const big = a === CENTER ? 1.25 : 1;
-      for (let k = 0; k < 5; k++) fog.fillStyle(a === CENTER ? 0x140a22 : 0x0c1422, 0.2).fillEllipse(x, y, (260 - k * 26) * big, (170 - k * 16) * big);
-      fog.fillStyle(a === CENTER ? 0x1c0f30 : 0x101a2a, 0.55).fillEllipse(x - 40, y - 20, 140, 60).fillEllipse(x + 50, y + 16, 130, 50);
+      for (let k = 0; k < 5; k++) fog.add(ellipseImage(this, x, y, (260 - k * 26) * big, (170 - k * 16) * big, a === CENTER ? 0x140a22 : 0x0c1422, 0.2));
+      const c2 = a === CENTER ? 0x1c0f30 : 0x101a2a;
+      fog.add([ellipseImage(this, x - 40, y - 20, 140, 60, c2, 0.55), ellipseImage(this, x + 50, y + 16, 130, 50, c2, 0.55)]);
       this.tweens.add({ targets: fog, alpha: 0.8, duration: 2200 + i * 140, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       if (a === CENTER) {
         // Relâmpagos roxos, de vez em quando, dentro da tempestade.
@@ -776,16 +779,20 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Correntes roxas do santuário até cada área (os selos). Rei derrotado: corrente partida. */
-  private chainG?: Phaser.GameObjects.Graphics;
-
   private drawChains(): void {
     const g = this.add.graphics().setDepth(1.5);
-    this.chainG = g;
     // Final livre: os selos voltaram (correntes inteiras de novo).
     for (const a of AREAS) if (!a.region) this.chain(g, a, areaCleared(a) && !worldFree());
     // As Terras de Fogo ficam num mapa à parte: a corrente vai até a passagem.
     const fire = AREAS.filter((a) => a.region === 'fire');
     this.chain(g, LINK_FIRE, fire.every(areaCleared) && !worldFree());
+    // Milhares de elos que não mudam: viram uma imagem só (mesma aparência).
+    const pts = [CENTER.pos, LINK_FIRE.pos, ...AREAS.filter((a) => !a.region).map((a) => a.pos)];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const x0 = Math.min(...xs) - 16;
+    const y0 = Math.min(...ys) - 16;
+    bakeGfx(g, x0, y0, Math.max(...xs) + 16 - x0, Math.max(...ys) + 16 - y0);
   }
 
   private chain(g: Phaser.GameObjects.Graphics, a: AreaDef, broken: boolean): void {

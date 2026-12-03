@@ -315,9 +315,13 @@ export class BootScene extends Phaser.Scene {
     });
   }
 
-  /** Céu em degradê como no mockup: verde-água no topo, azul-noite no horizonte. */
+  /**
+   * Céu em degradê como no mockup: verde-água no topo, azul-noite no horizonte. O degradê só
+   * muda de cima para baixo: a textura tem 1 px de largura e quem usa estica para a tela toda
+   * (mesma imagem, com uma fração da memória).
+   */
   private makeSky(): void {
-    const tex = this.textures.createCanvas('sky', W, H)!;
+    const tex = this.textures.createCanvas('sky', 1, H)!;
     const ctx = tex.getContext();
     const g = ctx.createLinearGradient(0, 0, 0, 500);
     g.addColorStop(0, '#59e3b5');
@@ -326,7 +330,7 @@ export class BootScene extends Phaser.Scene {
     g.addColorStop(0.8, '#244a6c');
     g.addColorStop(1, '#16263f');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
+    ctx.fillRect(0, 0, 1, H);
     tex.refresh();
   }
 
@@ -507,14 +511,15 @@ export class BootScene extends Phaser.Scene {
     }
     cave.refresh();
 
-    const sky = this.textures.createCanvas('sky_high', W, H)!;
+    // Também só muda de cima para baixo: 1 px de largura, esticado por quem usa.
+    const sky = this.textures.createCanvas('sky_high', 1, H)!;
     const k = sky.getContext();
     const sg = k.createLinearGradient(0, 0, 0, H);
     sg.addColorStop(0, '#7fd3ff');
     sg.addColorStop(0.55, '#a9e2ff');
     sg.addColorStop(1, '#e3f6ff');
     k.fillStyle = sg;
-    k.fillRect(0, 0, W, H);
+    k.fillRect(0, 0, 1, H);
     sky.refresh();
 
     const d = this.make.graphics({}, false);

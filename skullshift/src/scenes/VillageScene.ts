@@ -19,6 +19,7 @@ import { cloudRider } from '../game/cloudrider';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
+import { bakeGfx } from '../game/bake';
 
 const INK = 0x10223a;
 /** Largura da vila (3 telas). */
@@ -221,10 +222,13 @@ export class VillageScene extends Phaser.Scene {
     const peaks = this.add.graphics().setDepth(-5.5);
     drawMountains(peaks, -200, 1900, GY - 40);
     const hills = this.add.graphics().setDepth(-5);
-    this.parallax = [{ obj: hills, k: 0.6 }, { obj: peaks, k: 0.85 }];
     const row = (o: number) => Array.from({ length: 9 }, (_, i) => i * 360 + o);
     drawHills(hills, row(120), GY + 30, 520, 260, 0x6fb86a, 0x8fd07a);
     drawHills(hills, row(300), GY + 60, 460, 200, 0x5aa257, 0x78bf68);
+    // Milhares de formas paradas: viram imagem (mesma aparência; o parallax move a imagem).
+    const hillsImg = bakeGfx(hills, -160, GY - 120, 3600, 300);
+    const peaksImg = bakeGfx(peaks, -460, GY - 340, 2640, 310);
+    this.parallax = [{ obj: hillsImg, k: 0.6 }, { obj: peaksImg, k: 0.85 }];
     const clouds = this.add.container(0, 0).setDepth(-6);
     this.parallax.push({ obj: clouds, k: 0.8 });
     const skyTop = Math.min(60, this.skyTop + 60);
@@ -950,7 +954,7 @@ export class VillageScene extends Phaser.Scene {
     }
   }
 
-  private parallax: Array<{ obj: Phaser.GameObjects.Graphics | Phaser.GameObjects.Container; k: number }> = [];
+  private parallax: Array<{ obj: Phaser.GameObjects.Image | Phaser.GameObjects.Container; k: number }> = [];
   /** Topo do mundo visível (negativo em pé: mostra mais céu acima da vila). */
   private skyTop = 0;
 

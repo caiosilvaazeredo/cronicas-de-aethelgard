@@ -535,3 +535,24 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   (`imageData`) que o jogo nunca usa. O `scripts/build-phaser.mjs` agora gera o Phaser sem essa cópia
   (`getPixel` copia na hora, se um dia for usado). Memória do JavaScript: menu 24 → 15 MB, numa fase
   89 → 76 MB. (Se o Phaser for atualizado e o trecho mudar, o script para com erro: revisar.)
+
+## Desenhos vetoriais parados viram imagem (céu, mundo, vila, mapas)
+- O Phaser refaz os triângulos de todo `Graphics` a cada quadro. Desenho que não muda agora vira
+  imagem com `bakeGfx(g, x, y, w, h)` (`src/game/bake.ts`): a própria placa de vídeo desenha o Graphics
+  numa textura (`DynamicTexture`), então a aparência é a mesma. Área larga (> 2048 px) vira um
+  Container com pedaços lado a lado (textura muito larga não cabe em todo celular). As texturas somem
+  junto com a cena.
+- Onde: nuvens encantadas e cristais da fase do céu (`level.ts`; as runas, que pulsam, continuam
+  Graphics com `cullRect`), correntes do mapa do mundo (16 mil comandos), morros e montanhas da vila
+  (o parallax move a imagem), trilha do mapa de cada área.
+- Névoa das áreas trancadas no mundo: cada elipse é uma imagem (`ellipseImage`, textura compartilhada
+  por cor e tamanho) dentro de um Container que pulsa. Assar a névoa inteira numa imagem mudaria a
+  mistura das camadas transparentes; elipse por elipse fica igual ao Graphics.
+- `src/game/cull.ts` também corta Graphics fora da tela quando eles informam a área (`cullRect`).
+- Céus em degradê (`sky`, `sky_high`): o degradê só muda de cima para baixo, então a textura tem 1 px
+  de largura e quem usa estica (`setDisplaySize`). Imagem nova que use esses céus: **esticar sempre**.
+- Comparado pixel a pixel antes/depois: sem diferença (céu: no máximo 1 nível de cor, arredondamento
+  do degradê). Comandos de desenho vetorial por quadro: mundo 25,6 mil → 3 mil, vila 9,5 mil → 1 mil,
+  mapa 2,3 mil → 0,1 mil. Quadros por segundo no teste sem placa de vídeo: céu ~10–12 → ~15–16,
+  vila 16 → 25 (o mundo e o mapa ficaram iguais nesse teste: lá o gargalo é a pintura da tela, que o
+  teste faz no processador; no celular, quem refaz os triângulos é o processador).

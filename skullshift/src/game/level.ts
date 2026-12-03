@@ -8,6 +8,12 @@ import type { PuzzleDef } from './puzzle';
 import type { SeaDef } from './sea';
 import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
+import { bakeGfx } from './bake';
+
+/** Informa a área de um desenho vetorial para o corte de fora da tela (src/game/cull.ts). */
+function cullArea(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
+  (g as unknown as { cullRect: [number, number, number, number] }).cullRect = [x, y, w, h];
+}
 
 /**
  * Plataforma: início e comprimento em tiles de 64px (locais à tela, 0..19) e altura h
@@ -3827,7 +3833,7 @@ export class Level {
     const s = this.scene;
     const ember = !!this.def.ember;
     s.add.rectangle(0, -500, W, 500, ember ? 0xc8503a : high ? 0x7fd3ff : 0x59e3b5).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
-    const bg = s.add.image(0, 0, high ? 'sky_high' : 'sky').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
+    const bg = s.add.image(0, 0, high ? 'sky_high' : 'sky').setOrigin(0).setDisplaySize(W, H).setScrollFactor(0, 1).setDepth(DEPTH.sky);
     if (ember) {
       // Céu de Brasa: o céu inteiro em brasa, com fagulhas subindo.
       bg.setTint(0xff9a7a, 0xff9a7a, 0xffc08a, 0xffc08a);
@@ -4365,6 +4371,8 @@ export class Level {
     }
     g.lineStyle(3, c(0x9b6bf0), 0.9).strokeRoundedRect(x0, top - 14, w, hgt + 10, 20);
     g.lineStyle(2, 0xffffff, 0.9).lineBetween(x0 + 14, top - 2, x0 + w - 14, top - 2);
+    // Vira imagem (área ocupada, com folga para as bordas fofas).
+    bakeGfx(g, x0 - 30, top - 40, w + 60, hgt + 80);
     // Runas do Xamã no meio da nuvem, pulsando.
     const runes = s.add.graphics().setDepth(DEPTH.terrain + 0.1);
     const ry = top + Math.min(hgt * 0.45, 40);
@@ -4373,6 +4381,7 @@ export class Level {
       runes.strokeTriangle(x - 7, ry + 6, x + 7, ry + 6, x, ry - 8);
       runes.fillStyle(c(0xe3c8ff), 1).fillCircle(x, ry + 1, 2.5);
     }
+    cullArea(runes, x0, ry - 14, w, 28);
     s.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 900 + start * 13, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // Faíscas mágicas subindo do topo.
     s.add
@@ -4398,7 +4407,8 @@ export class Level {
     g.fillStyle(0xc58cff, 1).fillPoints([{ x: 0, y: -30 }, { x: 11, y: 0 }, { x: 0, y: 26 }, { x: -11, y: 0 }], true);
     g.fillStyle(0xf2dcff, 1).fillPoints([{ x: 0, y: -30 }, { x: 5, y: -2 }, { x: 0, y: 8 }, { x: -6, y: -2 }], true);
     g.setPosition(x, ground - 70);
-    s.tweens.add({ targets: g, y: ground - 82, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const img = bakeGfx(g, -30, -40, 60, 80);
+    s.tweens.add({ targets: img, y: img.y - 12, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     s.add.ellipse(x, ground - 4, 34, 8, 0x9b6bf0, 0.35).setDepth(DEPTH.deco);
   }
 

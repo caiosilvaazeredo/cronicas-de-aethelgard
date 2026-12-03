@@ -8,7 +8,9 @@ import Phaser from 'phaser';
  * `visible`, que o jogo usa para outras coisas) e a animação dele pausa; volta ao chegar perto.
  *
  * Só objetos de cenário: sem corpo físico (jogadores, inimigos e itens ficam de fora), presos ao
- * mundo (scrollFactor 1) e de tamanho conhecido (imagens, sprites, retângulos, textos...).
+ * mundo (scrollFactor 1) e de tamanho conhecido (imagens, sprites, retângulos, textos...). Desenhos
+ * vetoriais (Graphics) não têm tamanho: entram quando quem os cria informa a área (`cullRect`), como
+ * as nuvens-chão do céu (refazer cada uma a cada quadro, mesmo fora da tela, pesava muito).
  */
 type Obj = Phaser.GameObjects.GameObject &
   Phaser.GameObjects.Components.Transform &
@@ -21,6 +23,8 @@ type Obj = Phaser.GameObjects.GameObject &
     __cullBits?: number;
     __cullPaused?: boolean;
     noCull?: boolean;
+    /** Desenho vetorial (Graphics): área ocupada [x, y, largura, altura], relativa à posição dele. */
+    cullRect?: [number, number, number, number];
   };
 
 const TYPES = new Set(['Image', 'Sprite', 'TileSprite', 'Rectangle', 'Ellipse', 'Text', 'Arc']);
@@ -44,13 +48,14 @@ export class Culler {
     const views = cams.map((c) => c.worldView);
     for (const raw of this.scene.children.list) {
       const o = raw as Obj;
-      if (!TYPES.has(o.type) || o.body || o.noCull || o.scrollFactorX !== 1 || o.scrollFactorY !== 1) continue;
-      const w = o.displayWidth;
-      const h = o.displayHeight;
-      // Enormes (fundos, água corrida): sempre aparecem.
-      if (!(w > 0) || w > 2000) continue;
-      const x0 = o.x - w * o.originX;
-      const y0 = o.y - h * o.originY;
+      const r = o.cullRect;
+      if (!(r || TYPES.has(o.type)) || o.body || o.noCull || o.scrollFactorX !== 1 || o.scrollFactorY !== 1) continue;
+      const w = r ? r[2] : o.displayWidth;
+      const h = r ? r[3] : o.displayHeight;
+      // Enormes (fundos, água corrida): sempre aparecem. (Desenhos com área informada: sempre cortáveis.)
+      if (!(w > 0) || (!r && w > 2000)) continue;
+      const x0 = r ? o.x + r[0] : o.x - w * o.originX;
+      const y0 = r ? o.y + r[1] : o.y - h * o.originY;
       let offAll = true;
       cams.forEach((c, i) => {
         const v = views[i];

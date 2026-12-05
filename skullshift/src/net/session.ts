@@ -1,0 +1,148 @@
+import type Phaser from 'phaser';
+import { emptyIntentPure, packIntent, unpackIntent, type NetIntent } from './input';
+import { Lockstep, type Packet } from './lockstep';
+import { useSeed } from './random';
+import { FixedStepper, STEP_MS } from './stepper';
+
+/** Por onde os pacotes vão: a conexão direta (WebRTC) ou, nos testes, um BroadcastChannel. */
+export interface Transport {
+  send(data: string): void;
+  onMessage(cb: (data: string) => void): void;
+  onClose?(cb: () => void): void;
+  close?(): void;
+}
+
+export interface NetMatch {
+  seat: 0 | 1;
+  seed: number;
+  /** Fase do Versus (escolhida por quem criou a sala). */
+  level: number;
+  /** Habilidades de cada jogador [jogador 1, jogador 2]. */
+  loadouts: string[][];
+  /** Quadros de atraso de comando (iguais para os dois). */
+  delay: number;
+  /** Depuração: guarda o resumo a cada N quadros (padrão 30) e os comandos aplicados. */
+  debugEvery?: number;
+}
+
+/** A cada quantos quadros os dois comparam o resumo do estado. */
+const SUM_EVERY = 30;
+
+/**
+ * Uma partida online em andamento. A cena do jogo não roda mais no ritmo da tela: cada passo de
+ * 1/60 s só acontece quando os comandos dos dois jogadores daquele quadro chegaram, e a cena recebe
+ * sempre o mesmo tempo (passo fixo). Assim os dois computadores simulam exatamente a mesma partida.
+ */
+export class NetSession {
+  readonly lock: Lockstep;
+  /** Comandos do quadro sendo simulado, de cada jogador. */
+  inputs: NetIntent[] = [emptyIntentPure(), emptyIntentPure()];
+  readonly desyncs: number[] = [];
+  /** Resumos locais (para o teste de ponta a ponta e para depurar). */
+  readonly sums: Record<number, number> = {};
+  readonly detail: Record<number, unknown> = {};
+  /** Comandos aplicados por quadro (só na depuração). */
+  readonly applied: Record<number, [number, number]> = {};
+  closed = false;
+  private closeCbs: Array<() => void> = [];
+  private desyncCbs: Array<(frame: number) => void> = [];
+  /** Instante (relógio real) do último quadro simulado: para mostrar "esperando o amigo". */
+  private lastStepAt = 0;
+
+  constructor(
+    readonly match: NetMatch,
+    private readonly t: Transport,
+  ) {
+    this.lock = new Lockstep({
+      delay: match.delay,
+      local: match.seat,
+      // 'm' marca a partida: na revanche, pacote atrasado da partida anterior é ignorado.
+      send: (p) => t.send(JSON.stringify({ m: match.seed, ...p })),
+      onDesync: (f) => {
+        this.desyncs.push(f);
+        this.desyncCbs.forEach((c) => c(f));
+      },
+    });
+    t.onMessage((d) => {
+      try {
+        const p = JSON.parse(d) as Packet & { m?: number };
+        if (p.m === match.seed) this.lock.receive(p);
+      } catch {
+        /* pacote estranho: ignora */
+      }
+    });
+    t.onClose?.(() => {
+      this.closed = true;
+      this.closeCbs.forEach((c) => c());
+    });
+  }
+
+  get seat(): 0 | 1 {
+    return this.match.seat;
+  }
+
+  onClose(cb: () => void): void {
+    this.closeCbs.push(cb);
+  }
+
+  /** Os dois computadores chegaram a estados diferentes (não deveria acontecer). */
+  onDesync(cb: (frame: number) => void): void {
+    this.desyncCbs.push(cb);
+  }
+
+  /** Há quanto tempo (ms reais) a partida está parada esperando os comandos do outro. */
+  get waitingMs(): number {
+    return this.lastStepAt ? performance.now() - this.lastStepAt : 0;
+  }
+
+  /**
+   * Assume o relógio da cena. 'readLocal' lê o controle deste jogador; 'state' devolve o resumo do
+   * jogo (e, opcional, um detalhe legível para achar a diferença quando divergir).
+   */
+  attach(scene: Phaser.Scene, readLocal: () => NetIntent, state: () => { hash: number; detail?: unknown }): void {
+    useSeed(this.match.seed);
+    const sys = scene.sys;
+    const orig = sys.step.bind(sys);
+    const stepper = new FixedStepper();
+    let simT = 0;
+    scene.time.now = 0;
+    this.lastStepAt = performance.now();
+    // As animações por tempo (tweens) do Phaser medem o próprio tempo com Date.now(), não com o passo
+    // da cena: no online elas também andam exatamente 1/60 s por passo.
+    const tw = scene.tweens as unknown as { getDelta: (tick?: boolean) => number };
+    const origDelta = tw.getDelta;
+    tw.getDelta = () => STEP_MS;
+    sys.step = (_time: number, delta: number) => {
+      stepper.advance(delta, () => {
+        if (this.lock.canPush()) this.lock.pushLocal(packIntent(readLocal()));
+        if (!this.lock.canAdvance()) return false;
+        const f = this.lock.frame;
+        const [a, b] = this.lock.advance();
+        this.lastStepAt = performance.now();
+        this.inputs = [unpackIntent(a), unpackIntent(b)];
+        simT += STEP_MS;
+        orig(simT, STEP_MS);
+        const every = this.match.debugEvery;
+        if (every) this.applied[f] = [a, b];
+        if (f % SUM_EVERY === 0 || (every && f % every === 0)) {
+          const s = state();
+          this.sums[f] = s.hash;
+          if (s.detail !== undefined) this.detail[f] = s.detail;
+          if (f % SUM_EVERY === 0) this.lock.checksum(f, s.hash);
+        }
+        return true;
+      });
+      this.lock.flush();
+    };
+    scene.events.once('shutdown', () => {
+      sys.step = orig;
+      tw.getDelta = origDelta;
+      useSeed(null);
+    });
+  }
+
+  close(): void {
+    this.closed = true;
+    this.t.close?.();
+  }
+}

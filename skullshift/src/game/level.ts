@@ -4686,3 +4686,11 @@ export class Level {
     }
   }
 }
+
+/** Fases que entram no Versus (as casas assombradas, voo, perseguição etc. são do modo história). */
+export function versusLevels(): number[] {
+  return LEVELS.map((_, i) => i).filter((i) => {
+    const l = LEVELS[i];
+    return !l.haunt && !l.shmup && !l.chase && !l.puzzle && !l.mausoleum && !l.secret && !l.gun && !l.sea && !l.undersea;
+  });
+}

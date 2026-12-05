@@ -1,3 +1,4 @@
+import { chance, fbetween } from '../net/random';
 import Phaser from 'phaser';
 import type { Controller, Intent } from './controls';
 import type { Fighter } from './Fighter';
@@ -68,7 +69,7 @@ export class EnemyAI implements Controller {
 
   read(): Intent {
     const me = this.self;
-    const dt = me.sprite.scene.game.loop.delta / 1000;
+    const dt = ((me.sprite.scene as unknown as { stepDelta?: number }).stepDelta ?? me.sprite.scene.game.loop.delta) / 1000;
     const it: Intent = { move: 0, jump: false, guard: false, attack: false, pick: false, crouch: false, jumpHeld: false, sprint: false };
     const t = this.getTarget();
     this.attackDelay -= dt;
@@ -96,7 +97,7 @@ export class EnemyAI implements Controller {
     if (!this.aggro) {
       // Tempo de reação ao avistar o jogador.
       this.aggro = true;
-      this.attackDelay = Math.max(this.attackDelay, Phaser.Math.FloatBetween(0.45, 0.75));
+      this.attackDelay = Math.max(this.attackDelay, fbetween(0.45, 0.75));
     }
     const dir = Math.sign(dx);
 
@@ -106,7 +107,7 @@ export class EnemyAI implements Controller {
     if (t.state === 'attack' && t.attackId !== this.lastSeenAttack) {
       this.lastSeenAttack = t.attackId;
       const incoming = d.projectile ? dist < 600 : dist < threatReach;
-      if (incoming && Math.random() < 0.3) this.guardT = 0.45;
+      if (incoming && chance(0.3)) this.guardT = 0.45;
     }
     if (this.guardT > 0) {
       it.guard = true;
@@ -131,7 +132,7 @@ export class EnemyAI implements Controller {
       if (dist < 560 && dy < 50 && this.attackDelay <= 0 && me.state !== 'attack') {
         it.attack = true;
         it.move = 0;
-        this.attackDelay = Phaser.Math.FloatBetween(1.5, 2.4);
+        this.attackDelay = fbetween(1.5, 2.4);
       }
     } else {
       const reach = me.def.melee!.reach;
@@ -147,7 +148,7 @@ export class EnemyAI implements Controller {
         if (this.attackDelay < 0.3) this.attackDelay = 0.3; // tempo de reação ao chegar
       } else if (this.attackDelay <= 0 && me.state !== 'attack') {
         it.attack = true;
-        this.attackDelay = Phaser.Math.FloatBetween(0.9, 1.5);
+        this.attackDelay = fbetween(0.9, 1.5);
       } else if (this.thinkT <= 0 && dist < reach * 0.5 && safe(-dir)) {
         // Recua um passo de vez em quando para não ficar colado.
         this.thinkT = 0.8;

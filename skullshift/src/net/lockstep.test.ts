@@ -153,3 +153,16 @@ describe('Lockstep', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('Lockstep.canPush', () => {
+  it('diz se dá para mandar comando agora (para não ler o controle e perder o aperto)', () => {
+    const l = new Lockstep({ delay: 2, local: 0, send: () => {} });
+    expect(l.canPush()).toBe(true);
+    l.pushLocal(1);
+    while (l.canAdvance()) l.advance();
+    l.pushLocal(1);
+    l.pushLocal(1);
+    expect(l.canPush()).toBe(false);
+    expect(l.pushLocal(1)).toBe(false);
+  });
+});

@@ -1,0 +1,86 @@
+/**
+ * Teste de ponta a ponta da sala online, como um jogador faria: aba 1 cria a sala, aba 2 digita o
+ * código, as duas se ligam direto (WebRTC), quem criou aperta COMEÇAR e as duas entram na mesma
+ * partida. Depois a aba 2 fecha e a aba 1 tem que avisar e voltar ao menu.
+ * Usa ?online=local (banco de mentira entre abas), sem Firebase.
+ *
+ * Uso (com o servidor de desenvolvimento rodando: npx vite --port 5173):
+ *   node tests/e2e/online-lobby.cjs
+ */
+const { chromium } = require('playwright');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=local';
+
+(async () => {
+  const b = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
+  const ctx = await b.newContext();
+  const pages = [await ctx.newPage(), await ctx.newPage()];
+  await pages[0].setViewportSize({ width: 1280, height: 720 });
+  await pages[1].setViewportSize({ width: 1280, height: 720 });
+  const errs = [];
+  pages.forEach((p, i) => p.on('pageerror', (e) => errs.push(`[${i}] ${e.message}`)));
+  const fail = async (why) => {
+    console.log('FALHOU:', why, JSON.stringify(errs.slice(0, 5)));
+    await pages[0].screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/lobby-fail-0.png` : 'lobby-fail-0.png' }).catch(() => {});
+    await b.close();
+    process.exit(1);
+  };
+  const scene = (p, key) => p.evaluate((k) => window.__skullshift.scene.isActive(k), key);
+  const waitFor = async (p, fn, arg, ms, why) => {
+    try {
+      await p.waitForFunction(fn, arg, { timeout: ms });
+    } catch {
+      await fail(why);
+    }
+  };
+  const status = (p) => p.evaluate(() => window.__skullshift.scene.getScene('online').status?.text ?? '');
+
+  await pages[0].goto(URL);
+  await pages[1].goto(URL);
+  for (const p of pages) await waitFor(p, () => window.__skullshift?.scene.isActive('menu'), null, 240000, 'menu não abriu');
+  await pages[0].evaluate(() => localStorage.removeItem('skullshift.netdev'));
+  for (const p of pages) await p.evaluate(() => window.__skullshift.scene.getScene('menu').scene.start('online'));
+  for (const p of pages) await waitFor(p, () => window.__skullshift.scene.isActive('online'), null, 10000, 'tela online não abriu');
+  await sleep(400);
+
+  // Aba 1: CRIAR SALA (tecla C).
+  await pages[0].keyboard.press('c');
+  await waitFor(pages[0], () => !!window.__skullshift.scene.getScene('online').room?.code, null, 10000, 'sala não foi criada');
+  const code = await pages[0].evaluate(() => window.__skullshift.scene.getScene('online').room.code);
+  console.log('código da sala:', code);
+  await pages[0].keyboard.press('ArrowRight'); // troca a fase, só para ver que mexe
+  const shots = process.env.SHOT_DIR;
+  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-host.png` });
+
+  // Aba 2: ENTRAR COM CÓDIGO (tecla E), digita em minúsculas e confirma.
+  await pages[1].keyboard.press('e');
+  await sleep(200);
+  await pages[1].keyboard.type(code.toLowerCase(), { delay: 60 });
+  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-join.png` });
+  await pages[1].keyboard.press('Enter');
+
+  await waitFor(pages[0], () => /entrou/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 30000, 'quem criou não viu o amigo entrar');
+  console.log('aba 1:', await status(pages[0]));
+  await waitFor(pages[1], () => /conectado/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 10000, 'quem entrou não conectou');
+  console.log('aba 2:', await status(pages[1]));
+  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-ready.png` });
+
+  // COMEÇAR (ENTER) na aba 1; as duas entram no jogo.
+  await pages[0].keyboard.press('Enter');
+  for (const p of pages) await waitFor(p, () => window.__skullshift.scene.isActive('game') && !!window.__skullshift.scene.getScene('game').net, null, 60000, 'a partida não começou');
+  await sleep(6000);
+  const frames = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').net.lock.frame)));
+  const levels = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').levelIndex ?? null)));
+  const desyncs = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').net.desyncs)));
+  console.log('quadros:', frames, 'fase:', levels, 'divergências:', desyncs);
+  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-game.png` });
+  if (frames.some((f) => f < 120)) await fail('a partida não andou');
+  if (desyncs.some((d) => d)) await fail('os jogos ficaram diferentes');
+
+  // A aba 2 fecha: a aba 1 avisa e volta ao menu.
+  await pages[1].close();
+  await waitFor(pages[0], () => window.__skullshift.scene.isActive('menu'), null, 20000, 'quem ficou não voltou ao menu quando o amigo saiu');
+  if (errs.length) await fail('erros na página');
+  console.log('OK: sala, código, ligação direta, partida e saída');
+  await b.close();
+})();

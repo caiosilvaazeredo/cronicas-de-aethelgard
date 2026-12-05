@@ -58,9 +58,14 @@ export class Lockstep {
     this.myAck = o.delay - 1;
   }
 
+  /** Dá para mandar o comando local agora? (Senão estou 'delay' quadros à frente, esperando o outro.) */
+  canPush(): boolean {
+    return this.localNext <= this.frame + this.delay;
+  }
+
   /** Comando local do próximo quadro. Falso se já estou 'delay' quadros à frente (esperando o outro). */
   pushLocal(bits: number): boolean {
-    if (this.localNext > this.frame + this.delay) return false;
+    if (!this.canPush()) return false;
     this.local.set(this.localNext++, bits & 0xffff);
     return true;
   }

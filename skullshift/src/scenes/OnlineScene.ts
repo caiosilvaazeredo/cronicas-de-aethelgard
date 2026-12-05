@@ -1,0 +1,320 @@
+import Phaser from 'phaser';
+import { BODY_FONT, FONT, VIEW, W } from '../config';
+import { LEVELS, versusLevels } from '../game/level';
+import { playerName } from '../game/names';
+import { trf } from '../i18n';
+import { backdrop } from '../ui/backdrop';
+import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
+import { delayFor, OnlineMatch } from '../net/match';
+import { bindOnline, currentOnline } from '../net/online';
+import { CODE_ALPHABET, createRoom, joinRoom, RoomError, type HostRoom, type Room } from '../net/room';
+import type { SignalStore } from '../net/store';
+import { GAME_BUILD } from '../net/version';
+
+type Stage = 'home' | 'host' | 'join';
+const CODE_LEN = 5;
+const KEYS = [...CODE_ALPHABET.split(''), '⌫', 'OK'];
+const COLS = 11;
+
+/**
+ * Online amigável (sem ranqueada): criar uma sala e passar o código, ou entrar com o código do
+ * amigo. O Firebase só apresenta os dois; a partida vai direto de um computador para o outro.
+ * Tudo funciona por teclado, controle ou toque.
+ */
+export class OnlineScene extends Phaser.Scene {
+  private stage: Stage = 'home';
+  private ui: Phaser.GameObjects.GameObject[] = [];
+  private status?: Phaser.GameObjects.Text;
+  private code = '';
+  private codeText?: Phaser.GameObjects.Text;
+  private grid: Phaser.GameObjects.Text[] = [];
+  private gridSel = 0;
+  private level = versusLevels()[0];
+  private levelText?: Phaser.GameObjects.Text;
+  private room?: Room;
+  private match?: OnlineMatch;
+  private delay = 4;
+  private busy = false;
+  private prevPad = { l: true, r: true, u: true, d: true, a: true, b: true, lb: true, rb: true };
+
+  constructor() {
+    super('online');
+  }
+
+  create(): void {
+    backdrop(this, 'ONLINE · AMIGÁVEL');
+    this.events.once('shutdown', () => {
+      // Saiu sem começar a partida: fecha a sala e a conexão.
+      if (!currentOnline()) {
+        this.match?.leave();
+        void this.room?.close();
+      }
+    });
+    const kb = this.input.keyboard!;
+    kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
+    this.home();
+  }
+
+  private clear(): void {
+    this.ui.forEach((o) => o.destroy());
+    this.ui = [];
+    this.grid = [];
+    this.status = undefined;
+    this.codeText = undefined;
+    this.levelText = undefined;
+  }
+
+  private text(x: number, y: number, s: string, size: number, color = '#fff7dc', font = FONT): Phaser.GameObjects.Text {
+    const t = this.add
+      .text(x, y, s, { fontFamily: font, fontSize: `${size}px`, color, stroke: '#1d1a2b', strokeThickness: font === FONT ? 8 : 0, align: 'center', wordWrap: { width: W - 160 } })
+      .setOrigin(0.5);
+    this.ui.push(t);
+    return t;
+  }
+
+  private button(x: number, y: number, label: string, act: () => void, key: string, pad: number, w = 320, color?: number): Phaser.GameObjects.Container {
+    const b = hotkey(this, pillButton(this, x, y, label, act, w, color), key, pad, act);
+    if (VIEW.portrait) b.setScale(1.4);
+    this.ui.push(b);
+    return b;
+  }
+
+  private get H(): number {
+    return this.scale.height;
+  }
+
+  // ---------- telas ----------
+
+  private home(): void {
+    this.stage = 'home';
+    this.clear();
+    const mid = this.H / 2;
+    this.text(W / 2, mid - 170, 'Jogue o Versus com um amigo pela internet.', 30, '#fff7dc', BODY_FONT);
+    this.text(W / 2, mid - 125, 'Sem ranking: partidas amigáveis, os dois com as mesmas habilidades.', 22, '#bfe9ff', BODY_FONT);
+    const gap = VIEW.portrait ? 140 : 90;
+    this.button(W / 2, mid - 20, 'CRIAR SALA', () => void this.host(), 'C', PAD.X, 360, 0xffe066);
+    this.button(W / 2, mid - 20 + gap, 'ENTRAR COM CÓDIGO', () => this.join(), 'E', PAD.A, 360);
+    this.button(W / 2, mid - 20 + gap * 2, '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
+    this.status = this.text(W / 2, mid + gap * 3, '', 24, '#ffb3a8', BODY_FONT);
+  }
+
+  private async store(): Promise<SignalStore> {
+    // ?online=local: duas abas do mesmo navegador, sem Firebase (desenvolvimento e testes).
+    if (new URLSearchParams(location.search).get('online') === 'local') return (await import('../net/localstore')).localTabStore();
+    const fb = await import('../net/firebase');
+    if (!fb.onlineConfigured()) throw new Error('not-configured');
+    return fb.firebaseStore();
+  }
+
+  private async host(): Promise<void> {
+    if (this.busy) return;
+    this.busy = true;
+    this.say('conectando…');
+    try {
+      const store = await this.store();
+      const room = await createRoom(store, { version: GAME_BUILD });
+      this.room = room;
+      this.hostScreen(room);
+      await room.waitGuest();
+      this.say('o amigo entrou! ligando direto…');
+      await this.connect(room);
+      const rtt = await this.match!.measure(5);
+      this.delay = delayFor(rtt);
+      this.say(trf('{0} entrou · distância {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
+      const go = this.button(W / 2, this.H / 2 + (VIEW.portrait ? 330 : 200), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
+      this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private hostScreen(room: HostRoom): void {
+    this.stage = 'host';
+    this.clear();
+    const mid = this.H / 2;
+    this.text(W / 2, mid - 230, 'Código da sala', 30);
+    this.text(W / 2, mid - 150, room.code.split('').join(' '), 96, '#ffe066');
+    this.text(W / 2, mid - 70, 'Passe este código para o seu amigo.', 24, '#fff7dc', BODY_FONT);
+    // Fase (só quem criou escolhe): ◀ ▶ no teclado, LB/RB ou direcional no controle.
+    const y = mid + 20;
+    this.levelText = this.text(W / 2, y, '', 28, '#bfe9ff');
+    const left = this.text(W / 2 - 330, y, '◀', 40, '#ffe066').setInteractive({ useHandCursor: true });
+    const right = this.text(W / 2 + 330, y, '▶', 40, '#ffe066').setInteractive({ useHandCursor: true });
+    left.on('pointerdown', () => this.shiftLevel(-1));
+    right.on('pointerdown', () => this.shiftLevel(1));
+    this.refreshLevel();
+    this.status = this.text(W / 2, mid + 100, 'esperando o amigo…', 26, '#fff7dc', BODY_FONT);
+    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 70), 'CANCELAR', () => this.back(), 'ESC', PAD.B, 240);
+  }
+
+  private shiftLevel(dir: number): void {
+    if (this.stage !== 'host') return;
+    const ok = versusLevels();
+    const at = Math.max(0, ok.indexOf(this.level));
+    this.level = ok[Phaser.Math.Wrap(at + dir, 0, ok.length)];
+    this.refreshLevel();
+  }
+
+  private refreshLevel(): void {
+    this.levelText?.setText(trf('FASE {0} · {1}', this.level + 1, LEVELS[this.level].name));
+  }
+
+  private join(): void {
+    this.stage = 'join';
+    this.clear();
+    this.code = '';
+    const mid = this.H / 2;
+    this.text(W / 2, mid - 240, 'Digite o código da sala do amigo', 30);
+    this.codeText = this.text(W / 2, mid - 160, '', 84, '#ffe066');
+    // Grade de letras (controle e toque); no teclado, é só digitar.
+    const cw = 92;
+    const rows = Math.ceil(KEYS.length / COLS);
+    KEYS.forEach((k, i) => {
+      const col = i % COLS;
+      const row = Math.floor(i / COLS);
+      const n = Math.min(COLS, KEYS.length - row * COLS);
+      const x = W / 2 + (col - (n - 1) / 2) * cw;
+      const t = this.text(x, mid - 50 + row * 78, k, k === 'OK' ? 34 : 40, '#fff7dc')
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => {
+          this.gridSel = i;
+          this.press(k);
+        });
+      this.grid.push(t);
+    });
+    this.gridSel = 0;
+    this.drawGrid();
+    this.status = this.text(W / 2, mid - 50 + rows * 78 + 10, '', 24, '#ffb3a8', BODY_FONT);
+    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 60), '◀  VOLTAR', () => this.home(), 'ESC', PAD.B, 240);
+    this.refreshCode();
+  }
+
+  private drawGrid(): void {
+    this.grid.forEach((t, i) => t.setColor(i === this.gridSel ? '#1d1a2b' : '#fff7dc').setBackgroundColor(i === this.gridSel ? '#ffe066' : 'rgba(0,0,0,0)').setPadding(10, 2, 10, 2));
+  }
+
+  private refreshCode(): void {
+    const s = this.code.padEnd(CODE_LEN, '_');
+    this.codeText?.setText(s.split('').join(' '));
+  }
+
+  private press(k: string): void {
+    if (this.busy) return;
+    if (k === '⌫') this.code = this.code.slice(0, -1);
+    else if (k === 'OK') return void this.tryJoin();
+    else if (this.code.length < CODE_LEN) this.code += k;
+    this.refreshCode();
+    if (this.code.length === CODE_LEN) {
+      this.gridSel = KEYS.indexOf('OK');
+      this.drawGrid();
+    }
+  }
+
+  private async tryJoin(): Promise<void> {
+    if (this.busy || this.code.length !== CODE_LEN) return;
+    this.busy = true;
+    this.say('procurando a sala…', '#fff7dc');
+    try {
+      const store = await this.store();
+      const room = await joinRoom(store, this.code, { version: GAME_BUILD });
+      this.room = room;
+      this.say('achei! ligando direto…', '#fff7dc');
+      await this.connect(room);
+      this.say(trf('conectado com {0}! esperando começar…', this.match!.peerName || 'o amigo'), '#b6f0a0');
+    } catch (e) {
+      this.fail(e);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private async connect(room: Room): Promise<void> {
+    const { connectPeer } = await import('../net/peer');
+    const link = await connectPeer(room, { timeoutMs: 20000 });
+    const match = new OnlineMatch(link, room.seat, playerName(0));
+    this.match = match;
+    // Já ligados: a sala no Firebase não é mais necessária.
+    void room.close();
+    match.onPeerLeft(() => {
+      if (this.scene.isActive()) this.fail(new Error('left'));
+    });
+    bindOnline(this.game, match);
+  }
+
+  private begin(): void {
+    if (!this.match || this.stage !== 'host') return;
+    this.match.start(this.level, this.delay);
+  }
+
+  private say(s: string, color = '#fff7dc'): void {
+    this.status?.setText(s).setColor(color);
+  }
+
+  private fail(e: unknown): void {
+    const kind = e instanceof RoomError ? e.kind : e instanceof Error ? e.message : '';
+    const msg: Record<string, string> = {
+      'not-found': 'Sala não encontrada. Confira o código.',
+      full: 'Essa sala já está cheia.',
+      version: 'Vocês estão com versões diferentes do jogo. Atualizem os dois.',
+      busy: 'Não deu para criar a sala agora. Tente de novo.',
+      timeout: 'Não deu para ligar direto com o amigo (a rede de um dos dois bloqueou). Tente outra rede.',
+      'not-configured': 'O online ainda não foi ligado nesta versão do jogo.',
+      left: 'O amigo saiu.',
+    };
+    const text = msg[kind] ?? 'Sem conexão com a internet. Tente de novo.';
+    if (this.stage === 'host') this.home();
+    this.say(text, '#ffb3a8');
+  }
+
+  private back(): void {
+    if (this.stage === 'home') this.scene.start('menu', { stage: 'modes' });
+    else this.home();
+  }
+
+  // ---------- teclado e controle ----------
+
+  private onKey(e: KeyboardEvent): void {
+    if (this.stage === 'host') {
+      if (e.key === 'ArrowLeft') this.shiftLevel(-1);
+      if (e.key === 'ArrowRight') this.shiftLevel(1);
+      return;
+    }
+    if (this.stage !== 'join') return;
+    const k = e.key.toUpperCase();
+    if (k.length === 1 && CODE_ALPHABET.includes(k)) this.press(k);
+    else if (e.key === 'Backspace') this.press('⌫');
+    else if (e.key === 'Enter') this.code.length === CODE_LEN ? void this.tryJoin() : this.press(KEYS[this.gridSel]);
+    else if (e.key.startsWith('Arrow')) this.moveGrid(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -COLS : COLS);
+  }
+
+  private moveGrid(d: number): void {
+    this.gridSel = Phaser.Math.Clamp(this.gridSel + d, 0, KEYS.length - 1);
+    this.drawGrid();
+  }
+
+  update(): void {
+    const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
+    if (!pad) return;
+    const b = (i: number) => !!pad.buttons[i]?.pressed;
+    const ax = pad.axes[0]?.getValue() ?? 0;
+    const ay = pad.axes[1]?.getValue() ?? 0;
+    const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), b: b(1), lb: b(4), rb: b(5) };
+    const p = this.prevPad;
+    const hit = (k: keyof typeof st) => st[k] && !p[k];
+    if (this.stage === 'join') {
+      if (hit('l')) this.moveGrid(-1);
+      if (hit('r')) this.moveGrid(1);
+      if (hit('u')) this.moveGrid(-COLS);
+      if (hit('d')) this.moveGrid(COLS);
+      // A aperta a letra da grade (o selo "A" do ENTRAR fica só na tela inicial); X apaga.
+      if (hit('a')) this.press(KEYS[this.gridSel]);
+    } else if (this.stage === 'host') {
+      if (hit('l') || hit('lb')) this.shiftLevel(-1);
+      if (hit('r') || hit('rb')) this.shiftLevel(1);
+    }
+    this.prevPad = st;
+  }
+}

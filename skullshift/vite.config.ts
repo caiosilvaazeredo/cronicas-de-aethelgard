@@ -56,6 +56,8 @@ function serviceWorker(): Plugin {
 
 // base relativa: o build funciona tanto em hospedagem web quanto empacotado (Electron/Steam).
 export default defineConfig({
+  // Versão do jogo para o online: só jogam juntos dois jogos idênticos (a simulação tem que bater).
+  define: { __GAME_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
   base: './',
   server: { port: 5173, host: true },
   plugins: [serviceWorker()],

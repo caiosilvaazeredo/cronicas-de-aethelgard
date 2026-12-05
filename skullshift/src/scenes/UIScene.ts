@@ -4,6 +4,7 @@ import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
 import Phaser from 'phaser';
 import { setMusicIntensity } from '../game/music';
+import { currentOnline, leaveOnline } from '../net/online';
 import { RESERVE_LABEL } from '../game/controls';
 import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W } from '../config';
 import { Hud } from '../game/Hud';
@@ -274,7 +275,8 @@ export class UIScene extends Phaser.Scene {
   openPause(): void {
     const g = this.g;
     if (this.pauseBox || g.ended) return;
-    g.scene.pause();
+    // Online: a partida não para (o amigo continua jogando); só abre o menu.
+    if (!g.net) g.scene.pause();
     setMusicIntensity('calm');
     sfx('select');
     const P = VIEW.portrait;
@@ -293,6 +295,8 @@ export class UIScene extends Phaser.Scene {
       { label: 'REINICIAR FASE', act: () => g.restartMatch() },
       { label: story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
+    // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo.
+    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => leaveOnline(g) }];
     // Jogo da vila: sair volta para a vila (sem prêmio).
     if (LEVELS[g.levelIndex]?.village) this.pauseRows[3] = { label: '◀ VILA', act: () => g.scene.start('village', {}) };
     // Sala de dungeon: sair é desistir da dungeon (perde o que a run juntou).
@@ -357,12 +361,24 @@ export class UIScene extends Phaser.Scene {
     if (!this.pauseBox) return;
     this.pauseBox.destroy();
     this.pauseBox = undefined;
-    this.g.scene.resume();
+    if (!this.g.net) this.g.scene.resume();
     setMusicIntensity('normal');
   }
 
   /** Navegação da pausa pelo teclado e controle (o jogo está parado, então a interface lê). */
+  /** Online: aviso quando a partida para esperando os comandos do amigo (rede lenta). */
+  private waitText?: Phaser.GameObjects.Text;
+
   update(): void {
+    const net = this.g?.net;
+    const waiting = !!net && !this.g.ended && net.waitingMs > 400;
+    if (waiting && !this.waitText) {
+      this.waitText = this.add
+        .text(W / 2, VIEW.portrait ? PORTRAIT.hudH + 60 : 120, say('esperando o amigo…'), { fontFamily: FONT, fontSize: '30px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8 })
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud + 30);
+    }
+    this.waitText?.setVisible(waiting);
     if (this.chooseBox && !this.pauseBox) {
       const cp = this.input.gamepad?.gamepads.find((p) => p && p.connected);
       if (cp) {
@@ -791,12 +807,22 @@ export class UIScene extends Phaser.Scene {
         const next = g.hasNextLevel;
         const side = !VIEW.portrait || split;
         // Sem clicar: Enter / R no teclado (tratados na fase), A / B no controle.
-        const again = () => (next ? g.nextLevel() : g.restartMatch());
-        const menu = () => g.scene.start('menu', { stage: 'modes' });
-        hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, next ? 'CONTINUAR' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: true })
+        let again: () => unknown = () => (next ? g.nextLevel() : g.restartMatch());
+        let menu: () => unknown = () => g.scene.start('menu', { stage: 'modes' });
+        const online = g.net ? currentOnline() : null;
+        let againBtn: Phaser.GameObjects.Container | undefined;
+        if (online) {
+          // Revanche quando os dois pedirem (quem pediu espera o outro); sair avisa o amigo.
+          again = () => {
+            online.rematch();
+            againBtn?.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say('ESPERANDO O AMIGO…')));
+          };
+          menu = () => leaveOnline(g);
+        }
+        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next ? 'CONTINUAR' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
-        hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, 'MENU', menu, 200), next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next })
+        hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
       });

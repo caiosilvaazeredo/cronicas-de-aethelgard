@@ -1,0 +1,44 @@
+import type Phaser from 'phaser';
+import type { DeviceId } from '../game/controls';
+import { inputMode } from '../ui/hotkey';
+import type { OnlineMatch } from './match';
+import { NetSession } from './session';
+
+/**
+ * A partida online ativa (amigável, entre duas pessoas): liga o "começar" da sala/revanche à cena
+ * do jogo, e a saída ao menu.
+ */
+let active: OnlineMatch | null = null;
+
+export const currentOnline = (): OnlineMatch | null => active;
+
+/** Controle deste jogador: o que ele estiver usando agora. */
+export function localDevice(): DeviceId {
+  const m = inputMode();
+  return m === 'pad' ? 'pad0' : m === 'touch' ? 'touch' : 'kb-full';
+}
+
+function topScene(game: Phaser.Game): Phaser.Scene {
+  const list = game.scene.getScenes(true).filter((s) => !['ui', 'fade', 'settings'].includes(s.sys.settings.key));
+  return list[0] ?? game.scene.getScenes(true)[0];
+}
+
+export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
+  active = match;
+  match.onStart((m) => {
+    if (active !== match) return;
+    const net = new NetSession(m, match.transport());
+    const mine = localDevice();
+    // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.
+    const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;
+    const devices: DeviceId[] = m.seat === 0 ? [mine, other] : [other, mine];
+    topScene(game).scene.start('loading', { next: 'game', data: { mode: 'versus', devices, level: m.level, loadouts: m.loadouts, net } });
+  });
+}
+
+/** Sai da partida online (avisa o amigo) e volta ao menu. */
+export function leaveOnline(scene: Phaser.Scene, to: { key: string; data?: object } = { key: 'menu', data: { stage: 'modes' } }): void {
+  active?.leave();
+  active = null;
+  scene.scene.start(to.key, to.data);
+}

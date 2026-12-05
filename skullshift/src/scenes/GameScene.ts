@@ -7,6 +7,11 @@ import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
 import { playFx } from '../game/fx';
 import { duckMusic, jingle, playMusic, setMusicIntensity, type Track } from '../game/music';
+import { between, chance, pickOne, randState } from '../net/random';
+import type { NetSession } from '../net/session';
+import type { NetIntent } from '../net/input';
+import { hashValues } from '../net/hash';
+import { leaveOnline } from '../net/online';
 import { BEATS, type Beat } from '../data/beats';
 import { announceAchievements } from '../game/achievements';
 import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game/finale';
@@ -174,6 +179,12 @@ export class GameScene extends Phaser.Scene {
   private checkpointX = 0;
   private deaths = 0;
   private startTime = 0;
+  /** Partida online (Versus pela rede): a cena roda em passos fixos com os comandos dos dois. */
+  net?: NetSession;
+  private netLocal?: () => NetIntent;
+  private netEvents?: string[];
+  /** Duração do passo atual (ms). No online é sempre 1/60 s; fora dele, o tempo do quadro. */
+  stepDelta = 1000 / 60;
   /** Inimigos derrotados nesta partida (prêmio da arena da vila). */
   private kills = 0;
   ended = false;
@@ -203,7 +214,10 @@ export class GameScene extends Phaser.Scene {
   private allies: Fighter[] = [];
   private bossAnchor?: Fighter;
 
-  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number }): void {
+  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[] }): void {
+    this.net = data.net;
+    this.netLocal = data.netLocal;
+    this.netEvents = data.netEvents;
     this.finalePhase = data.finalePhase ?? 0;
     // Reinício da cena (teleporte da luta final): nada de conversa ou pausa herdada.
     this.cutscene = false;
@@ -262,6 +276,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Online: o relógio da partida começa do zero nos dois computadores.
+    if (this.net) this.time.now = 0;
     // Estado das casas é por fase (a cena é reaproveitada ao reiniciar).
     this.housePrompt = undefined;
     this.houseBubble = undefined;
@@ -470,7 +486,7 @@ export class GameScene extends Phaser.Scene {
     } else {
       this.screen = Math.floor(def.screens.length / 2);
       // Em pé a câmera mostra menos: os dois começam mais perto, na plataforma longa.
-      const [a, b] = VIEW.portrait ? [4, 10] : def.versusStart;
+      const [a, b] = this.portraitView ? [4, 10] : def.versusStart;
       this.addPlayer(new Fighter(this, this.level.tileX(this.screen, a), ground(this.level.tileX(this.screen, a)), 'skull', 0, playerName(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
       // Os dois começam como esqueleto; cor, aura e etiqueta diferenciam.
       this.addPlayer(new Fighter(this, this.level.tileX(this.screen, b), ground(this.level.tileX(this.screen, b)), 'skull', 1, playerName(1), PLAYER_TINT[1], 'P2'), this.devices[1]);
@@ -515,12 +531,14 @@ export class GameScene extends Phaser.Scene {
       };
       this.time.addEvent({ delay: 100, loop: true, callback: tick });
     }
+    if (this.net) this.startNet();
     this.time.delayedCall(0, () => this.ui?.banner(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`, 1600, def.intro));
 
     const kb = this.input.keyboard!;
-    kb.on('keydown-R', () => this.ended && this.restartMatch());
+    // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
+    kb.on('keydown-R', () => this.ended && !this.net && this.restartMatch());
     kb.on('keydown-ENTER', () => {
-      if (!this.ended) return;
+      if (!this.ended || this.net) return;
       if (this.hasNextLevel) this.nextLevel();
       else this.scene.start('menu', { stage: 'modes' });
     });
@@ -537,7 +555,7 @@ export class GameScene extends Phaser.Scene {
   /** Deitado: o cenário inteiro. Em pé: faixa do meio com zoom, seguindo o jogador. */
   /** 2 jogadores no toque com o celular em pé: tela dividida, P2 de ponta-cabeça. */
   get split(): boolean {
-    return VIEW.portrait && this.mode === 'versus' && this.devices.length === 2 && this.devices.every((d) => d === 'touch');
+    return !this.net && VIEW.portrait && this.mode === 'versus' && this.devices.length === 2 && this.devices.every((d) => d === 'touch');
   }
 
   private cam2?: Phaser.Cameras.Scene2D.Camera;
@@ -566,14 +584,22 @@ export class GameScene extends Phaser.Scene {
     this.applyCamera();
   }
 
+  /**
+   * Câmera "em pé" (mostra só um pedaço do cenário e muda onde os jogadores nascem e podem andar).
+   * No online a partida é sempre a da tela deitada para os dois; em pé a câmera mostra o cenário inteiro.
+   */
+  private get portraitView(): boolean {
+    return VIEW.portrait && !this.net;
+  }
+
   private get viewZoom(): number {
     // Jogos da vila em pé: um pouco mais afastado, para ver mais da arena e do percurso.
     const village = VIEW.portrait && LEVELS[this.levelIndex]?.village ? 0.8 : 1;
-    return this.split ? SPLIT.zoom : VIEW.portrait ? PORTRAIT.zoom * village : 1;
+    return this.split ? SPLIT.zoom : this.portraitView ? PORTRAIT.zoom * village : 1;
   }
 
   private get halfView(): number {
-    return VIEW.portrait ? W / this.viewZoom / 2 : W / 2;
+    return this.portraitView ? W / this.viewZoom / 2 : W / 2;
   }
 
   private applyCamera(): void {
@@ -586,7 +612,7 @@ export class GameScene extends Phaser.Scene {
   /** Para onde a câmera quer olhar, presa ao cenário atual. */
   private cameraTarget(screen = this.screen): number {
     const a = screen * W;
-    if (!VIEW.portrait) return a + W / 2;
+    if (!this.portraitView) return a + W / 2;
     let x: number;
     const lead = this.players[this.leader];
     const alive = this.players.filter((p) => p.alive);
@@ -640,6 +666,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    this.stepDelta = delta;
     this.culler?.update();
     if (this.ended) {
       this.updateVictory(delta);
@@ -769,7 +796,7 @@ export class GameScene extends Phaser.Scene {
     this.ui?.hud?.setScreen(n, this.mode === 'versus' && this.leader >= 0 ? PLAYER_TINT[this.leader] : 0xfff7dc);
     // Em pé, entra pela borda de onde veio.
     const a = n * W;
-    const to = VIEW.portrait ? (dir > 0 ? a + this.halfView : a + W - this.halfView) : a + W / 2;
+    const to = this.portraitView ? (dir > 0 ? a + this.halfView : a + W - this.halfView) : a + W / 2;
     this.tweens.add({
       targets: this,
       camX: to,
@@ -1274,11 +1301,20 @@ export class GameScene extends Phaser.Scene {
 
   private static readonly DROP_ITEMS: ItemId[] = ['bone', 'harpoon', 'spear', 'crest', 'web', 'wing', 'torch', 'honey', 'ember', 'acorn', 'horn'];
 
+  /**
+   * A área "da tela" que conta para o jogo (onde caem itens, ossos, ajudantes). No online é sempre o
+   * cenário inteiro atual, do tamanho da tela deitada: celular em pé ou outro zoom não mudam a partida.
+   */
+  private playView(): Phaser.Geom.Rectangle {
+    if (this.net) return new Phaser.Geom.Rectangle(this.screen * W, 0, W, H);
+    return this.cameras.main.worldView;
+  }
+
   /** Um ponto de chão dentro da tela (para o item cair em cima de algo). */
   private groundInView(): [number, number] | null {
-    const v = this.cameras.main.worldView;
+    const v = this.playView();
     for (let k = 0; k < 12; k++) {
-      const x = Phaser.Math.Between(Math.round(v.x + 80), Math.round(v.right - 80));
+      const x = between(Math.round(v.x + 80), Math.round(v.right - 80));
       const g = this.level.groundY(x);
       if (g !== null) return [x, g];
     }
@@ -1290,7 +1326,7 @@ export class GameScene extends Phaser.Scene {
     const spot = this.groundInView();
     if (!spot) return;
     const [x, g] = spot;
-    const top = this.cameras.main.worldView.y - 40;
+    const top = this.playView().y - 40;
     const spr = this.add.sprite(x, top, ITEM_TEXTURE[kind], 0).setDepth(DEPTH.items + 1);
     if (kind === 'torch') spr.play('torch_flame');
     const glow = this.add.image(x, top, 'aura').setTint(0xfff1a8).setBlendMode(Phaser.BlendModes.ADD).setScale(0.6).setDepth(DEPTH.items);
@@ -1318,7 +1354,7 @@ export class GameScene extends Phaser.Scene {
     const core = this.add.circle(0, 0, 14, 0xe8d4ff).setStrokeStyle(4, 0x7a3ad0);
     const q = this.add.text(0, 0, '★', { fontFamily: FONT, fontSize: '18px', color: '#7a3ad0' }).setOrigin(0.5);
     const lab = this.add.text(0, -40, 'AJUDANTE', { fontFamily: FONT, fontSize: '14px', color: '#e8d4ff', stroke: '#2a1640', strokeThickness: 5 }).setOrigin(0.5);
-    const img = this.add.container(x, this.cameras.main.worldView.y - 40, [glow, core, q, lab]).setDepth(DEPTH.items + 1);
+    const img = this.add.container(x, this.playView().y - 40, [glow, core, q, lab]).setDepth(DEPTH.items + 1);
     this.tweens.add({ targets: img, y: g - 34, duration: 1200, ease: 'Bounce.easeOut' });
     this.tweens.add({ targets: glow, scale: 1.1, alpha: 0.5, duration: 500, yoyo: true, repeat: -1 });
     this.chaos.orbs.push({ x, feet: g, img, expire: this.time.now + 15000 });
@@ -1327,7 +1363,7 @@ export class GameScene extends Phaser.Scene {
   /** Chama um ajudante para o jogador pi: criatura aleatória, do time dele, por 12 s. */
   private summonAssist(pi: number): void {
     const p = this.players[pi];
-    const char = Phaser.Utils.Array.GetRandom(['gnoll', 'goblin', 'lizard', 'shark', 'sgnome', 'torchgob', 'imp', 'minotaur'] as CharId[]);
+    const char = pickOne(['gnoll', 'goblin', 'lizard', 'shark', 'sgnome', 'torchgob', 'imp', 'minotaur'] as CharId[]);
     const x = p.x - p.facing * 60;
     const f = new Fighter(this, x, p.feet, char, p.team, 'enemy');
     this.setupSwim(f);
@@ -1367,18 +1403,19 @@ export class GameScene extends Phaser.Scene {
       c.gravity = GRAVITY;
       this.physics.world.gravity.y = GRAVITY;
     }
-    const dt = this.game.loop.delta / 1000;
+    const dt = this.stepDelta / 1000;
     if (time > c.nextDrop) {
-      c.nextDrop = time + Phaser.Math.Between(8000, 13000);
-      if (Math.random() < 0.25) this.dropAssist();
-      else this.dropItem(Phaser.Utils.Array.GetRandom(GameScene.DROP_ITEMS));
+      c.nextDrop = time + between(8000, 13000);
+      if (chance(0.25)) this.dropAssist();
+      else this.dropItem(pickOne(GameScene.DROP_ITEMS));
     }
     // Eventos aleatórios, com aviso no meio da tela.
     if (!c.event && time > c.nextEvent) {
-      const ev = Phaser.Utils.Array.GetRandom(['wind', 'bones', 'items', 'lowgrav', 'assist'] as const);
+      const ev = pickOne(['wind', 'bones', 'items', 'lowgrav', 'assist'] as const);
+      this.netEvents?.push(ev);
       c.event = ev;
       c.until = time + (ev === 'items' || ev === 'assist' ? 1500 : 8000);
-      c.windDir = Math.random() < 0.5 ? -1 : 1;
+      c.windDir = chance(0.5) ? -1 : 1;
       const TEXT: Record<typeof ev, [string, string]> = {
         wind: ['VENTANIA!', c.windDir > 0 ? 'o vento empurra para a direita ➜' : '⬅ o vento empurra para a esquerda'],
         bones: ['CHUVA DE OSSOS!', 'olhe as sombras no chão'],
@@ -1388,14 +1425,14 @@ export class GameScene extends Phaser.Scene {
       };
       this.ui?.banner(TEXT[ev][0], 1600, TEXT[ev][1]);
       sfx('boss');
-      if (ev === 'items') for (let k = 0; k < 4; k++) this.time.delayedCall(k * 250, () => this.dropItem(Phaser.Utils.Array.GetRandom(GameScene.DROP_ITEMS)));
+      if (ev === 'items') for (let k = 0; k < 4; k++) this.time.delayedCall(k * 250, () => this.dropItem(pickOne(GameScene.DROP_ITEMS)));
       if (ev === 'assist') for (let k = 0; k < 2; k++) this.time.delayedCall(k * 400, () => this.dropAssist());
       if (ev === 'lowgrav') this.physics.world.gravity.y = c.gravity * 0.45;
     }
     if (c.event && time > c.until) {
       if (c.event === 'lowgrav') this.physics.world.gravity.y = c.gravity;
       c.event = undefined;
-      c.nextEvent = time + Phaser.Math.Between(20000, 30000);
+      c.nextEvent = time + between(20000, 30000);
     }
     const fighters = [...this.players, ...this.enemies.map((e) => e.f)];
     if (c.event === 'wind') {
@@ -1407,12 +1444,12 @@ export class GameScene extends Phaser.Scene {
         this.tweens.add({ targets: streak, x: streak.x + c.windDir * v.width, duration: 600, onComplete: () => streak.destroy() });
       }
     }
-    if (c.event === 'bones' && Math.random() < dt * 3) {
+    if (c.event === 'bones' && chance(dt * 3)) {
       const spot = this.groundInView();
       if (spot) {
         const [x, g] = spot;
         const mark = this.add.ellipse(x, g, 50, 14, 0x10223a, 0.45).setDepth(DEPTH.items);
-        const img = this.add.image(x, this.cameras.main.worldView.y - 60, 'bone', 0).setScale(1.4).setDepth(DEPTH.fx);
+        const img = this.add.image(x, this.playView().y - 60, 'bone', 0).setScale(1.4).setDepth(DEPTH.fx);
         c.hazards.push({ x, y: img.y, vy: 0, img, mark, land: g, t0: time });
       }
     }
@@ -1469,7 +1506,7 @@ export class GameScene extends Phaser.Scene {
     if (this.falling.some((f) => f.pi === pi)) return;
     this.setReserve(pi, undefined);
     sfx('select');
-    const view = this.cameras.main.worldView;
+    const view = this.playView();
     const x = Phaser.Math.Clamp(p.x, view.x + 40, view.right - 40);
     const glow = this.add.image(x, view.y - 30, 'aura').setTint(PLAYER_TINT[pi]).setScale(0.7, 0.6).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.items);
     const sprite = this.add.sprite(x, view.y - 30, ITEM_TEXTURE[kind], 0).setDepth(DEPTH.items + 1);
@@ -1482,7 +1519,7 @@ export class GameScene extends Phaser.Scene {
     this.players.forEach((p, i) => {
       if (p.intent.reserve) this.dropReserve(i);
     });
-    const dt = this.game.loop.delta / 1000;
+    const dt = this.stepDelta / 1000;
     this.falling = this.falling.filter((f) => {
       // Desce devagar, balançando (dá tempo de se posicionar). Com o Ímã de Ossos: reto, rápido e atrás de você.
       const magnet = this.hasPerk(f.pi, 'magnet');
@@ -2933,7 +2970,7 @@ export class GameScene extends Phaser.Scene {
       const x = this.camX + this.halfView + 30;
       const ground = this.level.groundY(x);
       if (near < 6 && ground !== null && x < this.level.width - 80) {
-        const f = this.spawnEnemy(Phaser.Utils.Array.GetRandom(g.spawns), x, ground);
+        const f = this.spawnEnemy(pickOne(g.spawns), x, ground);
         f.facing = -1;
         if (LEVELS[this.levelIndex].retro) f.sprite.setTint(0xffffff);
       }
@@ -3306,6 +3343,42 @@ export class GameScene extends Phaser.Scene {
     };
     this.time.addEvent({ delay: 7000, startAt: 2000, loop: true, callback: special });
     this.ui?.banner(`${w.kingName().toUpperCase()} LUTA AO SEU LADO!`, 1800, 'o selo dele foi quebrado: agora ele está livre');
+  }
+
+  /**
+   * Online: os dois jogadores passam a ser comandados pelos comandos da rede (o deste computador
+   * entra com o mesmo atraso do outro) e a cena roda em passos fixos (ver src/net/session.ts).
+   */
+  private startNet(): void {
+    const net = this.net!;
+    const mine = this.controllers[net.seat];
+    this.controllers = [0, 1].map((i) => ({ read: () => net.inputs[i] as ReturnType<Controller['read']> }));
+    // Com o menu de pausa (ou os ajustes) aberto, as setas são do menu: o personagem fica parado.
+    const quiet = () => !!this.ui?.paused || this.scene.isActive('settings');
+    const readLocal = this.netLocal ?? (() => (quiet() ? emptyIntent() : mine.read()));
+    net.attach(this, readLocal, () => this.netState());
+    // O amigo saiu ou caiu, ou os dois jogos ficaram diferentes: avisa e volta ao menu.
+    const end = (title: string, sub: string) => {
+      if (!this.sys.isActive() || this.net !== net) return;
+      this.net = undefined;
+      this.ui?.banner(title, 2600, sub);
+      window.setTimeout(() => this.sys.isActive() && leaveOnline(this), 2800);
+    };
+    net.onClose(() => end('O AMIGO SAIU', 'a partida terminou'));
+    net.onDesync(() => end('CONEXÃO PERDIDA', 'os dois jogos ficaram diferentes'));
+  }
+
+  /** Resumo de tudo que importa na partida (os dois computadores têm que dar o mesmo). */
+  private netState(): { hash: number; detail: unknown } {
+    const r = (v: number) => Math.round(v * 1000) / 1000;
+    const fighter = (f: Fighter) => [f.def.id, r(f.x), r(f.feet), r(f.body.velocity.x), r(f.body.velocity.y), f.alive, f.state, f.facing, f.armor];
+    const players = this.players.map(fighter);
+    const enemies = this.enemies.map((e) => fighter(e.f));
+    const items = this.items.filter((it) => it.active).map((it) => [it.kind, r(it.sprite.x), r(it.floor)]);
+    const c = this.chaos;
+    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now)];
+    const flat = [...players.flat(), '|', ...enemies.flat(), '|', ...items.flat(), '|', ...misc] as Array<number | string | boolean>;
+    return { hash: hashValues(flat), detail: { players, enemies: enemies.length, items, misc } };
   }
 
   /** Soma um contador do save e avisa se alguma conquista saiu. */

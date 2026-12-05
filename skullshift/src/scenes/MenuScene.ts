@@ -11,7 +11,7 @@ import { canInstall, install, iosHint, onInstallChange, registerOffline } from '
 import { prefetchGame } from '../game/gamechunk';
 import { CHARS, type CharId } from '../game/characters';
 import { SHAMAN_ORB_OFFSET } from '../game/sheets';
-import { LEVELS } from '../game/level';
+import { LEVELS, versusLevels } from '../game/level';
 import { MENU_BLD, loadBld, releaseBld } from '../game/bld';
 import { finishActions, queueActions, releaseLevelArt } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
@@ -20,6 +20,7 @@ import { sfx } from '../game/settings';
 const OPTIONS = [
   { label: 'HISTÓRIA  ·  1 jogador', mode: 'story' },
   { label: 'VERSUS  ·  2 jogadores', mode: 'versus' },
+  { label: 'ONLINE  ·  com um amigo', mode: 'online' },
   { label: 'LIVRE  ·  testes', mode: 'free' },
   { label: 'CONFIGURAÇÕES', mode: 'settings' },
 ] as const;
@@ -333,7 +334,7 @@ export class MenuScene extends Phaser.Scene {
     }
     OPTIONS.forEach((o, i) => {
       const t = this.add
-        .text(W / 2, P ? 660 + i * 130 : 270 + i * 46, o.label, {
+        .text(W / 2, P ? 640 + i * 116 : 262 + i * 42, o.label, {
           fontFamily: FONT,
           fontSize: P ? '68px' : '36px',
           color: '#fff7dc',
@@ -349,7 +350,7 @@ export class MenuScene extends Phaser.Scene {
     });
 
     // Escolha da fase: ◀ FASE 1 · ILHAS DA MARÉ ▶
-    const ly = P ? 1190 : 470;
+    const ly = P ? 1230 : 486;
     this.levelText = this.add
       .text(W / 2, ly, '', { fontFamily: FONT, fontSize: P ? '44px' : '26px', color: '#bfe9ff', stroke: '#10223a', strokeThickness: P ? 10 : 7 })
       .setOrigin(0.5);
@@ -596,10 +597,7 @@ export class MenuScene extends Phaser.Scene {
   private shift(dir: number): void {
     if (this.index !== 1) return;
     // Casas assombradas são quebra-cabeças do modo história: não entram no versus.
-    const ok = LEVELS.map((_, i) => i).filter((i) => {
-      const l = LEVELS[i];
-      return !l.haunt && !l.shmup && !l.chase && !l.puzzle && !l.mausoleum && !l.secret && !l.gun && !l.sea && !l.undersea;
-    });
+    const ok = versusLevels();
     const at = Math.max(0, ok.indexOf(this.level));
     this.level = ok[Phaser.Math.Wrap(at + dir, 0, ok.length)];
     this.refreshRow();
@@ -625,6 +623,11 @@ export class MenuScene extends Phaser.Scene {
     const mode = OPTIONS[i].mode;
     if (mode === 'settings') {
       this.scene.start('settings', { from: 'menu' });
+      return;
+    }
+    if (mode === 'online') {
+      setFreePlay(false);
+      this.scene.start('online');
       return;
     }
     if (mode === 'story') {

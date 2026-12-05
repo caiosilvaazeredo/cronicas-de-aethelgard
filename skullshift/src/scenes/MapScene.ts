@@ -15,6 +15,7 @@ import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
 import { makeCrabArt } from '../game/crabart';
 import { bakeGfx } from '../game/bake';
+import { Culler, cullArea } from '../game/cull';
 import { areaTree, waterRock } from '../game/level';
 
 const MW = 1280;
@@ -34,6 +35,8 @@ export class MapScene extends Phaser.Scene {
   private devices: DeviceId[] = ['kb-full'];
   /** Área deste mapa e as vagas de fase (as fases prontas e as que ainda faltam). */
   private area!: AreaDef;
+  /** Para animações e partículas longe da câmera (ver cull.ts). */
+  private culler?: Culler;
   private MAIN: Slot[] = [];
   private PATH: Array<[number, number]> = [];
   private NODE_AT: number[] = [];
@@ -122,6 +125,7 @@ export class MapScene extends Phaser.Scene {
     // Prepara em segundo plano a fase onde a caveira está (e a cada parada nova: walkTo).
     this.time.delayedCall(400, () => warmLevel(this, this.levelAt(this.current)));
     const cam = this.cameras.main;
+    this.culler = new Culler(this, () => [this.cameras.main]);
     cam.setBackgroundColor('#39b5fd');
     // O mapa é uma faixa larga: a câmera acompanha o esqueleto na horizontal.
     // Deitado, a faixa ocupa a tela. Em pé, ela fica ampliada no meio, com a interface
@@ -270,6 +274,7 @@ export class MapScene extends Phaser.Scene {
   }
 
   update(): void {
+    this.culler?.update();
     const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
     if (!pad) return;
     const ax = pad.axes[0]?.getValue() ?? 0;
@@ -355,9 +360,10 @@ export class MapScene extends Phaser.Scene {
       this.add.image(mid, 452, 'bld_purple_monastery').setOrigin(0.5, 1).setScale(0.62).setDepth(5);
       this.add.image(mid - 120, 456, 'bld_purple_tower').setOrigin(0.5, 1).setScale(0.48).setDepth(5);
       this.add.image(mid + 120, 456, 'bld_purple_tower').setOrigin(0.5, 1).setScale(0.48).setDepth(5);
-      this.add
+      const smoke = this.add
         .particles(mid, 470, 'vsmoke_0', { x: { min: -(b - a) / 2, max: (b - a) / 2 }, speedX: { min: 4, max: 12 }, speedY: { min: -8, max: -3 }, lifespan: 4000, scale: { start: 0.5, end: 1 }, alpha: { start: 0.35, end: 0 }, tint: 0x8a6ad0, frequency: 500 })
         .setDepth(6);
+      cullArea(smoke, -(b - a) / 2 - 40, -90, b - a + 120, 120);
     }
     // Ilha secreta do desenho perdido (aparece só depois de achar o rolo de filme).
     const sec = LEVELS.findIndex((l) => l.secret);
@@ -396,9 +402,10 @@ export class MapScene extends Phaser.Scene {
       this.tweens.add({ targets: puffs, y: '-=6', duration: 1600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       if (l.id === 'sky') this.add.image(x - 70, y - 4, 'bld_purple_tower').setOrigin(0.5, 0.86).setScale(0.42).setDepth(5);
       if (l.winds) {
-        this.add
+        const wind = this.add
           .particles(x, y + 40, 'streak', { x: { min: -30, max: 30 }, speedY: { min: -160, max: -110 }, lifespan: 900, scaleX: 0.15, scaleY: 0.8, rotate: 90, alpha: { start: 0.8, end: 0 }, frequency: 120 })
           .setDepth(6);
+        cullArea(wind, -40, -160, 80, 170);
       }
       if (l.shmup) {
         const moon = this.add.graphics().setDepth(3);
@@ -436,9 +443,10 @@ export class MapScene extends Phaser.Scene {
     }
     if (l.id === 'volcano') {
       this.add.image(x, y - 20, 'map_volcano').setOrigin(0.5, 1).setScale(0.5).setDepth(5);
-      this.add
+      const smoke = this.add
         .particles(x + 4, y - 112, 'map_smoke', { speedY: { min: -22, max: -12 }, speedX: { min: 4, max: 12 }, lifespan: 3600, scale: { start: 0.45, end: 1 }, alpha: { start: 0.95, end: 0 }, frequency: 700 })
         .setDepth(6);
+      cullArea(smoke, -64, -108, 150, 120);
     }
     if (l.chase) {
       const lava = this.add.graphics().setDepth(5);
@@ -563,9 +571,10 @@ export class MapScene extends Phaser.Scene {
       if (l.sea?.cannons) deco('cannon', 70, -10, 0.55);
     }
     if (l.undersea) {
-      this.add
+      const bub = this.add
         .particles(x, y + 10, 'spark', { x: { min: -60, max: 60 }, speedY: { min: -50, max: -30 }, lifespan: 1800, scale: { start: 0.25, end: 0.1 }, alpha: { start: 0.9, end: 0 }, tint: 0xbfe9ff, frequency: 260 })
         .setDepth(6);
+      cullArea(bub, -70, -100, 140, 110);
       this.add.sprite(x - 50, y - 30, 'shark_idle').setScale(0.45).setDepth(6).play('shark_idle');
     }
     if (l.id === 'sharkking') {

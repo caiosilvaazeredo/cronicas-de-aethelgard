@@ -13,6 +13,8 @@ const PIECE = 2048;
  */
 export function bakeGfx(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): Phaser.GameObjects.Image | Phaser.GameObjects.Container {
   const s = g.scene;
+  // (Teste: `window.__noBake = true` deixa o desenho vetorial, para comparar a aparência.)
+  if ((window as unknown as { __noBake?: boolean }).__noBake) return g as unknown as Phaser.GameObjects.Image;
   const pieces: Phaser.GameObjects.Image[] = [];
   const W = Math.ceil(w);
   const H = Math.ceil(h);
@@ -27,7 +29,7 @@ export function bakeGfx(g: Phaser.GameObjects.Graphics, x: number, y: number, w:
   }
   if (!pieces.length) return g as unknown as Phaser.GameObjects.Image;
   const out = split ? s.add.container(g.x, g.y, pieces) : pieces[0];
-  out.setDepth(g.depth);
+  out.setDepth(g.depth).setScrollFactor(g.scrollFactorX, g.scrollFactorY);
   g.destroy();
   return out;
 }

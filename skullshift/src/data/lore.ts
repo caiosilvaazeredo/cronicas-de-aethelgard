@@ -520,9 +520,9 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
   },
   deck: {
     title: 'Navio Pirata: Convés',
-    blurb: 'O navio dos goblins piratas. Canhões varrem o convés.',
+    blurb: 'O navio do Rei Tubarão, tocado por goblins marujos de aluguel. Canhões varrem o convés.',
     lines: [
-      S('Piratas! E canhões apontados para mim!'),
+      S('Goblins marujos! E canhões apontados para mim!'),
       X('As balas vêm em linha reta. Pula ou defende com o escudo.'),
       S('O capitão está no tombadilho, lá no fundo.'),
       X('Ele trabalha para o Rei Tubarão. Todo mundo nestas águas trabalha para ele.'),

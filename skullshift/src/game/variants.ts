@@ -5,7 +5,7 @@ import { Px } from '../ui/pixelart';
 
 /**
  * Variantes de inimigos: o mesmo personagem do Enemy Pack com outra paleta (trocada à mão),
- * às vezes maior (elite, com mais vida), com um acessório desenhado por cima (bandana, chapéu,
+ * às vezes maior (elite, com mais vida), com um acessório desenhado por cima (tapa-olho, chapéu,
  * capacete de concha, boia) e uma habilidade própria.
  *
  * Cada variante vira um personagem novo em CHARS (id próprio, animações próprias), então o
@@ -33,7 +33,7 @@ export type Ability =
   /** Cospe veneno. */
   | 'poison';
 
-export type Accessory = 'bandana' | 'eyepatch' | 'captain' | 'shellhelm' | 'buoy' | 'horns';
+export type Accessory = 'eyepatch' | 'captain' | 'shellhelm' | 'buoy' | 'horns';
 
 export interface VariantDef {
   id: VariantId;
@@ -138,9 +138,9 @@ export const VARIANTS: VariantDef[] = [
   { id: 'shark_elite', base: 'shark', name: 'Tubarão Couraçado', palette: SHARK_ELITE, scale: 1.35, hp: 3, accessories: ['shellhelm'] },
   { id: 'lizard_sand', base: 'lizard', name: 'Lagarto de Areia', palette: LIZARD_SAND, ability: 'burrow' },
   { id: 'lizard_tide', base: 'lizard', name: 'Lagarto da Maré', palette: LIZARD_TIDE, ability: 'spit' },
-  { id: 'goblin_pirate', base: 'goblin', name: 'Goblin Pirata', palette: GOBLIN_PIRATE, accessories: ['bandana', 'eyepatch'] },
+  { id: 'goblin_pirate', base: 'goblin', name: 'Goblin Marujo', palette: GOBLIN_PIRATE },
   { id: 'goblin_captain', base: 'goblin', name: 'Capitão Goblin', palette: GOBLIN_CAPTAIN, scale: 1.3, hp: 3, speedMul: 0.9, accessories: ['captain', 'eyepatch'] },
-  { id: 'goblin_bomber', base: 'goblin', name: 'Goblin Bombardeiro', palette: GOBLIN_BOMBER, ability: 'bomb', accessories: ['bandana'] },
+  { id: 'goblin_bomber', base: 'goblin', name: 'Goblin Bombardeiro', palette: GOBLIN_BOMBER, ability: 'bomb' },
   { id: 'gnoll_wreck', base: 'gnoll', name: 'Gnoll Náufrago', palette: GNOLL_WRECK, ability: 'net', accessories: ['buoy'] },
   { id: 'spider_jumper', base: 'spider', name: 'Aranha Saltadora', palette: SPIDER_JUMPER, ability: 'charge', speedMul: 1.15 },
   { id: 'spider_web', base: 'spider', name: 'Aranha Tecelã', palette: SPIDER_WEB, ability: 'web' },
@@ -197,7 +197,7 @@ export const baseOf = (def: CharDef): CharId => def.base ?? def.id;
  */
 export function accessoryOffset(base: CharId, a: Accessory, k: number): { dx: number; dy: number } {
   const at: Partial<Record<CharId, Partial<Record<Accessory, [number, number]>>>> = {
-    goblin: { bandana: [-4, 60], eyepatch: [10, 47], captain: [-4, 68] },
+    goblin: { eyepatch: [10, 47], captain: [-4, 68] },
     shark: { shellhelm: [2, 70] },
     gnoll: { buoy: [-2, 32], horns: [8, 62] },
   };
@@ -210,15 +210,6 @@ export function accessoryOffset(base: CharId, a: Accessory, k: number): { dx: nu
 /** Desenha os acessórios e os projéteis novos (pixel art em código). */
 function makeArt(scene: Phaser.Scene): void {
   const INK = 0x1d1a2b;
-  // Bandana vermelha com bolinhas e as pontas soltas para trás.
-  const band = new Px(22, 10);
-  band.rect(2, 3, 16, 5, 0xd42a3c);
-  band.rect(2, 3, 16, 1, 0xff6a6a);
-  for (const x of [5, 10, 15]) band.set(x, 5, 0xfff7dc);
-  band.rect(0, 5, 3, 2, 0xd42a3c);
-  band.rect(0, 7, 2, 2, 0xa01e30);
-  band.outline(INK);
-  band.toTexture(scene, 'acc_bandana', 2);
   // Tapa-olho.
   const patch = new Px(10, 6);
   patch.rect(0, 1, 10, 1, INK);

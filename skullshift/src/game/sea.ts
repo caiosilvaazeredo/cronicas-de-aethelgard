@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bakeGfx } from './bake';
 import { DEPTH, FLOOR_Y, TILE, W } from '../config';
 import type { Fighter } from './Fighter';
 import type { Level } from './level';
@@ -389,6 +390,8 @@ export class SeaSystem {
       g.fillStyle(0xd8a530, 1).fillCircle(x, top + 110, 12);
       g.fillStyle(0x10223a, 1).fillCircle(x, top + 110, 8);
     }
+    // Centenas de formas paradas: viram imagem (mesma aparência).
+    bakeGfx(g, x0 - 4, top + 26, w + 8, bottom - top + 6);
     // Amurada (corrimão) em cima do convés.
     const r = s.add.graphics().setDepth(DEPTH.deco - 0.1);
     r.fillStyle(INK, 1).fillRect(x0, top - 34, w, 6);
@@ -397,6 +400,7 @@ export class SeaSystem {
       r.fillStyle(INK, 1).fillRect(x - 1, top - 30, 6, 30);
       r.fillStyle(0x8a5a2a, 1).fillRect(x, top - 30, 4, 30);
     }
+    bakeGfx(r, x0 - 2, top - 34, w + 10, 34);
   }
 
   /** Mastro com vela listrada e bandeira de caveira no topo. */
@@ -417,6 +421,7 @@ export class SeaSystem {
     g.fillStyle(0x2a2a3a, 1).fillCircle(x, sy + sh / 2, 26);
     g.fillStyle(0xf4ead0, 1).fillCircle(x, sy + sh / 2 - 4, 13).fillRect(x - 8, sy + sh / 2 + 6, 16, 8);
     g.fillStyle(0x2a2a3a, 1).fillRect(x - 7, sy + sh / 2 - 6, 5, 5).fillRect(x + 2, sy + sh / 2 - 6, 5, 5);
+    bakeGfx(g, x - sw / 2 - 4, top - 1, sw + 8, height + 2);
     // Bandeira.
     const flag = s.add.graphics().setDepth(DEPTH.terrain - 0.3);
     flag.fillStyle(INK, 1).fillRect(x + 7, top - 2, 48, 30);

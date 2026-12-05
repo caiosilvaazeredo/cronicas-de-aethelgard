@@ -11,7 +11,12 @@ import Phaser from 'phaser';
  * mundo (scrollFactor 1) e de tamanho conhecido (imagens, sprites, retângulos, textos...). Desenhos
  * vetoriais (Graphics) não têm tamanho: entram quando quem os cria informa a área (`cullRect`), como
  * as nuvens-chão do céu (refazer cada uma a cada quadro, mesmo fora da tela, pesava muito).
+ * Emissores de partículas também entram quando têm a área informada: fora da tela eles pausam.
  */
+export function cullArea(o: Phaser.GameObjects.GameObject, x: number, y: number, w: number, h: number): void {
+  (o as unknown as { cullRect: [number, number, number, number] }).cullRect = [x, y, w, h];
+}
+
 type Obj = Phaser.GameObjects.GameObject &
   Phaser.GameObjects.Components.Transform &
   Phaser.GameObjects.Components.Origin &
@@ -75,6 +80,17 @@ export class Culler {
           }
         }
       });
+      if (o.type === 'ParticleEmitter') {
+        const e = o as unknown as Phaser.GameObjects.Particles.ParticleEmitter;
+        if (offAll && e.active) {
+          e.pause();
+          o.__cullPaused = true;
+        } else if (!offAll && o.__cullPaused) {
+          o.__cullPaused = false;
+          e.resume();
+        }
+        continue;
+      }
       const a = o.anims;
       if (!a) continue;
       if (offAll && a.isPlaying && !a.isPaused) {

@@ -72,7 +72,7 @@ O modo história começa num **mapa do mundo** no estilo das áreas do Super Mar
 
 ### Variantes de inimigos
 
-Cada área terá variações dos personagens do Enemy Pack, criadas em `src/game/variants.ts`: **paleta trocada à mão** (cor por cor da arte original), **elite** (sprite ampliado e golpes extras para derrotar: pisca em branco e mostra quantos faltam), **acessórios desenhados** em pixel art que seguem a cabeça (bandana, tapa-olho, chapéu de capitão, capacete de concha, boia) e **habilidades** próprias. Cada variante vira um personagem novo (`CHARS`), então pode ser usada em qualquer fase (`enemies: [[tile, 'goblin_captain']]`).
+Cada área terá variações dos personagens do Enemy Pack, criadas em `src/game/variants.ts`: **paleta trocada à mão** (cor por cor da arte original), **elite** (sprite ampliado e golpes extras para derrotar: pisca em branco e mostra quantos faltam), **acessórios desenhados** em pixel art que seguem a cabeça (tapa-olho, chapéu de capitão, capacete de concha, boia) e **habilidades** próprias. Cada variante vira um personagem novo (`CHARS`), então pode ser usada em qualquer fase (`enemies: [[tile, 'goblin_captain']]`).
 
 Ilhas da Maré:
 
@@ -83,9 +83,9 @@ Ilhas da Maré:
 | Tubarão Couraçado (azul-marinho, capacete de concha) | Tubarão | **Elite**: maior, 3 golpes |
 | Lagarto de Areia (cor de areia) | Lagarto | **Enterrado**: só aparece um monte de areia tremendo; salta atacando quando o jogador chega perto e volta para baixo depois |
 | Lagarto da Maré (azul) | Lagarto | **Cuspe d'água** à distância |
-| Goblin Pirata (bandana e tapa-olho) | Goblin | Lanceiro comum |
+| Goblin Marujo (de aluguel no navio do Rei Tubarão) | Goblin | Lanceiro comum |
 | Capitão Goblin (tricórnio com caveira) | Goblin | **Elite**: maior, 3 golpes |
-| Goblin Bombardeiro (bandana) | Goblin | **Bombas** em arco que explodem ao cair |
+| Goblin Bombardeiro | Goblin | **Bombas** em arco que explodem ao cair |
 | Gnoll Náufrago (boia) | Gnoll | **Rede de pesca**: prende o jogador por um tempo (como a teia) |
 
 A lista abaixo é a ordem interna das fases (`LEVELS`). O modo história tem **23 fases** em ordem (o número é a posição na lista `LEVELS`), mais **1 secreta**:

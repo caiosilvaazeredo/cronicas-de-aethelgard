@@ -579,3 +579,21 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   no vulcão/céu de brasa, labareda ao cair na lava, respingo novo na água (queda, mergulho, nado),
   explosão grande nas bombas e na derrota dos chefes, explosão pequena na nave (tiros e inimigos) e
   explosão + fogo no chão onde cai meteoro.
+
+## Goblin Marujo, ovelha solta e mais desempenho
+- **Goblin Marujo** (antes "Goblin Pirata", id `goblin_pirate` mantido): sem bandana e sem tapa-olho (a
+  bandana reta vermelha parecia barra de vida). Ele não é pirata: é marujo de aluguel no navio do Rei
+  Tubarão (lore do Convés ajustada em `src/data/lore.ts` e nos 11 idiomas). O Goblin Bombardeiro também
+  perdeu a bandana. O acessório `bandana` saiu de `variants.ts` (o tapa-olho segue no Capitão Goblin).
+- **Ovelha do menu** sem cercado: pasta, anda até outro ponto do gramado e pasta de novo (MenuScene).
+  O curral da vila continua (é o minijogo Pega-Ovelha).
+- **Mais vetores parados viram imagem** (`bakeGfx`, comparados pixel a pixel com a versão anterior):
+  casco, amurada e mastro do navio (`sea.ts`), boca dos gêiseres (`field.ts`), colinas da Pradaria e
+  velas no horizonte da Maré (`level.ts`, `areaBackdrop`). As escoras da mina são um desenho só repetido
+  (`__mine_brace`). `bakeGfx` agora copia o `scrollFactor` do desenho e tem `window.__noBake = true`
+  para comparar. Os pilares da caverna ficaram vetoriais: viravam imagem com 1 px de diferença na borda.
+  O céu (nuvens) não foi mexido.
+- **Fora da tela pausa** (`Culler`, `cull.ts`): agora também no mapa da área (~90 animações paradas
+  longe da câmera) e na vila (~34). Emissores de partículas com área informada (`cullArea(obj, x, y,
+  w, h)`, relativa à posição) pausam fora da tela: faíscas das plataformas encantadas, fumaças/vento/
+  bolhas do mapa da área e o portal da vila.

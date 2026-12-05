@@ -20,6 +20,7 @@ import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
 import { bakeGfx } from '../game/bake';
+import { Culler, cullArea } from '../game/cull';
 
 const INK = 0x10223a;
 /** Largura da vila (3 telas). */
@@ -108,6 +109,8 @@ export class VillageScene extends Phaser.Scene {
   private talkIndex: Record<string, number> = {};
   private walkers: Array<{ spr: Phaser.GameObjects.Sprite; min: number; max: number; dir: number }> = [];
   private uiCam?: Phaser.Cameras.Scene2D.Camera;
+  /** Para animações e partículas longe da câmera (ver cull.ts). */
+  private culler?: Culler;
   private uiObjs: Phaser.GameObjects.GameObject[] = [];
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private prevPad = { a: true, b: true };
@@ -162,6 +165,7 @@ export class VillageScene extends Phaser.Scene {
       if (n >= 0) warmLevel(this, n);
     });
     const cam = this.cameras.main;
+    this.culler = new Culler(this, () => [this.cameras.main]);
     const P = VIEW.portrait;
     this.skyTop = 0;
     if (P) {
@@ -358,9 +362,10 @@ export class VillageScene extends Phaser.Scene {
     this.tweens.add({ targets: spin, angle: 360, duration: 4000, repeat: -1 });
     this.tweens.add({ targets: swirl, alpha: 0.75, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.add.image(x, GY + 4, 'prop_portal').setOrigin(0.5, 236 / 240).setDepth(4);
-    this.add
+    const sparks = this.add
       .particles(x, GY - 80, 'spark', { x: { min: -40, max: 40 }, y: { min: -60, max: 60 }, speedY: { min: -30, max: -10 }, lifespan: 1200, scale: { start: 0.3, end: 0 }, tint: [0xd8b8ff, 0x9b6bf0], frequency: 140 })
       .setDepth(4.2);
+    cullArea(sparks, -50, -100, 100, 160);
   }
 
   /** Personagem parado (ou andando) na rua. */
@@ -961,6 +966,7 @@ export class VillageScene extends Phaser.Scene {
   private skyTop = 0;
 
   update(_t: number, delta: number): void {
+    this.culler?.update();
     const view = this.cameras.main.worldView;
     for (const p of this.parallax) p.obj.x = view.x * p.k;
     const dt = Math.min(0.05, delta / 1000);

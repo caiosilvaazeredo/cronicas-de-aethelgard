@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { bakeGfx } from './bake';
 import { DEPTH, FLOOR_Y, TILE, W } from '../config';
 import type { Fighter } from './Fighter';
 import type { Level } from './level';
@@ -80,6 +81,7 @@ export class FieldSystem {
       const mouth = s.add.graphics().setDepth(DEPTH.deco + 0.6);
       mouth.fillStyle(0x1d1a2b, 1).fillEllipse(x, floor + 2, 46, 12);
       mouth.fillStyle(0xff6a1a, 1).fillEllipse(x, floor + 2, 36, 7);
+      bakeGfx(mouth, x - 25, floor - 6, 50, 16);
       const g = s.add.graphics().setDepth(DEPTH.fighters + 0.3);
       this.geysers.push({ x, floor, every, next: now + 1500 + (offset ?? 0), state: 'idle', at: 0, g });
     }

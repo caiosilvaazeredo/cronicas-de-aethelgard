@@ -167,11 +167,21 @@ export class MenuScene extends Phaser.Scene {
       if (!this.anims.exists(`menu_${k}`)) this.anims.create({ key: `menu_${k}`, frames: this.anims.generateFrameNumbers(k, { start: 0, end: 7 }), frameRate: 8, repeat: -1 });
       this.add.sprite(x, gy + 44, k).setOrigin(0.5, 0.78).setScale(0.7 * bs).setDepth(3.2).play({ key: `menu_${k}`, startFrame: x % 8 });
     }
-    // Ovelha pastando num quintal com cerquinha.
+    // Ovelha solta no gramado: pasta um pouco, anda até outro ponto, pasta de novo.
     const sheepX = P ? 920 : 1000;
-    if (this.textures.exists('prop_fence') && free(sheepX, 60 * bs)) {
-      for (let k = -1; k <= 0; k++) this.add.image(sheepX + k * 64 * 0.7 * bs - 20, base + 4, 'prop_fence').setOrigin(0, 1).setScale(0.7 * bs).setDepth(3.1);
-      this.add.sprite(sheepX - 10, base, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.75 * bs).setDepth(3.3).play('sheep_idle');
+    if (this.textures.exists('sheep_idle') && free(sheepX, 60 * bs)) {
+      const sheep = this.add.sprite(sheepX - 10, base, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.75 * bs).setDepth(3.3).play('sheep_idle');
+      const wander = (): void => {
+        if (!sheep.active) return;
+        let to = sheep.x;
+        while (Math.abs(to - sheep.x) < 50) to = Phaser.Math.Clamp(sheep.x + Phaser.Math.Between(-220, 220), 60, W - 60);
+        sheep.setFlipX(to < sheep.x).play('sheep_move');
+        this.tweens.add({
+          targets: sheep, x: to, duration: Math.abs(to - sheep.x) * 22,
+          onComplete: () => { sheep.play('sheep_idle'); this.time.delayedCall(Phaser.Math.Between(2200, 5000), wander); },
+        });
+      };
+      this.time.delayedCall(Phaser.Math.Between(1500, 3000), wander);
     }
     // Arbustinhos espalhados no gramado (sem padrão fixo), entre os maiores.
     for (let x = 60, n = 0; x < W; x += 110 + ((x * 37) % 70), n++) {

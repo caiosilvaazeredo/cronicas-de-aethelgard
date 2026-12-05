@@ -9,6 +9,7 @@ import type { SeaDef } from './sea';
 import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
+import { cullArea } from './cull';
 
 /** Altura das pontas claras dos pilares de rocha (topo de cada tile de rocha) e do miolo liso. */
 /** Pedra na água com espuma (1 a 4); a 1 é a 'water_rocks' original. */
@@ -51,10 +52,6 @@ function cliffFrames(s: Phaser.Scene, key: string, col: number): { cap: string; 
   return names;
 }
 
-/** Informa a área de um desenho vetorial para o corte de fora da tela (src/game/cull.ts). */
-function cullArea(g: Phaser.GameObjects.Graphics, x: number, y: number, w: number, h: number): void {
-  (g as unknown as { cullRect: [number, number, number, number] }).cullRect = [x, y, w, h];
-}
 
 /**
  * Plataforma: início e comprimento em tiles de 64px (locais à tela, 0..19) e altura h
@@ -1183,7 +1180,7 @@ export const LEVEL_WRECK: LevelDef = {
   versusStart: [3, 16],
 };
 
-/** Navio Pirata: Convés. Canhões, goblins piratas e bombardeiros; o capitão no tombadilho. */
+/** Navio Pirata: Convés. Canhões, goblins marujos e bombardeiros; o capitão no tombadilho. */
 export const LEVEL_DECK: LevelDef = {
   id: 'deck',
   name: 'Navio Pirata: Convés',
@@ -3718,6 +3715,7 @@ export class Level {
         const w = rng.between(320, 520);
         g.fillStyle(0xd8e0a0, 0.3).fillEllipse(x, 480, w, rng.between(150, 220));
       }
+      bakeGfx(g, -470, 360, span(0.15) + 740, 240);
       for (let x = 120; x < span(0.3); x += rng.between(420, 620)) {
         s.add.image(x, 452, `bld_yellow_house${1 + rng.between(0, 2)}`).setOrigin(0.5, 1).setScale(0.45).setTint(0x8a8a5a).setAlpha(0.6).setScrollFactor(0.3, 1).setDepth(D + 0.1);
       }
@@ -3748,17 +3746,26 @@ export class Level {
         g.fillStyle(0xd0dce8, 0.5).fillTriangle(x - 3, 470 - h + 10, x - 3, 462, x - h * 0.4, 462);
         g.fillStyle(0x6a5a4a, 0.5).fillRect(x - h * 0.45, 462, h * 1.1, 8);
       }
+      bakeGfx(g, 100, 380, span(0.12) + 200, 100);
     } else if (tiles === 'tiles_mine') {
-      // Escoras de madeira da mina e lanternas penduradas.
-      const g = s.add.graphics().setScrollFactor(0.5, 1).setDepth(D);
+      // Escoras de madeira da mina e lanternas penduradas. Todas iguais: o desenho de uma vira
+      // imagem e se repete (antes eram centenas de formas refeitas a cada quadro).
+      const key = '__mine_brace';
+      if (!s.textures.exists(key)) {
+        const g = s.make.graphics({}, false);
+        g.fillStyle(0x3a2a1a, 0.7).fillRect(10, 10, 16, 360);
+        g.fillStyle(0x3a2a1a, 0.7).fillRect(170, 10, 16, 360);
+        g.fillStyle(0x4a3420, 0.75).fillRect(0, 0, 196, 20);
+        g.fillStyle(0x1d1a2b, 0.8).fillRect(92, 20, 12, 18);
+        g.fillStyle(0xffc060, 0.8).fillRect(94, 23, 8, 12);
+        s.textures.addDynamicTexture(key, 196, 370)?.draw(g);
+        g.destroy();
+        s.events.once('shutdown', () => s.textures.remove(key));
+      }
       for (let x = 60; x < span(0.5); x += 300) {
-        g.fillStyle(0x3a2a1a, 0.7).fillRect(x, 120, 16, 360);
-        g.fillStyle(0x3a2a1a, 0.7).fillRect(x + 160, 120, 16, 360);
-        g.fillStyle(0x4a3420, 0.75).fillRect(x - 10, 110, 196, 20);
+        s.add.image(x - 10, 110, key).setOrigin(0).setScrollFactor(0.5, 1).setDepth(D);
         const glow = s.add.image(x + 88, 160, 'aura').setTint(0xffb040).setScale(0.6).setAlpha(0.35).setScrollFactor(0.5, 1).setDepth(D + 0.05).setBlendMode(Phaser.BlendModes.ADD);
         s.tweens.add({ targets: glow, alpha: 0.2, duration: 900 + (x % 400), yoyo: true, repeat: -1 });
-        g.fillStyle(0x1d1a2b, 0.8).fillRect(x + 82, 130, 12, 18);
-        g.fillStyle(0xffc060, 0.8).fillRect(x + 84, 133, 8, 12);
       }
     } else if (this.def.theme === 'cave' && tiles === 'tiles_cave' && !this.def.undersea) {
       for (let x = 100; x < span(0.35); x += rng.between(380, 560)) {
@@ -4434,8 +4441,8 @@ export class Level {
     }
     cullArea(runes, x0, ry - 14, w, 28);
     s.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 900 + start * 13, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    // Faíscas mágicas subindo do topo.
-    s.add
+    // Faíscas mágicas subindo do topo (pausam fora da tela).
+    const sparks = s.add
       .particles(0, 0, 'spark', {
         x: { min: x0 + 8, max: x0 + w - 8 },
         y: top - 4,
@@ -4447,6 +4454,7 @@ export class Level {
         frequency: Math.max(120, 900 / n),
       })
       .setDepth(DEPTH.deco);
+    cullArea(sparks, x0, top - 60, w, 70);
   }
 
   /** Cristal mágico flutuando (decoração do céu, no lugar de árvores). */

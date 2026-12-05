@@ -617,4 +617,4 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
 - **Música do menu**: a melodia passou da flauta para a **ocarina** (`public/assets/sf/ocarina-mp3.js`, FluidR3_GM,
   aparada para 64–74), uma oitava abaixo (`shift: -12`, mesmo desenho) e com passa-baixa de 2400 Hz só nessa música
   (`Style.lead`, `shift`, `lp`; o filtro desliza na troca de música). As outras músicas seguem com a flauta.
-- **Créditos**: estúdio agora é "Lumia Studio". Ovelha da tela de carregamento com os pés na grama (origem 84/128).
+- **Créditos**: só "Lumia Studio" (sem nome de autor; "Criação, roteiro e programação" credita o estúdio). Ovelha da tela de carregamento com os pés na grama (origem 84/128).

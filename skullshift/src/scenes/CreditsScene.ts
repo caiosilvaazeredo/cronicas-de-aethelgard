@@ -8,13 +8,11 @@ import { loadingVignette } from '../ui/loading';
  * sobre o céu de fim de tarde, com os personagens correndo lá embaixo. Depois de alguns segundos
  * segue sozinho; qualquer tecla ou toque pula.
  */
-const AUTHOR = 'Msc Caio Azeredo';
 const STUDIO = 'Lumia Studio';
 
 /** Créditos finais (depois do fim da história): sobem devagar, seção por seção. */
 const ROLL: Array<[string, string[]]> = [
-  ['Criação, roteiro e programação', [AUTHOR]],
-  ['Estúdio', [STUDIO]],
+  ['Criação, roteiro e programação', [STUDIO]],
   ['Elenco', ['Ossian, a caveira', 'Hex, o Xamã', 'O aldeão da casa azul', 'Os nove reis', 'Os moradores da Vila dos Ossos']],
   ['Arte', ['Tiny Swords (Free Pack e Enemy Pack) — Pixel Frog']],
   ['Música', ['Amostras FluidR3_GM — Frank Wen', 'midi-js-soundfonts — Benjamin Gleitzman', 'smplr']],
@@ -60,7 +58,7 @@ export class CreditsScene extends Phaser.Scene {
       },
     });
 
-    // Logo, autor e estúdio, um depois do outro.
+    // Logo e estúdio, um depois do outro.
     const s = P ? 1.5 : 1;
     const top = P ? HH * 0.2 : 70;
     const items: Phaser.GameObjects.Components.Transform[] = [];
@@ -70,10 +68,7 @@ export class CreditsScene extends Phaser.Scene {
       items.push(this.add.image(W / 2, y + (lw * 640) / 1200 / 2, 'logo').setDisplaySize(lw, (lw * 640) / 1200));
       y += (lw * 640) / 1200 + 24 * s;
     }
-    const author = this.add.text(W / 2, y, AUTHOR, { fontFamily: FONT, fontSize: `${Math.round(46 * s)}px`, color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5, 0);
-    items.push(author);
-    y += author.height + 14 * s;
-    items.push(this.add.text(W / 2, y, STUDIO, { fontFamily: FONT, fontSize: `${Math.round(30 * s)}px`, color: '#ffe066', stroke: '#10223a', strokeThickness: 8 }).setOrigin(0.5, 0));
+    items.push(this.add.text(W / 2, y, STUDIO, { fontFamily: FONT, fontSize: `${Math.round(46 * s)}px`, color: '#ffe066', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5, 0));
     items.forEach((o, i) => {
       const go = o as unknown as Phaser.GameObjects.Image;
       const sx = go.scaleX;

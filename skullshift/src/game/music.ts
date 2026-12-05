@@ -2,7 +2,7 @@ import { Soundfont } from 'smplr';
 import { audio, settings } from './settings';
 
 /**
- * Trilha do jogo: FLAUTA (ocarina no menu), VIOLÃO e HARPA (e piano elétrico macio no menu), com amostras de instrumentos de verdade
+ * Trilha do jogo: solista (flauta; ocarina no menu, flauta de Pã nas ilhas, clarinete nas minas, celesta no céu), VIOLÃO e HARPA (e piano elétrico macio), com amostras de instrumentos de verdade
  * (soundfont FluidR3_GM, em public/assets/sf) tocadas pela biblioteca `smplr`.
  *
  * Três "famílias" de arranjo, inspiradas no clima (não nas melodias) de Zelda:
@@ -41,6 +41,8 @@ interface Style {
   piano?: number;
   /** Corte do passa-baixa nesta música (padrão 3600 Hz). */
   lp?: number;
+  /** Áreas de ação: o violão dobra o baixo uma oitava abaixo, com mais peso. */
+  bassDouble?: boolean;
 }
 
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
@@ -61,14 +63,14 @@ const ANDALUZ = [0, 6, 5, 4, 0, 6, 5, 4];
 const STYLES: Record<Track, Style> = {
   menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.3, lead: 'ocarina', shift: -12, piano: 54, lp: 2400 },
   world: { family: 'calm', bpm: 96, root: 48, mode: IONIAN, progA: [0, 3, 4, 0, 5, 3, 1, 4], progB: [5, 3, 0, 4, 5, 1, 3, 4], density: 0.5, seed: 23, harp: 0.8 },
-  mare: { family: 'storm', bpm: 120, root: 50, mode: AEOLIAN, progA: [0, 0, 5, 6, 0, 0, 3, 4], progB: [3, 3, 0, 0, 5, 6, 4, 4], density: 0.62, seed: 37, harp: 0.4 },
-  pradaria: { family: 'gerudo', bpm: 132, root: 47, mode: MIXO, progA: [0, 6, 3, 0, 0, 6, 4, 0], progB: [3, 3, 0, 0, 6, 6, 4, 4], density: 0.66, seed: 41, harp: 0.3 },
+  mare: { family: 'storm', bpm: 120, root: 50, mode: AEOLIAN, progA: [0, 0, 5, 6, 0, 0, 3, 4], progB: [3, 3, 0, 0, 5, 6, 4, 4], density: 0.62, seed: 37, harp: 0.4, lead: 'panflute' },
+  pradaria: { family: 'gerudo', bpm: 132, root: 47, mode: MIXO, progA: [0, 6, 3, 0, 0, 6, 4, 0], progB: [3, 3, 0, 0, 6, 6, 4, 4], density: 0.66, seed: 41, harp: 0.3, bassDouble: true },
   lagoa: { family: 'calm', bpm: 84, root: 45, mode: DORIAN, progA: [0, 3, 0, 3, 6, 3, 4, 0], progB: [5, 3, 6, 0, 5, 3, 4, 4], density: 0.45, seed: 53, harp: 1 },
   teias: { family: 'storm', bpm: 104, root: 45, mode: HARMONIC, progA: [0, 0, 5, 4, 0, 3, 5, 4], progB: [3, 5, 1, 4, 3, 5, 4, 4], density: 0.5, seed: 67, harp: 0.6 },
-  forja: { family: 'gerudo', bpm: 144, root: 45, mode: PHRYG_DOM, progA: ANDALUZ, progB: [0, 1, 0, 1, 6, 5, 4, 4], density: 0.68, seed: 71, harp: 0.3 },
+  forja: { family: 'gerudo', bpm: 144, root: 45, mode: PHRYG_DOM, progA: ANDALUZ, progB: [0, 1, 0, 1, 6, 5, 4, 4], density: 0.68, seed: 71, harp: 0.3, bassDouble: true },
   bosque: { family: 'storm', bpm: 126, root: 48, mode: LYDIAN, progA: [0, 1, 0, 1, 4, 3, 1, 4], progB: [3, 4, 2, 5, 3, 1, 4, 4], density: 0.64, seed: 83, harp: 0.5 },
-  minas: { family: 'gerudo', bpm: 128, root: 45, mode: HARMONIC, progA: ANDALUZ, progB: [3, 3, 0, 0, 5, 5, 4, 4], density: 0.6, seed: 97, harp: 0.3 },
-  ceu: { family: 'gerudo', bpm: 150, root: 47, mode: PHRYG_DOM, progA: [0, 1, 0, 6, 0, 1, 5, 4], progB: [3, 1, 6, 0, 3, 1, 4, 4], density: 0.68, seed: 101, harp: 0.4 },
+  minas: { family: 'gerudo', bpm: 128, root: 45, mode: HARMONIC, progA: ANDALUZ, progB: [3, 3, 0, 0, 5, 5, 4, 4], density: 0.6, seed: 97, harp: 0.3, lead: 'clarinet' },
+  ceu: { family: 'gerudo', bpm: 150, root: 47, mode: PHRYG_DOM, progA: [0, 1, 0, 6, 0, 1, 5, 4], progB: [3, 1, 6, 0, 3, 1, 4, 4], density: 0.68, seed: 101, harp: 0.4, lead: 'celesta', shift: -12 },
   reino: { family: 'storm', bpm: 132, root: 47, mode: HARMONIC, progA: [0, 3, 4, 0, 5, 3, 4, 4], progB: [5, 1, 4, 0, 5, 3, 4, 4], density: 0.64, seed: 113, harp: 0.6 },
   centro: { family: 'calm', bpm: 72, root: 46, mode: HARMONIC, progA: [0, 5, 0, 4, 0, 5, 1, 4], progB: [5, 1, 4, 0, 5, 1, 4, 4], density: 0.35, seed: 127, harp: 0.9 },
   boss: { family: 'gerudo', bpm: 156, root: 45, mode: HARMONIC, progA: ANDALUZ, progB: [5, 6, 0, 0, 5, 6, 4, 4], density: 0.72, seed: 131, harp: 0.4 },
@@ -121,7 +123,12 @@ function variantOf(base: Style, id: string): Style {
 // Composição: cada compasso vira uma lista de notas com o instante (em colcheias) dentro dele.
 // ------------------------------------------------------------------
 
-type Inst = 'flute' | 'ocarina' | 'piano' | 'guitar' | 'harp';
+type Inst = 'flute' | 'ocarina' | 'panflute' | 'clarinet' | 'celesta' | 'piano' | 'guitar' | 'harp';
+/**
+ * Camada de um evento: sem camada toca sempre (menos no modo calmo); 'tense' só entra com tensão
+ * (chefe, fuga); 'calm' só com o jogo pausado ou numa conversa (piano e harpa, bem baixinho).
+ */
+type Layer = 'tense' | 'calm';
 interface Ev {
   inst: Inst;
   /** Instante em colcheias desde o início do compasso (pode ter frações). */
@@ -130,6 +137,7 @@ interface Ev {
   /** Duração em colcheias. */
   len: number;
   vel: number;
+  layer?: Layer;
 }
 interface Bar {
   events: Ev[];
@@ -137,26 +145,44 @@ interface Bar {
   size: number;
 }
 
-function compose(st: Style): Bar[] {
+/**
+ * Compõe a música. 'alt' é a versão da repetição: mesma harmonia e mesmo ritmo, mas notas de
+ * passagem diferentes e acordes em outra inversão (a música muda um pouco a cada volta).
+ */
+function compose(st: Style, alt = false): Bar[] {
   const r = rng(st.seed);
+  // Notas de passagem e o "jeito humano" da melodia têm sorteios próprios (a versão alternativa troca só eles).
+  const rp = rng(st.seed * 7 + (alt ? 3 : 1));
+  const hum = rng(st.seed * 13 + (alt ? 5 : 2));
   const n = st.mode.length;
   const beats = st.family === 'storm' ? 3 : 4;
   const spb = beats * 2;
   const midiOf = (deg: number, oct: number) => st.root + 12 * (oct + Math.floor(deg / n)) + st.mode[((deg % n) + n) % n];
   const chord = (c: number) => [c, c + 2, c + 4];
-  /** Acorde de violão em posição fechada (5 cordas), sem passar de Mi4. */
+  /** Acorde de violão em posição fechada (5 cordas), sem passar de Mi4. Na repetição, outra inversão. */
   const guitarChord = (c: number) => {
-    const notes = [midiOf(c, 0), midiOf(c + 4, 0), midiOf(c, 1), midiOf(c + 2, 1), midiOf(c + 4, 1)];
+    let notes = [midiOf(c, 0), midiOf(c + 4, 0), midiOf(c, 1), midiOf(c + 2, 1), midiOf(c + 4, 1)];
+    if (alt) notes = [notes[0], midiOf(c + 2, 0), midiOf(c + 4, 0), midiOf(c, 1), midiOf(c + 2, 1)];
     return notes.map((m) => (m > 76 ? m - 12 : m)).sort((a, b) => a - b);
   };
+  /** Acorde do piano (Mi3–Sol4, abaixo da melodia); na repetição, outra inversão. */
+  const pianoChord = (c: number) => {
+    const v = chord(c).map((t) => midiOf(t, 1)).map((m) => (m > 67 ? m - 12 : m < 52 ? m + 12 : m)).sort((a, b) => a - b);
+    if (alt) {
+      if (v[0] + 12 <= 67) v.push(v.shift()! + 12);
+      else v.unshift(v.pop()! - 12);
+    }
+    return v;
+  };
 
-  const melody = (prog: number[]): Array<Array<{ s: number; d: number; len: number }>> => {
+  type Note = { s: number; d: number; len: number };
+  const melody = (prog: number[]): Note[][] => {
     let cur = prog[0] + n + 2;
-    const motif: Array<Array<{ s: number; d: number; len: number }>> = [];
+    const motif: Note[][] = [];
     return prog.map((c, bi) => {
       const cadence = bi === prog.length - 1;
       if (bi >= 4 && bi <= 6 && motif[bi - 4]) return motif[bi - 4].map((x) => ({ ...x, d: x.d + c - prog[bi - 4] }));
-      const out: Array<{ s: number; d: number; len: number }> = [];
+      let out: Note[] = [];
       for (let s = 0; s < spb; s++) {
         if (cadence && s > 0) break;
         const strong = s === 0 || (st.family === 'storm' && s === 3);
@@ -166,71 +192,129 @@ function compose(st: Style): Bar[] {
           const tones = chord(c).flatMap((t) => [t + n, t + 2 * n]);
           const near = tones.filter((t) => Math.abs(t - cur) <= 3);
           cur = cadence ? c + n : near.length ? near[Math.floor(r() * near.length)] : tones[0];
-        } else cur += [-2, -1, -1, 1, 1, 2][Math.floor(r() * 6)];
+        } else cur += [-2, -1, -1, 1, 1, 2][Math.floor(rp() * 6)];
         cur = Math.max(n, Math.min(2 * n + 3, cur));
         out.push({ s, d: cur, len: 1 });
       }
+      // Respiração: no fim de cada frase de 4 compassos a melodia para antes, deixando um respiro
+      // (é onde a harpa faz o glissando).
+      if (bi % 4 === 3 && !cadence && out.length > 1) out = out.filter((x, i) => i === 0 || x.s < spb - 2);
       for (let i = 0; i < out.length; i++) out[i].len = Math.min(4, (out[i + 1]?.s ?? spb) - out[i].s);
-      if (cadence && out[0]) out[0].len = spb;
+      if (bi % 4 === 3 && !cadence) {
+        const last = out[out.length - 1];
+        if (last) last.len = Math.max(1, Math.min(last.len, spb - 2 - last.s) * 0.8);
+      }
+      if (cadence && out[0]) out[0].len = spb - 1.5;
       if (bi <= 2) motif[bi] = out;
       return out;
     });
   };
 
+  const leadInst = st.lead ?? 'flute';
   const section = (prog: number[], variant: number): Bar[] => {
     const mel = melody(prog);
     return prog.map((c, bi) => {
       const ev: Ev[] = [];
-      const add = (inst: Inst, at: number, midi: number, len: number, vel: number) => ev.push({ inst, at, midi, len, vel });
-      // Flauta: na região média (nunca estridente).
-      for (const m of mel[bi]) {
-        let midi = midiOf(m.d, 1);
+      const add = (inst: Inst, at: number, midi: number, len: number, vel: number, layer?: Layer) => ev.push({ inst, at, midi, len, vel, layer });
+      // De vez em quando um compasso só com harpa e piano (um respiro no meio da seção B).
+      const rest = variant === 2 && bi === 3;
+      const leadMidi = (d: number) => {
+        let midi = midiOf(d, 1);
         while (midi > 86) midi -= 12;
         while (midi < 62) midi += 12;
-        add(st.lead ?? 'flute', m.s, midi + (st.shift ?? 0), m.len * 0.95, variant === 2 ? 70 : 82);
+        return midi + (st.shift ?? 0);
+      };
+      // Melodia: na região média (nunca estridente). Viva: cada nota com força e início levemente
+      // diferentes, e o tempo forte um pouco mais acentuado.
+      if (!rest) {
+        for (const m of mel[bi]) {
+          const base = variant === 2 ? 70 : 82;
+          const vel = Math.round(base + (m.s === 0 ? 5 : 0) + (hum() - 0.5) * 12);
+          const at = Math.max(0, m.s + (m.s === 0 ? 0 : (hum() - 0.5) * 0.08));
+          add(leadInst, at, leadMidi(m.d), m.len * 0.95, vel);
+        }
+      }
+      // Contracanto (segunda passada da seção A): enquanto a melodia segura uma nota longa, a harpa
+      // (ou o piano, onde há piano) responde uma terça abaixo — pergunta e resposta.
+      if (variant === 1 && !rest) {
+        const counter: Inst = st.piano ? 'piano' : 'harp';
+        const [lo, hi] = counter === 'piano' ? [52, 67] : [57, 84];
+        const fit = (m: number) => {
+          while (m > hi) m -= 12;
+          while (m < lo) m += 12;
+          return m;
+        };
+        for (const m of mel[bi]) {
+          if (m.len < 3) continue;
+          add(counter, m.s + 1, fit(leadMidi(m.d - 2)), 1, 58);
+          if (m.len >= 4) add(counter, m.s + 2, fit(leadMidi(m.d - 1)), 1.5, 54);
+        }
       }
       const gc = guitarChord(c);
       const bass = midiOf(c, 0) > 52 ? midiOf(c, 0) - 12 : midiOf(c, 0);
-      const strum = (at: number, vel: number, down = true, spread = 0.06) =>
-        (down ? gc : [...gc].reverse()).forEach((m, k) => add('guitar', at + k * spread, m, 1.6, vel - k * 3));
-      if (st.family === 'storm') {
+      const strum = (at: number, vel: number, down = true, spread = 0.06, layer?: Layer) =>
+        (down ? gc : [...gc].reverse()).forEach((m, k) => add('guitar', at + k * spread, m, 1.6, vel - k * 3, layer));
+      if (rest) {
+        // sem violão neste compasso
+      } else if (st.family === 'storm') {
         // Valsa: baixo no 1, acorde no 2 e no 3 (oom-pah-pah).
         add('guitar', 0, bass, 2, 92);
         strum(2, 66, true, 0.05);
         strum(4, 60, false, 0.05);
         if (bi % 2 === 1) add('guitar', 5, midiOf(c + 4, 0) > 52 ? midiOf(c + 4, 0) - 12 : midiOf(c + 4, 0), 1, 70);
+        // Tensão: rasgueado nos contratempos.
+        strum(3, 56, false, 0.03, 'tense');
+        strum(5, 52, false, 0.03, 'tense');
       } else if (st.family === 'gerudo') {
         // Rasgueado: batidas em semicolcheia com acentos (3+3+2), baixo no tempo forte.
         add('guitar', 0, bass, 2, 96);
         const accents = [0, 1.5, 3, 4.5, 6];
         for (let h = 0; h < 8; h += 0.5) {
           const acc = accents.includes(h);
-          if (!acc && r() < 0.35) continue;
-          strum(h, acc ? 74 : 44, Math.round(h * 2) % 2 === 0, acc ? 0.035 : 0.02);
+          // As batidas que ficam de fora entram com tensão (rasgueado cheio).
+          if (!acc && r() < 0.35) strum(h, 52, Math.round(h * 2) % 2 === 0, 0.02, 'tense');
+          else strum(h, acc ? 74 : 44, Math.round(h * 2) % 2 === 0, acc ? 0.035 : 0.02);
         }
       } else {
         // Dedilhado: baixo e as cordas de cima em sequência.
         const pat = [bass, gc[2], gc[3], gc[4], gc[3], gc[2], bass + 7, gc[3]];
         pat.forEach((m, k) => add('guitar', k, m, 1.8, k === 0 ? 84 : 58));
+        strum(0, 60, true, 0.05, 'tense');
+        strum(4, 54, true, 0.05, 'tense');
       }
-      // Piano: acorde fechado na região média (Mi3–Sol4, abaixo da melodia), dedilhado bem de leve no 1º tempo e
+      // Áreas de ação: o baixo dobrado uma oitava abaixo, com peso, no 1 e no meio do compasso.
+      if (st.bassDouble && !rest) {
+        add('guitar', 0, bass - 12, 2.5, 100);
+        add('guitar', spb / 2, bass - 12, 1.5, 84);
+      }
+      // Piano: acorde fechado na região média, abaixo da melodia, dedilhado bem de leve no 1º tempo e
       // segurado o compasso todo; na valsa, um toque mais fraco no 3º tempo. Nunca passa da melodia.
-      if (st.piano) {
-        const v = chord(c).map((t) => midiOf(t, 1)).map((m) => (m > 67 ? m - 12 : m < 52 ? m + 12 : m)).sort((a, b) => a - b);
-        v.forEach((m, k) => add('piano', k * 0.12, m, spb - 0.2, st.piano! - k * 4));
-        if (st.family === 'storm' && bi % 2 === 1) v.forEach((m, k) => add('piano', 4 + k * 0.08, m, 2, st.piano! - 12 - k * 3));
+      const pv = pianoChord(c);
+      if (st.piano || rest) {
+        const pw = st.piano ?? 50;
+        pv.forEach((m, k) => add('piano', k * 0.12, m, spb - 0.2, pw - k * 4));
+        if (st.family === 'storm' && bi % 2 === 1 && !rest) pv.forEach((m, k) => add('piano', 4 + k * 0.08, m, 2, pw - 12 - k * 3));
       }
       // Harpa: arpejo subindo (e um glissando no fim de cada frase de 4 compassos).
-      if (r() < st.harp || bi % 4 === 3) {
-        const up = chord(c).map((t) => midiOf(t, 2)).concat(midiOf(c, 3));
-        if (bi % 4 === 3) up.forEach((m, k) => add('harp', spb - 2 + k * 0.25, Math.min(84, m), 3, 64 - k * 4));
-        else up.forEach((m, k) => add('harp', k * (spb / 4), Math.min(84, m), 2.5, 52));
+      const up = chord(c).map((t) => midiOf(t, 2)).concat(midiOf(c, 3)).map((m) => Math.min(84, m));
+      if (rest) up.concat([...up].reverse().slice(1)).forEach((m, k) => add('harp', k * (spb / 7), m, 2.5, 56));
+      else if (r() < st.harp || bi % 4 === 3) {
+        if (bi % 4 === 3) up.forEach((m, k) => add('harp', spb - 2 + k * 0.25, m, 3, 64 - k * 4));
+        else up.forEach((m, k) => add('harp', k * (spb / 4), m, 2.5, 52));
       }
+      // Calmo (pausa, conversa): só piano segurando o acorde e harpa em arpejo lento, bem baixinho.
+      pv.forEach((m, k) => add('piano', k * 0.15, m, spb - 0.2, 40 - k * 3, 'calm'));
+      up.forEach((m, k) => add('harp', k * (spb / 4), m, 3, 36, 'calm'));
       return { events: ev.sort((x, y) => x.at - y.at), size: spb };
     });
   };
 
   return [...section(st.progA, 0), ...section(st.progA, 1), ...section(st.progB, 2), ...section(st.progA, 1)];
+}
+
+/** Introdução: os 2 primeiros compassos só com o violão (a melodia entra depois). */
+function introOf(bars: Bar[]): Bar[] {
+  return bars.slice(0, 2).map((b) => ({ size: b.size, events: b.events.filter((e) => e.inst === 'guitar' || e.layer === 'calm') }));
 }
 
 // ------------------------------------------------------------------
@@ -241,14 +325,64 @@ let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
 let lowpass: BiquadFilterNode | null = null;
 const inst: Partial<Record<Inst, Soundfont>> = {};
+/** Instrumentos que já terminaram de baixar (os solistas de cada mundo baixam só quando precisam). */
+const loaded = new Set<Inst>();
 let ready = false;
+let ctx: AudioContext | null = null;
+const SF: Record<Inst, [string, number]> = {
+  guitar: ['acoustic_guitar_nylon', 105],
+  harp: ['orchestral_harp', 78],
+  flute: ['flute', 88],
+  ocarina: ['ocarina', 92],
+  piano: ['electric_piano_1', 80],
+  panflute: ['pan_flute', 86],
+  clarinet: ['clarinet', 90],
+  celesta: ['celesta', 84],
+};
+const DECAY: Partial<Record<Inst, number>> = { flute: 0.12, ocarina: 0.12, panflute: 0.12, clarinet: 0.12, piano: 0.8, celesta: 0.7 };
+
+/** Baixa um instrumento (uma vez). */
+function want(i: Inst): Promise<unknown> {
+  const a = ctx;
+  if (!a || !duckGain) return Promise.resolve();
+  if (!inst[i]) {
+    const [name, volume] = SF[i];
+    const sf = new Soundfont(a, { instrumentUrl: `./assets/sf/${name}-mp3.js`, destination: duckGain, volume });
+    inst[i] = sf;
+    sf.load.then(() => loaded.add(i)).catch(() => {
+      /* sem amostra: a flauta canta no lugar */
+    });
+  }
+  return inst[i]!.load;
+}
+
+type Intensity = 'normal' | 'tense' | 'calm';
+let intensity: Intensity = 'normal';
+/**
+ * Intensidade por situação, sem cortes (as camadas entram e saem nota a nota):
+ * 'tense' (chefe lutando, fuga) entra o rasgueado cheio, o violão mais forte e o andamento sobe um pouco;
+ * 'calm' (pausa, conversa) fica só piano e harpa, bem baixinho.
+ */
+export function setMusicIntensity(i: Intensity): void {
+  intensity = i;
+}
 let timer: number | undefined;
 
 interface Song {
   key: string;
   track: Track;
   style: Style;
+  intro: Bar[];
   bars: Bar[];
+  /** A mesma música com outras passagens e inversões (toca nas voltas ímpares). */
+  alt: Bar[];
+}
+
+/** O compasso 'i' de uma música: introdução, depois a música em laço alternando as duas versões. */
+function barOf(s: Song, i: number): Bar {
+  if (i < s.intro.length) return s.intro[i];
+  const j = i - s.intro.length;
+  return (Math.floor(j / s.bars.length) % 2 ? s.alt : s.bars)[j % s.bars.length];
 }
 let current: Song | null = null;
 let pending: Song | null = null;
@@ -277,13 +411,8 @@ function setup(a: AudioContext): void {
   lp.Q.value = 0.4;
   lowpass = lp;
   duckGain.connect(bus).connect(lp).connect(a.destination);
-  const url = (name: string) => `./assets/sf/${name}-mp3.js`;
-  inst.guitar = new Soundfont(a, { instrumentUrl: url('acoustic_guitar_nylon'), destination: duckGain, volume: 105 });
-  inst.harp = new Soundfont(a, { instrumentUrl: url('orchestral_harp'), destination: duckGain, volume: 78 });
-  inst.flute = new Soundfont(a, { instrumentUrl: url('flute'), destination: duckGain, volume: 88 });
-  inst.ocarina = new Soundfont(a, { instrumentUrl: url('ocarina'), destination: duckGain, volume: 92 });
-  inst.piano = new Soundfont(a, { instrumentUrl: url('electric_piano_1'), destination: duckGain, volume: 80 });
-  void Promise.all([inst.guitar.load, inst.harp.load, inst.flute.load, inst.ocarina.load, inst.piano.load])
+  ctx = a;
+  void Promise.all((['guitar', 'harp', 'flute', 'ocarina', 'piano'] as Inst[]).map(want))
     .then(() => {
       ready = true;
       barStart = a.currentTime + 0.1;
@@ -342,15 +471,19 @@ function schedule(): void {
   }
   const horizon = a.currentTime + 0.3;
   for (let guard = 0; guard < 8; guard++) {
-    const bar = current.bars[barIdx % current.bars.length];
+    const bar = barOf(current, barIdx);
     const e8 = eighth();
     while (evIdx < bar.events.length) {
       const ev = bar.events[evIdx];
       const t = barStart + ev.at * e8;
       if (t > horizon) return;
-      if (t >= a.currentTime - 0.02) {
-        inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: ev.vel, decayTime: ev.inst === 'flute' || ev.inst === 'ocarina' ? 0.12 : ev.inst === 'piano' ? 0.8 : 0.4 });
-        played.push({ t, midi: ev.midi, inst: ev.inst });
+      const on = intensity === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || intensity === 'tense');
+      if (on && t >= a.currentTime - 0.02) {
+        // Solista do mundo ainda baixando: a flauta canta no lugar.
+        const who: Inst = loaded.has(ev.inst) ? ev.inst : 'flute';
+        const vel = intensity === 'tense' && ev.inst === 'guitar' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
+        inst[who]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: vel, decayTime: DECAY[who] ?? 0.4 });
+        played.push({ t, midi: ev.midi, inst: who });
         if (played.length > 64) played.shift();
       }
       evIdx++;
@@ -367,7 +500,7 @@ function schedule(): void {
       barIdx = 0;
       tone(a, end);
     }
-    const target = current.style.bpm;
+    const target = current.style.bpm * (intensity === 'tense' ? 1.08 : 1);
     bpm += Math.max(-8, Math.min(8, target - bpm));
   }
 }
@@ -377,13 +510,19 @@ function schedule(): void {
  * Nunca reinicia: a troca acontece no próximo compasso, com o andamento deslizando.
  */
 export function playMusic(track: Track, variant?: string): void {
+  // Cena nova: volta à intensidade normal (a cena liga a calma/tensão de novo se precisar).
+  intensity = 'normal';
   const key = variant ? `${track}:${variant}` : track;
   if ((pending ?? current)?.key === key) return;
   const a = audio();
   if (!a) return;
   setup(a);
-  const style = variant ? variantOf(STYLES[track], variant) : STYLES[track];
-  const song: Song = { key, track, style, bars: compose(style) };
+  const style = variant ? variantOf(STYLES[track], variant) : { ...STYLES[track] };
+  // A vila e o empório são lugares calmos: sem o baixo dobrado das áreas de ação.
+  if (variant === 'vila' || variant === 'emporio') style.bassDouble = false;
+  if (style.lead) void want(style.lead);
+  const bars = compose(style);
+  const song: Song = { key, track, style, intro: introOf(bars), bars, alt: compose(style, true) };
   if (!current) {
     current = song;
     bpm = style.bpm;
@@ -415,39 +554,85 @@ export function duckMusic(ms: number, to = 0.3): void {
   g.setTargetAtTime(1, a.currentTime + ms / 1000, 0.5);
 }
 
-/** Vinhetas curtas por cima da música (que só abaixa): vitória, selo, derrota, lembrança. */
+type JNote = { inst: Inst; midi: number; at: number; len: number; vel: number };
+
+/**
+ * Notas de uma vinheta no tom da música que está tocando ('pc' = classe da tônica, 0 = Dó;
+ * 'minor' = tom menor). Ficam na mesma região de antes (a tônica entre Lá3 e Sol#4).
+ */
+function jingleNotes(kind: 'win' | 'seal' | 'lose', pc: number, minor: boolean): JNote[] {
+  const t = 57 + ((pc - 9 + 12) % 12);
+  const third = minor ? 3 : 4;
+  if (kind === 'win')
+    return [
+      ...[0, third, 7, 12].map((d, i) => ({ inst: 'harp' as Inst, midi: t + d, at: i * 0.1, len: 1.2, vel: 80 })),
+      { inst: 'flute', midi: t + 19 > 86 ? t + 7 : t + 19, at: 0.4, len: 0.9, vel: 85 },
+    ];
+  if (kind === 'seal')
+    return [
+      ...[0, 3, 6, 9, 12].map((d, i) => ({ inst: 'harp' as Inst, midi: t + d, at: i * 0.18, len: 1.8, vel: 72 })),
+      { inst: 'flute', midi: t + 17, at: 0.9, len: 1.6, vel: 75 },
+    ];
+  return [7, 6, 5, 4].map((d, i) => ({ inst: 'flute' as Inst, midi: t + d, at: i * 0.22, len: 0.3, vel: 70 }));
+}
+
+/**
+ * Tema da memória: uma frase curta e fixa de piano, sempre a mesma (no tom da música), que toca
+ * quando aparece uma memória e volta no final.
+ */
+const MEMORY_THEME: Array<[number, number, number]> = [
+  // [semitons acima da tônica, início (s), duração (s)]
+  [-5, 0, 0.5], [0, 0.42, 0.5], [2, 0.84, 0.5], [4, 1.26, 1.1], [7, 2.1, 0.9], [4, 2.7, 0.5], [2, 3.12, 0.5], [0, 3.54, 2.2],
+];
+function memoryNotes(pc: number): JNote[] {
+  const base = 55 + ((pc - 7 + 12) % 12); // tônica entre Sol3 e Fá#4: a frase fica na região média do piano
+  return MEMORY_THEME.map(([d, at, len], i) => ({ inst: 'piano' as Inst, midi: base + d, at, len, vel: i === 3 || i === 7 ? 70 : 62 }));
+}
+
+function keyNow(): { pc: number; minor: boolean } {
+  const st = (pending ?? current)?.style;
+  return st ? { pc: st.root % 12, minor: st.mode[2] === 3 } : { pc: 0, minor: false };
+}
+
+function playNotes(a: AudioContext, notes: JNote[], t: number): void {
+  for (const n of notes) {
+    const who: Inst = loaded.has(n.inst) ? n.inst : 'flute';
+    inst[who]?.start({ note: n.midi, time: t + n.at, duration: n.len, velocity: n.vel, decayTime: DECAY[who] ?? 0.4 });
+  }
+}
+
+/** Toca o tema da memória por cima da música (que abaixa um pouco). */
+export function memoryTheme(): void {
+  const a = audio();
+  if (!a || !ready || musicVol() <= 0) return;
+  duckMusic(5200, 0.35);
+  const k = keyNow();
+  playNotes(a, memoryNotes(k.pc), a.currentTime + 0.08);
+}
+
+/** Vinhetas curtas por cima da música (que só abaixa), no tom dela: vitória, selo, derrota, lembrança. */
 export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
   const a = audio();
   if (!a || !ready || musicVol() <= 0) return;
-  const t = a.currentTime + 0.05;
-  const harp = inst.harp!;
-  const flute = inst.flute!;
-  if (kind === 'flash') {
-    [76, 72, 79].forEach((m, i) => harp.start({ note: m, time: t + i * 0.22, duration: 0.8, velocity: 70 }));
-    return;
-  }
+  if (kind === 'flash') return memoryTheme();
   duckMusic(kind === 'seal' ? 2600 : 1500, 0.2);
-  if (kind === 'win') {
-    [60, 64, 67, 72].forEach((m, i) => harp.start({ note: m, time: t + i * 0.1, duration: 1.2, velocity: 80 }));
-    flute.start({ note: 79, time: t + 0.4, duration: 0.9, velocity: 85 });
-  } else if (kind === 'seal') {
-    [57, 60, 63, 66, 69].forEach((m, i) => harp.start({ note: m, time: t + i * 0.18, duration: 1.8, velocity: 72 }));
-    flute.start({ note: 74, time: t + 0.9, duration: 1.6, velocity: 75 });
-  } else {
-    [64, 63, 62, 61].forEach((m, i) => flute.start({ note: m, time: t + i * 0.22, duration: 0.3, velocity: 70 }));
-  }
+  const k = keyNow();
+  playNotes(a, jingleNotes(kind, k.pc, k.minor), a.currentTime + 0.05);
 }
 
 /** Ferramenta: notas usadas por instrumento em todas as músicas possíveis (faixas de scripts/trim-soundfonts.py). */
 export function __notesUsed(variants: string[]): Record<string, number[]> {
-  const out: Record<string, Set<number>> = { flute: new Set(), ocarina: new Set(), piano: new Set(), guitar: new Set(), harp: new Set() };
+  const out: Record<string, Set<number>> = {};
+  const put = (i: string, m: number) => (out[SF[i as Inst][0]] ??= new Set()).add(m);
   for (const t of Object.keys(STYLES) as Track[]) {
     for (const v of [undefined, ...variants]) {
       const st = v ? variantOf(STYLES[t], v) : STYLES[t];
-      for (const bar of compose(st)) for (const ev of bar.events) out[ev.inst].add(ev.midi);
+      for (const alt of [false, true]) for (const bar of compose(st, alt)) for (const ev of bar.events) put(ev.inst, ev.midi);
     }
   }
-  for (const m of [76, 72, 79, 60, 64, 67, 57, 63, 66, 69]) out.harp.add(m);
-  for (const m of [79, 74, 64, 63, 62, 61]) out.flute.add(m);
+  for (let pc = 0; pc < 12; pc++) {
+    for (const kind of ['win', 'seal', 'lose'] as const) for (const minor of [false, true]) for (const n of jingleNotes(kind, pc, minor)) put(n.inst, n.midi);
+    for (const n of memoryNotes(pc)) put(n.inst, n.midi);
+  }
   return Object.fromEntries(Object.entries(out).map(([k, s]) => [k, [...s].sort((a, b) => a - b)]));
 }

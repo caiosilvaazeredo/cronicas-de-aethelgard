@@ -17,10 +17,13 @@ import json, re, os, sys, base64, subprocess, tempfile
 
 RANGES = {  # menor e maior nota MIDI usada
     'flute': (61, 86),
-    'ocarina': (64, 74),
-    'electric_piano_1': (52, 67),
-    'acoustic_guitar_nylon': (41, 76),
+    'ocarina': (55, 74),
+    'electric_piano_1': (50, 73),
+    'acoustic_guitar_nylon': (29, 76),
     'orchestral_harp': (57, 84),
+    'pan_flute': (68, 86),
+    'clarinet': (65, 86),
+    'celesta': (52, 74),
 }
 PAD = 2
 NAMES = {'C': 0, 'Db': 1, 'D': 2, 'Eb': 3, 'E': 4, 'F': 5, 'Gb': 6, 'G': 7, 'Ab': 8, 'A': 9, 'Bb': 10, 'B': 11}

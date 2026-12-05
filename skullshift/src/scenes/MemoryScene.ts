@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { noTr, tr } from '../i18n';
-import { playMusic } from '../game/music';
+import { memoryTheme, playMusic } from '../game/music';
 import { BODY_FONT, FONT, VIEW, W } from '../config';
 import { MEMORIES, type Memory } from '../data/lore';
 import type { DeviceId } from '../game/controls';
@@ -65,6 +65,7 @@ export class MemoryScene extends Phaser.Scene {
 
   create(): void {
     playMusic('memory');
+    memoryTheme();
     const P = VIEW.portrait;
     const H = (this.H = this.scale.height);
     const m = MEMORIES[this.n - 1];

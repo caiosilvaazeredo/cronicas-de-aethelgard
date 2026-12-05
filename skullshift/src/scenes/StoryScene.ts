@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { noTr, tr } from '../i18n';
-import { playMusic } from '../game/music';
+import { memoryTheme, playMusic } from '../game/music';
 import { BODY_FONT, FONT, VIEW, W } from '../config';
 import { ENDING_CHOSEN, ENDING_FREE, ENDING_HOME, canFreeChosen, chapterFor, SPEAKER_NAME, type Line, type Speaker } from '../data/lore';
 import { completeLevel, hasSeen, markSeen, setEnding, unmarkSeen } from '../game/progress';
@@ -83,6 +83,8 @@ export class StoryScene extends Phaser.Scene {
     // Enquanto a conversa corre: prepara a fase que vem depois (inclusive as artes pesadas).
     if (LEVELS[this.level]) this.time.delayedCall(300, () => warmLevel(this, this.level, true));
     playMusic(this.epilogue ? 'memory' : LEVELS[this.level]?.id === 'finale' ? 'centro' : 'story');
+    // No final, o tema da memória volta.
+    if (this.epilogue || LEVELS[this.level]?.id === 'finale') memoryTheme();
     const H = VIEW.h;
     const theme = this.epilogue ? 'shore' : LEVELS[this.level].theme;
     this.add.image(0, 0, BG[theme]).setOrigin(0).setDisplaySize(W, H);

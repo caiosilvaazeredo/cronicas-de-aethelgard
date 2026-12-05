@@ -6,7 +6,7 @@ import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
 import { playFx } from '../game/fx';
-import { duckMusic, jingle, playMusic, type Track } from '../game/music';
+import { duckMusic, jingle, playMusic, setMusicIntensity, type Track } from '../game/music';
 import { BEATS, type Beat } from '../data/beats';
 import { announceAchievements } from '../game/achievements';
 import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game/finale';
@@ -269,7 +269,10 @@ export class GameScene extends Phaser.Scene {
     this.prevHouseKey = true;
     this.houseCd = 0;
     // Padrões do chefe que ainda estejam no meio param quando a cena sai (ou reinicia).
-    this.events.once('shutdown', () => this.boss?.destroy());
+    this.events.once('shutdown', () => {
+      this.boss?.destroy();
+      setMusicIntensity('normal');
+    });
     // Placas e falas citam o botão do controle do jogador (só com um jogador; no versus, o nome da ação).
     setButtonDevice(this.mode === 'story' && this.devices.length === 1 ? this.devices[0] : undefined);
     const raw = levelFor(LEVELS[this.levelIndex], this.mode === 'story');
@@ -646,6 +649,8 @@ export class GameScene extends Phaser.Scene {
     const anyStart = (this.input.gamepad?.gamepads ?? []).some((p) => p && p.connected && p.buttons[9]?.pressed);
     if (anyStart && !this.prevStart) this.ui?.openPause();
     this.prevStart = anyStart;
+    // Música por situação: conversa = só piano e harpa; chefe lutando ou fuga = rasgueado cheio e mais rápido.
+    setMusicIntensity(this.cutscene ? 'calm' : this.bossFighting() || this.escape ? 'tense' : 'normal');
     if (this.cutscene) {
       // Tudo parado; só o cenário respira. Atacar/pular (ou tocar) passa a fala.
       const it = this.controllers[0].read();

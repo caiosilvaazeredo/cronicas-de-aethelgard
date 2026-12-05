@@ -9,7 +9,7 @@ import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { AREAS, areaTitle, areaUnlocked, recommendedLevel } from '../game/areas';
 import { getRun, heartsFor, startRun } from '../game/dungeon';
-import { musicNotesSince, playMusic } from '../game/music';
+import { musicNotesSince, playMusic, setMusicIntensity } from '../game/music';
 import { buySmith, getCoins, getEnding, getLevel, hasSeen, isDone, isDungeonDone, isFreePlay, isSecretDone, levelProgress, smithLevel } from '../game/progress';
 import { LEVELS, PROLOGUE_LEVELS, TRIAL_LEVELS } from '../game/level';
 import { buzz, sfx } from '../game/settings';
@@ -685,6 +685,8 @@ export class VillageScene extends Phaser.Scene {
     // Os botões de toque somem enquanto a janela está aberta (não ficam por cima dela).
     this.pad?.setVisible(false);
     sfx('select');
+    // Conversa: a música fica só no piano e na harpa, baixinho.
+    setMusicIntensity('calm');
   }
 
   private dialogFirst?: () => void;
@@ -695,6 +697,7 @@ export class VillageScene extends Phaser.Scene {
     this.dialogFirst = undefined;
     this.dialogNav = undefined;
     this.pad?.setVisible(true);
+    setMusicIntensity('normal');
   }
 
   // ---------- lugares ----------

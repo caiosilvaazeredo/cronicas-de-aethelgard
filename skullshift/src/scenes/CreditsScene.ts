@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, W } from '../config';
-import { playMusic } from '../game/music';
+import { memoryTheme, playMusic } from '../game/music';
 import { loadingVignette } from '../ui/loading';
 
 /**
@@ -42,6 +42,7 @@ export class CreditsScene extends Phaser.Scene {
 
   create(): void {
     playMusic('memory');
+    memoryTheme();
     if ((this.lastData.data as { ending?: boolean } | undefined)?.ending) return this.roll();
     const HH = this.scale.height;
     const P = HH > 720;

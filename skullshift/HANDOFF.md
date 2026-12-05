@@ -598,6 +598,22 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   w, h)`, relativa à posição) pausam fora da tela: faíscas das plataformas encantadas, fumaças/vento/
   bolhas do mapa da área e o portal da vila.
 
+## Música mais viva: respiração, contracanto, intensidade, tema da memória (v119)
+
+Tudo em `src/game/music.ts` (sem textos novos para traduzir):
+
+- **Melodia humana**: cada nota com força e início levemente diferentes (sorteio próprio, `hum`), tempo forte um pouco mais acentuado.
+- **Respiração**: no 4º compasso de cada frase a melodia para 2 colcheias antes (a harpa faz o glissando no respiro); a cadência final solta antes do fim.
+- **Contracanto**: na 2ª passada da seção A, quando a melodia segura uma nota longa, a harpa (ou o piano, onde há piano) responde uma terça abaixo.
+- **Introdução e respiro**: toda música nova começa com 2 compassos só de violão (`introOf`); o 4º compasso da seção B é só harpa e piano.
+- **Baixo dobrado** (`bassDouble`) na Forja e na Pradaria: violão uma oitava abaixo do baixo, no 1 e no meio do compasso (desligado na vila e no empório).
+- **Intensidade** (`setMusicIntensity`): eventos têm camada (`layer`). 'tense' (chefe lutando, fuga — ligado no `update` da GameScene) liga o rasgueado cheio, violão +15% e andamento +8%; 'calm' (pausa na UIScene, conversas nas fases e na vila) toca só a camada calma: piano segurando o acorde + harpa lenta, baixinho. `playMusic` volta ao normal em cada cena nova.
+- **Tema da memória** (`memoryTheme`): frase fixa de piano (8 notas), no tom da música. Toca no lampejo de memória (`jingle('flash')`), na MemoryScene, no final (StoryScene do finale/epílogo) e nos créditos.
+- **Vinhetas no tom** (`jingleNotes`): vitória/selo/derrota transpostas para a tônica da música atual (tríade menor em tom menor).
+- **Solista por mundo**: flauta de Pã (mare), clarinete (minas), celesta uma oitava abaixo (ceu). Baixam só quando o mundo toca (`want`); até chegar, a flauta canta no lugar.
+- **Variação a cada volta**: `compose(st, true)` gera a versão alternativa (outras notas de passagem e inversões de violão e piano); as voltas ímpares usam ela (`barOf`).
+- Soundfonts novos/recortados (`scripts/trim-soundfonts.py`): pan_flute, clarinet, celesta; violão agora 29–76 (baixo dobrado), piano 50–73, ocarina 55–74.
+
 ## Tudo sem clicar, ocarina no menu e créditos da Lumia Studio
 
 - **Teclado e controle em todas as telas de fora da fase** (`src/ui/hotkey.ts`). `hotkey(scene, botão, tecla, botãoDoControle, ação?, { padOnly })`

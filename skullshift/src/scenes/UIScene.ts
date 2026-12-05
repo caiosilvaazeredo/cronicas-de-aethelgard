@@ -3,6 +3,7 @@ import { noTr } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
 import Phaser from 'phaser';
+import { setMusicIntensity } from '../game/music';
 import { RESERVE_LABEL } from '../game/controls';
 import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W } from '../config';
 import { Hud } from '../game/Hud';
@@ -274,6 +275,7 @@ export class UIScene extends Phaser.Scene {
     const g = this.g;
     if (this.pauseBox || g.ended) return;
     g.scene.pause();
+    setMusicIntensity('calm');
     sfx('select');
     const P = VIEW.portrait;
     const H = this.scale.height;
@@ -356,6 +358,7 @@ export class UIScene extends Phaser.Scene {
     this.pauseBox.destroy();
     this.pauseBox = undefined;
     this.g.scene.resume();
+    setMusicIntensity('normal');
   }
 
   /** Navegação da pausa pelo teclado e controle (o jogo está parado, então a interface lê). */

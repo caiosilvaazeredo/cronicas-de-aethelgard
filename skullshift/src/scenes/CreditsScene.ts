@@ -9,7 +9,7 @@ import { loadingVignette } from '../ui/loading';
  * segue sozinho; qualquer tecla ou toque pula.
  */
 const AUTHOR = 'Msc Caio Azeredo';
-const STUDIO = 'Sapo Papão Games';
+const STUDIO = 'Lumia Studio';
 
 /** Créditos finais (depois do fim da história): sobem devagar, seção por seção. */
 const ROLL: Array<[string, string[]]> = [

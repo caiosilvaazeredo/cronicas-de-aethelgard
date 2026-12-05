@@ -5,6 +5,7 @@ import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES, hasUpgrade } from '../game/upgrades';
 import { sfx } from '../game/settings';
 import { PLAYER_HEX, PLAYER_TINT, pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { backdrop } from '../ui/backdrop';
 
 /**
@@ -36,7 +37,7 @@ export class LoadoutScene extends Phaser.Scene {
   private cols: Phaser.GameObjects.Container[] = [];
   private help!: Phaser.GameObjects.Text;
   private testBtn?: Phaser.GameObjects.Container;
-  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean }> = [];
+  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; y: boolean }> = [];
 
   constructor() {
     super('loadout');
@@ -55,9 +56,9 @@ export class LoadoutScene extends Phaser.Scene {
     this.help = this.add
       .text(W / 2, P ? HH - 420 : 578, '', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: '#fff7dc', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
       .setOrigin(0.5);
-    this.testBtn = pillButton(this, P ? W / 2 : 250, P ? HH - 270 : 662, '', () => this.toggleTest(), 400, 0xd8b8ff).setScale(P ? 1.3 : 0.85);
-    pillButton(this, P ? W / 2 + 280 : W - 200, P ? HH - 120 : 662, 'LUTAR  ▶', () => this.go(), 240, 0xffe066).setScale(P ? 1.4 : 1);
-    pillButton(this, P ? W / 2 - 280 : 640, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8);
+    this.testBtn = hotkey(this, pillButton(this, P ? W / 2 : 250, P ? HH - 270 : 662, '', () => this.toggleTest(), 400, 0xd8b8ff).setScale(P ? 1.3 : 0.85), 'T', PAD.Y);
+    hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 200, P ? HH - 120 : 662, 'LUTAR  ▶', () => this.go(), 240, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.START);
+    hotkey(this, pillButton(this, P ? W / 2 - 280 : 640, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8), 'ESC', PAD.B);
     this.add
       .text(W / 2, P ? HH - 500 : 612, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  Enter: lutar  ·  toque marca', {
         fontFamily: BODY_FONT,
@@ -180,12 +181,17 @@ export class LoadoutScene extends Phaser.Scene {
     pads.slice(0, 2).forEach((pad, pi) => {
       const ay = pad.axes[1]?.getValue() ?? 0;
       const b = (i: number) => !!pad.buttons[i]?.pressed;
-      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9) };
-      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true };
+      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), y: b(3) };
+      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, y: true };
       if (st.u && !pv.u) this.move(pi, -1);
       if (st.d && !pv.d) this.move(pi, 1);
       if (st.a && !pv.a) this.toggle(pi, this.cursor[pi]);
       if (st.s && !pv.s) this.go();
+      if (st.y && !pv.y) this.toggleTest();
+      if (st.b && !pv.b) {
+        this.scene.start('menu', { stage: 'modes' });
+        return;
+      }
       this.prevPad[pi] = st;
     });
   }

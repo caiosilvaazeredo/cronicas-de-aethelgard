@@ -15,6 +15,7 @@ import { LEVELS, PROLOGUE_LEVELS, TRIAL_LEVELS } from '../game/level';
 import { buzz, sfx } from '../game/settings';
 import { rollNumber } from '../ui/juice';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { cloudRider } from '../game/cloudrider';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
@@ -113,7 +114,7 @@ export class VillageScene extends Phaser.Scene {
   private culler?: Culler;
   private uiObjs: Phaser.GameObjects.GameObject[] = [];
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private prevPad = { a: true, b: true };
+  private prevPad = { a: true, b: true, u: true, d: true };
 
   constructor() {
     super('village');
@@ -142,7 +143,7 @@ export class VillageScene extends Phaser.Scene {
     this.noteClock = 0;
     this.idleSince = -1;
     this.napEv = undefined;
-    this.prevPad = { a: true, b: true };
+    this.prevPad = { a: true, b: true, u: true, d: true };
   }
 
   /** Construções desta tela (baixadas só quando ela abre). */
@@ -589,7 +590,7 @@ export class VillageScene extends Phaser.Scene {
     if (P) this.add.rectangle(0, 0, W, PORTRAIT.hudH, INK).setOrigin(0);
     const title = this.add.text(P ? 432 : W / 2, P ? 80 + PORTRAIT.topPad : 34, 'VILA DOS OSSOS', { fontFamily: FONT, fontSize: P ? '50px' : '32px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 }).setOrigin(0.5);
     if (P && title.width > 260) title.setScale(260 / title.width);
-    pillButton(this, P ? 150 : 100, top, '◀ MUNDO', () => this.toWorld(), 180).setScale(0.75 * k);
+    hotkey(this, pillButton(this, P ? 150 : 100, top, '◀ MUNDO', () => this.toWorld(), 180).setScale(0.75 * k), 'ESC', PAD.B);
     // Nível e barra de XP, e o ouro.
     const lp = levelProgress();
     const bx = P ? W - 700 : W - 360;
@@ -672,6 +673,9 @@ export class VillageScene extends Phaser.Scene {
     list.forEach((c, i) => {
       const btn = pillButton(this, P ? W / 2 : x + pw - 230 * k, y + ph - (list.length - i) * 64 * k + 20 * k, c.label, () => c.act(), 500, i === 0 ? 0xffe066 : 0xe7eef2).setScale(0.78 * k);
       if ((c as { raw?: boolean }).raw) noTr(btn.list[1] as Phaser.GameObjects.Text).setText(c.label);
+      // Enter / A: a primeira escolha; Esc / B: fechar (o "SAIR" do fim).
+      if (i === 0) hotkey(this, btn, 'ENTER', PAD.A);
+      else if (i === list.length - 1 && c.label === 'SAIR') hotkey(this, btn, 'ESC', PAD.B);
     });
     const objs = this.children.list.slice(first);
     this.fixUI(objs);
@@ -900,13 +904,14 @@ export class VillageScene extends Phaser.Scene {
       txt(x + 36, descY, row.desc, { fontFamily: BODY_FONT, fontSize: `${Math.round(16 * k)}px`, color: '#3a2412', wordWrap: { width: textW }, lineSpacing: P ? 2 : 0 });
       const btn = pillButton(this, x + pw - 36 - btnW / 2, ry + rowH / 2, '', () => row.act(), 240, row.color).setScale(btnS);
       noTr(btn.list[1] as Phaser.GameObjects.Text).setText(row.btn);
+      if (on) hotkey(this, btn, 'ENTER', PAD.A);
       // Tocar na linha escolhe; tocar no botão age.
       this.add
         .zone(x + 16 + (pw - 32 - btnW - 40) / 2, ry + rowH / 2, pw - 32 - btnW - 40, rowH - 8)
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => i !== sel && o.reopen(i));
     });
-    pillButton(this, W / 2, y + ph - foot / 2, 'SAIR', () => this.closeDialog(), 240, 0xe7eef2).setScale(P ? 1.7 : 0.85);
+    hotkey(this, pillButton(this, W / 2, y + ph - foot / 2, 'SAIR', () => this.closeDialog(), 240, 0xe7eef2).setScale(P ? 1.7 : 0.85), 'ESC', PAD.B);
     const objs = this.children.list.slice(first);
     this.fixUI(objs);
     this.dialog = this.add.container(0, 0, objs as Phaser.GameObjects.GameObject[]);
@@ -992,16 +997,22 @@ export class VillageScene extends Phaser.Scene {
         const b = !!pad.buttons[1]?.pressed;
         if (a && !this.prevPad.a) this.near ? this.action() : this.jump();
         if (b && !this.prevPad.b) this.toWorld();
-        this.prevPad = { a, b };
+        this.prevPad = { a, b, u: true, d: true };
       }
     } else {
       const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
       if (pad) {
         const a = !!pad.buttons[0]?.pressed;
         const b = !!pad.buttons[1]?.pressed;
+        // Listas (Ferreiro, Portal, Provas): ↑ ↓ no direcional ou no analógico.
+        const ay = pad.axes[1]?.getValue() ?? 0;
+        const u = !!pad.buttons[12]?.pressed || ay < -0.5;
+        const d = !!pad.buttons[13]?.pressed || ay > 0.5;
         if (a && !this.prevPad.a) this.action();
         if (b && !this.prevPad.b) this.closeDialog();
-        this.prevPad = { a, b };
+        if (u && !this.prevPad.u) this.dialogNav?.(-1);
+        if (d && !this.prevPad.d) this.dialogNav?.(1);
+        this.prevPad = { a, b, u, d };
       }
     }
     if (move !== 0) {

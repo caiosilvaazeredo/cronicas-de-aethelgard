@@ -19,6 +19,7 @@ import {
   type DungeonRun,
 } from '../game/dungeon';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { levelUpBanner } from '../ui/levelup';
 
 const INK = 0x10223a;
@@ -200,6 +201,8 @@ export class DungeonScene extends Phaser.Scene {
     this.choice = 0;
     this.busy = false;
     this.modal = undefined;
+    this.modalBtns = [];
+    this.prevPad = { u: true, d: true, a: true, b: true };
     this.pos = new Map();
   }
 
@@ -247,12 +250,8 @@ export class DungeonScene extends Phaser.Scene {
     for (const k of ['RIGHT', 'DOWN', 'D', 'S']) kb.on(`keydown-${k}`, () => this.cycle(1));
     for (const k of ['ENTER', 'SPACE', 'F'])
       kb.on(`keydown-${k}`, () => {
-        // Painel aberto: Enter escolhe a primeira opção possível; senão, vai para a sala marcada.
-        if (this.modal) {
-          const f = this.modalKey;
-          this.modalKey = undefined;
-          f?.();
-        } else this.confirm();
+        // Painel aberto: Enter escolhe a opção marcada (setas trocam); senão, vai para a sala marcada.
+        this.ok();
       });
     kb.on('keydown-ESC', () => this.askAbandon());
     // Volta de uma sala de luta.
@@ -267,9 +266,9 @@ export class DungeonScene extends Phaser.Scene {
       this.time.delayedCall(300, () => this.resolve(rn.nodes[rn.at]));
     }
 
-    pillButton(this, P ? W / 2 : 150, P ? HH - 150 : HH - 40, 'DESISTIR', () => this.askAbandon(), 200, 0xe7eef2).setScale(P ? 1.9 : 0.8);
+    hotkey(this, pillButton(this, P ? W / 2 : 150, P ? HH - 150 : HH - 40, 'DESISTIR', () => this.askAbandon(), 200, 0xe7eef2).setScale(P ? 1.9 : 0.8), 'ESC', PAD.B);
     this.add
-      .text(W / 2, P ? HH - 280 : HH - 40, P ? 'Toque na próxima sala para escolher' : 'Escolha a próxima sala: setas ou toque · Enter para ir', { fontFamily: BODY_FONT, fontSize: P ? '38px' : '16px', color: '#9fb4c8' })
+      .text(W / 2, P ? HH - 280 : HH - 40, P ? 'Toque na próxima sala para escolher' : 'Escolha a próxima sala: setas ou toque · Enter / A para ir', { fontFamily: BODY_FONT, fontSize: P ? '38px' : '16px', color: '#9fb4c8' })
       .setOrigin(0.5);
     this.highlight();
   }
@@ -427,7 +426,8 @@ export class DungeonScene extends Phaser.Scene {
   private tip?: Phaser.GameObjects.Text;
 
   private cycle(d: number): void {
-    if (this.busy || this.modal) return;
+    if (this.modal) return this.modalMove(d);
+    if (this.busy) return;
     const n = this.options().length;
     if (!n) return;
     this.choice = Phaser.Math.Wrap(this.choice + d, 0, n);
@@ -589,24 +589,81 @@ export class DungeonScene extends Phaser.Scene {
     items.push(this.add.text(W / 2, y + (P ? 75 : 40), title, { fontFamily: FONT, fontSize: P ? '62px' : '30px', color: '#ffe066', align: 'center', wordWrap: { width: pw - 60 } }).setOrigin(0.5));
     items.push(body);
     const by = y + ph - (P ? 100 : 60) - (choices.length - 1) * step;
+    const ring = this.add.graphics();
+    items.push(ring);
+    this.modalBtns = [];
     choices.forEach((c, i) => {
       const b = pillButton(this, W / 2, by + i * step, c.label, () => !c.disabled && c.act(), P ? 560 : 420, c.disabled ? 0x8a95a3 : i === 0 ? 0xffe066 : 0xe7eef2).setScale(P ? 1.75 : 1);
       if (c.disabled) b.setAlpha(0.6);
       items.push(b);
+      this.modalBtns.push({ btn: b, act: c.act, disabled: !!c.disabled });
     });
+    this.modalRing = ring;
     this.modal = this.add.container(0, 0, items).setDepth(50);
     this.modal.setAlpha(0);
     this.tweens.add({ targets: this.modal, alpha: 1, duration: 160 });
-    // Teclado: Enter escolhe a primeira opção possível.
-    this.modalKey = choices.find((c) => !c.disabled)?.act;
+    // Teclado/controle: começa na primeira opção possível; setas trocam, Enter / A escolhe.
+    this.modalSel = Math.max(0, choices.findIndex((c) => !c.disabled));
+    this.drawModalSel();
   }
 
-  private modalKey?: () => void;
+  private modalBtns: Array<{ btn: Phaser.GameObjects.Container; act: () => void; disabled: boolean }> = [];
+  private modalSel = 0;
+  private modalRing?: Phaser.GameObjects.Graphics;
+
+  private drawModalSel(): void {
+    const r = this.modalRing;
+    const m = this.modalBtns[this.modalSel];
+    if (!r || !r.scene) return;
+    r.clear();
+    if (!m || m.disabled) return;
+    const w = m.btn.width * m.btn.scaleX + 22;
+    const h = (m.btn.height - 10) * m.btn.scaleY + 22;
+    r.lineStyle(5, 0xffe066, 1).strokeRoundedRect(m.btn.x - w / 2, m.btn.y - h / 2, w, h, 18);
+  }
+
+  private modalMove(d: number): void {
+    const n = this.modalBtns.length;
+    for (let k = 1; k <= n; k++) {
+      const i = Phaser.Math.Wrap(this.modalSel + d * k, 0, n);
+      if (!this.modalBtns[i].disabled) {
+        if (i !== this.modalSel) sfx('select');
+        this.modalSel = i;
+        break;
+      }
+    }
+    this.drawModalSel();
+  }
+
+  /** Enter / A: a opção marcada do painel, ou a sala marcada no mapa. */
+  private ok(): void {
+    if (this.modal) {
+      const m = this.modalBtns[this.modalSel];
+      if (m && !m.disabled) m.act();
+    } else this.confirm();
+  }
+
+  private prevPad = { u: true, d: true, a: true, b: true };
+
+  update(): void {
+    const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
+    if (!pad) return;
+    const b = (i: number) => !!pad.buttons[i]?.pressed;
+    const ax = pad.axes[0]?.getValue() ?? 0;
+    const ay = pad.axes[1]?.getValue() ?? 0;
+    const st = { u: b(12) || b(14) || ay < -0.5 || ax < -0.5, d: b(13) || b(15) || ay > 0.5 || ax > 0.5, a: b(0), b: b(1) };
+    const p = this.prevPad;
+    this.prevPad = st;
+    if (st.u && !p.u) this.cycle(-1);
+    if (st.d && !p.d) this.cycle(1);
+    if (st.a && !p.a) this.ok();
+    if (st.b && !p.b) this.askAbandon();
+  }
 
   private closeModal(): void {
     this.modal?.destroy();
     this.modal = undefined;
-    this.modalKey = undefined;
+    this.modalBtns = [];
   }
 
   /** Painel com dados no estilo FTK: cada dado rola e acende verde (acerto) ou vermelho. */

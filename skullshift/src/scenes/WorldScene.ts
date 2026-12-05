@@ -9,6 +9,7 @@ import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, 
 import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, worldFree } from '../game/progress';
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
@@ -61,7 +62,7 @@ export class WorldScene extends Phaser.Scene {
   private info!: Phaser.GameObjects.Text;
   private uiCam?: Phaser.Cameras.Scene2D.Camera;
   private busy = false;
-  private prevPad = { l: true, r: true, u: true, d: true, a: true, b: true };
+  private prevPad = { l: true, r: true, u: true, d: true, a: true, b: true, x: true, y: true };
   lastData: { devices?: DeviceId[]; area?: string; cleared?: string; region?: 'main' | 'fire' } = {};
   /** Qual mapa: o continente ou as Terras de Fogo (à parte, como no Super Mario World). */
   private region: 'main' | 'fire' = 'main';
@@ -81,7 +82,7 @@ export class WorldScene extends Phaser.Scene {
     this.sel = i >= 0 ? i : this.firstOpen();
     this.busy = false;
     this.uiCam = undefined;
-    this.prevPad = { l: true, r: true, u: true, d: true, a: true, b: true };
+    this.prevPad = { l: true, r: true, u: true, d: true, a: true, b: true, x: true, y: true };
   }
 
   /** Área sugerida: a primeira aberta e ainda não vencida. */
@@ -192,7 +193,7 @@ export class WorldScene extends Phaser.Scene {
     const ax = pad.axes[0]?.getValue() ?? 0;
     const ay = pad.axes[1]?.getValue() ?? 0;
     const b = (i: number) => !!pad.buttons[i]?.pressed;
-    const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), b: b(1) };
+    const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), b: b(1), x: b(2), y: b(3) };
     const p = this.prevPad;
     if (st.l && !p.l) this.nav(-1, 0);
     if (st.r && !p.r) this.nav(1, 0);
@@ -200,6 +201,8 @@ export class WorldScene extends Phaser.Scene {
     if (st.d && !p.d) this.nav(0, 1);
     if (st.a && !p.a) this.enter();
     if (st.b && !p.b) this.scene.start('menu', { stage: 'modes' });
+    if (st.x && !p.x) this.journal();
+    if (st.y && !p.y) this.village();
     this.prevPad = st;
   }
 
@@ -218,11 +221,11 @@ export class WorldScene extends Phaser.Scene {
     g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(20, MH - 112, 900, 100, 16);
     this.infoTitle = fix(this.add.text(40, MH - 100, '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' }).setDepth(30));
     this.info = fix(this.add.text(40, MH - 66, '', { fontFamily: BODY_FONT, fontSize: '17px', color: '#fff7dc', wordWrap: { width: 860 }, lineSpacing: 2 }).setDepth(30));
-    fix(pillButton(this, MW - 170, MH - 62, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30));
-    fix(pillButton(this, 100, 36, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 170).setScale(0.75).setDepth(30));
-    // Empório da Orelha-Preta: loja de aprimoramentos (tecla B).
-    fix(pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30));
-    fix(pillButton(this, MW - 170, 84, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30));
+    fix(hotkey(this, pillButton(this, MW - 170, MH - 62, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30), 'ENTER', PAD.A));
+    fix(hotkey(this, pillButton(this, 100, 36, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 170).setScale(0.75).setDepth(30), 'ESC', PAD.B));
+    // Vila dos Ossos (tecla B, botão Y) e diário (tecla L, botão X).
+    fix(hotkey(this, pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30), 'B', PAD.Y));
+    fix(hotkey(this, pillButton(this, MW - 170, 84, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
   }
 
   /** Segredo: de vez em quando (raro), uma estrela cadente risca o céu do mapa. */
@@ -277,9 +280,9 @@ export class WorldScene extends Phaser.Scene {
     const head = this.add.text(MW / 2, 185 + top, this.header(), { fontFamily: FONT, fontSize: '54px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5);
     if (head.width > MW - 60) head.setScale((MW - 60) / head.width);
     // Três botões no alto sem se sobrepor: MENU, DIÁRIO e VILA (com o ouro).
-    pillButton(this, 160, 80 + top, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 200).setScale(1.25);
-    pillButton(this, 470, 80 + top, 'DIÁRIO', () => this.journal(), 220, 0xd9b478).setScale(1.25);
-    pillButton(this, MW - 280, 80 + top, `VILA · ${getCoins()}`, () => this.village(), 400, 0xffd84a).setScale(1.25);
+    hotkey(this, pillButton(this, 160, 80 + top, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 200).setScale(1.25), 'ESC', PAD.B);
+    hotkey(this, pillButton(this, 470, 80 + top, 'DIÁRIO', () => this.journal(), 220, 0xd9b478).setScale(1.25), 'L', PAD.X);
+    hotkey(this, pillButton(this, MW - 280, 80 + top, `VILA · ${getCoins()}`, () => this.village(), 400, 0xffd84a).setScale(1.25), 'B', PAD.Y);
     const mapBottom = this.cameras.main.y + this.cameras.main.height;
     this.add.rectangle(0, mapBottom, MW, H - mapBottom, 0x10223a).setOrigin(0);
     // A sobra de altura vira espaço entre o mapa, o painel e os botões.
@@ -293,7 +296,7 @@ export class WorldScene extends Phaser.Scene {
     this.info = this.add.text(76, py + 96, '', { fontFamily: BODY_FONT, fontSize: '34px', color: '#fff7dc', wordWrap: { width: MW - 160 }, lineSpacing: 6 });
     const by = py + ph + 100 + spare * 0.3;
     pillButton(this, 150, by, '◀', () => this.cycle(-1), 140, 0xbfe9ff).setScale(1.7);
-    pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.7);
+    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.7), 'ENTER', PAD.A);
     pillButton(this, MW - 150, by, '▶', () => this.cycle(1), 140, 0xbfe9ff).setScale(1.7);
     this.add.text(MW / 2, by + 125, 'Toque numa área para escolher · toque de novo para entrar', { fontFamily: BODY_FONT, fontSize: '32px', color: '#bfd0e0', align: 'center', wordWrap: { width: MW - 80 } }).setOrigin(0.5, 0);
     this.cameras.main.ignore(this.children.list.slice(first));

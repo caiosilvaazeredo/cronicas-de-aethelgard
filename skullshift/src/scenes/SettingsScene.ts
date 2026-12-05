@@ -3,6 +3,7 @@ import { BODY_FONT, FONT, VIEW, W } from '../config';
 import { DEFAULTS, resetSettings, setSetting, settings, sfx, type Settings } from '../game/settings';
 import { backdrop } from '../ui/backdrop';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { noTr, tr } from '../i18n';
 import { applyResolution, isDesktop } from '../game/platform';
 
@@ -73,17 +74,17 @@ for (const t of TABS) t.rows = t.rows.filter((r) => !('desktop' in r && r.deskto
 export class SettingsScene extends Phaser.Scene {
   private tab = 0;
   private row = 0;
-  private from: 'menu' | 'pause' = 'menu';
+  private from: 'menu' | 'title' | 'pause' = 'menu';
   private panel?: Phaser.GameObjects.Container;
   private tabs: Phaser.GameObjects.Container[] = [];
   private prevPad = { u: true, d: true, l: true, r: true, a: true, b: true, lb: true, rb: true };
-  lastData: { from?: 'menu' | 'pause' } = {};
+  lastData: { from?: 'menu' | 'title' | 'pause' } = {};
 
   constructor() {
     super('settings');
   }
 
-  init(data: { from?: 'menu' | 'pause' }): void {
+  init(data: { from?: 'menu' | 'title' | 'pause' }): void {
     this.lastData = data;
     this.from = data.from ?? 'menu';
     this.row = 0;
@@ -115,11 +116,11 @@ export class SettingsScene extends Phaser.Scene {
       this.tabs.push(c);
     });
     const by = P ? HH - 150 : 668;
-    pillButton(this, P ? 330 : 400, by, 'RESTAURAR PADRÃO', () => this.reset(), 300, 0xe7eef2).setScale(P ? 1.7 : 0.85);
-    pillButton(this, P ? 960 : W - 170, by, '◀  VOLTAR', () => this.back(), 230, 0xffe066).setScale(P ? 1.7 : 1);
+    hotkey(this, pillButton(this, P ? 330 : 400, by, 'RESTAURAR PADRÃO', () => this.reset(), 300, 0xe7eef2).setScale(P ? 1.7 : 0.85), 'R', PAD.Y, () => this.reset());
+    hotkey(this, pillButton(this, P ? 960 : W - 170, by, '◀  VOLTAR', () => this.back(), 230, 0xffe066).setScale(P ? 1.7 : 1), 'ESC', PAD.B);
     // A dica de teclado só faz sentido deitado (no celular em pé, tudo é por toque).
     if (!P) this.add
-      .text(820, 612, '↑ ↓ opção  ·  ← → ajustar  ·  Q / E (LB / RB) aba  ·  Esc / B voltar', {
+      .text(820, 612, '↑ ↓ opção  ·  ← → ajustar  ·  Q / E (LB / RB) aba  ·  R / Y padrão  ·  Esc / B voltar', {
         fontFamily: BODY_FONT,
         fontSize: P ? '26px' : '15px',
         color: '#fff7dc',
@@ -321,6 +322,6 @@ export class SettingsScene extends Phaser.Scene {
     if (this.from === 'pause') {
       this.scene.stop();
       this.scene.resume('ui');
-    } else this.scene.start('menu', { stage: 'modes' });
+    } else this.scene.start('menu', { stage: this.from === 'title' ? 'title' : 'modes' });
   }
 }

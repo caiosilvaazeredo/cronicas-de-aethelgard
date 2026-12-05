@@ -33,6 +33,12 @@ interface Style {
   seed: number;
   /** Harpa: 0 (quase nada) a 1 (arpejo constante). */
   harp: number;
+  /** Quem canta a melodia (padrão: flauta). A ocarina é mais redonda, quase sem agudos. */
+  lead?: Inst;
+  /** Desloca a melodia (semitons) depois de posta na região: -12 = uma oitava abaixo, mesmo desenho. */
+  shift?: number;
+  /** Corte do passa-baixa nesta música (padrão 3600 Hz). */
+  lp?: number;
 }
 
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
@@ -51,7 +57,7 @@ export type Track =
 const ANDALUZ = [0, 6, 5, 4, 0, 6, 5, 4];
 
 const STYLES: Record<Track, Style> = {
-  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.5 },
+  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.5, lead: 'ocarina', shift: -12, lp: 2400 },
   world: { family: 'calm', bpm: 96, root: 48, mode: IONIAN, progA: [0, 3, 4, 0, 5, 3, 1, 4], progB: [5, 3, 0, 4, 5, 1, 3, 4], density: 0.5, seed: 23, harp: 0.8 },
   mare: { family: 'storm', bpm: 120, root: 50, mode: AEOLIAN, progA: [0, 0, 5, 6, 0, 0, 3, 4], progB: [3, 3, 0, 0, 5, 6, 4, 4], density: 0.62, seed: 37, harp: 0.4 },
   pradaria: { family: 'gerudo', bpm: 132, root: 47, mode: MIXO, progA: [0, 6, 3, 0, 0, 6, 4, 0], progB: [3, 3, 0, 0, 6, 6, 4, 4], density: 0.66, seed: 41, harp: 0.3 },
@@ -113,7 +119,7 @@ function variantOf(base: Style, id: string): Style {
 // Composição: cada compasso vira uma lista de notas com o instante (em colcheias) dentro dele.
 // ------------------------------------------------------------------
 
-type Inst = 'flute' | 'guitar' | 'harp';
+type Inst = 'flute' | 'ocarina' | 'guitar' | 'harp';
 interface Ev {
   inst: Inst;
   /** Instante em colcheias desde o início do compasso (pode ter frações). */
@@ -179,7 +185,7 @@ function compose(st: Style): Bar[] {
         let midi = midiOf(m.d, 1);
         while (midi > 86) midi -= 12;
         while (midi < 62) midi += 12;
-        add('flute', m.s, midi, m.len * 0.95, variant === 2 ? 70 : 82);
+        add(st.lead ?? 'flute', m.s, midi + (st.shift ?? 0), m.len * 0.95, variant === 2 ? 70 : 82);
       }
       const gc = guitarChord(c);
       const bass = midiOf(c, 0) > 52 ? midiOf(c, 0) - 12 : midiOf(c, 0);
@@ -224,6 +230,7 @@ function compose(st: Style): Bar[] {
 
 let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
+let lowpass: BiquadFilterNode | null = null;
 const inst: Partial<Record<Inst, Soundfont>> = {};
 let ready = false;
 let timer: number | undefined;
@@ -259,12 +266,14 @@ function setup(a: AudioContext): void {
   lp.type = 'lowpass';
   lp.frequency.value = 3600;
   lp.Q.value = 0.4;
+  lowpass = lp;
   duckGain.connect(bus).connect(lp).connect(a.destination);
   const url = (name: string) => `./assets/sf/${name}-mp3.js`;
   inst.guitar = new Soundfont(a, { instrumentUrl: url('acoustic_guitar_nylon'), destination: duckGain, volume: 105 });
   inst.harp = new Soundfont(a, { instrumentUrl: url('orchestral_harp'), destination: duckGain, volume: 78 });
   inst.flute = new Soundfont(a, { instrumentUrl: url('flute'), destination: duckGain, volume: 88 });
-  void Promise.all([inst.guitar.load, inst.harp.load, inst.flute.load])
+  inst.ocarina = new Soundfont(a, { instrumentUrl: url('ocarina'), destination: duckGain, volume: 92 });
+  void Promise.all([inst.guitar.load, inst.harp.load, inst.flute.load, inst.ocarina.load])
     .then(() => {
       ready = true;
       barStart = a.currentTime + 0.1;
@@ -298,6 +307,12 @@ export function musicBeat(): { beat: number; frac: number } | null {
   return { beat: barIdx * 64 + Math.floor(e), frac: e - Math.floor(e) };
 }
 
+/** Ajusta o passa-baixa para a música atual (deslizando, sem estalo). */
+function tone(a: AudioContext, at: number): void {
+  if (!lowpass || !current) return;
+  lowpass.frequency.setTargetAtTime(current.style.lp ?? 3600, Math.max(at, a.currentTime), 0.4);
+}
+
 function eighth(): number {
   return 60 / bpm / 2;
 }
@@ -324,7 +339,7 @@ function schedule(): void {
       const t = barStart + ev.at * e8;
       if (t > horizon) return;
       if (t >= a.currentTime - 0.02) {
-        inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: ev.vel, decayTime: ev.inst === 'flute' ? 0.12 : 0.4 });
+        inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: ev.vel, decayTime: ev.inst === 'flute' || ev.inst === 'ocarina' ? 0.12 : 0.4 });
         played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();
       }
@@ -340,6 +355,7 @@ function schedule(): void {
       current = pending;
       pending = null;
       barIdx = 0;
+      tone(a, end);
     }
     const target = current.style.bpm;
     bpm += Math.max(-8, Math.min(8, target - bpm));
@@ -364,6 +380,7 @@ export function playMusic(track: Track, variant?: string): void {
     barIdx = 0;
     barStart = a.currentTime + 0.15;
     evIdx = 0;
+    tone(a, a.currentTime);
   } else pending = song;
   if (timer === undefined) timer = window.setInterval(schedule, 50);
 }
@@ -413,7 +430,7 @@ export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
 
 /** Ferramenta: notas usadas por instrumento em todas as músicas possíveis (faixas de scripts/trim-soundfonts.py). */
 export function __notesUsed(variants: string[]): Record<string, number[]> {
-  const out: Record<string, Set<number>> = { flute: new Set(), guitar: new Set(), harp: new Set() };
+  const out: Record<string, Set<number>> = { flute: new Set(), ocarina: new Set(), guitar: new Set(), harp: new Set() };
   for (const t of Object.keys(STYLES) as Track[]) {
     for (const v of [undefined, ...variants]) {
       const st = v ? variantOf(STYLES[t], v) : STYLES[t];

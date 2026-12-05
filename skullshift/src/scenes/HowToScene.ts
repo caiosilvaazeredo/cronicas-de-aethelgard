@@ -4,6 +4,7 @@ import { BODY_FONT, FONT, VIEW, W } from '../config';
 import { DEVICES, type DeviceId } from '../game/controls';
 import { backdrop } from '../ui/backdrop';
 import { PLAYER_TINT, gamepadArt, gestureArt, keycap, panel, phoneArt, pillButton, playerBadge } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 
 type Mode = 'story' | 'versus';
 
@@ -49,11 +50,11 @@ export class HowToScene extends Phaser.Scene {
     this.rules(P ? (n === 1 ? 1640 : 2080) * (HH / 2770) : 518);
 
     if (P) {
-      pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.6);
-      pillButton(this, W / 2 + 270, HH - 150, 'JOGAR  ▶', () => this.play(), 250, 0xffe066).setScale(1.6);
+      hotkey(this, pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.6), 'ESC', PAD.B);
+      hotkey(this, pillButton(this, W / 2 + 270, HH - 150, 'JOGAR  ▶', () => this.play(), 250, 0xffe066).setScale(1.6), 'ENTER', PAD.A);
     } else {
-      pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230);
-      pillButton(this, W - 170, 668, 'JOGAR  ▶', () => this.play(), 250, 0xffe066);
+      hotkey(this, pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230), 'ESC', PAD.B);
+      hotkey(this, pillButton(this, W - 170, 668, 'JOGAR  ▶', () => this.play(), 250, 0xffe066), 'ENTER', PAD.A);
     }
 
     const kb = this.input.keyboard!;

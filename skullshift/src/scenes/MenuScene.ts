@@ -4,6 +4,7 @@ import { langInfo, noTr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
+import { hotkey, PAD } from '../ui/hotkey';
 import { pillButton } from '../ui/devices';
 import { isDesktop, quitGame } from '../game/platform';
 import { canInstall, install, iosHint, onInstallChange, registerOffline } from '../game/pwa';
@@ -26,7 +27,7 @@ const OPTIONS = [
 export class MenuScene extends Phaser.Scene {
   private index = 0;
   private texts: Phaser.GameObjects.Text[] = [];
-  private prevPad = { up: false, down: false, ok: true };
+  private prevPad = { up: false, down: false, ok: true, back: true };
   /** Tela inicial (logo + JOGAR) ou escolha de modo. */
   private stage: 'title' | 'modes' = 'title';
 
@@ -46,7 +47,7 @@ export class MenuScene extends Phaser.Scene {
     this.lastData = data;
     this.level = data.level ?? this.level;
     this.stage = data.stage ?? 'title';
-    this.prevPad = { up: false, down: false, ok: true };
+    this.prevPad = { up: false, down: false, ok: true, back: true };
   }
 
   preload(): void {
@@ -294,17 +295,21 @@ export class MenuScene extends Phaser.Scene {
       // Em pé: botões do topo maiores, abaixo da folga do topo (entalhe/câmera do celular).
       const tp = P ? PORTRAIT.topPad : 0;
       // Engrenagem: configurações direto da tela inicial.
-      pillButton(this, P ? W - 190 : W - 120, P ? 110 + tp : 50, '⚙ AJUSTES', () => this.scene.start('settings', { from: 'menu' }), 190).setScale(P ? 1.75 : 0.85);
+      hotkey(this, play, 'ENTER', PAD.A);
+      // Sem clicar: cada botão tem tecla e botão do controle (o selo no canto mostra qual).
+      hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 110 + tp : 50, '⚙ AJUSTES', () => this.scene.start('settings', { from: 'title' }), 190).setScale(P ? 1.75 : 0.85), 'O', PAD.Y, () => this.scene.start('settings', { from: 'title' }));
       // Idioma: o botão mostra o nome da língua atual (sem bandeira, sem tradução nem encolher).
       const langBtn = pillButton(this, P ? W / 2 : 180, P ? 110 + tp : 124, '', () => this.scene.start('language'), 330).setScale(P ? 1.45 : 0.85);
       // Em maiúsculas: a fonte do título não tem minúsculas ("Deutsch" saía miúdo, na fonte de reserva).
       const langT = noTr(langBtn.list[1] as Phaser.GameObjects.Text).setText(langInfo().name.toUpperCase());
       if (langT.width > 300) langT.setScale(300 / langT.width);
+      hotkey(this, langBtn, 'L', PAD.X, () => this.scene.start('language'));
       // Versão de computador (Steam): botão para fechar o jogo.
       // Celular/navegador: instalar como app (abre sem barra e funciona sem internet).
       if (!isDesktop()) this.installButton(P ? W - 190 : W - 120, P ? 250 + tp : 124, P ? 1.75 : 0.85);
-      if (isDesktop()) pillButton(this, P ? W - 190 : W - 120, P ? 250 + tp : 124, '✕ SAIR', () => quitGame(), 190, 0xe7eef2).setScale(P ? 1.75 : 0.85);
-      pillButton(this, P ? 190 : 120, P ? 110 + tp : 50, 'CRÉDITOS', () => this.scene.start('credits', { next: 'menu', data: {} }), 190).setScale(P ? 1.75 : 0.85);
+      if (isDesktop()) hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 250 + tp : 124, '✕ SAIR', () => quitGame(), 190, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
+      const credits = () => this.scene.start('credits', { next: 'menu', data: {} });
+      hotkey(this, pillButton(this, P ? 190 : 120, P ? 110 + tp : 50, 'CRÉDITOS', credits, 190).setScale(P ? 1.75 : 0.85), 'C', PAD.LB, credits);
       this.tweens.add({ targets: play, scale: play.scale * 1.06, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.add
         .text(W / 2, P ? (gy + 140 + HH) / 2 + 130 : 690, 'Enter · Espaço · botão A · toque', {
@@ -558,6 +563,11 @@ export class MenuScene extends Phaser.Scene {
     const up = b(12) || (pad.axes[1]?.getValue() ?? 0) < -0.5;
     const down = b(13) || (pad.axes[1]?.getValue() ?? 0) > 0.5;
     const ok = b(0) || b(9);
+    const back = b(1);
+    if (back && !this.prevPad.back) {
+      this.scene.restart({ stage: 'title' });
+      return;
+    }
     if (up && !this.prevPad.up) this.select(this.index - 1);
     if (down && !this.prevPad.down) this.select(this.index + 1);
     if (ok && !this.prevPad.ok) this.start(this.index);
@@ -567,7 +577,7 @@ export class MenuScene extends Phaser.Scene {
     if (left && !this.prevLR.l) this.shift(-1);
     if (right && !this.prevLR.r) this.shift(1);
     this.prevLR = { l: left, r: right };
-    this.prevPad = { up, down, ok };
+    this.prevPad = { up, down, ok, back };
   }
 
   private select(i: number): void {
@@ -738,10 +748,11 @@ export class MenuScene extends Phaser.Scene {
       btn = undefined;
       if (!this.sys.isActive()) return;
       if (!canInstall() && !iosHint()) return;
-      btn = pillButton(this, x, y, '⬇ INSTALAR', () => {
+      const go = () => {
         if (canInstall()) void install();
         else this.iosTip();
-      }, 190, 0x9be37a).setScale(sc);
+      };
+      btn = hotkey(this, pillButton(this, x, y, '⬇ INSTALAR', go, 190, 0x9be37a).setScale(sc), 'I', PAD.RB, go);
     };
     draw();
     const off = onInstallChange(draw);

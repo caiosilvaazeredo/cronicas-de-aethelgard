@@ -212,10 +212,11 @@ export function loadingVignette(
     }
     case 'sheep': {
       // Ovelha fugindo, caveira atrás (e tropeçando).
-      const sh = add(scene.add.sprite(left - 60, ground - 34, 'sheep_move').setScale(scale).play(anim(scene, 'sheep_move', 4, 10)));
+      // Pés no chão (linha 84 do quadro de 128 px, um tico dentro da grama); antes ficava no ar.
+      const sh = add(scene.add.sprite(left - 60, ground + 4 * scale, 'sheep_move').setOrigin(0.5, 84 / 128).setScale(scale).play(anim(scene, 'sheep_move', 4, 10)));
       const sk = add(actor(scene, 'skull', left - 200, ground, 'run', scale));
       tw({ targets: sh, x: `+=${span}`, duration: dur * 1.1, repeat: -1 });
-      tw({ targets: sh, y: sh.y - 14, duration: 180, yoyo: true, repeat: -1 });
+      tw({ targets: sh, y: sh.y - 4 * scale, duration: 150, yoyo: true, repeat: -1 });
       tw({ targets: sk, x: `+=${span}`, duration: dur * 1.1, repeat: -1 });
       dust(sk, 1);
       break;

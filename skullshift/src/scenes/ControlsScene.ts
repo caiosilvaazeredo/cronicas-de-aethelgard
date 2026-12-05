@@ -14,6 +14,7 @@ import {
   pillButton,
   playerBadge,
 } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 
 type Mode = 'story' | 'versus';
 
@@ -30,7 +31,7 @@ export class ControlsScene extends Phaser.Scene {
   private columns: Phaser.GameObjects.Container[] = [];
   private tray?: Phaser.GameObjects.Container;
   private padCount = -1;
-  private prevPad: Array<{ l: boolean; r: boolean; a: boolean; b: boolean }> = [];
+  private prevPad: Array<{ l: boolean; r: boolean; a: boolean; b: boolean; x: boolean }> = [];
 
   constructor() {
     super('controls');
@@ -94,7 +95,7 @@ export class ControlsScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const HH = this.scale.height;
     this.add
-      .text(W / 2, P ? this.layout().help : 512, 'Controle não aparece? Conecte e aperte qualquer botão nele.  ·  Nome: ◀ ▶ ou ✎ (teclas N / M)', {
+      .text(W / 2, P ? this.layout().help : 512, 'Controle não aparece? Conecte e aperte qualquer botão nele.  ·  Nome: ◀ ▶ ou ✎ (teclas N / M, botão X)', {
         fontFamily: BODY_FONT,
         fontSize: P ? '34px' : '18px',
         color: '#fff7dc',
@@ -104,11 +105,11 @@ export class ControlsScene extends Phaser.Scene {
       .setOrigin(0.5);
 
     if (P) {
-      pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.7);
-      pillButton(this, W / 2 + 270, HH - 150, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066).setScale(1.7);
+      hotkey(this, pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.7), 'ESC', PAD.B);
+      hotkey(this, pillButton(this, W / 2 + 270, HH - 150, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066).setScale(1.7), 'ENTER', PAD.A);
     } else {
-      pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230);
-      pillButton(this, W - 170, 668, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066);
+      hotkey(this, pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230), 'ESC', PAD.B);
+      hotkey(this, pillButton(this, W - 170, 668, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066), 'ENTER', PAD.A);
     }
 
     const kb = this.input.keyboard!;
@@ -143,8 +144,8 @@ export class ControlsScene extends Phaser.Scene {
     pads.forEach((pad, k) => {
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const ax = pad.axes[0]?.getValue() ?? 0;
-      const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, a: b(0) || b(9), b: b(1) };
-      const prev = this.prevPad[k] ?? { l: false, r: false, a: false, b: false };
+      const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, a: b(0) || b(9), b: b(1), x: b(2) };
+      const prev = this.prevPad[k] ?? { l: false, r: false, a: false, b: false, x: false };
       // O controle mexe na coluna de quem já o escolheu; senão, na coluna do seu número.
       const own = this.choice.findIndex((c) => padOrdinal(c) === k);
       const col = own !== -1 ? own : Math.min(k, this.players - 1);
@@ -152,6 +153,7 @@ export class ControlsScene extends Phaser.Scene {
       if (st.r && !prev.r) this.cycle(col, 1);
       if (st.a && !prev.a) this.confirm();
       if (st.b && !prev.b) this.back();
+      if (st.x && !prev.x) this.cycleName(col, 1);
       this.prevPad[k] = st;
     });
   }

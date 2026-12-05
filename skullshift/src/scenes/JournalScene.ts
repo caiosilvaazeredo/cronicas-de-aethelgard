@@ -9,6 +9,7 @@ import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES } from '../game/upgrades';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
 import { ACHIEVEMENTS } from '../game/achievements';
@@ -38,7 +39,11 @@ export class JournalScene extends Phaser.Scene {
     const page = this.lastData.page ?? 0;
     const go = (d: number) => this.scene.restart({ ...this.lastData, page: Phaser.Math.Wrap(page + d, 0, 3) });
     const next = ['SONHOS ▶', 'CONQUISTAS ▶', '◀ DIÁRIO'][page];
-    pillButton(this, P ? W / 2 - 250 : W - 150, P ? HH - 110 : 52, next, () => go(1), 260, 0xffe066).setScale(P ? 1.55 : 0.7).setDepth(5);
+    hotkey(this, pillButton(this, P ? W / 2 - 250 : W - 150, P ? HH - 110 : 52, next, () => go(1), 260, 0xffe066).setScale(P ? 1.55 : 0.7).setDepth(5), 'TAB', PAD.RB);
+    this.go = go;
+    this.mems = [];
+    this.memSel = 0;
+    this.prevPad = { a: true, b: true, l: true, r: true, u: true, d: true, lb: true, rb: true };
     const kb0 = this.input.keyboard!;
     kb0.on('keydown-RIGHT', () => go(1));
     kb0.on('keydown-TAB', () => go(1));
@@ -46,14 +51,14 @@ export class JournalScene extends Phaser.Scene {
     if (page === 1) {
       backdrop(this, 'SONHOS');
       this.drawDreams(P, HH, s);
-      pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85);
+      hotkey(this, pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85), 'ESC', PAD.B);
       for (const k of ['ESC', 'L', 'ENTER']) kb0.on(`keydown-${k}`, () => this.back());
       return;
     }
     if (page === 2) {
       backdrop(this, 'CONQUISTAS');
       this.drawAchievements(P, HH, s);
-      pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85);
+      hotkey(this, pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85), 'ESC', PAD.B);
       for (const k of ['ESC', 'L', 'ENTER']) kb0.on(`keydown-${k}`, () => this.back());
       return;
     }
@@ -79,15 +84,15 @@ export class JournalScene extends Phaser.Scene {
         .text(x + cw / 2, y + ch / 2 + 6, seen ? m.title : '???', { fontFamily: FONT, fontSize: `${Math.round((P ? 16 : 15) * s)}px`, color: seen ? '#3a2412' : '#6a7888', align: 'center', wordWrap: { width: cw - 20 } })
         .setOrigin(0.5);
       if (!seen) return;
-      // Rever a memória (volta para o mapa do mundo depois).
+      // Rever a memória (volta para o mapa do mundo depois). Sem clicar: ↑ ↓ escolhe, Enter / A abre.
+      this.mems.push({ n: i + 1, x, y, w: cw, h: ch });
       this.add
         .zone(x + cw / 2, y + ch / 2, cw, ch)
         .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
-          sfx('select');
-          this.scene.start('memory', { devices: this.lastData.devices, n: i + 1, area: this.lastData.area });
-        });
+        .on('pointerdown', () => this.openMemory(i + 1));
     });
+    this.memRing = this.add.graphics().setDepth(4);
+    this.drawMemSel();
 
     // ---- Mundos (direita; em pé, embaixo) ----
     const wx = P ? 50 : 640;
@@ -143,11 +148,15 @@ export class JournalScene extends Phaser.Scene {
       })
       .setOrigin(0.5, 0);
     this.add
-      .text(W / 2, P ? HH - 210 : 630, 'toque numa memória para revê-la', { fontFamily: BODY_FONT, fontSize: `${Math.round(14 * s)}px`, color: '#9fb4c8' })
+      .text(W / 2, P ? HH - 210 : 630, 'toque numa memória (ou ↑ ↓ e Enter / A) para revê-la', { fontFamily: BODY_FONT, fontSize: `${Math.round(14 * s)}px`, color: '#9fb4c8' })
       .setOrigin(0.5);
-    pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85);
+    hotkey(this, pillButton(this, P ? W / 2 + 280 : W / 2, P ? HH - 110 : 675, '◀  MAPA', () => this.back(), 220).setScale(P ? 1.55 : 0.85), 'ESC', PAD.B);
     const kb = this.input.keyboard!;
-    for (const k of ['ESC', 'L', 'ENTER']) kb.on(`keydown-${k}`, () => this.back());
+    for (const k of ['ESC', 'L']) kb.on(`keydown-${k}`, () => this.back());
+    // Enter abre a memória escolhida (sem nenhuma vista, volta ao mapa como antes).
+    kb.on('keydown-ENTER', () => this.confirm());
+    for (const k of ['UP', 'W']) kb.on(`keydown-${k}`, () => this.moveMem(-1));
+    for (const k of ['DOWN', 'S']) kb.on(`keydown-${k}`, () => this.moveMem(1));
     void H;
   }
 
@@ -218,12 +227,57 @@ export class JournalScene extends Phaser.Scene {
     void HH;
   }
 
+  private go: (d: number) => void = () => {};
+  private mems: Array<{ n: number; x: number; y: number; w: number; h: number }> = [];
+  private memSel = 0;
+  private memRing?: Phaser.GameObjects.Graphics;
+  private prevPad = { a: true, b: true, l: true, r: true, u: true, d: true, lb: true, rb: true };
+
+  private drawMemSel(): void {
+    const g = this.memRing;
+    const m = this.mems[this.memSel];
+    if (!g || !g.scene) return;
+    g.clear();
+    if (!m) return;
+    g.lineStyle(5, 0xffe066, 1).strokeRoundedRect(m.x - 6, m.y - 6, m.w + 12, m.h + 12, 12);
+  }
+
+  private moveMem(d: number): void {
+    if (!this.mems.length) return;
+    this.memSel = Phaser.Math.Wrap(this.memSel + d, 0, this.mems.length);
+    sfx('select');
+    this.drawMemSel();
+  }
+
+  private openMemory(n: number): void {
+    sfx('select');
+    this.scene.start('memory', { devices: this.lastData.devices, n, area: this.lastData.area });
+  }
+
+  private confirm(): void {
+    const m = this.mems[this.memSel];
+    if (m && (this.lastData.page ?? 0) === 0) this.openMemory(m.n);
+    else this.back();
+  }
+
   private back(): void {
     this.scene.start('world', { devices: this.lastData.devices, area: this.lastData.area });
   }
 
   update(): void {
     const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
-    if (pad && (pad.buttons[1]?.pressed || pad.buttons[0]?.pressed)) this.back();
+    if (!pad) return;
+    const b = (i: number) => !!pad.buttons[i]?.pressed;
+    const ax = pad.axes[0]?.getValue() ?? 0;
+    const ay = pad.axes[1]?.getValue() ?? 0;
+    const st = { a: b(0), b: b(1), l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, lb: b(4), rb: b(5) };
+    const p = this.prevPad;
+    this.prevPad = st;
+    if (st.b && !p.b) return this.back();
+    if (st.a && !p.a) return this.confirm();
+    if ((st.r && !p.r) || (st.rb && !p.rb)) return this.go(1);
+    if ((st.l && !p.l) || (st.lb && !p.lb)) return this.go(-1);
+    if (st.u && !p.u) this.moveMem(-1);
+    if (st.d && !p.d) this.moveMem(1);
   }
 }

@@ -13,6 +13,7 @@ import { getRun, startRun } from '../game/dungeon';
 import { getLevel, isDungeonDone } from '../game/progress';
 import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { makeCrabArt } from '../game/crabart';
 import { bakeGfx } from '../game/bake';
 import { Culler, cullArea } from '../game/cull';
@@ -173,9 +174,10 @@ export class MapScene extends Phaser.Scene {
     this.info = ui(
       this.add.text(52, MH - 64, '', { fontFamily: BODY_FONT, fontSize: '18px', color: '#fff7dc', wordWrap: { width: 720 } }).setDepth(30),
     );
-    ui(pillButton(this, MW - 170, MH - 70 + offY, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30)).y -= offY;
-    ui(pillButton(this, 110, 40 + offY, '◀ MUNDO', () => this.toWorld(), 170).setScale(0.75).setDepth(30)).y -= offY;
-    if (this.area !== CENTER && this.area !== PROLOGUE) ui(pillButton(this, MW - 170, 100 + offY, this.dungeonLabel(), () => this.enterDungeon(), 330, 0xc8a8ff).setScale(0.75).setDepth(30)).y -= offY;
+    ui(hotkey(this, pillButton(this, MW - 170, MH - 70 + offY, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30), 'ENTER', PAD.A)).y -= offY;
+    ui(hotkey(this, pillButton(this, 110, 40 + offY, '◀ MUNDO', () => this.toWorld(), 170).setScale(0.75).setDepth(30), 'ESC', PAD.B)).y -= offY;
+    // Dungeon da área: tecla M (masmorra) ou botão Y.
+    if (this.area !== CENTER && this.area !== PROLOGUE) ui(hotkey(this, pillButton(this, MW - 170, 100 + offY, this.dungeonLabel(), () => this.enterDungeon(), 330, 0xc8a8ff).setScale(0.75).setDepth(30), 'M', PAD.Y, () => this.enterDungeon())).y -= offY;
     this.updateInfo();
 
     const kb = this.input.keyboard!;
@@ -229,8 +231,8 @@ export class MapScene extends Phaser.Scene {
     const top = PORTRAIT.topPad;
     this.add.rectangle(0, 0, MW, 250 + top, 0x10223a).setOrigin(0);
     this.add.text(MW / 2, 175 + top, this.headerText(), { fontFamily: FONT, fontSize: '52px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5);
-    pillButton(this, 150, 80 + top, '◀ MUNDO', () => this.toWorld(), 200).setScale(1.1);
-    if (this.area !== CENTER && this.area !== PROLOGUE) pillButton(this, MW - 250, 80 + top, this.dungeonLabel(), () => this.enterDungeon(), 360, 0xc8a8ff).setScale(1.1);
+    hotkey(this, pillButton(this, 150, 80 + top, '◀ MUNDO', () => this.toWorld(), 200).setScale(1.1), 'ESC', PAD.B);
+    if (this.area !== CENTER && this.area !== PROLOGUE) hotkey(this, pillButton(this, MW - 250, 80 + top, this.dungeonLabel(), () => this.enterDungeon(), 360, 0xc8a8ff).setScale(1.1), 'M', PAD.Y, () => this.enterDungeon());
     const mapBottom = this.cameras.main.y + this.cameras.main.height;
     this.add.rectangle(0, mapBottom, MW, H - mapBottom, 0x10223a).setOrigin(0);
     const g = this.add.graphics();
@@ -240,7 +242,7 @@ export class MapScene extends Phaser.Scene {
     this.info = this.add.text(76, mapBottom + 120, '', { fontFamily: BODY_FONT, fontSize: '30px', color: '#fff7dc', wordWrap: { width: MW - 160 }, lineSpacing: 6 });
     const by = mapBottom + 400;
     pillButton(this, 190, by, '◀', () => this.step(-1), 200, 0xbfe9ff).setScale(1.6);
-    pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.6);
+    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.6), 'ENTER', PAD.A);
     pillButton(this, MW - 190, by, '▶', () => this.step(1), 200, 0xbfe9ff).setScale(1.6);
     this.add
       .text(MW / 2, by + 130, 'Arraste o mapa para os lados · toque 2× numa fase para correr até ela', { fontFamily: BODY_FONT, fontSize: '26px', color: '#bfd0e0' })

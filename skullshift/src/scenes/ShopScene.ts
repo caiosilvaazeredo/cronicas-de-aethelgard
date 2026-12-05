@@ -6,6 +6,7 @@ import { sfx } from '../game/settings';
 import { playMusic } from '../game/music';
 import { UPGRADES, buyUpgrade, hasUpgrade } from '../game/upgrades';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { announceAchievements } from '../game/achievements';
 import { loadBld } from '../game/bld';
 
@@ -82,7 +83,7 @@ export class ShopScene extends Phaser.Scene {
     // Ouro.
     this.add.image(W - 400, oy + 44, 'gold').setScale(1.6);
     this.coinText = this.add.text(W - 368, oy + 44, '', { fontFamily: FONT, fontSize: '34px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 8 }).setOrigin(0, 0.5);
-    pillButton(this, W - 110, oy + 44, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(0.8);
+    hotkey(this, pillButton(this, W - 110, oy + 44, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(0.8), 'ESC', PAD.B);
 
     // Prateleira: um cartão por aprimoramento.
     // Cartões cabem na largura, quantos forem os aprimoramentos.
@@ -121,7 +122,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.rectangle(W / 2, py, 1000, 96, 0x10223a, 0.92).setStrokeStyle(3, 0xfff7dc, 0.8);
     this.nameText = this.add.text(W / 2 - 480, py - 34, '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' });
     this.howText = this.add.text(W / 2 - 480, py - 4, '', { fontFamily: BODY_FONT, fontSize: '18px', color: '#fff7dc', wordWrap: { width: 760 } });
-    pillButton(this, W / 2 + 390, py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(0.85);
+    hotkey(this, pillButton(this, W / 2 + 390, py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(0.85), 'ENTER', PAD.A);
     this.add.text(W / 2, py + 70, '← → escolher  ·  Enter / A comprar  ·  Esc / B voltar', { fontFamily: BODY_FONT, fontSize: '16px', color: '#bfd0e0' }).setOrigin(0.5);
   }
 
@@ -158,7 +159,7 @@ export class ShopScene extends Phaser.Scene {
     // Ouro e voltar, no alto.
     this.add.image(W - 330, tp + 80, 'gold').setScale(2.4);
     this.coinText = this.add.text(W - 290, tp + 80, '', { fontFamily: FONT, fontSize: '60px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0, 0.5);
-    pillButton(this, 170, tp + 80, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(1.5);
+    hotkey(this, pillButton(this, 170, tp + 80, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(1.5), 'ESC', PAD.B);
     // Prateleira em grade: 4 por linha.
     this.cardScale = 1.62;
     const cols = 4;
@@ -179,7 +180,7 @@ export class ShopScene extends Phaser.Scene {
     this.add.rectangle(W / 2, py + 170, pw, 340, 0x10223a, 0.92).setStrokeStyle(4, 0xfff7dc, 0.8);
     this.nameText = this.add.text(W / 2 - pw / 2 + 36, py + 30, '', { fontFamily: FONT, fontSize: '46px', color: '#ffe066' });
     this.howText = this.add.text(W / 2 - pw / 2 + 36, py + 92, '', { fontFamily: BODY_FONT, fontSize: '34px', color: '#fff7dc', wordWrap: { width: pw - 72 }, lineSpacing: 4 });
-    pillButton(this, W / 2, py + 280, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(1.7);
+    hotkey(this, pillButton(this, W / 2, py + 280, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(1.7), 'ENTER', PAD.A);
     this.finishCreate();
   }
 

@@ -10,6 +10,7 @@ import type { DeviceId } from '../game/controls';
 import { LEVELS } from '../game/level';
 import { warmLevel } from '../game/warm';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { typeDelay } from '../game/settings';
 
 const INK = 0x1d1a2b;
@@ -49,7 +50,7 @@ export class StoryScene extends Phaser.Scene {
   private namePlate!: Phaser.GameObjects.Graphics;
   private arrow!: Phaser.GameObjects.Text;
   private slots: Record<'left' | 'right', { who?: Speaker; sprite?: Phaser.GameObjects.Sprite }> = { left: {}, right: {} };
-  private prevPad = { a: true, b: true };
+  private prevPad = { a: true, b: true, u: true, d: true };
   private boxTop = 0;
   private epilogue = false;
   /** Final escolhido no Trono do Xamã (o texto que está passando agora). */
@@ -75,7 +76,7 @@ export class StoryScene extends Phaser.Scene {
     this.lines = (this.epilogue ? this.endingChapter : chapterFor(this.level))?.lines ?? [];
     this.index = -1;
     this.slots = { left: {}, right: {} };
-    this.prevPad = { a: true, b: true };
+    this.prevPad = { a: true, b: true, u: true, d: true };
   }
 
   create(): void {
@@ -144,10 +145,10 @@ export class StoryScene extends Phaser.Scene {
     this.tweens.add({ targets: this.arrow, y: this.arrow.y + 6, duration: 400, yoyo: true, repeat: -1 });
 
     const sc = VIEW.portrait ? 1.3 : 0.85;
-    pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 180 : 112), 'PRÓXIMO  ▶', () => this.advance(), 230, 0xffe066)
+    hotkey(this, pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 180 : 112), 'PRÓXIMO  ▶', () => this.advance(), 230, 0xffe066), 'ENTER', PAD.A)
       .setScale(sc)
       .setDepth(13);
-    pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 70 : 46), 'PULAR', () => this.play(), 160)
+    hotkey(this, pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 70 : 46), 'PULAR', () => this.play(), 160), 'ESC', PAD.B)
       .setScale(sc * 0.85)
       .setDepth(13);
 
@@ -167,9 +168,17 @@ export class StoryScene extends Phaser.Scene {
     if (!pad) return;
     const a = !!pad.buttons[0]?.pressed;
     const b = !!pad.buttons[1]?.pressed || !!pad.buttons[9]?.pressed;
+    // Escolha na tela: ↑ ↓ (direcional ou analógico) trocam a opção.
+    const ay = pad.axes[1]?.getValue() ?? 0;
+    const u = !!pad.buttons[12]?.pressed || !!pad.buttons[14]?.pressed || ay < -0.5;
+    const d = !!pad.buttons[13]?.pressed || !!pad.buttons[15]?.pressed || ay > 0.5;
+    if (this.choiceBox) {
+      if (u && !this.prevPad.u) this.selectChoice(this.choiceSel - 1);
+      if (d && !this.prevPad.d) this.selectChoice(this.choiceSel + 1);
+    }
     if (a && !this.prevPad.a) this.advance();
-    if (b && !this.prevPad.b) this.play();
-    this.prevPad = { a, b };
+    if (b && !this.prevPad.b && !this.choiceBox) this.play();
+    this.prevPad = { a, b, u, d };
   }
 
   /** Termina de escrever a fala atual ou passa para a próxima. */

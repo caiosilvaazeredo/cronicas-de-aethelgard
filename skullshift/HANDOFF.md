@@ -597,3 +597,24 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   longe da câmera) e na vila (~34). Emissores de partículas com área informada (`cullArea(obj, x, y,
   w, h)`, relativa à posição) pausam fora da tela: faíscas das plataformas encantadas, fumaças/vento/
   bolhas do mapa da área e o portal da vila.
+
+## Tudo sem clicar, ocarina no menu e créditos da Lumia Studio
+
+- **Teclado e controle em todas as telas de fora da fase** (`src/ui/hotkey.ts`). `hotkey(scene, botão, tecla, botãoDoControle, ação?, { padOnly })`
+  põe um selo no canto do botão com a tecla (teclado), o botão do controle (A/B/X/Y/LB/RB/START/SELECT) ou nada (toque).
+  O modo segue o último dispositivo usado (`inputMode()`; `setInputMode()` para testes). Com `ação`, liga o atalho
+  (e desliga quando o botão some); sem ela, só mostra o selo de uma tecla que a cena já trata.
+  - Menu inicial: JOGAR Enter/A, AJUSTES O/Y (volta para a tela inicial), idioma L/X, CRÉDITOS C/LB,
+    SAIR Q/SELECT (computador), INSTALAR I/RB. Na tela de modos, B volta.
+  - Saves: num save vazio, 1/X fácil, Enter/A (ou 2) padrão, 3/Y difícil.
+  - Idioma: controle (direcional, A, B). Controles: X troca o nome. Ajustes: R/Y restaura o padrão.
+  - Versus (habilidades): B volta, Y modo teste. Mundo: Y vila, X diário. Mapa: M/Y dungeon.
+  - Vila: ↑ ↓ do controle nas listas (Ferreiro, Portal, Provas). Diário: ↑ ↓ escolhe a memória e Enter/A a revê;
+    LB/RB ou ◀ ▶ trocam de página.
+  - Dungeon: os painéis têm opção marcada (setas trocam, Enter/A escolhe; antes só dava a primeira, e DESISTIR
+    exigia clique) e a cena ganhou controle. História: ↑ ↓ do controle na escolha. Minijogo: R/X de novo.
+    Fim de fase: A continua/joga de novo, B vai ao menu.
+- **Música do menu**: a melodia passou da flauta para a **ocarina** (`public/assets/sf/ocarina-mp3.js`, FluidR3_GM,
+  aparada para 64–74), uma oitava abaixo (`shift: -12`, mesmo desenho) e com passa-baixa de 2400 Hz só nessa música
+  (`Style.lead`, `shift`, `lp`; o filtro desliza na troca de música). As outras músicas seguem com a flauta.
+- **Créditos**: estúdio agora é "Lumia Studio". Ovelha da tela de carregamento com os pés na grama (origem 84/128).

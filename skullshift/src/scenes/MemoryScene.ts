@@ -7,6 +7,7 @@ import type { DeviceId } from '../game/controls';
 import { markSeen } from '../game/progress';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { drawHills, drawMountains } from '../ui/props';
 import { loadBld } from '../game/bld';
 
@@ -106,7 +107,7 @@ export class MemoryScene extends Phaser.Scene {
     this.text = this.add
       .text(P ? 60 : 110, this.barY + (P ? 40 : 26), '', { fontFamily: BODY_FONT, fontSize: P ? '38px' : '25px', color: '#fff7dc', fontStyle: 'italic', wordWrap: { width: W - (P ? 120 : 420) }, lineSpacing: 8 })
       .setDepth(32);
-    pillButton(this, P ? W / 2 : W - 170, P ? H - 140 : this.barY + 80, 'CONTINUAR ▶', () => this.advance(), 230, 0xffe066)
+    hotkey(this, pillButton(this, P ? W / 2 : W - 170, P ? H - 140 : this.barY + 80, 'CONTINUAR ▶', () => this.advance(), 230, 0xffe066), 'ENTER', PAD.A)
       .setScale(P ? 1.3 : 0.8)
       .setDepth(33);
     this.lines = m.lines;

@@ -6,6 +6,7 @@ import { BODY_FONT, FONT, PORTRAIT, VIEW, W, portraitPanelTop } from '../config'
 import { addCoins, addStat, addXp, getLevel, getStat } from '../game/progress';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { levelUpBanner } from '../ui/levelup';
 
 const INK = 0x10223a;
@@ -94,7 +95,7 @@ export class MinigameScene extends Phaser.Scene {
       .text(W / 2, P ? 300 + tp : 84, '', { fontFamily: FONT, fontSize: P ? '44px' : '20px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: W - 80 } })
       .setOrigin(0.5, P ? 0 : 0.5)
       .setDepth(50);
-    pillButton(this, P ? 180 : 100, P ? 110 + tp : 36, '◀ VILA', () => this.scene.start('village', { from: 'sheep' }), 170).setScale(P ? 1.8 : 0.75).setDepth(50);
+    hotkey(this, pillButton(this, P ? 180 : 100, P ? 110 + tp : 36, '◀ VILA', () => this.scene.start('village', { from: 'sheep' }), 170).setScale(P ? 1.8 : 0.75).setDepth(50), 'ESC', PAD.B, () => this.scene.start('village', { from: 'sheep' }), { padOnly: true });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('village', { from: 'sheep' }));
     this.world(() => this.sheep());
   }
@@ -295,8 +296,10 @@ export class MinigameScene extends Phaser.Scene {
       .text(W / 2, HH / 2 - ph / 2 + (P ? 150 : 90), `${summary}\nOuro: +${gold}   ·   XP: +${xp}${note}`, { fontFamily: BODY_FONT, fontSize: P ? '46px' : '20px', color: '#10223a', align: 'center', wordWrap: { width: pw - 60 } })
       .setOrigin(0.5, 0)
       .setDepth(61);
-    pillButton(this, W / 2 - (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'DE NOVO', () => this.scene.restart({ kind: this.kind }), 240, 0xbfe9ff).setScale(P ? 1.8 : 1).setDepth(62);
-    pillButton(this, W / 2 + (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'VILA', () => this.scene.start('village', { from: 'sheep' }), 240, 0xffe066).setScale(P ? 1.8 : 1).setDepth(62);
+    const again = () => this.scene.restart({ kind: this.kind });
+    const home = () => this.scene.start('village', { from: 'sheep' });
+    hotkey(this, pillButton(this, W / 2 - (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'DE NOVO', again, 240, 0xbfe9ff).setScale(P ? 1.8 : 1).setDepth(62), 'R', PAD.X, again);
+    hotkey(this, pillButton(this, W / 2 + (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'VILA', home, 240, 0xffe066).setScale(P ? 1.8 : 1).setDepth(62), 'ENTER', PAD.A, home, { padOnly: true });
     this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('village', { from: 'sheep' }));
     if (ups > 0) levelUpBanner(this, getLevel(), 400);
   }

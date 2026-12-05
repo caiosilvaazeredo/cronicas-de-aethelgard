@@ -9,6 +9,7 @@ import { Hud } from '../game/Hud';
 import { LEVELS } from '../game/level';
 import { TouchPad } from '../game/touch';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
 import { sfx } from '../game/settings';
 import { getPact } from '../game/progress';
 import type { GameScene } from './GameScene';
@@ -786,10 +787,13 @@ export class UIScene extends Phaser.Scene {
       this.mirrored(() => {
         const next = g.hasNextLevel;
         const side = !VIEW.portrait || split;
-        pillButton(this, side ? W / 2 - 170 : W / 2, by, next ? 'CONTINUAR' : 'JOGAR DE NOVO', () => (next ? g.nextLevel() : g.restartMatch()), 280, 0xffe066)
+        // Sem clicar: Enter / R no teclado (tratados na fase), A / B no controle.
+        const again = () => (next ? g.nextLevel() : g.restartMatch());
+        const menu = () => g.scene.start('menu', { stage: 'modes' });
+        hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, next ? 'CONTINUAR' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: true })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
-        pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, 'MENU', () => g.scene.start('menu', { stage: 'modes' }), 200)
+        hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, 'MENU', menu, 200), next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
       });

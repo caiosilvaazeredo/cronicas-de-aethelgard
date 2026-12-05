@@ -618,3 +618,8 @@ antes 45,9 s até o menu e 654 MB de textura; agora 16,5 s e 122 MB (depois de p
   aparada para 64–74), uma oitava abaixo (`shift: -12`, mesmo desenho) e com passa-baixa de 2400 Hz só nessa música
   (`Style.lead`, `shift`, `lp`; o filtro desliza na troca de música). As outras músicas seguem com a flauta.
 - **Créditos**: só "Lumia Studio" (sem nome de autor; "Criação, roteiro e programação" credita o estúdio). Ovelha da tela de carregamento com os pés na grama (origem 84/128).
+- **Piano macio na música do menu**: piano elétrico (Rhodes, `public/assets/sf/electric_piano_1-mp3.js`, FluidR3_GM,
+  aparado para 52–67) em acordes fechados abaixo da melodia (Lá3–Sol4), dedilhados de leve no 1º tempo e segurados o
+  compasso; na valsa, um toque mais fraco no 3º tempo a cada 2 compassos (`Style.piano` = força, 54 no menu; ~8,5 dB
+  abaixo da ocarina). A harpa do menu baixou de 0,5 para 0,3 para não embolar. Medido: o piano de cauda do FluidR3 tem
+  10–12% da energia acima de 2 kHz; o Rhodes, ~0%.

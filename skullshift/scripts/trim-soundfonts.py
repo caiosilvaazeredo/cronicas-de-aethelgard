@@ -18,6 +18,7 @@ import json, re, os, sys, base64, subprocess, tempfile
 RANGES = {  # menor e maior nota MIDI usada
     'flute': (61, 86),
     'ocarina': (64, 74),
+    'electric_piano_1': (52, 67),
     'acoustic_guitar_nylon': (41, 76),
     'orchestral_harp': (57, 84),
 }

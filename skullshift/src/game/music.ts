@@ -2,7 +2,7 @@ import { Soundfont } from 'smplr';
 import { audio, settings } from './settings';
 
 /**
- * Trilha do jogo: só FLAUTA, VIOLÃO e HARPA, com amostras de instrumentos de verdade
+ * Trilha do jogo: FLAUTA (ocarina no menu), VIOLÃO e HARPA (e piano elétrico macio no menu), com amostras de instrumentos de verdade
  * (soundfont FluidR3_GM, em public/assets/sf) tocadas pela biblioteca `smplr`.
  *
  * Três "famílias" de arranjo, inspiradas no clima (não nas melodias) de Zelda:
@@ -37,6 +37,8 @@ interface Style {
   lead?: Inst;
   /** Desloca a melodia (semitons) depois de posta na região: -12 = uma oitava abaixo, mesmo desenho. */
   shift?: number;
+  /** Piano elétrico (Rhodes, bem macio) em acordes sustentados por baixo da melodia: força (0 = sem piano). */
+  piano?: number;
   /** Corte do passa-baixa nesta música (padrão 3600 Hz). */
   lp?: number;
 }
@@ -57,7 +59,7 @@ export type Track =
 const ANDALUZ = [0, 6, 5, 4, 0, 6, 5, 4];
 
 const STYLES: Record<Track, Style> = {
-  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.5, lead: 'ocarina', shift: -12, lp: 2400 },
+  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.3, lead: 'ocarina', shift: -12, piano: 54, lp: 2400 },
   world: { family: 'calm', bpm: 96, root: 48, mode: IONIAN, progA: [0, 3, 4, 0, 5, 3, 1, 4], progB: [5, 3, 0, 4, 5, 1, 3, 4], density: 0.5, seed: 23, harp: 0.8 },
   mare: { family: 'storm', bpm: 120, root: 50, mode: AEOLIAN, progA: [0, 0, 5, 6, 0, 0, 3, 4], progB: [3, 3, 0, 0, 5, 6, 4, 4], density: 0.62, seed: 37, harp: 0.4 },
   pradaria: { family: 'gerudo', bpm: 132, root: 47, mode: MIXO, progA: [0, 6, 3, 0, 0, 6, 4, 0], progB: [3, 3, 0, 0, 6, 6, 4, 4], density: 0.66, seed: 41, harp: 0.3 },
@@ -119,7 +121,7 @@ function variantOf(base: Style, id: string): Style {
 // Composição: cada compasso vira uma lista de notas com o instante (em colcheias) dentro dele.
 // ------------------------------------------------------------------
 
-type Inst = 'flute' | 'ocarina' | 'guitar' | 'harp';
+type Inst = 'flute' | 'ocarina' | 'piano' | 'guitar' | 'harp';
 interface Ev {
   inst: Inst;
   /** Instante em colcheias desde o início do compasso (pode ter frações). */
@@ -211,6 +213,13 @@ function compose(st: Style): Bar[] {
         const pat = [bass, gc[2], gc[3], gc[4], gc[3], gc[2], bass + 7, gc[3]];
         pat.forEach((m, k) => add('guitar', k, m, 1.8, k === 0 ? 84 : 58));
       }
+      // Piano: acorde fechado na região média (Mi3–Sol4, abaixo da melodia), dedilhado bem de leve no 1º tempo e
+      // segurado o compasso todo; na valsa, um toque mais fraco no 3º tempo. Nunca passa da melodia.
+      if (st.piano) {
+        const v = chord(c).map((t) => midiOf(t, 1)).map((m) => (m > 67 ? m - 12 : m < 52 ? m + 12 : m)).sort((a, b) => a - b);
+        v.forEach((m, k) => add('piano', k * 0.12, m, spb - 0.2, st.piano! - k * 4));
+        if (st.family === 'storm' && bi % 2 === 1) v.forEach((m, k) => add('piano', 4 + k * 0.08, m, 2, st.piano! - 12 - k * 3));
+      }
       // Harpa: arpejo subindo (e um glissando no fim de cada frase de 4 compassos).
       if (r() < st.harp || bi % 4 === 3) {
         const up = chord(c).map((t) => midiOf(t, 2)).concat(midiOf(c, 3));
@@ -273,7 +282,8 @@ function setup(a: AudioContext): void {
   inst.harp = new Soundfont(a, { instrumentUrl: url('orchestral_harp'), destination: duckGain, volume: 78 });
   inst.flute = new Soundfont(a, { instrumentUrl: url('flute'), destination: duckGain, volume: 88 });
   inst.ocarina = new Soundfont(a, { instrumentUrl: url('ocarina'), destination: duckGain, volume: 92 });
-  void Promise.all([inst.guitar.load, inst.harp.load, inst.flute.load, inst.ocarina.load])
+  inst.piano = new Soundfont(a, { instrumentUrl: url('electric_piano_1'), destination: duckGain, volume: 80 });
+  void Promise.all([inst.guitar.load, inst.harp.load, inst.flute.load, inst.ocarina.load, inst.piano.load])
     .then(() => {
       ready = true;
       barStart = a.currentTime + 0.1;
@@ -339,7 +349,7 @@ function schedule(): void {
       const t = barStart + ev.at * e8;
       if (t > horizon) return;
       if (t >= a.currentTime - 0.02) {
-        inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: ev.vel, decayTime: ev.inst === 'flute' || ev.inst === 'ocarina' ? 0.12 : 0.4 });
+        inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: ev.vel, decayTime: ev.inst === 'flute' || ev.inst === 'ocarina' ? 0.12 : ev.inst === 'piano' ? 0.8 : 0.4 });
         played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();
       }
@@ -430,7 +440,7 @@ export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
 
 /** Ferramenta: notas usadas por instrumento em todas as músicas possíveis (faixas de scripts/trim-soundfonts.py). */
 export function __notesUsed(variants: string[]): Record<string, number[]> {
-  const out: Record<string, Set<number>> = { flute: new Set(), ocarina: new Set(), guitar: new Set(), harp: new Set() };
+  const out: Record<string, Set<number>> = { flute: new Set(), ocarina: new Set(), piano: new Set(), guitar: new Set(), harp: new Set() };
   for (const t of Object.keys(STYLES) as Track[]) {
     for (const v of [undefined, ...variants]) {
       const st = v ? variantOf(STYLES[t], v) : STYLES[t];

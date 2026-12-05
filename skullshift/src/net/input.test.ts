@@ -1,0 +1,33 @@
+import { describe, expect, it } from 'vitest';
+import { packIntent, unpackIntent } from './input';
+import { emptyIntentPure, type NetIntent } from './input';
+
+const full: NetIntent = { move: 1, jump: true, guard: true, attack: true, pick: true, crouch: true, jumpHeld: true, sprint: true, attackHeld: true, up: true, reserve: true, climb: true };
+
+describe('empacotar comandos', () => {
+  it('comando vazio vira 0 e volta vazio', () => {
+    expect(packIntent(emptyIntentPure())).toBe(0);
+    expect(unpackIntent(0)).toEqual(emptyIntentPure());
+  });
+
+  it('ida e volta preserva todos os botões', () => {
+    expect(unpackIntent(packIntent(full))).toEqual(full);
+    for (const k of Object.keys(full) as Array<keyof NetIntent>) {
+      if (k === 'move') continue;
+      const one = { ...emptyIntentPure(), [k]: true };
+      expect(unpackIntent(packIntent(one))).toEqual(one);
+    }
+  });
+
+  it('o movimento analógico é arredondado para 7 níveis de cada lado (igual nos dois jogadores)', () => {
+    expect(unpackIntent(packIntent({ ...emptyIntentPure(), move: -1 })).move).toBe(-1);
+    expect(unpackIntent(packIntent({ ...emptyIntentPure(), move: 0.5 })).move).toBeCloseTo(4 / 7);
+    expect(unpackIntent(packIntent({ ...emptyIntentPure(), move: 0.03 })).move).toBe(0);
+    expect(unpackIntent(packIntent({ ...emptyIntentPure(), move: 3 })).move).toBe(1);
+  });
+
+  it('cabe em 16 bits (2 bytes por quadro)', () => {
+    expect(packIntent(full)).toBeLessThan(1 << 16);
+    expect(packIntent({ ...full, move: -1 })).toBeLessThan(1 << 16);
+  });
+});

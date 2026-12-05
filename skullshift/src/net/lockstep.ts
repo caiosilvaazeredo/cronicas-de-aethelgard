@@ -1,0 +1,126 @@
+/**
+ * Jogada sincronizada com atraso igual para os dois (lockstep com atraso de comando).
+ *
+ * Cada jogador só manda os próprios comandos (16 bits por quadro). O comando apertado agora vale
+ * 'delay' quadros à frente, nos DOIS computadores; o quadro só é simulado quando os comandos dos
+ * dois chegaram. Ninguém é servidor: os dois rodam a mesma simulação com os mesmos comandos.
+ *
+ * Rede ruim: cada pacote repete todos os comandos que o outro ainda não confirmou, então perda,
+ * duplicação e troca de ordem não atrapalham. De tempos em tempos os dois trocam um resumo do
+ * estado do jogo ('checksum'); se o mesmo quadro der resumos diferentes, 'onDesync' avisa.
+ */
+export interface Packet {
+  /** Primeiro quadro em 'inputs'. */
+  start: number;
+  inputs: number[];
+  /** Até que quadro (inclusive) já recebi tudo do outro, sem buracos. */
+  ack: number;
+  /** Resumos recentes: [quadro, resumo]. */
+  sums: Array<[number, number]>;
+}
+
+export interface LockstepOptions {
+  delay: number;
+  local: 0 | 1;
+  send: (p: Packet) => void;
+  onDesync?: (frame: number) => void;
+}
+
+/** No máximo esta quantidade de comandos por pacote (o resto vai no seguinte). */
+const MAX_INPUTS = 64;
+
+export class Lockstep {
+  /** Próximo quadro a simular. */
+  frame = 0;
+  readonly delay: number;
+  private readonly localIdx: 0 | 1;
+  private readonly sendFn: (p: Packet) => void;
+  private readonly onDesync?: (frame: number) => void;
+  private local = new Map<number, number>();
+  private remote = new Map<number, number>();
+  private localNext: number;
+  /** Último quadro meu que o outro confirmou. */
+  private peerAck: number;
+  /** Último quadro do outro recebido sem buracos. */
+  private myAck: number;
+  private mySums = new Map<number, number>();
+  private peerSums = new Map<number, number>();
+  private recentSums: Array<[number, number]> = [];
+  private reported = new Set<number>();
+
+  constructor(o: LockstepOptions) {
+    this.delay = o.delay;
+    this.localIdx = o.local;
+    this.sendFn = o.send;
+    this.onDesync = o.onDesync;
+    this.localNext = o.delay;
+    this.peerAck = o.delay - 1;
+    this.myAck = o.delay - 1;
+  }
+
+  /** Comando local do próximo quadro. Falso se já estou 'delay' quadros à frente (esperando o outro). */
+  pushLocal(bits: number): boolean {
+    if (this.localNext > this.frame + this.delay) return false;
+    this.local.set(this.localNext++, bits & 0xffff);
+    return true;
+  }
+
+  canAdvance(): boolean {
+    return this.frame < this.delay || (this.local.has(this.frame) && this.remote.has(this.frame));
+  }
+
+  /** Simula o próximo quadro: devolve [comando do jogador 0, comando do jogador 1]. */
+  advance(): [number, number] {
+    if (!this.canAdvance()) throw new Error('lockstep: comandos do quadro ainda não chegaram');
+    const f = this.frame++;
+    if (f < this.delay) return [0, 0];
+    const mine = this.local.get(f)!;
+    const theirs = this.remote.get(f)!;
+    this.remote.delete(f);
+    if (f <= this.peerAck) this.local.delete(f);
+    return this.localIdx === 0 ? [mine, theirs] : [theirs, mine];
+  }
+
+  /** Resumo do estado depois de simular 'frame' (os dois devem dar o mesmo). */
+  checksum(frame: number, hash: number): void {
+    this.mySums.set(frame, hash >>> 0);
+    this.recentSums.push([frame, hash >>> 0]);
+    if (this.recentSums.length > 4) this.recentSums.shift();
+    this.compare(frame);
+  }
+
+  /** Manda o pacote deste tick (chame uma vez por tick). */
+  flush(): void {
+    const start = Math.max(this.peerAck + 1, this.delay);
+    const inputs: number[] = [];
+    for (let f = start; f < this.localNext && inputs.length < MAX_INPUTS; f++) inputs.push(this.local.get(f)!);
+    this.sendFn({ start, inputs, ack: this.myAck, sums: this.recentSums.slice() });
+  }
+
+  receive(p: Packet): void {
+    p.inputs.forEach((bits, k) => {
+      const f = p.start + k;
+      if (f >= this.frame && !this.remote.has(f)) this.remote.set(f, bits);
+    });
+    while (this.remote.has(this.myAck + 1) || this.myAck + 1 < this.frame) this.myAck++;
+    if (p.ack > this.peerAck) {
+      for (let f = this.peerAck + 1; f <= p.ack; f++) if (f < this.frame) this.local.delete(f);
+      this.peerAck = p.ack;
+    }
+    for (const [f, h] of p.sums) {
+      if (this.reported.has(f)) continue;
+      this.peerSums.set(f, h >>> 0);
+      this.compare(f);
+    }
+  }
+
+  private compare(f: number): void {
+    const a = this.mySums.get(f);
+    const b = this.peerSums.get(f);
+    if (a === undefined || b === undefined) return;
+    this.mySums.delete(f);
+    this.peerSums.delete(f);
+    this.reported.add(f);
+    if (a !== b) this.onDesync?.(f);
+  }
+}

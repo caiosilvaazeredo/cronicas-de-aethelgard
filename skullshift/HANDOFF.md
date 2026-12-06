@@ -639,3 +639,40 @@ Tudo em `src/game/music.ts` (sem textos novos para traduzir):
   compasso; na valsa, um toque mais fraco no 3º tempo a cada 2 compassos (`Style.piano` = força, 54 no menu; ~8,5 dB
   abaixo da ocarina). A harpa do menu baixou de 0,5 para 0,3 para não embolar. Medido: o piano de cauda do FluidR3 tem
   10–12% da energia acima de 2 kHz; o Rhodes, ~0%.
+
+## Online amigável com um amigo (v120), feito com TDD
+
+Só partidas amigáveis de Versus entre 2 jogadores. Não há ranking. Os dois jogam com as mesmas habilidades.
+
+- **Como funciona.** A partida vai direto de um computador para o outro (WebRTC). O Firebase só apresenta os dois: cria a sala com um código de 5 letras e troca os dados da ligação. Assim ninguém vira servidor e a partida é justa.
+  - Cada aparelho simula o jogo inteiro e só envia os comandos do jogador (16 bits por quadro). Esse modelo se chama *lockstep*.
+  - O atraso dos comandos é igual para os dois: `delayFor(ping)` dá entre 3 e 12 quadros.
+  - A cada 30 quadros os dois comparam um resumo do estado. Se os resumos diferirem, aparece "os dois jogos ficaram diferentes" e a partida volta ao menu.
+- **Por que os dois jogos ficam iguais:**
+  - os sorteios usam uma semente comum (`src/net/random.ts`, que entra no lugar de `Math.random`);
+  - o passo é fixo, 1000/60 ms (`sys.step` é trocado);
+  - as animações (tweens) usam esse passo, e não `Date.now()`;
+  - no online a simulação é sempre "deitada", mesmo num celular em pé.
+- **Código:** a pasta `src/net/` (cada arquivo tem um `.test.ts` ao lado), mais `src/scenes/OnlineScene.ts`, que é a tela da sala.
+  - O jogo liga o online pelos campos `net`/`netLocal`/`netEvents` em `GameScene`.
+  - Durante a partida online, a pausa e o fim de partida no `UIScene` mostram SAIR DA PARTIDA, REVANCHE e "esperando o amigo…".
+- **Menu:** a opção "ONLINE · com um amigo" abre a tela da sala.
+  - Quem cria a sala recebe o código, escolhe a fase com ◀ ▶ e aperta COMEÇAR quando o amigo entra.
+  - Quem entra digita o código: pelo teclado, pela grade de letras (controle) ou por toque.
+  - A tela inteira funciona sem clicar.
+- **Testes:**
+  - `npm test` roda os testes de unidade (61, todos passando).
+  - Com `npx vite --port 5173` rodando:
+    - `node tests/e2e/online-determinism.cjs 150` coloca duas abas jogando com robôs, uma delas com o processador 2 a 4 vezes mais lento. Resultado: 3.425 quadros, 0 diferenças.
+    - `node tests/e2e/online-lobby.cjs` faz o caminho de um jogador de verdade: cria a sala, digita o código, liga, começa e o amigo sai.
+- **Testar sem Firebase:** abra o jogo com `?online=local` em duas abas do mesmo navegador. Um "banco" falso no localStorage faz o papel do Firebase.
+- **Ligar de verdade (falta só isto). Enquanto não for feito, o jogo mostra "O online ainda não foi ligado nesta versão do jogo.":**
+  1. Em console.firebase.google.com, crie um projeto (o plano grátis, Spark, basta).
+  2. Em Authentication → Sign-in method, ative **Anônimo**.
+  3. Em Realtime Database, crie o banco e cole as regras de `firebase/database.rules.json` na aba Regras.
+  4. Em Configurações do projeto → Seus apps, adicione um app **Web**. Copie `apiKey`, `authDomain`, `databaseURL`, `projectId` e `appId` para `src/net/firebase-config.ts`.
+  5. Rode `npm run build` e publique.
+- **Limites conhecidos:**
+  - Só há servidor STUN, sem TURN. Em algumas redes (certas redes 4G ou de empresa) a ligação direta falha e aparece a mensagem "tente outra rede". Se isso incomodar, dá para pôr um TURN depois.
+  - Os dois jogos precisam estar na mesma versão. A sala recusa versões diferentes, comparando `GAME_BUILD`.
+  - Na tela de jogo, os nomes no placar ainda são os nomes locais (Player 1 e Player 2).

@@ -30,7 +30,8 @@ function serviceWorker(): Plugin {
       const list = files.filter((f) => f !== 'sw.js' && !f.endsWith('.map') && !f.endsWith('LICENSE.txt')).sort();
       // Guardados já na instalação: o jogo em si. Os 11 dicionários de idioma e os instrumentos
       // da música (~5 MB) entram no cache na primeira vez em que são usados (só o idioma em uso).
-      const later = (f: string) => /^assets\/sf\//.test(f) || /^assets\/(de|en|es|fr|it|ja|pl|pt-PT|ru|tr|zh-CN)-[\w-]+\.js$/.test(f);
+      // O SDK do Firebase (online) também só quando alguém abre o online.
+      const later = (f: string) => /^assets\/sf\//.test(f) || /^assets\/firebase-sdk-/.test(f) || /^assets\/(de|en|es|fr|it|ja|pl|pt-PT|ru|tr|zh-CN)-[\w-]+\.js$/.test(f);
       const core = list.filter((f) => !later(f));
       const h = createHash('sha1');
       // Marca de conteúdo de cada arquivo: numa versão nova, o service worker copia do cache antigo
@@ -69,7 +70,7 @@ export default defineConfig({
       output: {
         // Phaser num arquivo à parte: baixa em paralelo com o jogo e, como quase nunca muda,
         // continua no cache quando sai uma versão nova do jogo.
-        manualChunks: (id) => (id.includes('node_modules/phaser') || id.includes('vendor/phaser-lite') ? 'phaser' : id.includes('node_modules/') ? 'vendor' : undefined),
+        manualChunks: (id) => (id.includes('node_modules/phaser') || id.includes('vendor/phaser-lite') ? 'phaser' : /node_modules\/(@?firebase|idb)\//.test(id) ? 'firebase-sdk' : id.includes('node_modules/') ? 'vendor' : undefined),
       },
     },
   },

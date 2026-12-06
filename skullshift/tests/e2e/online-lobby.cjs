@@ -19,9 +19,11 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   await pages[1].setViewportSize({ width: 1280, height: 720 });
   const errs = [];
   pages.forEach((p, i) => p.on('pageerror', (e) => errs.push(`[${i}] ${e.message}`)));
+  if (process.env.LOG) pages.forEach((p, i) => p.on('console', (m) => console.log(`[${i}]`, m.text())));
   const fail = async (why) => {
-    console.log('FALHOU:', why, JSON.stringify(errs.slice(0, 5)));
-    await pages[0].screenshot({ path: process.env.SHOT_DIR ? `${process.env.SHOT_DIR}/lobby-fail-0.png` : 'lobby-fail-0.png' }).catch(() => {});
+    const st = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('online')?.status?.text ?? '-').catch(() => '?')));
+    console.log('FALHOU:', why, JSON.stringify(errs.slice(0, 5)), 'telas:', JSON.stringify(st));
+    await pages[0].screenshot({ path: `${process.env.SHOT_DIR || require('os').tmpdir()}/lobby-fail-0.png` }).catch(() => {});
     await b.close();
     process.exit(1);
   };
@@ -57,9 +59,10 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   await sleep(200);
   await pages[1].keyboard.type(code.toLowerCase(), { delay: 60 });
   if (shots) await pages[1].screenshot({ path: `${shots}/lobby-join.png` });
+  console.log('digitado:', await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').code));
   await pages[1].keyboard.press('Enter');
 
-  await waitFor(pages[0], () => /entrou/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 30000, 'quem criou não viu o amigo entrar');
+  await waitFor(pages[0], () => /ping/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 30000, 'quem criou não viu o amigo entrar');
   console.log('aba 1:', await status(pages[0]));
   await waitFor(pages[1], () => /conectado/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 10000, 'quem entrou não conectou');
   console.log('aba 2:', await status(pages[1]));
@@ -75,7 +78,7 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   console.log('quadros:', frames, 'fase:', levels, 'divergências:', desyncs);
   if (shots) await pages[1].screenshot({ path: `${shots}/lobby-game.png` });
   if (frames.some((f) => f < 120)) await fail('a partida não andou');
-  if (desyncs.some((d) => d)) await fail('os jogos ficaram diferentes');
+  if (desyncs.some((d) => d && d.length)) await fail('os jogos ficaram diferentes');
 
   // A aba 2 fecha: a aba 1 avisa e volta ao menu.
   await pages[1].close();

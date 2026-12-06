@@ -1069,5 +1069,21 @@
 "▼ + ATAQUE: TEIA": "▼ + ATAQUE: TEIA",
 "◀ ▶ andar · ↑/W pular · E usar/conversar · toque para ir até lá": "◀ ▶ andar · ↑/W saltar · E usar/conversar · toca para ir até lá",
 "◀ ▶ para andar, PULAR para pular. ATACAR golpeia com a espada.": "◀ ▶ para andar, SALTAR para saltar. ATACAR golpeia com a espada.",
-"O navio do Rei Tubarão, tocado por goblins marujos de aluguel. Canhões varrem o convés.": "O navio do Rei Tubarão, tocado por goblins marujos de aluguer. Canhões varrem o convés."
+"O navio do Rei Tubarão, tocado por goblins marujos de aluguel. Canhões varrem o convés.": "O navio do Rei Tubarão, tocado por goblins marujos de aluguer. Canhões varrem o convés.",
+"Jogue o Versus com um amigo pela internet.": "Joga o Versus com um amigo pela internet.",
+"conectando…": "a ligar…",
+"o amigo entrou! ligando direto…": "o amigo entrou! a ligar diretamente…",
+"Passe este código para o seu amigo.": "Passa este código ao teu amigo.",
+"esperando o amigo…": "à espera do amigo…",
+"Digite o código da sala do amigo": "Escreve o código da sala do amigo",
+"procurando a sala…": "à procura da sala…",
+"achei! ligando direto…": "encontrei! a ligar diretamente…",
+"conectado com {0}! esperando começar…": "ligado a {0}! à espera de começar…",
+"Sala não encontrada. Confira o código.": "Sala não encontrada. Confirma o código.",
+"Vocês estão com versões diferentes do jogo. Atualizem os dois.": "Têm versões diferentes do jogo. Atualizem os dois.",
+"Não deu para criar a sala agora. Tente de novo.": "Não foi possível criar a sala agora. Tenta de novo.",
+"Não deu para ligar direto com o amigo (a rede de um dos dois bloqueou). Tente outra rede.": "Não foi possível ligar diretamente ao amigo (a rede de um dos dois bloqueou). Experimenta outra rede.",
+"Sem conexão com a internet. Tente de novo.": "Sem ligação à internet. Tenta de novo.",
+"CONEXÃO PERDIDA": "LIGAÇÃO PERDIDA",
+"ESPERANDO O AMIGO…": "À ESPERA DO AMIGO…"
 }

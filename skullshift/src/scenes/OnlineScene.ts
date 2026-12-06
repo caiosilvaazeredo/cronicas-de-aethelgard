@@ -15,7 +15,9 @@ import { GAME_BUILD } from '../net/version';
 type Stage = 'home' | 'host' | 'join';
 const CODE_LEN = 5;
 const KEYS = [...CODE_ALPHABET.split(''), '⌫', 'OK'];
-const COLS = 11;
+/** No celular em pé tudo fica maior (a tela é estreita e alta). */
+const K = () => (VIEW.portrait ? 2 : 1);
+const cols = () => (VIEW.portrait ? 7 : 11);
 
 /**
  * Online amigável (sem ranqueada): criar uma sala e passar o código, ou entrar com o código do
@@ -67,7 +69,7 @@ export class OnlineScene extends Phaser.Scene {
 
   private text(x: number, y: number, s: string, size: number, color = '#fff7dc', font = FONT): Phaser.GameObjects.Text {
     const t = this.add
-      .text(x, y, s, { fontFamily: font, fontSize: `${size}px`, color, stroke: '#1d1a2b', strokeThickness: font === FONT ? 8 : 0, align: 'center', wordWrap: { width: W - 160 } })
+      .text(x, y, s, { fontFamily: font, fontSize: `${size * K()}px`, color, stroke: '#1d1a2b', strokeThickness: font === FONT ? 8 * K() : 0, align: 'center', wordWrap: { width: W - 160 } })
       .setOrigin(0.5);
     this.ui.push(t);
     return t;
@@ -75,7 +77,7 @@ export class OnlineScene extends Phaser.Scene {
 
   private button(x: number, y: number, label: string, act: () => void, key: string, pad: number, w = 320, color?: number): Phaser.GameObjects.Container {
     const b = hotkey(this, pillButton(this, x, y, label, act, w, color), key, pad, act);
-    if (VIEW.portrait) b.setScale(1.4);
+    if (VIEW.portrait) b.setScale(1.9);
     this.ui.push(b);
     return b;
   }
@@ -90,12 +92,14 @@ export class OnlineScene extends Phaser.Scene {
     this.stage = 'home';
     this.clear();
     const mid = this.H / 2;
-    this.text(W / 2, mid - 170, 'Jogue o Versus com um amigo pela internet.', 30, '#fff7dc', BODY_FONT);
-    this.text(W / 2, mid - 125, 'Sem ranking: partidas amigáveis, os dois com as mesmas habilidades.', 22, '#bfe9ff', BODY_FONT);
-    const gap = VIEW.portrait ? 140 : 90;
-    this.button(W / 2, mid - 20, 'CRIAR SALA', () => void this.host(), 'C', PAD.X, 360, 0xffe066);
-    this.button(W / 2, mid - 20 + gap, 'ENTRAR COM CÓDIGO', () => this.join(), 'E', PAD.A, 360);
-    this.button(W / 2, mid - 20 + gap * 2, '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
+    this.text(W / 2, mid - (VIEW.portrait ? 420 : 170), 'Jogue o Versus com um amigo pela internet.', 30, '#fff7dc', BODY_FONT);
+    this.text(W / 2, mid - (VIEW.portrait ? 270 : 125), 'Sem ranking: partidas amigáveis, os dois com as mesmas habilidades.', 22, '#bfe9ff', BODY_FONT);
+    const gap = 90 * K();
+    this.button(W / 2, mid - 20 * K(), 'CRIAR SALA', () => void this.host(), 'C', PAD.X, 360, 0xffe066);
+    // A troca de tela fica para o quadro seguinte: senão a mesma tecla E (ou o A do controle)
+    // também cairia na grade de letras.
+    this.button(W / 2, mid - 20 * K() + gap, 'ENTRAR COM CÓDIGO', () => void this.time.delayedCall(0, () => this.join()), 'E', PAD.A, 360);
+    this.button(W / 2, mid - 20 * K() + gap * 2, '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
     this.status = this.text(W / 2, mid + gap * 3, '', 24, '#ffb3a8', BODY_FONT);
   }
 
@@ -120,9 +124,10 @@ export class OnlineScene extends Phaser.Scene {
       this.say('o amigo entrou! ligando direto…');
       await this.connect(room);
       const rtt = await this.match!.measure(5);
+      await new Promise<void>((r) => this.match!.onHello(r));
       this.delay = delayFor(rtt);
-      this.say(trf('{0} entrou · distância {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
-      const go = this.button(W / 2, this.H / 2 + (VIEW.portrait ? 330 : 200), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
+      this.say(trf('{0} entrou · ping {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
+      const go = this.button(W / 2, this.H / 2 + 200 * K(), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
       this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });
     } catch (e) {
       this.fail(e);
@@ -135,18 +140,18 @@ export class OnlineScene extends Phaser.Scene {
     this.stage = 'host';
     this.clear();
     const mid = this.H / 2;
-    this.text(W / 2, mid - 230, 'Código da sala', 30);
-    this.text(W / 2, mid - 150, room.code.split('').join(' '), 96, '#ffe066');
-    this.text(W / 2, mid - 70, 'Passe este código para o seu amigo.', 24, '#fff7dc', BODY_FONT);
+    this.text(W / 2, mid - 230 * K(), 'Código da sala', 30);
+    this.text(W / 2, mid - 150 * K(), room.code.split('').join(' '), 96, '#ffe066');
+    this.text(W / 2, mid - 70 * K(), 'Passe este código para o seu amigo.', 24, '#fff7dc', BODY_FONT);
     // Fase (só quem criou escolhe): ◀ ▶ no teclado, LB/RB ou direcional no controle.
-    const y = mid + 20;
+    const y = mid + 20 * K();
     this.levelText = this.text(W / 2, y, '', 28, '#bfe9ff');
-    const left = this.text(W / 2 - 330, y, '◀', 40, '#ffe066').setInteractive({ useHandCursor: true });
-    const right = this.text(W / 2 + 330, y, '▶', 40, '#ffe066').setInteractive({ useHandCursor: true });
+    const left = this.text(W / 2 - (VIEW.portrait ? 560 : 330), y, '◀', 40, '#ffe066').setInteractive({ useHandCursor: true });
+    const right = this.text(W / 2 + (VIEW.portrait ? 560 : 330), y, '▶', 40, '#ffe066').setInteractive({ useHandCursor: true });
     left.on('pointerdown', () => this.shiftLevel(-1));
     right.on('pointerdown', () => this.shiftLevel(1));
     this.refreshLevel();
-    this.status = this.text(W / 2, mid + 100, 'esperando o amigo…', 26, '#fff7dc', BODY_FONT);
+    this.status = this.text(W / 2, mid + 100 * K(), 'esperando o amigo…', 26, '#fff7dc', BODY_FONT);
     this.button(W / 2, this.H - (VIEW.portrait ? 160 : 70), 'CANCELAR', () => this.back(), 'ESC', PAD.B, 240);
   }
 
@@ -167,17 +172,20 @@ export class OnlineScene extends Phaser.Scene {
     this.clear();
     this.code = '';
     const mid = this.H / 2;
-    this.text(W / 2, mid - 240, 'Digite o código da sala do amigo', 30);
-    this.codeText = this.text(W / 2, mid - 160, '', 84, '#ffe066');
+    this.text(W / 2, mid - 240 * K(), 'Digite o código da sala do amigo', 30);
+    this.codeText = this.text(W / 2, mid - 160 * K(), '', 84, '#ffe066');
     // Grade de letras (controle e toque); no teclado, é só digitar.
-    const cw = 92;
+    const cw = VIEW.portrait ? 160 : 92;
+    const COLS = cols();
+    const rh = 78 * K();
     const rows = Math.ceil(KEYS.length / COLS);
+    const top = mid - 50 * K();
     KEYS.forEach((k, i) => {
       const col = i % COLS;
       const row = Math.floor(i / COLS);
       const n = Math.min(COLS, KEYS.length - row * COLS);
       const x = W / 2 + (col - (n - 1) / 2) * cw;
-      const t = this.text(x, mid - 50 + row * 78, k, k === 'OK' ? 34 : 40, '#fff7dc')
+      const t = this.text(x, top + row * rh, k, k === 'OK' ? 34 : 40, '#fff7dc')
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => {
           this.gridSel = i;
@@ -187,13 +195,13 @@ export class OnlineScene extends Phaser.Scene {
     });
     this.gridSel = 0;
     this.drawGrid();
-    this.status = this.text(W / 2, mid - 50 + rows * 78 + 10, '', 24, '#ffb3a8', BODY_FONT);
+    this.status = this.text(W / 2, top + rows * rh + 10 * K(), '', 24, '#ffb3a8', BODY_FONT);
     this.button(W / 2, this.H - (VIEW.portrait ? 160 : 60), '◀  VOLTAR', () => this.home(), 'ESC', PAD.B, 240);
     this.refreshCode();
   }
 
   private drawGrid(): void {
-    this.grid.forEach((t, i) => t.setColor(i === this.gridSel ? '#1d1a2b' : '#fff7dc').setBackgroundColor(i === this.gridSel ? '#ffe066' : 'rgba(0,0,0,0)').setPadding(10, 2, 10, 2));
+    this.grid.forEach((t, i) => t.setColor(i === this.gridSel ? '#1d1a2b' : '#fff7dc').setStroke(i === this.gridSel ? '#ffe066' : '#1d1a2b', 8 * K()).setBackgroundColor(i === this.gridSel ? '#ffe066' : 'rgba(0,0,0,0)').setPadding(10, 2, 10, 2));
   }
 
   private refreshCode(): void {
@@ -223,7 +231,8 @@ export class OnlineScene extends Phaser.Scene {
       this.room = room;
       this.say('achei! ligando direto…', '#fff7dc');
       await this.connect(room);
-      this.say(trf('conectado com {0}! esperando começar…', this.match!.peerName || 'o amigo'), '#b6f0a0');
+      const m = this.match!;
+      m.onHello(() => this.say(trf('conectado com {0}! esperando começar…', m.peerName || 'o amigo'), '#b6f0a0'));
     } catch (e) {
       this.fail(e);
     } finally {
@@ -287,7 +296,7 @@ export class OnlineScene extends Phaser.Scene {
     if (k.length === 1 && CODE_ALPHABET.includes(k)) this.press(k);
     else if (e.key === 'Backspace') this.press('⌫');
     else if (e.key === 'Enter') this.code.length === CODE_LEN ? void this.tryJoin() : this.press(KEYS[this.gridSel]);
-    else if (e.key.startsWith('Arrow')) this.moveGrid(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -COLS : COLS);
+    else if (e.key.startsWith('Arrow')) this.moveGrid(e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : e.key === 'ArrowUp' ? -cols() : cols());
   }
 
   private moveGrid(d: number): void {
@@ -307,8 +316,8 @@ export class OnlineScene extends Phaser.Scene {
     if (this.stage === 'join') {
       if (hit('l')) this.moveGrid(-1);
       if (hit('r')) this.moveGrid(1);
-      if (hit('u')) this.moveGrid(-COLS);
-      if (hit('d')) this.moveGrid(COLS);
+      if (hit('u')) this.moveGrid(-cols());
+      if (hit('d')) this.moveGrid(cols());
       // A aperta a letra da grade (o selo "A" do ENTRAR fica só na tela inicial); X apaga.
       if (hit('a')) this.press(KEYS[this.gridSel]);
     } else if (this.stage === 'host') {

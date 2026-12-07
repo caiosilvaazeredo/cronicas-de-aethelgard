@@ -1,6 +1,6 @@
 import { drawMountains } from '../ui/props';
 import Phaser from 'phaser';
-import { langInfo, noTr } from '../i18n';
+import { langInfo, noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
@@ -15,7 +15,7 @@ import { LEVELS, versusLevels } from '../game/level';
 import { MENU_BLD, loadBld, releaseBld } from '../game/bld';
 import { finishActions, queueActions, releaseLevelArt } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
-import { sfx } from '../game/settings';
+import { setSetting, settings, sfx } from '../game/settings';
 import { takeInvite } from './OnlineScene';
 
 const OPTIONS = [
@@ -314,6 +314,35 @@ export class MenuScene extends Phaser.Scene {
       hotkey(this, play, 'ENTER', PAD.A);
       // Sem clicar: cada botão tem tecla e botão do controle (o selo no canto mostra qual).
       hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 110 + tp : 50, '⚙ AJUSTES', () => this.scene.start('settings', { from: 'title' }), 190).setScale(P ? 1.75 : 0.85), 'O', PAD.Y, () => this.scene.start('settings', { from: 'title' }));
+      // Volume e música direto da tela inicial: cada toque sobe 20% (depois do máximo, volta ao mudo).
+      // Teclado: V e M. O ajuste fino continua em AJUSTES.
+      const levels = [0, 2, 4, 6, 8, 10];
+      const label = (k: 'master' | 'music') => {
+        const v = settings()[k];
+        return `${tr(k === 'master' ? 'VOLUME' : 'MÚSICA')} ${v === 0 ? tr('MUDO') : `${v * 10}%`}`;
+      };
+      const volBtn = (k: 'master' | 'music', x: number, y: number, key: string) => {
+        const b = pillButton(this, x, y, '', () => turn(), 190).setScale(P ? 1.45 : 0.85);
+        const t = noTr(b.list[1] as Phaser.GameObjects.Text);
+        // Texto longo (outros idiomas) encolhe para caber no botão.
+        const show = () => t.setScale(1).setText(label(k)).setScale(Math.min(1, 168 / Math.max(1, t.width)));
+        show();
+        const turn = () => {
+          const v = settings()[k];
+          const next = levels.find((l) => l > v) ?? 0;
+          setSetting(k, next);
+          show();
+          sfx('select');
+        };
+        hotkey(this, b, key, null, turn);
+      };
+      if (P) {
+        volBtn('master', W / 2 - 200, 250 + tp, 'V');
+        volBtn('music', W / 2 + 200, 250 + tp, 'M');
+      } else {
+        volBtn('master', W - 120, 124, 'V');
+        volBtn('music', W - 120, 198, 'M');
+      }
       // Idioma: o botão mostra o nome da língua atual (sem bandeira, sem tradução nem encolher).
       const langBtn = pillButton(this, P ? W / 2 : 180, P ? 110 + tp : 124, '', () => this.scene.start('language'), 330).setScale(P ? 1.45 : 0.85);
       // Em maiúsculas: a fonte do título não tem minúsculas ("Deutsch" saía miúdo, na fonte de reserva).

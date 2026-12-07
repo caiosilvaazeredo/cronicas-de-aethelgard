@@ -21,6 +21,24 @@ import { CpuController } from '../game/cpu';
 import { ReplayBuffer } from '../game/replay';
 import { GHOST_STEP_MS, MEDAL_COLOR, TrialBook, ghostAt, type GhostSample } from '../game/timetrial';
 
+import { DeathLog } from '../game/deathmap';
+
+let deathLog: DeathLog | undefined;
+/** Mortes da história guardadas no navegador (src/game/deathmap.ts). */
+export function deaths(): DeathLog {
+  return (deathLog ??= new DeathLog({
+    get: () => {
+      try {
+        return localStorage.getItem('skullshift.deaths.v1');
+      } catch {
+        return null;
+      }
+    },
+    set: (v) => localStorage.setItem('skullshift.deaths.v1', v),
+  }));
+}
+(window as unknown as { __skullshiftDeaths: () => unknown }).__skullshiftDeaths = () => deaths().report();
+
 let book: TrialBook | undefined;
 /** Recordes e fantasmas do contra-relógio (fora dos saves; vale para todos). */
 export function trialBook(): TrialBook {
@@ -584,6 +602,7 @@ export class GameScene extends Phaser.Scene {
 
     this.startTime = this.time.now;
     this.setupTrial();
+    this.showDeathMarks();
     this.kills = 0;
     this.idleSince = -1;
     this.napping = undefined;
@@ -1843,6 +1862,7 @@ export class GameScene extends Phaser.Scene {
       if (this.replay) this.replay.lastKo = this.time.now;
     }
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
+    if (story && victim === this.players[0] && !LEVELS[this.levelIndex].dungeon) deaths().add(LEVELS[this.levelIndex].id, x, victim.feet, cause);
 
     if (cause === 'water' && this.level.isLava) {
       this.lavaBurn(x, victim);
@@ -3802,6 +3822,19 @@ export class GameScene extends Phaser.Scene {
 
     this.victoryInfo = { pi, title, sub, series: this.series };
     this.ui?.showVictory(this.victoryInfo);
+  }
+
+  /** Com ?mortes=1 no endereço: um X onde a caveira já morreu nesta fase (cor pela causa). */
+  private showDeathMarks(): void {
+    if (this.mode !== 'story' || !/[?&]mortes=1/.test(location.search)) return;
+    const col: Record<string, number> = { hit: 0xff4a4a, water: 0x4ab0ff, fall: 0xffffff, eaten: 0xb46bff };
+    const list = deaths().of(LEVELS[this.levelIndex].id);
+    const g = this.add.graphics().setDepth(DEPTH.fx + 3);
+    for (const [x, y, c] of list) {
+      g.lineStyle(6, 0x10223a, 0.8).lineBetween(x - 12, y - 52, x + 12, y - 28).lineBetween(x + 12, y - 52, x - 12, y - 28);
+      g.lineStyle(3, col[c] ?? 0xff4a4a, 0.9).lineBetween(x - 12, y - 52, x + 12, y - 28).lineBetween(x + 12, y - 52, x - 12, y - 28);
+    }
+    this.time.delayedCall(1800, () => this.ui?.setVillageInfo(trf('{0} mortes nesta fase', list.length)));
   }
 
   /** Fases com contra-relógio: as de atravessar (sem chefe, voo, vila, dungeon, prova ou casa assombrada). */

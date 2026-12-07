@@ -826,6 +826,14 @@ export class UIScene extends Phaser.Scene {
         againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
+        // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
+        if (g.replay && g.mode === 'versus') {
+          const rx = side ? W - 150 : W / 2;
+          const ry2 = side ? by : Math.min(by + 300, VIEW.h - 90);
+          hotkey(this, pillButton(this, rx, ry2, 'REPLAY ⟲', () => g.playReplay(), 200, 0x9fe8ff), 'V', PAD.Y, () => g.playReplay())
+            .setScale(sc * (side ? 0.8 : 1))
+            .setDepth(DEPTH.hud + 4);
+        }
         hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);

@@ -18,6 +18,7 @@ import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game
 import { DEPTH, FLOOR_Y, GRAVITY, INVULN_TIME, BODY_FONT, FONT, H, PORTRAIT, RESPAWN_DELAY, SPLIT, TILE, VIEW, W, WATER_Y, computeSplit } from '../config';
 import { EnemyAI } from '../game/ai';
 import { CpuController } from '../game/cpu';
+import { ReplayBuffer } from '../game/replay';
 import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
@@ -177,6 +178,10 @@ export class GameScene extends Phaser.Scene {
   /** Centro x da câmera (em pé, ela segue o jogador dentro do cenário). */
   private camX = 0;
   victoryInfo?: VictoryInfo;
+  /** Versus: os últimos segundos guardados para o replay da vitória. */
+  replay?: ReplayBuffer;
+  replaying = false;
+  private victoryFx: Phaser.GameObjects.GameObject[] = [];
   /** Versus local: a série (melhor de N) com placar e estatísticas. */
   series?: Series;
   private transitioning = false;
@@ -239,6 +244,9 @@ export class GameScene extends Phaser.Scene {
     this.perks = (data.loadouts ?? []).map((l) => new Set(l));
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.mode = data.mode ?? 'story';
+    this.replay = this.mode === 'versus' ? new ReplayBuffer() : undefined;
+    this.replaying = false;
+    this.victoryFx = [];
     this.series = this.mode === 'versus' && !data.net ? (data.series ?? newSeries(settings().bestOf)) : undefined;
     this.devices = data.devices ?? (this.mode === 'story' ? ['kb-full'] : ['kb-left', 'kb-right']);
     this.players = [];
@@ -547,9 +555,9 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
-    kb.on('keydown-R', () => this.ended && !this.net && (this.midSeries ? this.nextRound() : this.restartMatch()));
+    kb.on('keydown-R', () => this.ended && !this.net && !this.replaying && (this.midSeries ? this.nextRound() : this.restartMatch()));
     kb.on('keydown-ENTER', () => {
-      if (!this.ended || this.net) return;
+      if (!this.ended || this.net || this.replaying) return;
       if (this.hasNextLevel) this.nextLevel();
       else this.scene.start('menu', { stage: 'modes' });
     });
@@ -704,6 +712,7 @@ export class GameScene extends Phaser.Scene {
   update(time: number, delta: number): void {
     this.stepDelta = delta;
     this.culler?.update();
+    if (this.replaying) return;
     if (this.ended) {
       this.updateVictory(delta);
       return;
@@ -811,6 +820,7 @@ export class GameScene extends Phaser.Scene {
     this.updateLockWall();
     this.updateCheckpoint();
     this.checkGoal();
+    this.recordReplay(time);
     if (this.ended) return;
 
     if (this.mode === 'versus') {
@@ -1805,7 +1815,10 @@ export class GameScene extends Phaser.Scene {
     const x = victim.x;
     sfx(victim.isPlayer ? 'death' : 'hit', victim.isPlayer ? 1 : this.comboPitch(killer));
     if (victim.isPlayer) buzz([40, 30, 60]);
-    if (killer && killer !== victim && this.players.includes(victim)) this.seriesStat(this.players.indexOf(killer), 'kos');
+    if (killer && killer !== victim && this.players.includes(victim)) {
+      this.seriesStat(this.players.indexOf(killer), 'kos');
+      if (this.replay) this.replay.lastKo = this.time.now;
+    }
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
 
     if (cause === 'water' && this.level.isLava) {
@@ -3737,6 +3750,7 @@ export class GameScene extends Phaser.Scene {
     const glow = this.add.ellipse(win.x, win.feet - 2, 150, 34, 0xfff7a8, 0).setDepth(55);
     this.tweens.add({ targets: glow, fillAlpha: 0.55, duration: 500 });
     this.tweens.add({ targets: glow, scaleX: 1.2, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.victoryFx = [dim, glow];
     win.sprite.setDepth(60);
     win.faceTarget = null;
     win.facing = win.team === 0 ? -1 : 1; // vira para o mapa que atravessou
@@ -3755,6 +3769,106 @@ export class GameScene extends Phaser.Scene {
 
     this.victoryInfo = { pi, title, sub, series: this.series };
     this.ui?.showVictory(this.victoryInfo);
+  }
+
+  private recordReplay(time: number): void {
+    if (!this.replay) return;
+    const cam = this.cameras.main;
+    this.replay.push({
+      t: time,
+      camX: cam.scrollX,
+      camY: cam.scrollY,
+      p: this.players.map((f) => {
+        const s = f.sprite;
+        return { x: s.x, y: s.y, tex: s.texture.key, frame: s.frame.name, flip: s.flipX, alpha: s.visible ? s.alpha : 0, angle: s.angle, sx: s.scaleX, sy: s.scaleY, ox: s.originX, oy: s.originY };
+      }),
+    });
+  }
+
+  /**
+   * Replay da vitória: os últimos segundos de novo, com câmera lenta no golpe decisivo (ou na
+   * chegada). Qualquer tecla, botão ou toque pula.
+   */
+  playReplay(): void {
+    const rb = this.replay;
+    if (!rb || this.replaying || rb.frames.length < 10) return;
+    this.replaying = true;
+    const frames = rb.frames;
+    const t0 = frames[0].t;
+    const t1 = frames[frames.length - 1].t;
+    const cam = this.cameras.main;
+    const keep = { x: cam.scrollX, y: cam.scrollY };
+    this.scene.setVisible(false, 'ui');
+    this.scene.pause('ui');
+    this.victoryFx.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false));
+    this.players.forEach((f) => f.setShown(false));
+    const ghosts = this.players.map((_, i) => ({
+      ring: this.add.ellipse(0, 0, 58, 16).setStrokeStyle(3, PLAYER_TINT[i], 0.95).setFillStyle(PLAYER_TINT[i], 0.22).setDepth(DEPTH.fighters - 1),
+      spr: this.add.sprite(0, 0, frames[0].p[i]?.tex ?? 'skull_idle').setDepth(DEPTH.fighters),
+    }));
+    const P = VIEW.portrait;
+    const top = P ? PORTRAIT.hudH + 30 : 30;
+    const dot = this.add.circle(40, top + 4, P ? 14 : 10, 0xe5533d).setScrollFactor(0).setDepth(DEPTH.hud);
+    const label = this.add
+      .text(62, top + 4, 'REPLAY', { fontFamily: FONT, fontSize: P ? '44px' : '30px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 8 })
+      .setOrigin(0, 0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud);
+    const slow = this.add
+      .text(W / 2, top + (P ? 70 : 50), 'CÂMERA LENTA', { fontFamily: FONT, fontSize: P ? '40px' : '28px', color: '#ffe066', stroke: '#10223a', strokeThickness: 8 })
+      .setOrigin(0.5)
+      .setScrollFactor(0)
+      .setDepth(DEPTH.hud)
+      .setVisible(false);
+    const bars = [0, 1].map((k) => this.add.rectangle(0, k ? VIEW.h : 0, W, 46, 0x000000).setOrigin(0, k).setScrollFactor(0).setDepth(DEPTH.hud - 1));
+    const blink = this.tweens.add({ targets: dot, alpha: 0.2, duration: 450, yoyo: true, repeat: -1 });
+    let t = t0;
+    const draw = () => {
+      const s = rb.at(t);
+      if (!s) return;
+      cam.setScroll(s.camX, s.camY);
+      s.p.forEach((q, i) => {
+        const g = ghosts[i];
+        if (!g) return;
+        if (this.textures.exists(q.tex)) g.spr.setTexture(q.tex, q.frame);
+        g.spr.setPosition(q.x, q.y).setFlipX(q.flip).setAlpha(q.alpha).setAngle(q.angle).setScale(q.sx, q.sy).setOrigin(q.ox, q.oy);
+        g.ring.setPosition(q.x, q.y + g.spr.displayHeight * (1 - q.oy) - 2).setVisible(q.alpha > 0);
+      });
+      const sl = rb.speedAt(t) < 1;
+      slow.setVisible(sl);
+    };
+    const tick = (_: number, dms: number) => {
+      t += dms * rb.speedAt(t);
+      if (t >= t1) return finish();
+      draw();
+    };
+    const skip = () => this.time.delayedCall(0, finish);
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      this.events.off(Phaser.Scenes.Events.UPDATE, tick);
+      this.input.keyboard?.off('keydown', skip);
+      this.input.off('pointerdown', skip);
+      this.input.gamepad?.off('down', skip);
+      blink.stop();
+      [dot, label, slow, ...bars, ...ghosts.flatMap((g) => [g.ring, g.spr])].forEach((o) => o.destroy());
+      cam.setScroll(keep.x, keep.y);
+      this.players.forEach((f) => f.setShown(true));
+      this.victoryFx.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true));
+      this.scene.setVisible(true, 'ui');
+      this.scene.resume('ui');
+      this.replaying = false;
+    };
+    draw();
+    this.events.on(Phaser.Scenes.Events.UPDATE, tick);
+    // Pular: espera um instante para a tecla que abriu o replay não fechá-lo.
+    this.time.delayedCall(300, () => {
+      if (done) return;
+      this.input.keyboard?.on('keydown', skip);
+      this.input.on('pointerdown', skip);
+      this.input.gamepad?.on('down', skip);
+    });
   }
 
   private updateVictory(delta: number): void {

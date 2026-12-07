@@ -885,6 +885,15 @@ export class Fighter {
 
   // ---------- identificação do jogador ----------
 
+  /** Some/volta com tudo do lutador (o replay desenha cópias no lugar). */
+  setShown(v: boolean): void {
+    this.sprite.setVisible(v);
+    if (!v) this.shield.setVisible(false);
+    this.aura?.setVisible(v);
+    this.ring?.setVisible(v);
+    this.tag?.setVisible(v);
+  }
+
   private aura?: Phaser.GameObjects.Image;
   private ring?: Phaser.GameObjects.Ellipse;
   private tag?: Phaser.GameObjects.Container;

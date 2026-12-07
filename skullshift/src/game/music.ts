@@ -138,12 +138,30 @@ interface Ev {
   len: number;
   vel: number;
   layer?: Layer;
+  /** Melodia principal (flauta e companhia). */
+  lead?: boolean;
+  /** Piano: 'duet' é a voz que canta junto com a melodia; 'lh' a mão esquerda. */
+  voice?: 'duet' | 'lh';
 }
 interface Bar {
   events: Ev[];
   /** Colcheias no compasso. */
   size: number;
+  /** Jeito do piano neste compasso (para testes e depuração). */
+  mode?: DuetMode;
+  /** Classes de nota do acorde do compasso (0–11). */
+  chordPcs?: number[];
 }
+
+/**
+ * Como o piano canta junto com a melodia: em terças/sextas logo abaixo (dueto), em eco (a mesma
+ * frase meio compasso depois), respondendo nos respiros e notas longas, ou em movimento contrário.
+ */
+type DuetMode = 'answer' | 'thirds' | 'echo' | 'contrary';
+const DUET_MODES: DuetMode[] = ['thirds', 'echo', 'answer', 'contrary'];
+/** Região das amostras do piano (aparadas): Ré3 a Dó#5. */
+const PIANO_LO = 50;
+const PIANO_HI = 73;
 
 /**
  * Compõe a música. 'alt' é a versão da repetição: mesma harmonia e mesmo ritmo, mas notas de
@@ -211,8 +229,19 @@ function compose(st: Style, alt = false): Bar[] {
   };
 
   const leadInst = st.lead ?? 'flute';
-  const section = (prog: number[], variant: number): Bar[] => {
+  let lastMode: DuetMode | undefined;
+  const section = (prog: number[], variant: number, idx: number): Bar[] => {
     const mel = melody(prog);
+    // Jeito do piano em cada frase de 4 compassos: a 1ª frase da música só responde (a melodia se
+    // apresenta sozinha); depois, sorteado sem repetir o anterior, e diferente a cada volta.
+    const rd = rng(st.seed * 31 + idx * 7 + (alt ? 11 : 0));
+    const phraseModes: DuetMode[] = [];
+    for (let ph = 0; ph < 2; ph++) {
+      const prev = phraseModes[ph - 1] ?? lastMode;
+      const opts = DUET_MODES.filter((m) => m !== prev);
+      phraseModes.push(idx === 0 && ph === 0 && !alt ? 'answer' : opts[Math.floor(rd() * opts.length)]);
+    }
+    lastMode = phraseModes[1];
     return prog.map((c, bi) => {
       const ev: Ev[] = [];
       const add = (inst: Inst, at: number, midi: number, len: number, vel: number, layer?: Layer) => ev.push({ inst, at, midi, len, vel, layer });
@@ -231,25 +260,12 @@ function compose(st: Style, alt = false): Bar[] {
           const base = variant === 2 ? 70 : 82;
           const vel = Math.round(base + (m.s === 0 ? 5 : 0) + (hum() - 0.5) * 12);
           const at = Math.max(0, m.s + (m.s === 0 ? 0 : (hum() - 0.5) * 0.08));
-          add(leadInst, at, leadMidi(m.d), m.len * 0.95, vel);
+          ev.push({ inst: leadInst, at, midi: leadMidi(m.d), len: m.len * 0.95, vel, lead: true });
         }
       }
-      // Contracanto (segunda passada da seção A): enquanto a melodia segura uma nota longa, a harpa
-      // (ou o piano, onde há piano) responde uma terça abaixo — pergunta e resposta.
-      if (variant === 1 && !rest) {
-        const counter: Inst = st.piano ? 'piano' : 'harp';
-        const [lo, hi] = counter === 'piano' ? [52, 67] : [57, 84];
-        const fit = (m: number) => {
-          while (m > hi) m -= 12;
-          while (m < lo) m += 12;
-          return m;
-        };
-        for (const m of mel[bi]) {
-          if (m.len < 3) continue;
-          add(counter, m.s + 1, fit(leadMidi(m.d - 2)), 1, 58);
-          if (m.len >= 4) add(counter, m.s + 2, fit(leadMidi(m.d - 1)), 1.5, 54);
-        }
-      }
+      // Piano que canta junto (ver duet abaixo).
+      const mode = phraseModes[bi < 4 ? 0 : 1];
+      if (!rest) duet(ev, mel[bi], mel[bi + 1], c, mode, variant, bi, leadMidi, rd);
       const gc = guitarChord(c);
       const bass = midiOf(c, 0) > 52 ? midiOf(c, 0) - 12 : midiOf(c, 0);
       const strum = (at: number, vel: number, down = true, spread = 0.06, layer?: Layer) =>
@@ -290,11 +306,7 @@ function compose(st: Style, alt = false): Bar[] {
       // Piano: acorde fechado na região média, abaixo da melodia, dedilhado bem de leve no 1º tempo e
       // segurado o compasso todo; na valsa, um toque mais fraco no 3º tempo. Nunca passa da melodia.
       const pv = pianoChord(c);
-      if (st.piano || rest) {
-        const pw = st.piano ?? 50;
-        pv.forEach((m, k) => add('piano', k * 0.12, m, spb - 0.2, pw - k * 4));
-        if (st.family === 'storm' && bi % 2 === 1 && !rest) pv.forEach((m, k) => add('piano', 4 + k * 0.08, m, 2, pw - 12 - k * 3));
-      }
+      if (rest) pv.forEach((m, k) => add('piano', k * 0.12, m, spb - 0.2, 50 - k * 4));
       // Harpa: arpejo subindo (e um glissando no fim de cada frase de 4 compassos).
       const up = chord(c).map((t) => midiOf(t, 2)).concat(midiOf(c, 3)).map((m) => Math.min(84, m));
       if (rest) up.concat([...up].reverse().slice(1)).forEach((m, k) => add('harp', k * (spb / 7), m, 2.5, 56));
@@ -305,11 +317,115 @@ function compose(st: Style, alt = false): Bar[] {
       // Calmo (pausa, conversa): só piano segurando o acorde e harpa em arpejo lento, bem baixinho.
       pv.forEach((m, k) => add('piano', k * 0.15, m, spb - 0.2, 40 - k * 3, 'calm'));
       up.forEach((m, k) => add('harp', k * (spb / 4), m, 3, 36, 'calm'));
-      return { events: ev.sort((x, y) => x.at - y.at), size: spb };
+      return { events: ev.sort((x, y) => x.at - y.at), size: spb, mode, chordPcs: chord(c).map((t) => ((midiOf(t, 0) % 12) + 12) % 12) };
     });
   };
 
-  return [...section(st.progA, 0), ...section(st.progA, 1), ...section(st.progB, 2), ...section(st.progA, 1)];
+  /**
+   * A voz do piano num compasso. Fica sempre abaixo da melodia (pelo menos uma terça menor) e dentro
+   * das amostras; nos tempos fortes, canta notas do acorde.
+   */
+  const duet = (ev: Ev[], notes: Note[], next: Note[] | undefined, c: number, mode: DuetMode, variant: number, bi: number, leadMidi: (d: number) => number, rd: () => number) => {
+    const vel = (st.piano ? st.piano + 6 : 58) - (variant === 2 ? 6 : 0);
+    const chordDeg = (d: number) => [c, c + 2, c + 4].some((t) => (((d - t) % n) + n) % n === 0);
+    /** Nota da melodia soando em s (MIDI), ou null. */
+    const leadAt = (s: number) => {
+      const m = notes.find((x) => x.s <= s + 0.01 && x.s + x.len > s + 0.01);
+      return m ? leadMidi(m.d) : null;
+    };
+    /** Põe a nota (grau) na região do piano, abaixo da melodia que estiver soando. */
+    const place = (d: number, at: number): number | null => {
+      let m = leadMidi(d);
+      const top = Math.min(PIANO_HI, (leadAt(at) ?? 99) - 3, (leadAt(at + 0.5) ?? 99) - 3);
+      while (m > top) m -= 12;
+      return m >= PIANO_LO ? m : null;
+    };
+    const play = (d: number, at: number, len: number, v = vel) => {
+      if (at >= spb - 0.05) return;
+      const m = place(d, at);
+      if (m === null) return;
+      ev.push({ inst: 'piano', at, midi: m, len: Math.max(0.5, Math.min(len, spb - at)), vel: Math.round(v + (rd() - 0.5) * 8), voice: 'duet' });
+    };
+    /** Nota do acorde mais perto de d. */
+    const snap = (d: number) => {
+      for (const k of [0, -1, 1, -2, 2, -3, 3]) if (chordDeg(d + k)) return d + k;
+      return d;
+    };
+    const strong = (at: number) => Number.isInteger(at) && at % 2 === 0;
+    // Mão esquerda: nota grave do acorde no 1, e a quinta no meio do compasso nos compassos pares.
+    const lhVel = (st.piano ?? 46) - 8;
+    const lh = (d: number, at: number, len: number) => {
+      let m = midiOf(d, 0);
+      while (m < PIANO_LO) m += 12;
+      while (m > 57) m -= 12;
+      if (m < PIANO_LO) m += 12;
+      const top = (leadAt(at) ?? 99) - 3;
+      if (m <= top) ev.push({ inst: 'piano', at, midi: m, len, vel: lhVel, voice: 'lh' });
+    };
+    lh(c, 0, spb / 2);
+    if (bi % 2 === 0) lh(c + 4, spb / 2, spb / 2 - 0.3);
+
+    if (mode === 'thirds') {
+      // Dueto: logo abaixo, em terça ou sexta (a que for nota do acorde nos tempos fortes).
+      for (const m of notes) {
+        if (!strong(m.s) && rd() < 0.25) continue;
+        const a = m.d - 2;
+        const b = m.d - 5;
+        const d = strong(m.s) ? (chordDeg(a) ? a : chordDeg(b) ? b : snap(a)) : rd() < 0.6 ? a : b;
+        play(d, m.s, m.len * 0.95);
+      }
+    } else if (mode === 'echo') {
+      // Eco: a mesma frase meio compasso depois, uma sexta abaixo.
+      const off = spb === 6 ? 3 : 4;
+      for (const m of notes) {
+        const at = m.s + off;
+        if (at >= spb) continue;
+        const d = m.d - 5;
+        play(strong(at) && !chordDeg(d) ? snap(d) : d, at, Math.min(m.len, 2));
+      }
+      // O começo do compasso (antes do eco): uma nota do acorde segurada.
+      play(snap((notes[0]?.d ?? c + n) - 5), 0, off - 0.2, vel - 6);
+    } else if (mode === 'answer') {
+      // Resposta: canta nos espaços — notas longas e respiros da melodia — com uma frasezinha própria.
+      for (let i = 0; i < notes.length; i++) {
+        const m = notes[i];
+        if (m.len < 2.5) continue;
+        const goal = (notes[i + 1] ?? next?.[0])?.d ?? m.d;
+        let d = snap(m.d - 5);
+        const steps = m.len >= 4 ? 3 : 2;
+        for (let k = 0; k < steps; k++) {
+          const at = m.s + 1 + k;
+          if (strong(at)) d = snap(d);
+          play(d, at, 1);
+          d += Math.sign(goal - 5 - d) || (k % 2 ? -1 : 1);
+        }
+      }
+      if (!notes.length || notes[0].s > 0) play(snap(c + n), 0, 2);
+      // Respiro do fim da frase: uma escalinha descendo até a nota do acorde.
+      if (bi % 4 === 3) {
+        let d = snap(c + n + 2) + 1;
+        for (const at of [spb - 2, spb - 1.5, spb - 1, spb - 0.5]) play(d--, at, 0.5, vel - 4);
+      }
+    } else {
+      // Contrário: notas do acorde nos tempos; quando a melodia sobe, o piano desce (e vice-versa),
+      // com uma nota de passagem entre os tempos.
+      let d = snap((notes[0]?.d ?? c + n) - 7);
+      let prevLead = leadAt(0);
+      for (let at = 0; at < spb; at += 2) {
+        const l = leadAt(at);
+        const dir = l !== null && prevLead !== null ? Math.sign(l - prevLead) : 0;
+        prevLead = l ?? prevLead;
+        let nd = d - (dir || (rd() < 0.5 ? 1 : -1)) * 2;
+        nd = snap(nd);
+        if (nd === d) nd = snap(d + (dir > 0 ? -3 : 3));
+        play(nd, at, 1.6);
+        if (Math.abs(nd - d) >= 2 && at > 0) play(Math.round((nd + d) / 2), at - 1, 0.9, vel - 8);
+        d = nd;
+      }
+    }
+  };
+
+  return [...section(st.progA, 0, 0), ...section(st.progA, 1, 1), ...section(st.progB, 2, 2), ...section(st.progA, 1, 3)];
 }
 
 /** Introdução: os 2 primeiros compassos só com o violão (a melodia entra depois). */
@@ -635,4 +751,9 @@ export function __notesUsed(variants: string[]): Record<string, number[]> {
     for (const n of memoryNotes(pc)) put(n.inst, n.midi);
   }
   return Object.fromEntries(Object.entries(out).map(([k, s]) => [k, [...s].sort((a, b) => a - b)]));
+}
+
+/** Só para testes: a música composta (sem tocar). */
+export function __composeForTest(track: Track, alt = false): Bar[] {
+  return compose(STYLES[track], alt);
 }

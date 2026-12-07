@@ -204,6 +204,11 @@ export class GameScene extends Phaser.Scene {
 
   /** Fase atual (0, 1, 2). */
   levelIndex = 0;
+  /** Nomes vindos de fora (online: o nome de cada um, igual nos dois aparelhos). */
+  private names?: string[];
+  private nameOf(i: number): string {
+    return this.names?.[i] ?? playerName(i);
+  }
 
   /** Habilidades e aprimoramentos de cada jogador (história: o save; versus: o que foi escolhido). */
   private perks: Array<Set<string>> = [];
@@ -214,8 +219,9 @@ export class GameScene extends Phaser.Scene {
   private allies: Fighter[] = [];
   private bossAnchor?: Fighter;
 
-  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[] }): void {
+  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[]; names?: string[] }): void {
     this.net = data.net;
+    this.names = data.names;
     this.netLocal = data.netLocal;
     this.netEvents = data.netEvents;
     this.finalePhase = data.finalePhase ?? 0;
@@ -335,7 +341,7 @@ export class GameScene extends Phaser.Scene {
       const [sc, tile] = def.storyStart;
       this.screen = sc;
       const x = this.level.tileX(sc, tile);
-      this.addPlayer(new Fighter(this, x, ground(x), 'skull', 0, playerName(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
+      this.addPlayer(new Fighter(this, x, ground(x), 'skull', 0, this.nameOf(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
       this.checkpointX = x;
       def.screens.forEach((s, si) => {
         for (const [t, rawChar] of s.enemies ?? []) {
@@ -487,9 +493,9 @@ export class GameScene extends Phaser.Scene {
       this.screen = Math.floor(def.screens.length / 2);
       // Em pé a câmera mostra menos: os dois começam mais perto, na plataforma longa.
       const [a, b] = this.portraitView ? [4, 10] : def.versusStart;
-      this.addPlayer(new Fighter(this, this.level.tileX(this.screen, a), ground(this.level.tileX(this.screen, a)), 'skull', 0, playerName(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
+      this.addPlayer(new Fighter(this, this.level.tileX(this.screen, a), ground(this.level.tileX(this.screen, a)), 'skull', 0, this.nameOf(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
       // Os dois começam como esqueleto; cor, aura e etiqueta diferenciam.
-      this.addPlayer(new Fighter(this, this.level.tileX(this.screen, b), ground(this.level.tileX(this.screen, b)), 'skull', 1, playerName(1), PLAYER_TINT[1], 'P2'), this.devices[1]);
+      this.addPlayer(new Fighter(this, this.level.tileX(this.screen, b), ground(this.level.tileX(this.screen, b)), 'skull', 1, this.nameOf(1), PLAYER_TINT[1], 'P2'), this.devices[1]);
       this.players[1].facing = -1;
       // Versus: cada um entra com as habilidades e aprimoramentos que escolheu.
       this.applyPerks(0);
@@ -3553,9 +3559,9 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     if (p1.alive && p1.x >= end) {
-      this.victory(0, `${playerName(0).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
+      this.victory(0, `${this.nameOf(0).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
     } else if (p2 && p2.alive && p2.x <= 70) {
-      this.victory(1, `${playerName(1).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
+      this.victory(1, `${this.nameOf(1).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
     }
   }
 

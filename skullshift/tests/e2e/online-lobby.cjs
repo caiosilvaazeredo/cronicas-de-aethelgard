@@ -18,7 +18,7 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   await pages[0].setViewportSize({ width: 1280, height: 720 });
   await pages[1].setViewportSize({ width: 1280, height: 720 });
   const errs = [];
-  pages.forEach((p, i) => p.on('pageerror', (e) => errs.push(`[${i}] ${e.message}`)));
+  pages.forEach((p, i) => p.on('pageerror', (e) => errs.push(`[${i}] ${e.message} @ ${(e.stack || "").split("\n").slice(1, 4).join(" | ")}`)));
   if (process.env.LOG) pages.forEach((p, i) => p.on('console', (m) => console.log(`[${i}]`, m.text())));
   const fail = async (why) => {
     const st = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('online')?.status?.text ?? '-').catch(() => '?')));
@@ -54,14 +54,18 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   const shots = process.env.SHOT_DIR;
   if (shots) await pages[0].screenshot({ path: `${shots}/lobby-host.png` });
 
-  // Aba 2: ENTRAR COM CÓDIGO (tecla E), digita em minúsculas e confirma.
-  await pages[1].keyboard.press('e');
-  await sleep(200);
-  await pages[1].keyboard.type(code.toLowerCase(), { delay: 60 });
-  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-join.png` });
-  console.log('digitado:', await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').code));
-  await pages[1].keyboard.press('Enter');
-
+  if (process.env.VIA_LINK) {
+    // Aba 2 abre o link de convite (?sala=CÓDIGO): entra sozinha, sem digitar.
+    await pages[1].goto(URL + '&sala=' + code.toLowerCase());
+  } else {
+    // Aba 2: ENTRAR COM CÓDIGO (tecla E), digita em minúsculas e confirma.
+    await pages[1].keyboard.press('e');
+    await sleep(200);
+    await pages[1].keyboard.type(code.toLowerCase(), { delay: 60 });
+    if (shots) await pages[1].screenshot({ path: `${shots}/lobby-join.png` });
+    console.log('digitado:', await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').code));
+    await pages[1].keyboard.press('Enter');
+  }
   await waitFor(pages[0], () => /ping/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 30000, 'quem criou não viu o amigo entrar');
   console.log('aba 1:', await status(pages[0]));
   await waitFor(pages[1], () => /conectado/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 10000, 'quem entrou não conectou');

@@ -16,6 +16,7 @@ import { MENU_BLD, loadBld, releaseBld } from '../game/bld';
 import { finishActions, queueActions, releaseLevelArt } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
 import { sfx } from '../game/settings';
+import { takeInvite } from './OnlineScene';
 
 const OPTIONS = [
   { label: 'HISTÓRIA  ·  1 jogador', mode: 'story' },
@@ -60,6 +61,12 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    // Abriu pelo link de convite de um amigo (?sala=CÓDIGO): vai direto entrar na sala.
+    const code = takeInvite();
+    if (code) {
+      this.scene.start('online', { code });
+      return;
+    }
     // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
     releaseLevelArt();
     releaseBld(this, this.bldKeys());

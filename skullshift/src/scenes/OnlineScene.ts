@@ -11,6 +11,15 @@ import { bindOnline, currentOnline } from '../net/online';
 import { CODE_ALPHABET, createRoom, joinRoom, RoomError, type HostRoom, type Room } from '../net/room';
 import type { SignalStore } from '../net/store';
 import { GAME_BUILD } from '../net/version';
+import { inviteUrl, parseInvite } from '../net/invite';
+
+/** Convite aberto pelo link (?sala=...): usado uma vez, ao abrir o jogo. */
+let invite = parseInvite(location.search);
+export function takeInvite(): string | null {
+  const c = invite;
+  invite = null;
+  return c;
+}
 
 type Stage = 'home' | 'host' | 'join';
 const CODE_LEN = 5;
@@ -44,6 +53,12 @@ export class OnlineScene extends Phaser.Scene {
     super('online');
   }
 
+  private autoCode: string | null = null;
+
+  init(data: { code?: string }): void {
+    this.autoCode = data?.code ?? null;
+  }
+
   create(): void {
     backdrop(this, 'ONLINE · AMIGÁVEL');
     this.events.once('shutdown', () => {
@@ -56,6 +71,15 @@ export class OnlineScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     kb.on('keydown', (e: KeyboardEvent) => this.onKey(e));
     this.home();
+    // Veio pelo link do amigo: já entra na sala.
+    if (this.autoCode) {
+      const code = this.autoCode;
+      this.autoCode = null;
+      this.join();
+      this.code = code;
+      this.refreshCode();
+      void this.tryJoin();
+    }
   }
 
   private clear(): void {
@@ -152,7 +176,25 @@ export class OnlineScene extends Phaser.Scene {
     right.on('pointerdown', () => this.shiftLevel(1));
     this.refreshLevel();
     this.status = this.text(W / 2, mid + 100 * K(), 'esperando o amigo…', 26, '#fff7dc', BODY_FONT);
+    // Convidar: manda o link (WhatsApp etc. pelo menu de compartilhar do aparelho) ou copia.
+    const url = inviteUrl(location.href, room.code);
+    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 70) - 90 * K(), 'CONVIDAR  ↗', () => void this.share(url), 'I', PAD.Y, 300, 0xb6f0a0);
     this.button(W / 2, this.H - (VIEW.portrait ? 160 : 70), 'CANCELAR', () => this.back(), 'ESC', PAD.B, 240);
+  }
+
+  private async share(url: string): Promise<void> {
+    const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
+    try {
+      if (nav.share) {
+        await nav.share({ title: 'Skullshift', text: trf('Bora jogar Skullshift! Sala {0}', this.room?.code ?? ''), url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      this.say('link copiado! é só colar para o amigo', '#b6f0a0');
+    } catch {
+      // Sem compartilhar nem área de transferência (ou o jogador cancelou): o código continua na tela.
+      if (!nav.share) this.say(trf('mande o código {0} para o amigo', this.room?.code ?? ''), '#fff7dc');
+    }
   }
 
   private shiftLevel(dir: number): void {

@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { DeviceId } from '../game/controls';
 import { inputMode } from '../ui/hotkey';
 import type { OnlineMatch } from './match';
+import { seatNames } from './invite';
 import { NetSession } from './session';
 
 /**
@@ -32,7 +33,7 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
     // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.
     const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;
     const devices: DeviceId[] = m.seat === 0 ? [mine, other] : [other, mine];
-    topScene(game).scene.start('loading', { next: 'game', data: { mode: 'versus', devices, level: m.level, loadouts: m.loadouts, net } });
+    topScene(game).scene.start('loading', { next: 'game', data: { mode: 'versus', devices, level: m.level, loadouts: m.loadouts, net, names: seatNames(m.seat, match.name, match.peerName) } });
   });
 }
 

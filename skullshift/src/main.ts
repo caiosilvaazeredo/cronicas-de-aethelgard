@@ -58,6 +58,22 @@ async function loadFont(): Promise<void> {
 }
 let game: Phaser.Game;
 
+/**
+ * Proteção: animação tocando sem quadro atual (criada antes de a textura chegar, ou trocada no
+ * meio pelas texturas geradas aos poucos) derrubava o jogo ("isLast" de null). Agora ela só para.
+ */
+{
+  const proto = Phaser.Animations.AnimationState.prototype as unknown as { update: (t: number, d: number) => void; isPlaying: boolean; currentFrame: unknown };
+  const orig = proto.update;
+  proto.update = function (this: typeof proto, t: number, d: number) {
+    if (this.isPlaying && !this.currentFrame) {
+      this.isPlaying = false;
+      return;
+    }
+    orig.call(this, t, d);
+  };
+}
+
 function boot(): void {
   game = new Phaser.Game({
     type: Phaser.AUTO,

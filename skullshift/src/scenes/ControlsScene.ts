@@ -19,7 +19,7 @@ import { hotkey, PAD } from '../ui/hotkey';
 type Mode = 'story' | 'versus';
 
 const STORY_DEVICES: DeviceId[] = ['kb-full', 'pad0', 'pad1', 'touch', 'gesture'];
-const VERSUS_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'gesture'];
+const VERSUS_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'gesture', 'cpu'];
 
 /**
  * Tela de escolha de controle: uma coluna por jogador com ◀ ▶ para trocar o dispositivo.
@@ -73,6 +73,8 @@ export class ControlsScene extends Phaser.Scene {
     return this.list.filter(
       (d) =>
         this.enabled(d) &&
+        // O computador só joga como P2.
+        (d !== 'cpu' || i === 1) &&
         (d === 'touch' || !this.choice.some((c, j) => j !== i && c === d)) &&
         // Gestos usam a tela inteira: não dá para dividir com os botões de toque.
         !(d === 'gesture' && this.choice.some((c, j) => j !== i && c === 'touch')) &&
@@ -218,6 +220,11 @@ export class ControlsScene extends Phaser.Scene {
       art = gamepadArt(this, cx, cy - 26, PLAYER_TINT[i]);
     } else if (info.kind === 'gesture') {
       art = gestureArt(this, cx, cy - 30, true);
+    } else if (info.kind === 'cpu') {
+      art = this.add.container(cx, cy - 34, [
+        this.add.image(0, 0, 'skull_avatar').setScale(0.5).setTint(0xffd0d0),
+        this.add.text(0, 62, 'CPU', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5),
+      ]);
     } else {
       art = phoneArt(this, cx, cy - 30);
     }

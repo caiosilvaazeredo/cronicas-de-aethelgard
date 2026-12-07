@@ -43,13 +43,13 @@ export interface KeyLayout {
 }
 
 /** Dispositivos que um jogador pode escolher na tela de controles. */
-export type DeviceId = 'kb-full' | 'kb-left' | 'kb-right' | 'pad0' | 'pad1' | 'touch' | 'gesture';
+export type DeviceId = 'kb-full' | 'kb-left' | 'kb-right' | 'pad0' | 'pad1' | 'touch' | 'gesture' | 'cpu';
 
 export interface DeviceInfo {
   id: DeviceId;
   name: string;
   detail: string;
-  kind: 'keyboard' | 'gamepad' | 'touch' | 'gesture';
+  kind: 'keyboard' | 'gamepad' | 'touch' | 'gesture' | 'cpu';
 }
 
 export const DEVICES: Record<DeviceId, DeviceInfo> = {
@@ -60,6 +60,7 @@ export const DEVICES: Record<DeviceId, DeviceInfo> = {
   pad1: { id: 'pad1', name: 'Controle 2', detail: 'Xbox, PlayStation ou similar', kind: 'gamepad' },
   touch: { id: 'touch', name: 'Toque na tela', detail: 'Botões virtuais', kind: 'touch' },
   gesture: { id: 'gesture', name: 'Gestos ou mouse', detail: 'Arrastar, deslizar e tocar', kind: 'gesture' },
+  cpu: { id: 'cpu', name: 'Computador (CPU)', detail: 'Joga sozinho contra você', kind: 'cpu' },
 };
 
 export const KEY_LAYOUTS: Partial<Record<DeviceId, KeyLayout>> = {
@@ -251,6 +252,7 @@ export const PICK_LABEL: Record<DeviceId, string> = {
   pad1: 'Y',
   touch: 'PEGA',
   gesture: 'SEGURE',
+  cpu: '',
 };
 
 /** Nome curto do botão que solta o item da reserva (a caixa no topo também é tocável). */
@@ -262,6 +264,7 @@ export const RESERVE_LABEL: Record<DeviceId, string> = {
   pad1: 'SELECT',
   touch: '',
   gesture: '',
+  cpu: '',
 };
 
 /** Nome curto do botão de defesa, para a tela Como jogar. */
@@ -273,6 +276,7 @@ export const GUARD_LABEL: Record<DeviceId, string> = {
   pad1: 'B',
   touch: 'DEF',
   gesture: '2 DEDOS',
+  cpu: '',
 };
 
 /** Dispositivo de quem joga sozinho fora do menu de controles (dungeon, jogos da vila). */

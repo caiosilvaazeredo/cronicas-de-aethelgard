@@ -86,6 +86,10 @@ export class HowToScene extends Phaser.Scene {
     }
     else if (kind === 'gamepad') this.padMap(cx, cy + 10, i);
     else if (kind === 'gesture') this.gestureMap(cx, cy + 10);
+    else if (kind === 'cpu')
+      this.add
+        .text(cx, cy + 10, 'O computador joga sozinho.\nCorre para o seu lado, luta,\ncontra-golpeia e pega itens.', { ...CAPTION, fontSize: '22px', align: 'center' })
+        .setOrigin(0.5);
     else this.touchMap(cx, cy + 10);
   }
 

@@ -182,6 +182,11 @@ export class LoadoutScene extends Phaser.Scene {
 
   private go(): void {
     sfx('select');
+    // Contra o computador: se ninguém escolheu por ele, leva poderes sorteados entre os liberados.
+    if (this.lastData.devices?.[1] === 'cpu' && !this.picks[1].size) {
+      const ok = OPTS.filter((o) => this.test || o.unlocked()).sort(() => Math.random() - 0.5);
+      ok.slice(0, MAX).forEach((o) => this.picks[1].add(o.id));
+    }
     const loadouts = this.picks.map((s) => [...s]);
     this.scene.start('loading', { next: 'game', data: { mode: 'versus', devices: this.lastData.devices, level: this.lastData.level, loadouts } });
   }

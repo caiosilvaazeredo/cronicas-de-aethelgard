@@ -17,6 +17,7 @@ import { announceAchievements } from '../game/achievements';
 import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game/finale';
 import { DEPTH, FLOOR_Y, GRAVITY, INVULN_TIME, BODY_FONT, FONT, H, PORTRAIT, RESPAWN_DELAY, SPLIT, TILE, VIEW, W, WATER_Y, computeSplit } from '../config';
 import { EnemyAI } from '../game/ai';
+import { CpuController } from '../game/cpu';
 import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
@@ -210,7 +211,7 @@ export class GameScene extends Phaser.Scene {
   /** Nomes vindos de fora (online: o nome de cada um, igual nos dois aparelhos). */
   private names?: string[];
   private nameOf(i: number): string {
-    return this.names?.[i] ?? playerName(i);
+    return this.names?.[i] ?? (this.devices?.[i] === 'cpu' ? 'CPU' : playerName(i));
   }
 
   /** Habilidades e aprimoramentos de cada jogador (história: o save; versus: o que foi escolhido). */
@@ -650,7 +651,18 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(f.sprite, this.level.ground);
     const i = this.players.length;
     this.players.push(f);
-    this.controllers.push(new PlayerController(this, device, () => this.ui?.pads[i]));
+    if (device === 'cpu')
+      this.controllers.push(
+        new CpuController({
+          level: this.level,
+          self: () => this.players[i],
+          foe: () => this.players[1 - i],
+          goal: i === 0 ? 1 : -1,
+          itemNear: () => this.items.some((it) => it.active && Math.abs(it.sprite.x - f.x) < 40 && Math.abs(f.feet - it.floor) < 30),
+          dt: () => this.stepDelta / 1000,
+        }),
+      );
+    else this.controllers.push(new PlayerController(this, device, () => this.ui?.pads[i]));
   }
 
   private get fighters(): Fighter[] {

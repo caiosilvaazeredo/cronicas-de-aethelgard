@@ -53,7 +53,7 @@ import { GnomeKingBoss, GoblinKingBoss, LizardKingBoss } from '../game/kings';
 import { abilityOf, accessoryOffset, baseOf, variantColor, variantOf, variantTexture, type Accessory } from '../game/variants';
 import { CENTER, areaOfLevel, areaTier, areaTitle } from '../game/areas';
 import { levelUpBanner } from '../ui/levelup';
-import { smithLevel, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
+import { ngPlus, smithLevel, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
 import { getRun, saveRun } from '../game/dungeon';
 import { SpeechBubble } from '../game/speech';
 import { HauntSystem } from '../game/haunt';
@@ -1222,6 +1222,7 @@ export class GameScene extends Phaser.Scene {
   private earn(n: number, x: number, y: number): void {
     // Na dungeon o ouro fica com a run (só é entregue se o guardião cair).
     const rn = LEVELS[this.levelIndex].dungeon ? getRun() : undefined;
+    if (ngPlus()) n = Math.ceil(n * 1.5);
     if (rn) rn.gold += n;
     else addCoins(n);
     // As moedas voam até o contador de ouro (na interface, em coordenadas de tela).
@@ -3666,6 +3667,8 @@ export class GameScene extends Phaser.Scene {
   private dungeonArmor(f: Fighter): void {
     const d = LEVELS[this.levelIndex].dungeon;
     if (d) f.armor += d.armor;
+    // Novo Jogo+: cada inimigo aguenta um golpe a mais (dois a partir da 2ª volta).
+    if (this.mode === 'story') f.armor += Math.min(2, ngPlus());
   }
 
   /** Sala da dungeon vencida: guarda o XP na run e volta para o mapa da dungeon. */

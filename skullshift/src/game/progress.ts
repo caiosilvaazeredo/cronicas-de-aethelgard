@@ -42,6 +42,10 @@ export interface SaveData {
   dungeons?: string[];
   /** Melhorias permanentes do Ferreiro (id → nível). */
   smith?: Record<string, number>;
+  /** Novo Jogo+: quantas vezes recomeçou depois de um final (inimigos mais fortes, mais ouro). */
+  ngPlus?: number;
+  /** Fases vencidas nas voltas anteriores (as habilidades delas continuam liberadas). */
+  kept?: string[];
   /** Data do último jogo (ms). */
   updated: number;
 }
@@ -116,6 +120,8 @@ export function loadSlot(n: number): SaveData | null {
       xp: Math.max(0, Number(d.xp) || 0),
       dungeons: Array.isArray(d.dungeons) ? d.dungeons : [],
       smith: d.smith && typeof d.smith === 'object' ? d.smith : {},
+      ngPlus: Math.max(0, Number(d.ngPlus) || 0),
+      kept: Array.isArray(d.kept) ? d.kept : [],
       updated: Number(d.updated) || 0,
     };
   } catch {
@@ -225,6 +231,37 @@ export function findSecret(id: string): void {
 /** Acordo dos Príncipes ('bat' = poupou o morcego, 'bee' = derrotou o morcego). Modo livre: morcego. */
 export function getPact(): 'bat' | 'bee' {
   return current().pact ?? 'bat';
+}
+
+/** Novo Jogo+ em que está (0 = primeira volta). */
+export function ngPlus(): number {
+  return free ? 0 : (current().ngPlus ?? 0);
+}
+
+/** Fase vencida numa volta anterior (Novo Jogo+). */
+export function wasDone(id: string): boolean {
+  return !free && (current().kept ?? []).includes(id);
+}
+
+/**
+ * Novo Jogo+: a história recomeça do zero no mesmo save (fases, dungeons, acordo e final), mas
+ * ficam o nível, o ouro, os aprimoramentos, o Ferreiro, as conquistas e as habilidades.
+ */
+export function startNewGamePlus(): void {
+  if (free) return;
+  const d = current();
+  saveSlot(currentSlot(), {
+    ...d,
+    kept: [...new Set([...(d.kept ?? []), ...(d.done ?? [])])],
+    ngPlus: (d.ngPlus ?? 0) + 1,
+    completed: 0,
+    done: [],
+    secretDone: [],
+    gifts: {},
+    dungeons: [],
+    pact: undefined,
+    ending: undefined,
+  });
 }
 
 export function getEnding(): 'free' | 'home' | 'chosen' | undefined {

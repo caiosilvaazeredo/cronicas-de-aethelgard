@@ -1,5 +1,5 @@
 import { LEVELS } from './level';
-import { isDone, isFreePlay } from './progress';
+import { isDone, isFreePlay, wasDone } from './progress';
 
 /**
  * Habilidades da caveira, liberadas ao terminar certas fases do modo história. Como as áreas
@@ -61,7 +61,7 @@ export function hasAbility(id: AbilityId): boolean {
   if (isFreePlay()) return true;
   const a = ABILITIES.find((x) => x.id === id);
   if (!a) return false;
-  return isDone(a.after);
+  return isDone(a.after) || wasDone(a.after);
 }
 
 /** Habilidades liberadas ao concluir a fase de índice `index`. */

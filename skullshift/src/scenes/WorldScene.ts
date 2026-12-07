@@ -1,12 +1,13 @@
 import { sfx } from '../game/settings';
 import Phaser from 'phaser';
+import { tr } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW } from '../config';
 import type { DeviceId } from '../game/controls';
 import { FRONT, ensureFront } from '../game/cloudrider';
 import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, areaUnlocked, sealsBroken, type AreaDef } from '../game/areas';
-import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, worldFree } from '../game/progress';
+import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, ngPlus, startNewGamePlus, worldFree } from '../game/progress';
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
@@ -226,6 +227,34 @@ export class WorldScene extends Phaser.Scene {
     // Vila dos Ossos (tecla B, botão Y) e diário (tecla L, botão X).
     fix(hotkey(this, pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30), 'B', PAD.Y));
     fix(hotkey(this, pillButton(this, MW - 170, 84, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
+    const ng = this.newGamePlusButton(MW - 170, 132, 0.75);
+    if (ng) fix(ng.setDepth(30));
+  }
+
+  /**
+   * Depois de um final: NOVO JOGO+ (aperta duas vezes para confirmar). A história recomeça com
+   * inimigos mais fortes e mais ouro; nível, ouro, habilidades e aprimoramentos ficam.
+   */
+  private newGamePlusButton(x: number, y: number, sc: number): Phaser.GameObjects.Container | undefined {
+    if (!getEnding() || isFreePlay()) return undefined;
+    let armed = false;
+    const go = () => {
+      const label = btn.list.find((o) => o instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined;
+      if (!armed) {
+        armed = true;
+        label?.setText(tr('CONFIRMAR? (DE NOVO)'));
+        this.time.delayedCall(3000, () => {
+          armed = false;
+          label?.setText(tr('NOVO JOGO+'));
+        });
+        return;
+      }
+      startNewGamePlus();
+      this.cameras.main.flash(300, 190, 140, 255);
+      this.time.delayedCall(320, () => this.scene.start('loading', { next: 'world', data: { devices: this.devices } }));
+    };
+    const btn = hotkey(this, pillButton(this, x, y, 'NOVO JOGO+', go, 300, 0xd8b8ff).setScale(sc), 'G', PAD.LB, go);
+    return btn;
   }
 
   /** Segredo: de vez em quando (raro), uma estrela cadente risca o céu do mapa. */
@@ -283,6 +312,7 @@ export class WorldScene extends Phaser.Scene {
     hotkey(this, pillButton(this, 160, 80 + top, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 200).setScale(1.25), 'ESC', PAD.B);
     hotkey(this, pillButton(this, 470, 80 + top, 'DIÁRIO', () => this.journal(), 220, 0xd9b478).setScale(1.25), 'L', PAD.X);
     hotkey(this, pillButton(this, MW - 280, 80 + top, `VILA · ${getCoins()}`, () => this.village(), 400, 0xffd84a).setScale(1.25), 'B', PAD.Y);
+    this.newGamePlusButton(MW / 2, 300 + top, 1.2)?.setDepth(30);
     const mapBottom = this.cameras.main.y + this.cameras.main.height;
     this.add.rectangle(0, mapBottom, MW, H - mapBottom, 0x10223a).setOrigin(0);
     // A sobra de altura vira espaço entre o mapa, o painel e os botões.
@@ -338,7 +368,8 @@ export class WorldScene extends Phaser.Scene {
     if (e === 'free') return 'O MUNDO ESTÁ LIVRE';
     if (e === 'chosen') return 'OS ESCOLHIDOS LEMBRAM SEUS NOMES';
     if (this.region === 'fire') return `TERRAS DE FOGO · NÍVEL ${getLevel()}`;
-    return `${isFreePlay() ? 'MODO LIVRE' : `SAVE ${currentSlot()}`} · NÍVEL ${getLevel()} · FRAGMENTOS ${sealsBroken()}/${n}`;
+    const ng = ngPlus() ? ` · ${tr('NOVO JOGO+')}${ngPlus() > 1 ? ngPlus() : ''}` : '';
+    return `${isFreePlay() ? 'MODO LIVRE' : `SAVE ${currentSlot()}`} · NÍVEL ${getLevel()} · FRAGMENTOS ${sealsBroken()}/${n}${ng}`;
   }
 
   private select(i: number, instant = false): void {

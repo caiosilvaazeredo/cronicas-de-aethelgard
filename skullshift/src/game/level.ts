@@ -10,7 +10,8 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 import { cullArea } from './cull';
-import { seat } from './foot';
+import { frameBottom, seat } from './foot';
+import { widenLadderFloats } from './secrets';
 
 /** Altura das pontas claras dos pilares de rocha (topo de cada tile de rocha) e do miolo liso. */
 /** Pedra na água com espuma (1 a 4); a 1 é a 'water_rocks' original. */
@@ -826,13 +827,13 @@ export const LEVEL_KEY3: LevelDef = {
 export const LEVEL_KEY4: LevelDef = {
   id: 'key4',
   name: 'Bosque do Lenhador',
-  intro: 'Derrube a árvore para fazer uma ponte. Uma ovelha numa placa abre o portão.',
+  intro: 'Derrube a árvore para fazer uma ponte e leve a chave até a porta.',
   theme: 'shore',
   tiles: 'tiles_forest',
   winText: 'O bosque abriu caminho!',
   screens: [
     { segments: [[0, 7, 0], [12, 8, 0]], floats: [[1, 2, 3]], sign: [3, 'MACHADO: ATACAR\nna árvore a derruba\ne ela vira ponte.'] },
-    { segments: [[0, 20, 0]], floats: [[8, 2, 3]], sign: [9, 'Carregue a OVELHA\naté a placa.'] },
+    { segments: [[0, 20, 0]], floats: [[8, 2, 3]], sign: [9, 'As ovelhas pastam\nlivres por aqui.'] },
   ],
   puzzle: {
     key: [0, 16, 0],
@@ -840,8 +841,6 @@ export const LEVEL_KEY4: LevelDef = {
     gifts: [[0, 1, 3], [1, 8, 3], [1, 19, 0]],
     trees: [[0, 6, 0, 6]],
     sheep: [[1, 3, 0]],
-    plates: [[1, 6, 0, 'g']],
-    gates: [[1, 12, 0, 4, 'g']],
   },
   storyStart: [0, 1],
   versusStart: [3, 16],
@@ -1525,11 +1524,11 @@ export const LEVEL_BONEYARD: LevelDef = {
   versusStart: [3, 16],
 };
 
-/** Fazenda dos Gnolls: ovelhas nas placas abrem os portões; a chave está no celeiro. */
+/** Fazenda dos Gnolls: as ovelhas pastam soltas; a chave está no alto do bloco. */
 export const LEVEL_FARM: LevelDef = {
   id: 'farm',
   name: 'Fazenda dos Gnolls',
-  intro: 'Ponha as ovelhas nas placas para abrir os portões e leve a chave até a porta.',
+  intro: 'As ovelhas pastam soltas pela fazenda. Suba até a chave e leve-a até a porta.',
   theme: 'shore',
   tiles: 'tiles_prairie',
   winText: 'A porta da fazenda abriu!',
@@ -1547,17 +1546,9 @@ export const LEVEL_FARM: LevelDef = {
       [0, 4, 0],
       [1, 11, 0],
     ],
-    plates: [
-      [0, 8, 0, 'g1'],
-      [1, 13, 0, 'g2'],
-    ],
-    gates: [
-      [0, 11, 0, 4, 'g1'],
-      [1, 16, 0, 4, 'g2'],
-    ],
   },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[13, 3, 3]], deco: [[1, 'house'], [18, 'bush']], sign: [2, 'Ovelha na placa:\no portão abre.'] },
+    { segments: [[0, 20, 0]], floats: [[13, 3, 3]], deco: [[1, 'house'], [18, 'bush']], sign: [2, 'Ovelhas soltas:\npasse com calma.'] },
     { segments: [[0, 6, 0], [6, 4, 2], [10, 10, 0]], floats: [[2, 3, 2]], deco: [[14, 'house']] },
     { segments: [[0, 20, 0]], floats: [[5, 3, 4]], deco: [[12, 'house'], [2, 'bush']] },
   ],
@@ -3557,11 +3548,81 @@ export class Level {
       (list ?? []).map(([a, n, h]) => [a + i * SCREEN_TILES, n, h ?? 0] as Segment);
     this.segments = def.screens.flatMap((s, i) => glob(s.segments, i));
     this.floats = def.screens.flatMap((s, i) => glob(s.floats, i));
+    // A plataforma onde a escada chega fica mais larga (dá onde pisar ao sair dela).
+    const lads = def.puzzle?.ladders;
+    if (lads?.length) {
+      const wide = widenLadderFloats(this.floats.map(([a, n, h]) => [a, n, h ?? 0]), this.segments, lads.map(([sc, t, , toH]) => [sc * SCREEN_TILES + t, toH]), def.screens.length * SCREEN_TILES);
+      this.floats.splice(0, this.floats.length, ...wide);
+    }
     this.collapsible = !!def.chase;
     this.origSegments = this.segments.map((x) => [...x] as Segment);
     this.origFloats = this.floats.map((x) => [...x] as Segment);
     this.buildBackground();
     this.buildTerrain();
+  }
+
+  /** Trechos ocupados por prédios e placas (px), onde não se esconde segredo. */
+  get busyRanges(): Array<[number, number]> {
+    return [...this.blds.map(([a, b]) => [a - 120, b + 120] as [number, number]), ...this.signXs.map((x) => [x - 90, x + 90] as [number, number])];
+  }
+  private readonly signXs: number[] = [];
+
+  /** Conjunto de tiles do terreno (dá a cor das escadas). */
+  get tilesKey(): string {
+    return this.def.tiles;
+  }
+
+  /** Parte de baixo do desenho da plataforma (ou do bloco) cujo topo é `top`, em `x`. */
+  undersideAt(x: number, top: number): number {
+    if (this.theme === 'sky') return top + 30;
+    if (this.theme === 'haunted') return top - 2 + frameBottom(this.scene.textures.getFrame('hplank')) + 1;
+    const fl = this.floats.find(([a, n, h]) => topOf(h ?? 0) === top && x >= a * TILE && x < (a + n) * TILE);
+    if (!fl) return top;
+    return top - 40 + frameBottom(this.scene.textures.getFrame(this.def.tiles, 3 * 9 + 1)) + 1;
+  }
+
+  /**
+   * Plataforma escondida que aparece no meio da fase (segredo): mesmo desenho e mesma física das
+   * outras flutuantes. Devolve as peças do desenho (para surgir com efeito).
+   */
+  addSecretFloat(start: number, n: number, h: number): Phaser.GameObjects.Image[] {
+    const s = this.scene;
+    const top = topOf(h);
+    const out: Phaser.GameObjects.Image[] = [];
+    if (this.theme === 'sky') this.enchantedCloud(start, n, top, top + 30);
+    else if (this.theme === 'haunted') {
+      for (let i = 0; i < n; i++) out.push(s.add.image((start + i) * TILE, top - 2, 'hplank').setOrigin(0).setDepth(DEPTH.terrain));
+    } else {
+      for (let i = 0; i < n; i++) {
+        const col = n === 1 ? 3 : i === 0 ? 0 : i === n - 1 ? 2 : 1;
+        out.push(s.add.image((start + i) * TILE, top - 40, this.def.tiles, 3 * 9 + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
+      }
+    }
+    this.floats.push([start, n, h]);
+    this.addFloatZone(start, n, h);
+    return out;
+  }
+
+  /**
+   * Monte de terreno falso: parece um bloco de `k` tiles de altura sobre o chão `g`, mas dá para
+   * entrar pelos lados (só o topo segura). Desenhado na frente dos lutadores, que somem lá dentro.
+   */
+  drawFakeMound(start: number, n: number, g: number, k: number, depth: number): Phaser.GameObjects.GameObject[] {
+    const s = this.scene;
+    const key = this.def.tiles;
+    const out: Phaser.GameObjects.GameObject[] = [];
+    const gy = GRASS_Y - (g + k) * TILE;
+    for (let i = 0; i < n; i++) {
+      const col = n === 1 ? 8 : i === 0 ? 5 : i === n - 1 ? 7 : 6;
+      const x = (start + i) * TILE;
+      const f = cliffFrames(s, key, col);
+      out.push(s.add.image(x, gy, key, 3 * 9 + col).setOrigin(0).setDepth(depth).setTint(this.rockTint));
+      out.push(s.add.image(x, gy + TILE, key, f.cap).setOrigin(0).setDepth(depth).setTint(this.rockTint));
+      // rocha até encostar no chão de verdade (sem a base com espuma)
+      out.push(s.add.tileSprite(x, gy + TILE + CLIFF_CAP, TILE, (k - 1) * TILE + 10, key, f.body).setOrigin(0).setDepth(depth).setTint(this.rockTint));
+    }
+    this.addFloatZone(start, n, g + k);
+    return out;
   }
 
   get theme(): Theme {
@@ -4475,6 +4536,7 @@ export class Level {
   /** Placa de madeira em pixel art (poste, tábuas com veio e pregos) com a dica escrita. */
   private addSign(x: number, ground: number, text: string): void {
     const s = this.scene;
+    this.signXs.push(x);
     // A ação vira o botão do controle em uso ("segure [ESPAÇO]...").
     const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: '14px', color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 }))
       .setText(say(text))

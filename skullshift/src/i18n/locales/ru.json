@@ -2613,5 +2613,14 @@
 "NOITE": "НОЧЬ",
 "FILTRO": "ФИЛЬТР",
 "SALVAR FOTO": "СОХРАНИТЬ",
-"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "стрелки / WASD двигать  ·  + / − зум  ·  F фильтр  ·  H скрыть  ·  Enter сохранить  ·  Esc назад"
+"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "стрелки / WASD двигать  ·  + / − зум  ·  F фильтр  ·  H скрыть  ·  Enter сохранить  ·  Esc назад",
+"Derrube a árvore para fazer uma ponte e leve a chave até a porta.": "Сруби дерево, чтобы сделать мост, и отнеси ключ к двери.",
+"As ovelhas pastam\nlivres por aqui.": "Овцы здесь\nпасутся на воле.",
+"As ovelhas pastam soltas pela fazenda. Suba até a chave e leve-a até a porta.": "Овцы свободно пасутся на ферме. Поднимись к ключу и отнеси его к двери.",
+"Ovelhas soltas:\npasse com calma.": "Овцы на воле:\nпроходи спокойно.",
+"PASTO": "ПАСТБИЩЕ",
+"Uma fazenda. Ovelhas soltas, pasto aberto. Quase normal.": "Ферма. Овцы на воле, открытое пастбище. Почти нормально.",
+"Uma árvore no caminho e um vão do outro lado. Machado e ponte, então.": "Дерево на пути и пропасть с той стороны. Значит, топор и мост.",
+"Passagem secreta!": "Тайный проход!",
+"Segredo!": "Секрет!"
 }

@@ -78,6 +78,8 @@ import { HauntSystem } from '../game/haunt';
 import { ShmupSystem } from '../game/shmup';
 import { EscapeSystem } from '../game/escape';
 import { PuzzleSystem } from '../game/puzzle';
+import { SecretSystem } from '../game/secretfx';
+import { findSecretSpot } from '../game/secrets';
 import { MausoleumSystem } from '../game/mausoleum';
 import { ABILITIES, hasAbility } from '../game/abilities';
 import { playerName } from '../game/names';
@@ -175,6 +177,8 @@ export class GameScene extends Phaser.Scene {
   private escape?: EscapeSystem;
   /** Fase de chave e porta. */
   private puzzle?: PuzzleSystem;
+  /** Segredo escondido da fase (pé de feijão ou passagem por dentro do terreno). */
+  private secrets?: SecretSystem;
   sea?: SeaSystem;
   private field?: FieldSystem;
   /** Desafio do mausoléu. */
@@ -301,6 +305,7 @@ export class GameScene extends Phaser.Scene {
     this.shmup = undefined;
     this.escape = undefined;
     this.puzzle = undefined;
+    this.secrets = undefined;
     this.sea = undefined;
     this.haunt = undefined;
     this.field = undefined;
@@ -465,6 +470,7 @@ export class GameScene extends Phaser.Scene {
           def.puzzle,
         );
       }
+      this.setupSecret(def);
       if (def.field) {
         this.field = new FieldSystem(
           {
@@ -801,11 +807,12 @@ export class GameScene extends Phaser.Scene {
       e.f.intent = active && !hanging ? e.ai.read() : emptyIntent();
     }
     // Escadas: perto de uma, o ▲ do toque aparece e "para cima" sobe em vez de pular.
-    if (this.puzzle && this.players[0]) {
+    const climb = this.puzzle?.climb ?? this.secrets?.climb;
+    if (climb && this.players[0]) {
       const p0 = this.players[0];
-      const lad = this.puzzle.ladderFor(p0);
-      this.ui?.pads[0]?.showClimb(!!lad || this.puzzle.isClimbing);
-      if (p0.intent.climb && (lad?.dir === 'up' || this.puzzle.isClimbing)) p0.intent = { ...p0.intent, jump: false, jumpHeld: false };
+      const lad = this.puzzle ? this.puzzle.ladderFor(p0) : climb.ladderFor(p0);
+      this.ui?.pads[0]?.showClimb(!!lad || climb.isClimbing);
+      if (p0.intent.climb && (lad?.dir === 'up' || climb.isClimbing)) p0.intent = { ...p0.intent, jump: false, jumpHeld: false };
     }
     if (this.mode === 'story') this.updateHouses(time);
     this.updateHangers();
@@ -847,6 +854,7 @@ export class GameScene extends Phaser.Scene {
     this.updateBossArena(time, dt);
     this.escape?.update(time, dt);
     this.puzzle?.update(time, dt);
+    this.secrets?.update(time, dt);
     this.sea?.update(time, dt);
     this.field?.update(time, dt);
     this.mausoleum?.update(time, dt);
@@ -1239,6 +1247,33 @@ export class GameScene extends Phaser.Scene {
       const line = this.add.rectangle(cx, y, 40, 3, 0xffffff, 0.5).setDepth(DEPTH.fx);
       this.tweens.add({ targets: line, x: cx + dir * 120, width: 10, alpha: 0, duration: 260, delay: i * 30, ease: 'Quad.easeOut', onComplete: () => line.destroy() });
     }
+  }
+
+  /**
+   * Segredos: metade das fases comuns da história esconde um pé de feijão (golpeie o chão que
+   * brilha) ou uma passagem por dentro de um monte de terreno (entre pelo lado).
+   */
+  private setupSecret(def: (typeof LEVELS)[number]): void {
+    const i = this.levelIndex;
+    const plain = !def.shmup && !def.boss && !def.puzzle && !def.chase && !def.field && !def.sea && !def.undersea && !def.dungeon && !def.finale && !def.mausoleum && !def.haunt && !def.bonus;
+    if (this.mode !== 'story' || !plain || i % 2 !== 0) return;
+    const solidLook = def.theme !== 'sky' && def.theme !== 'haunted';
+    const kind = solidLook && (i / 2) % 2 === 1 ? 'hollow' : 'vine';
+    const lv = this.level;
+    const find = (k: 'vine' | 'hollow') => findSecretSpot({ segments: lv.segments.map(([a, n, h]) => [a, n, h ?? 0]), floats: lv.floats.map(([a, n, h]) => [a, n, h ?? 0]), tiles: def.screens.length * 20, kind: k, seed: i, avoid: lv.busyRanges });
+    // Sem lugar para o preferido, tenta o outro.
+    const spot = find(kind) ?? (solidLook ? find(kind === 'vine' ? 'hollow' : 'vine') : null);
+    if (!spot) return;
+    this.secrets = new SecretSystem(
+      {
+        scene: this,
+        level: lv,
+        player: () => this.players[0],
+        earn: (n, x, y) => this.earn(n, x, y),
+        popText: (x, y, text, color) => this.popText(x, y, text, color),
+      },
+      spot,
+    );
   }
 
   /** Ganha ouro (para o Empório), com um "+N" dourado subindo. */
@@ -2566,7 +2601,7 @@ export class GameScene extends Phaser.Scene {
     } else this.housePrompt.setVisible(false);
     // O ▲ do toque aparece na porta também (perto de escada ele já aparece).
     if (h) this.ui?.pads[0]?.showClimb(true);
-    else if (!this.puzzle) this.ui?.pads[0]?.showClimb(false);
+    else if (!this.puzzle && !this.secrets?.climb.ladderFor(p) && !this.secrets?.climb.isClimbing) this.ui?.pads[0]?.showClimb(false);
     const press = !!(p.intent.climb || p.intent.pick);
     if (h && press && !this.prevHouseKey && time > this.houseCd) {
       this.houseCd = time + 1600;

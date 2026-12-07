@@ -89,7 +89,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 's', 'Antes de quem, Hex? ...Hex?'],
   ],
   farm: [
-    [1, 's', 'Uma fazenda. Cerca, portão, ovelha em cima da placa. Quase normal.'],
+    [1, 's', 'Uma fazenda. Ovelhas soltas, pasto aberto. Quase normal.'],
     [2, 'f', 'Cheiro de pão. Uma mesa de madeira. Alguém pôs um prato a mais, para mim.'],
     [3, 'x', 'Estás quieto, Ossian. O que foi que tu viste?'],
   ],
@@ -254,7 +254,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Cuidado com as bolotas. Gnomos atiram primeiro e resmungam depois.'],
   ],
   key4: [
-    [1, 's', 'Portão que só abre com peso em cima. Vou precisar de ajuda... ou de uma ovelha.'],
+    [1, 's', 'Uma árvore no caminho e um vão do outro lado. Machado e ponte, então.'],
     [3, 'x', 'Os gnomos constroem para durar. Nada do que eles fecham abre sozinho.'],
   ],
   mushrooms: [

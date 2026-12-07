@@ -6,6 +6,9 @@ import type { Level } from './level';
 import { sfx } from './settings';
 import { openDoor, type HouseDoor } from './houses';
 import { makeCrabArt } from './crabart';
+import { Climb } from './climb';
+import { ladderPalette } from './secrets';
+import { makeLadder } from '../ui/pixelart';
 
 type At = [screen: number, tile: number, h: number];
 
@@ -98,8 +101,7 @@ export class PuzzleSystem {
   private doorFloor: number;
   private prompt: Phaser.GameObjects.Text;
   private gifts: Array<{ img: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; x: number; y: number; got: boolean }> = [];
-  private ladders: Array<{ x: number; top: number; bottom: number }> = [];
-  private climbing?: { x: number; top: number; bottom: number };
+  readonly climb: Climb;
   private springs: Array<{ x: number; top: number; img: Phaser.GameObjects.Sprite }> = [];
   private switches: Array<{ x: number; floor: number; img: Phaser.GameObjects.Image }> = [];
   private blocks: Block[] = [];
@@ -122,13 +124,15 @@ export class PuzzleSystem {
     const lvl = host.level;
     const X = (sc: number, t: number) => lvl.tileX(sc, t);
 
-    // Escadas (atrás de tudo).
+    // Escadas (atrás de tudo), nas cores do mundo; o desenho vai do chão até encostar de leve
+    // embaixo da plataforma de cima (a escada lógica continua até o alto dela).
+    this.climb = new Climb(s, lvl, () => !!this.held);
+    const art = makeLadder(s, ladderPalette(lvl.tilesKey));
     for (const [sc, t, fromH, toH] of def.ladders ?? []) {
       const x = X(sc, t);
       const top = topOf(toH);
       const bottom = topOf(fromH);
-      for (let y = top - 40; y < bottom; y += 64) s.add.image(x, y, y === top - 40 ? 'ladder_top' : 'ladder').setOrigin(0.5, 0).setDepth(DEPTH.deco);
-      this.ladders.push({ x, top, bottom });
+      this.climb.add(x, top, bottom, { ...art, artTop: lvl.undersideAt(x, top) - 12 });
     }
     // Porta trancada.
     const [ds, dt, dh] = def.door;
@@ -284,7 +288,7 @@ export class PuzzleSystem {
     this.wasAlive = p.alive;
     if (this.key.y > 700) this.resetKey();
 
-    this.updateLadders(p, dt);
+    this.climb.update(p, dt);
     this.updateCarry(p, attackEdge);
     this.updateSprings(p, time);
     this.updateSwitches(p, attackEdge);
@@ -298,118 +302,13 @@ export class PuzzleSystem {
 
   // ---------- escadas ----------
 
-  /** Seta que aparece sobre a escada quando dá para subir (▲) ou descer (▼). */
-  private ladderHint?: Phaser.GameObjects.Text;
-
   /** Escada que a caveira pode usar agora (ao pé dela ou no alto dela), se houver. */
   ladderFor(p: Fighter): { x: number; top: number; bottom: number; dir: 'up' | 'down' } | undefined {
-    if (!p.alive || this.held) return undefined;
-    for (const l of this.ladders) {
-      if (Math.abs(p.x - l.x) > 40) continue;
-      if (p.feet > l.top + 6 && p.feet <= l.bottom + 6) return { ...l, dir: 'up' };
-      if (Math.abs(p.feet - l.top) < 12) return { ...l, dir: 'down' };
-    }
-    return undefined;
+    return this.climb.ladderFor(p);
   }
 
   get isClimbing(): boolean {
-    return !!this.climbing;
-  }
-
-  /**
-   * Escadas: subir é uma ação própria (▲, ↑/W, direcional para cima), separada do pulo.
-   * Agarrada na escada, a caveira só sai no pé, no alto ou pulando (o lado não solta no meio).
-   */
-  private updateLadders(p: Fighter, dt: number): void {
-    const it = p.intent;
-    const up = !!it.climb;
-    const down = it.crouch;
-    const s = this.host.scene;
-    if (this.climbing) {
-      const l = this.climbing;
-      this.ladderHint?.setVisible(false);
-      if (!p.alive) {
-        this.climbing = undefined;
-        return;
-      }
-      let feet = p.feet;
-      feet += ((down ? 1 : 0) - (up ? 1 : 0)) * 240 * dt;
-      feet = Phaser.Math.Clamp(feet, l.top, l.bottom);
-      const atTop = feet <= l.top + 1;
-      const atBottom = feet >= l.bottom - 1;
-      const jumpOff = it.jump;
-      const leave = jumpOff || (atTop && up) || (atBottom && (down || it.move !== 0));
-      p.body.reset(l.x, feet - (p.def.feetY - p.def.frame / 2));
-      p.sprite.anims.timeScale = up || down ? 1.4 : 0;
-      if (!leave) return;
-      this.climbing = undefined;
-      p.zipping = false;
-      p.body.moves = true;
-      p.sprite.anims.timeScale = 1;
-      if (atTop && up && !jumpOff) {
-        // No alto: passa para o chão mais perto nessa altura (procura dos dois lados).
-        const lvl = this.host.level;
-        let dx = 0;
-        for (let d = 32; d <= 180 && !dx; d += 16) {
-          for (const sgn of [p.facing, -p.facing]) {
-            if (!dx && lvl.landingY(l.x + sgn * d, l.top - 4, l.top + 4) !== null) dx = sgn * (d + 8);
-          }
-        }
-        const fy = l.top - 2 - (p.def.feetY - p.def.frame / 2);
-        if (dx) {
-          // Passo em arco do alto da escada até a plataforma (sem depender do controle).
-          p.facing = dx > 0 ? 1 : -1;
-          p.zipping = true;
-          p.body.moves = false;
-          s.tweens.addCounter({
-            from: 0,
-            to: 1,
-            duration: 260,
-            ease: 'Sine.easeOut',
-            onUpdate: (tw) => {
-              const t = tw.getValue() ?? 0;
-              if (p.alive) p.body.reset(l.x + dx * t, fy - Math.sin(Math.PI * t) * 40);
-            },
-            onComplete: () => {
-              p.zipping = false;
-              p.body.moves = true;
-              if (p.alive) {
-                p.body.reset(l.x + dx, fy);
-                p.body.setVelocity(0, 0);
-              }
-            },
-          });
-        } else p.body.setVelocity(0, -300);
-        return;
-      }
-      if (jumpOff) p.body.setVelocity(it.move * 220, -520);
-      else p.body.setVelocity(it.move * 160, 0);
-      return;
-    }
-    const near = this.ladderFor(p);
-    // Seta sobre a escada: ▲ no pé, ▼ no alto.
-    if (near && !p.zipping) {
-      if (!this.ladderHint) {
-        this.ladderHint = s.add
-          .text(0, 0, '', { fontFamily: FONT, fontSize: '34px', color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 8 })
-          .setOrigin(0.5)
-          .setDepth(DEPTH.fx + 1);
-      }
-      const bob = Math.sin(s.time.now / 140) * 5;
-      this.ladderHint
-        .setText(near.dir === 'up' ? '▲' : '▼')
-        .setPosition(near.x, near.dir === 'up' ? p.feet - p.labelHeight - 40 + bob : p.feet + 34 + bob)
-        .setVisible(true);
-    } else this.ladderHint?.setVisible(false);
-    if (!near || p.zipping) return;
-    const canUp = near.dir === 'up' && up;
-    const canDown = near.dir === 'down' && down;
-    if (!canUp && !canDown) return;
-    this.climbing = { x: near.x, top: near.top, bottom: near.bottom };
-    p.zipping = true;
-    p.body.setVelocity(0, 0);
-    p.body.moves = false;
-    if (canDown) p.body.reset(near.x, near.top + 8 - (p.def.feetY - p.def.frame / 2));
+    return this.climb.isClimbing;
   }
 
   // ---------- carregar ----------

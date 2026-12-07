@@ -125,12 +125,11 @@ export class MinigameScene extends Phaser.Scene {
       });
     } else if (this.sys.game.device.input.touch) pad = this.ui(() => new TouchPad(this, 'full', 0xfff7dc, undefined, false, false, false, 'walk-jump'));
     drawMountains(this.add.graphics(), -100, W + 100, gy - 20, 23);
-    // Morros e a cerca do pasto ao fundo.
+    // Morros do pasto ao fundo (sem cerca: as ovelhas são livres).
     const bg = this.add.graphics();
     const hx = (o: number) => Array.from({ length: 6 }, (_, i) => i * 260 + o);
     drawHills(bg, hx(60), gy + 10, 420, 260, 0x6fb86a, 0x8fd07a);
     drawHills(bg, hx(190), gy + 40, 380, 190, 0x5aa257, 0x78bf68);
-    for (let x = -10; x < W; x += 64) this.add.image(x, gy + 4, 'prop_fence').setOrigin(0, 1);
     const n = Math.ceil(W / 64);
     for (let i = 0; i < n; i++) {
       // Grama acima da linha dos pés (como na vila): a caveira e as ovelhas pisam no gramado.

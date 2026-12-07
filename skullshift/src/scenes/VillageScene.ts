@@ -310,15 +310,13 @@ export class VillageScene extends Phaser.Scene {
     this.label(2290, 'CORRIDA');
     this.addSpot(2340, 'CORRIDA DO GOBLIN', () => this.raceDesk());
 
-    // 7) Curral das ovelhas.
-    for (let x = 2626; x < 2626 + 64 * 0.8 * 5; x += 64 * 0.8) this.add.image(x, GY + 4, 'prop_fence').setOrigin(0, 1).setScale(0.8).setDepth(5);
-    this.add.image(2626 + 64 * 0.8 * 5 + 3, GY + 4, 'prop_fencepost').setOrigin(0, 1).setScale(0.8).setDepth(5);
+    // 7) Pasto das ovelhas: soltas, sem cerca (andam bem mais longe).
     for (const x of [2690, 2770, 2850]) {
       const sh = this.add.sprite(x, GY - 3, 'sheep_move').setOrigin(0.5, 0.66).setScale(0.95).setDepth(4.5).play('sheep_move');
-      this.walkers.push({ spr: sh, min: 2660, max: 2880, dir: x % 2 ? 1 : -1 });
+      this.walkers.push({ spr: sh, min: 2480, max: 3080, dir: x % 2 ? 1 : -1 });
     }
     this.npc(2950, 'villager', 0xc8f0a0, true);
-    this.label(2770, 'CURRAL');
+    this.label(2770, 'PASTO');
     this.addSpot(2900, 'PEGA-OVELHA', () => this.scene.start('minigame', { kind: 'sheep' }));
 
     // 9) Ferreiro: melhorias permanentes para as dungeons (como a mansão do Rogue Legacy).

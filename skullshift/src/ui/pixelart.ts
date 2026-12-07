@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import type { LadderPalette } from '../game/secrets';
 
 /**
  * Pequeno "editor de pixels": desenha em baixa resolução (um pixel lógico por vez) e
@@ -1110,19 +1111,19 @@ export function makeLavaWave(scene: Phaser.Scene): void {
 // Fases de chave e porta (quebra-cabeças) e fases estilo desenho antigo
 // ------------------------------------------------------------------
 
-export function makePuzzleArt(scene: Phaser.Scene): void {
-  const INK = 0x1d1a2b;
+/**
+ * Escada de madeira no estilo do resto, com as cores do mundo (madeira, corda e cipó vêm da paleta).
+ * Cria `ladder_<id>` (emendável na vertical) e `ladder_top_<id>` uma vez só e devolve as chaves.
+ */
+export function makeLadder(scene: Phaser.Scene, pal: LadderPalette): { body: string; top: string } {
+  const keys = { body: `ladder_${pal.id}`, top: `ladder_top_${pal.id}` };
+  if (scene.textures.exists(keys.top)) return keys;
   // Escada de madeira no estilo do resto (contorno escuro grosso, madeira com luz e sombra,
   // amarrações de corda nas juntas). Tile 64x64 emendável na vertical + topo que passa da borda.
-  const W_HI = 0xe8b26c;
-  const W_MID = 0xc07d45;
-  const W_LO = 0x8f5532;
-  const W_DEEP = 0x6a3a22;
-  const ROPE = 0xeed9a4;
-  const ROPE_LO = 0xb39463;
-  const V_HI = 0x8fd45e;
-  const V_MID = 0x5ea640;
-  const V_LO = 0x34702f;
+  const [W_HI, W_MID, W_LO, W_DEEP] = pal.wood;
+  const [ROPE, ROPE_LO] = pal.rope;
+  const [V_HI, V_MID, V_LO] = pal.vine;
+  const INK = 0x1d1a2b;
   const ladder = (top: boolean): Px => {
     const p = new Px(32, 32);
     const y0 = top ? 3 : 0;
@@ -1219,11 +1220,68 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
       leaf(2, 5, -1);
       leaf(29, 5, 1);
     }
+    if (pal.flower !== undefined) {
+      for (const [fx, fy] of top ? [[1, 13], [30, 24]] : [[1, 9], [30, 3], [0, 25], [29, 18]]) {
+        p.set(fx, fy, pal.flower);
+        p.set(fx, fy - 1, pal.flower);
+        p.set(fx + 1, fy, pal.flower);
+      }
+    }
     p.outline(INK);
     return p;
   };
-  ladder(false).toTexture(scene, 'ladder', 2);
-  ladder(true).toTexture(scene, 'ladder_top', 2);
+  ladder(false).toTexture(scene, keys.body, 2);
+  ladder(true).toTexture(scene, keys.top, 2);
+  return keys;
+}
+
+/** Pé de feijão mágico (segredo): dois caules enrolados com folhas grandes; emenda na vertical. */
+export function makeBeanstalk(scene: Phaser.Scene): void {
+  if (scene.textures.exists('beanstalk_top')) return;
+  const INK = 0x1d1a2b;
+  const HI = 0xa8ec6a;
+  const MID = 0x5fb847;
+  const LO = 0x2f7a33;
+  const stalk = (top: boolean): Px => {
+    const p = new Px(32, 32);
+    const from = top ? 8 : 0;
+    for (const phase of [0, 16]) {
+      for (let y = from; y < 32; y++) {
+        const t = ((y + phase) / 32) * Math.PI * 2;
+        const x = Math.round(16 + Math.sin(t) * 6);
+        const front = Math.cos(t) > 0;
+        p.set(x - 2, y, LO);
+        p.set(x - 1, y, MID);
+        p.set(x, y, front ? HI : MID);
+        p.set(x + 1, y, MID);
+        p.set(x + 2, y, LO);
+      }
+    }
+    // folhas grandes, alternando os lados
+    const leaf = (x: number, y: number, dir: number) => {
+      for (let i = 0; i < 7; i++) {
+        const w = i < 2 ? 1 : i < 5 ? 2 : 1;
+        for (let k = -w; k <= w; k++) p.set(x + dir * i, y + k - (i > 3 ? 1 : 0), k < 0 ? HI : k > 0 ? LO : MID);
+      }
+    };
+    for (let y = from + 4; y < 32; y += 8) leaf(y % 16 < 8 ? 20 : 11, y, y % 16 < 8 ? 1 : -1);
+    if (top) {
+      // ponta enrolada
+      for (const [x, y] of [[16, 7], [17, 6], [18, 5], [18, 4], [17, 3], [16, 3], [15, 4]]) {
+        p.set(x, y, MID);
+        p.set(x, y + 1, LO);
+      }
+      p.set(16, 4, HI);
+    }
+    p.outline(INK);
+    return p;
+  };
+  stalk(false).toTexture(scene, 'beanstalk', 2);
+  stalk(true).toTexture(scene, 'beanstalk_top', 2);
+}
+
+export function makePuzzleArt(scene: Phaser.Scene): void {
+  const INK = 0x1d1a2b;
 
   // Mola: quadro 0 parada, 1 comprimida.
   const spring = (squash: boolean) => {

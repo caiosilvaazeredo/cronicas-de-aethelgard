@@ -2613,5 +2613,14 @@
 "NOITE": "夜",
 "FILTRO": "フィルター",
 "SALVAR FOTO": "写真を保存",
-"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "矢印 / WASD 移動  ·  + / − ズーム  ·  F フィルター  ·  H 隠す  ·  Enter 保存  ·  Esc 戻る"
+"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "矢印 / WASD 移動  ·  + / − ズーム  ·  F フィルター  ·  H 隠す  ·  Enter 保存  ·  Esc 戻る",
+"Derrube a árvore para fazer uma ponte e leve a chave até a porta.": "木を切り倒して橋を作り、鍵を扉まで運ぼう。",
+"As ovelhas pastam\nlivres por aqui.": "羊たちはここで\n自由に草を食べている。",
+"As ovelhas pastam soltas pela fazenda. Suba até a chave e leve-a até a porta.": "羊たちは農場で自由に草を食べている。鍵まで登って、扉まで運ぼう。",
+"Ovelhas soltas:\npasse com calma.": "放し飼いの羊：\n静かに通ってね。",
+"PASTO": "牧草地",
+"Uma fazenda. Ovelhas soltas, pasto aberto. Quase normal.": "農場だ。放し飼いの羊、開けた牧草地。ほとんど普通。",
+"Uma árvore no caminho e um vão do outro lado. Machado e ponte, então.": "道をふさぐ木と、向こう側の穴。斧と橋、ってわけか。",
+"Passagem secreta!": "秘密の通路！",
+"Segredo!": "ひみつ！"
 }

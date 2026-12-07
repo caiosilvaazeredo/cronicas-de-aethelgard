@@ -2613,5 +2613,14 @@
 "NOITE": "NUIT",
 "FILTRO": "FILTRE",
 "SALVAR FOTO": "ENREGISTRER",
-"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "flèches / WASD bouger  ·  + / − zoom  ·  F filtre  ·  H masquer  ·  Entrée enregistrer  ·  Échap retour"
+"setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar": "flèches / WASD bouger  ·  + / − zoom  ·  F filtre  ·  H masquer  ·  Entrée enregistrer  ·  Échap retour",
+"Derrube a árvore para fazer uma ponte e leve a chave até a porta.": "Abats l'arbre pour faire un pont et porte la clé jusqu'à la porte.",
+"As ovelhas pastam\nlivres por aqui.": "Les moutons broutent\nlibrement par ici.",
+"As ovelhas pastam soltas pela fazenda. Suba até a chave e leve-a até a porta.": "Les moutons broutent en liberté dans la ferme. Monte jusqu'à la clé et porte-la jusqu'à la porte.",
+"Ovelhas soltas:\npasse com calma.": "Moutons en liberté :\npasse doucement.",
+"PASTO": "PÂTURAGE",
+"Uma fazenda. Ovelhas soltas, pasto aberto. Quase normal.": "Une ferme. Des moutons en liberté, un pré ouvert. Presque normal.",
+"Uma árvore no caminho e um vão do outro lado. Machado e ponte, então.": "Un arbre sur le chemin et un trou de l'autre côté. Hache et pont, alors.",
+"Passagem secreta!": "Passage secret !",
+"Segredo!": "Secret !"
 }

@@ -777,3 +777,29 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
   - No pescador, a escada vai até a plataforma flutuante de altura 4; dali se pula para o paredão.
   - Nas áreas bônus (hollowtree e as variantes), a escada foi para baixo do meio da plataforma que ela alcança, em vez de ficar solta ao lado.
   - Cipó mais grosso (4 px, com brilho), enrolado nos dois montantes, com folhas a cada 5 px.
+
+## Escadas por mundo, segredos e animais soltos (v128)
+
+- **Sem grades**: os portões e placas de pressão saíram de key4 e da fazenda (as ovelhas pastam
+  soltas); na Vila o curral virou **PASTO** sem cerca e o minigame das ovelhas perdeu a cerca do
+  fundo. O código de `gates`/`plates` do `PuzzleSystem` continua, mas nenhuma fase usa.
+- **Escadas** (`src/game/climb.ts`, classe `Climb`): mecânica de subir tirada do puzzle e reusada.
+  - Cor por mundo: `ladderPalette(def.tiles)` (`secrets.ts`) + `makeLadder(scene, pal)`
+    (`pixelart.ts`) criam `ladder_<id>`/`ladder_top_<id>` (grama, floresta, caverna/mina,
+    pradaria, areia, navio, céu com flores, pântano, vulcão com cipó em brasa).
+  - O desenho vai do chão até a parte de baixo da plataforma de cima (`Level.undersideAt`),
+    encostando 12 px; a escada lógica continua até o alto dela.
+  - A plataforma onde a escada chega fica 1 tile mais larga de cada lado (`widenLadderFloats`,
+    no construtor do `Level`), sem entrar em paredão nem encostar em outra plataforma.
+- **Segredos** (`src/game/secretfx.ts`, `SecretSystem`; lugares em `findSecretSpot`):
+  metade das fases comuns da história (índice par, sem voo/chefe/puzzle/fuga/campo/mar/dungeon/
+  mausoléu/casa assombrada/bônus) escondem um de dois segredos, num chão plano e livre dentro de
+  um cenário só, longe de casas e placas:
+  - **Pé de feijão**: o chão brilha (✦) de vez em quando; golpeado, brota um pé de feijão
+    (`beanstalk`, escalável com ▲) até uma plataforma escondida (`Level.addSecretFloat`) com 5 moedas.
+  - **Passagem**: monte de terreno falso (`Level.drawFakeMound`, desenhado na frente dos
+    lutadores, só o topo segura); dentro dele a caveira vira uma **bola de luz** e aparecem 4 moedas.
+  - Se o preferido não cabe, tenta o outro. Céu e casa assombrada só usam pé de feijão.
+  - ~21 fases ganharam segredo. Moedas voltam a cada vez que a fase é jogada (não há save de segredo).
+- Falas atualizadas: fazenda ("Ovelhas soltas, pasto aberto") e key4 ("Machado e ponte").
+- Testes: `secrets.test.ts` (11).

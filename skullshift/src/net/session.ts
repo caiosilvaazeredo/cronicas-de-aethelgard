@@ -2,7 +2,7 @@ import type Phaser from 'phaser';
 import { emptyIntentPure, packIntent, unpackIntent, type NetIntent } from './input';
 import { Lockstep, type Packet } from './lockstep';
 import { useSeed } from './random';
-import { FixedStepper, STEP_MS } from './stepper';
+import { FixedStepper, Pacer, STEP_MS } from './stepper';
 
 /** Por onde os pacotes vão: a conexão direta (WebRTC) ou, nos testes, um BroadcastChannel. */
 export interface Transport {
@@ -44,6 +44,10 @@ export class NetSession {
   /** Comandos aplicados por quadro (só na depuração). */
   readonly applied: Record<number, [number, number]> = {};
   closed = false;
+  /** Contadores para medir a fluidez: passos travados esperando o outro e passos de ritmo. */
+  readonly stats = { stalls: 0, paced: 0 };
+  /** Desliga o ritmo combinado (só para comparar nos testes). */
+  pacing = true;
   private closeCbs: Array<() => void> = [];
   private desyncCbs: Array<(frame: number) => void> = [];
   /** Instante (relógio real) do último quadro simulado: para mostrar "esperando o amigo". */
@@ -104,6 +108,7 @@ export class NetSession {
     const sys = scene.sys;
     const orig = sys.step.bind(sys);
     const stepper = new FixedStepper();
+    const pacer = new Pacer();
     let simT = 0;
     scene.time.now = 0;
     this.lastStepAt = performance.now();
@@ -114,8 +119,10 @@ export class NetSession {
     tw.getDelta = () => STEP_MS;
     sys.step = (_time: number, delta: number) => {
       stepper.advance(delta, () => {
+        // Adiantado em relação ao amigo: espera um passo (de leve) em vez de travar depois.
+        if (this.pacing && pacer.shouldWait(this.lock.drift)) return (this.stats.paced++, false);
         if (this.lock.canPush()) this.lock.pushLocal(packIntent(readLocal()));
-        if (!this.lock.canAdvance()) return false;
+        if (!this.lock.canAdvance()) return (this.stats.stalls++, false);
         const f = this.lock.frame;
         const [a, b] = this.lock.advance();
         this.lastStepAt = performance.now();

@@ -24,3 +24,20 @@ export class FixedStepper {
     return n;
   }
 }
+
+/**
+ * Ritmo combinado: quem está adiantado (desvio de 1 quadro ou mais) espera um passo de vez em
+ * quando, em vez de correr até o limite e travar esperando os comandos do outro. A diferença some
+ * aos poucos e o jogo não dá trancos.
+ */
+export class Pacer {
+  private since = 0;
+  constructor(private readonly every = 6) {}
+
+  shouldWait(drift: number): boolean {
+    this.since++;
+    if (drift < 1 || this.since < this.every) return false;
+    this.since = 0;
+    return true;
+  }
+}

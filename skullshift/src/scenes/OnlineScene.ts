@@ -125,7 +125,7 @@ export class OnlineScene extends Phaser.Scene {
       await this.connect(room);
       const rtt = await this.match!.measure(5);
       await new Promise<void>((r) => this.match!.onHello(r));
-      this.delay = delayFor(rtt);
+      this.delay = delayFor(rtt, this.match!.jitter);
       this.say(trf('{0} entrou · ping {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
       const go = this.button(W / 2, this.H / 2 + 200 * K(), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
       this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });

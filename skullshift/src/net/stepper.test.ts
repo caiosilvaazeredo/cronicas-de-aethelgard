@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FixedStepper, STEP_MS } from './stepper';
+import { FixedStepper, Pacer, STEP_MS } from './stepper';
 
 describe('relógio de passo fixo', () => {
   it('60 passos por segundo, seja qual for a taxa de quadros da tela', () => {
@@ -26,5 +26,23 @@ describe('relógio de passo fixo', () => {
 
   it('o passo é de 1/60 s', () => {
     expect(STEP_MS).toBeCloseTo(1000 / 60);
+  });
+});
+
+describe('ritmo: quem está adiantado espera um passinho', () => {
+  it('desvio pequeno (menos de 1 quadro): nunca espera', () => {
+    const p = new Pacer();
+    for (let i = 0; i < 100; i++) expect(p.shouldWait(0.5)).toBe(false);
+  });
+  it('adiantado: espera de vez em quando, não sempre (sem travar)', () => {
+    const p = new Pacer(6);
+    let waits = 0;
+    for (let i = 0; i < 60; i++) if (p.shouldWait(2)) waits++;
+    expect(waits).toBeGreaterThanOrEqual(8);
+    expect(waits).toBeLessThanOrEqual(10);
+  });
+  it('atrasado (desvio negativo): nunca espera', () => {
+    const p = new Pacer();
+    for (let i = 0; i < 100; i++) expect(p.shouldWait(-3)).toBe(false);
   });
 });

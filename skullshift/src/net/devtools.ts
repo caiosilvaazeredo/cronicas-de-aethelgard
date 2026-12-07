@@ -35,13 +35,15 @@ export function botInput(seat: number): (frame: number) => NetIntent {
   };
 }
 
-export async function startLocalMatch(o: { seat: 0 | 1; room: string; seed: number; level?: number; bot?: boolean; delay?: number; debugEvery?: number }): Promise<void> {
+export async function startLocalMatch(o: { seat: 0 | 1; room: string; seed: number; level?: number; bot?: boolean; delay?: number; debugEvery?: number; pacing?: boolean }): Promise<void> {
   const { versusLevels } = await import('../game/level');
   const level = o.level ?? versusLevels()[0];
   const net = new NetSession({ seat: o.seat, seed: o.seed, level, loadouts: [[], []], delay: o.delay ?? 4, debugEvery: o.debugEvery }, broadcastTransport(o.room, o.seat));
   const w = window as unknown as { __skullshift: Phaser.Game; __netlog?: unknown };
   const log = { frame: 0, sums: net.sums, detail: net.detail, applied: net.applied, desync: net.desyncs, events: [] as string[] };
+  if (o.pacing === false) net.pacing = false;
   w.__netlog = log;
+  Object.assign(log, { stats: net.stats });
   const tick = setInterval(() => (log.frame = net.lock.frame), 200);
   net.onClose(() => clearInterval(tick));
   const bot = o.bot ? botInput(o.seat) : undefined;

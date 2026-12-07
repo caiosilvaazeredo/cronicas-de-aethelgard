@@ -25,13 +25,16 @@ function linkPair(latencyMs = 0): [Link, Link] {
 const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 
 describe('atraso de comando pela distância', () => {
-  it('nunca menos que 3 quadros nem mais que 12', () => {
+  it('nunca menos que 3 quadros (aparelho lento manda comandos em rajadas) nem mais que 10', () => {
     expect(delayFor(0)).toBe(3);
-    expect(delayFor(5000)).toBe(12);
+    expect(delayFor(5000)).toBe(10);
   });
-  it('metade da ida e volta, em quadros, mais 2 de folga', () => {
-    expect(delayFor(60)).toBe(4); // 30 ms = 2 quadros + 2
-    expect(delayFor(200)).toBe(8); // 100 ms = 6 quadros + 2
+  it('metade da ida e volta, em quadros, mais 1 de folga', () => {
+    expect(delayFor(60)).toBe(3); // 30 ms = 2 quadros + 1
+    expect(delayFor(200)).toBe(7); // 100 ms = 6 quadros + 1
+  });
+  it('rede que oscila: conta a pior ida e volta medida', () => {
+    expect(delayFor(60, 40)).toBe(4); // (60 + 40) / 2 = 50 ms = 3 quadros + 1
   });
 });
 
@@ -46,6 +49,9 @@ describe('partida online', () => {
     const rtt = await host.measure(3);
     expect(rtt).toBeGreaterThanOrEqual(15);
     expect(rtt).toBeLessThan(200);
+    // A oscilação (pior menos melhor) fica guardada para o cálculo do atraso.
+    expect(host.jitter).toBeGreaterThanOrEqual(0);
+    expect(host.jitter).toBeLessThan(200);
   });
 
   it('quem criou começa: os dois recebem a mesma fase, semente e atraso; cada um no seu lugar', async () => {

@@ -676,3 +676,18 @@ Só partidas amigáveis de Versus entre 2 jogadores. Não há ranking. Os dois j
   - Só há servidor STUN, sem TURN. Em algumas redes (certas redes 4G ou de empresa) a ligação direta falha e aparece a mensagem "tente outra rede". Se isso incomodar, dá para pôr um TURN depois.
   - Os dois jogos precisam estar na mesma versão. A sala recusa versões diferentes, comparando `GAME_BUILD`.
   - Na tela de jogo, os nomes no placar ainda são os nomes locais (Player 1 e Player 2).
+
+### Online mais fluido (v121) e a decisão sobre rollback
+
+- **O que mudou:**
+  - **Atraso de comando menor:** agora é `ceil((ping + oscilação) / 2 / quadro) + 1`, com mínimo de 3 e máximo de 10 quadros. Antes a folga era +2 e o teto, 12. Na maioria das conexões isso ganha 1 quadro.
+  - **Oscilação da rede:** `OnlineMatch.jitter` (pior ping medido menos o melhor) entra na conta do atraso.
+- **Por que o mínimo é 3:** no teste de ponta a ponta, num aparelho que só dá conta de uns 30 quadros por segundo, os comandos saem em rajadas de 2 passos. Com 2 de atraso, a partida travou 221 vezes em 40 s; com 3, foram 97.
+- **Ritmo combinado (como no GGPO):** cada pacote leva o quadro de quem mandou (`f`) e a vantagem dele (`adv`). O motor calcula `drift = (minha vantagem − a dele) / 2`; a latência entra igual nas duas medidas e se cancela.
+  - Quem está adiantado 1 quadro ou mais espera um passo a cada 6 (`Pacer` em `stepper.ts`), em vez de correr e travar depois.
+  - O efeito dele quase não aparece no teste daqui, porque o processador desta máquina é o gargalo. Fica ligado por ser o padrão do gênero.
+- **Para medir:** `NetSession.stats` conta as travadas (`stalls`) e os passos de ritmo (`paced`). O teste `online-determinism.cjs` aceita `DELAY=n` e `PACING=0|1` e mostra esses contadores.
+- **Rollback (o que Nidhogg, Rivals of Aether e Samurai Gunn 2 acabaram adotando): adiado de propósito.**
+  - O estado do Versus está espalhado em cerca de 150 tweens e temporizadores do Phaser, com estado escondido em funções. Para voltar quadros seria preciso separar a simulação do Versus do Phaser: dados puros, que se copiam e restauram, mais desenho à parte.
+  - É um projeto próprio. A base determinística (semente, passo fixo, comandos, resumos) já serve para ele.
+  - Vale fazer se, em testes com amigos de verdade, o atraso incomodar.

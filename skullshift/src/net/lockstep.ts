@@ -17,6 +17,10 @@ export interface Packet {
   ack: number;
   /** Resumos recentes: [quadro, resumo]. */
   sums: Array<[number, number]>;
+  /** Quadro em que quem mandou está agora (para o ritmo combinado). */
+  f?: number;
+  /** Vantagem de quem mandou: o quadro dele menos o último quadro que ele soube de mim. */
+  adv?: number;
 }
 
 export interface LockstepOptions {
@@ -47,6 +51,9 @@ export class Lockstep {
   private peerSums = new Map<number, number>();
   private recentSums: Array<[number, number]> = [];
   private reported = new Set<number>();
+  /** Último quadro do outro de que tenho notícia (-1: nenhuma ainda). */
+  peerFrame = -1;
+  private peerAdv = 0;
 
   constructor(o: LockstepOptions) {
     this.delay = o.delay;
@@ -94,15 +101,32 @@ export class Lockstep {
     this.compare(frame);
   }
 
+  /** Quantos quadros estou à frente do último quadro que o outro me contou. */
+  get advantage(): number {
+    return this.peerFrame < 0 ? 0 : this.frame - this.peerFrame;
+  }
+
+  /**
+   * Quanto estou adiantado de verdade, em quadros. Cada lado mede a própria vantagem com a notícia
+   * atrasada do outro; a latência entra igual nas duas medidas e some na diferença (como no GGPO).
+   */
+  get drift(): number {
+    return this.peerFrame < 0 ? 0 : (this.advantage - this.peerAdv) / 2;
+  }
+
   /** Manda o pacote deste tick (chame uma vez por tick). */
   flush(): void {
     const start = Math.max(this.peerAck + 1, this.delay);
     const inputs: number[] = [];
     for (let f = start; f < this.localNext && inputs.length < MAX_INPUTS; f++) inputs.push(this.local.get(f)!);
-    this.sendFn({ start, inputs, ack: this.myAck, sums: this.recentSums.slice() });
+    this.sendFn({ start, inputs, ack: this.myAck, sums: this.recentSums.slice(), f: this.frame, adv: this.advantage });
   }
 
   receive(p: Packet): void {
+    if (typeof p.f === 'number' && p.f >= this.peerFrame) {
+      this.peerFrame = p.f;
+      this.peerAdv = typeof p.adv === 'number' ? p.adv : 0;
+    }
     p.inputs.forEach((bits, k) => {
       const f = p.start + k;
       if (f >= this.frame && !this.remote.has(f)) this.remote.set(f, bits);

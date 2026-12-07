@@ -166,3 +166,50 @@ describe('Lockstep.canPush', () => {
     expect(l.pushLocal(1)).toBe(false);
   });
 });
+
+describe('ritmo combinado (quem está à frente desacelera)', () => {
+  const pair = () => {
+    const box: Packet[][] = [[], []];
+    const a = new Lockstep({ delay: 2, local: 0, send: (p) => box[1].push(p) });
+    const b = new Lockstep({ delay: 2, local: 1, send: (p) => box[0].push(p) });
+    const deliver = () => {
+      box[0].splice(0).forEach((p) => a.receive(p));
+      box[1].splice(0).forEach((p) => b.receive(p));
+    };
+    return { a, b, deliver };
+  };
+  const step = (l: Lockstep) => {
+    if (l.canPush()) l.pushLocal(0);
+    if (l.canAdvance()) l.advance();
+  };
+
+  it('o pacote leva o quadro atual e a vantagem de quem mandou', () => {
+    const { a, b, deliver } = pair();
+    for (let i = 0; i < 2; i++) step(a);
+    a.flush();
+    b.flush();
+    deliver();
+    expect(b.peerFrame).toBe(2);
+    expect(a.peerFrame).toBe(0);
+    expect(a.advantage).toBe(2); // estou 2 quadros à frente do que o outro contou
+  });
+
+  it('desvio: metade da diferença entre as duas vantagens (a latência some na conta)', () => {
+    const { a, b, deliver } = pair();
+    for (let i = 0; i < 2; i++) step(a);
+    a.flush();
+    b.flush();
+    deliver();
+    a.flush();
+    b.flush();
+    deliver();
+    // a vê a sua vantagem 2; b vê -2: a está 2 quadros adiantado.
+    expect(a.drift).toBeCloseTo(2);
+    expect(b.drift).toBeCloseTo(-2);
+  });
+
+  it('sem notícia do outro ainda: desvio zero', () => {
+    const { a } = pair();
+    expect(a.drift).toBe(0);
+  });
+});

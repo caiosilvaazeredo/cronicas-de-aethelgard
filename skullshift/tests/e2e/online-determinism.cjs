@@ -32,11 +32,11 @@ const DEBUG = process.env.DEBUG ? 1 : undefined;
   await Promise.all(
     pages.map((p, seat) =>
       p.evaluate(
-        async ({ seat, room, level, process_debug }) => {
+        async ({ seat, room, level, process_debug, process_delay, process_pacing }) => {
           const m = await import('/src/net/devtools.ts');
-          await m.startLocalMatch({ seat, room, seed: 12345, level: level === undefined ? undefined : +level, bot: true, debugEvery: process_debug });
+          await m.startLocalMatch({ seat, room, seed: 12345, level: level === undefined ? undefined : +level, bot: true, debugEvery: process_debug, delay: +(process_delay || 4), pacing: process_pacing });
         },
-        { seat, room, level: LEVEL, process_debug: DEBUG },
+        { seat, room, level: LEVEL, process_debug: DEBUG, process_delay: process.env.DELAY, process_pacing: process.env.PACING !== '0' },
       ),
     ),
   );
@@ -65,6 +65,7 @@ const DEBUG = process.env.DEBUG ? 1 : undefined;
   }
   console.log('avisos de divergência:', JSON.stringify(a.desync), JSON.stringify(b2.desync));
   console.log('eventos do caos vistos:', JSON.stringify(a.events));
+  console.log('travadas (esperando o outro) / ritmo:', JSON.stringify(a.stats), JSON.stringify(b2.stats));
   console.log('erros:', JSON.stringify(errs.slice(0, 5)));
   // Um resumo a cada 30 quadros: todos os quadros simulados pelos dois têm que ter sido comparados.
   const ok = frames.length >= Math.floor(Math.min(a.frame, b2.frame) / 30) - 2 && diff.length === 0 && errs.length === 0 && a.frame > SECS * 5;

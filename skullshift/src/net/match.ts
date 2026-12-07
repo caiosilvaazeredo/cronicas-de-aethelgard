@@ -18,12 +18,18 @@ type Ctrl =
   | { t: 'bye' };
 
 /** Quadros de atraso de comando para uma ida e volta de 'rttMs': metade dela, mais 2 de folga (3 a 12). */
-export function delayFor(rttMs: number): number {
-  return Math.max(3, Math.min(12, Math.ceil(rttMs / 2 / STEP_MS) + 2));
+export function delayFor(rttMs: number, jitterMs = 0): number {
+  // A pior ida e volta medida (melhor + oscilação), só ida, em quadros, mais 1 de folga. O ritmo
+  // combinado (Pacer) evita as travadas, então dá para usar pouca folga.
+  // Mínimo 3: num aparelho lento (30 quadros de tela por segundo) os comandos saem em rajadas de 2
+  // passos; com 2 de atraso a partida travava o dobro (medido no teste de ponta a ponta).
+  return Math.max(3, Math.min(10, Math.ceil((rttMs + jitterMs) / 2 / STEP_MS) + 1));
 }
 
 export class OnlineMatch {
   peerName = '';
+  /** Oscilação da rede na última medição (pior menos melhor ida e volta), em ms. */
+  jitter = 0;
   peerWantsRematch = false;
   private wantRematch = false;
   private lastLevel = 0;
@@ -95,6 +101,7 @@ export class OnlineMatch {
   /** Mede a ida e volta (a menor de 'n' tentativas), em ms. */
   async measure(n = 5): Promise<number> {
     let best = Infinity;
+    let worst = 0;
     for (let i = 0; i < n; i++) {
       const id = ++this.pingId;
       const ms = await new Promise<number>((done) => {
@@ -103,7 +110,9 @@ export class OnlineMatch {
         setTimeout(() => this.pings.has(id) && (this.pings.delete(id), done(1000)), 1000);
       });
       best = Math.min(best, ms);
+      worst = Math.max(worst, ms);
     }
+    this.jitter = worst - best;
     return best;
   }
 

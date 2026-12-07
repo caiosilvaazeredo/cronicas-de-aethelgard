@@ -691,3 +691,58 @@ Só partidas amigáveis de Versus entre 2 jogadores. Não há ranking. Os dois j
   - O estado do Versus está espalhado em cerca de 150 tweens e temporizadores do Phaser, com estado escondido em funções. Para voltar quadros seria preciso separar a simulação do Versus do Phaser: dados puros, que se copiam e restauram, mais desenho à parte.
   - É um projeto próprio. A base determinística (semente, passo fixo, comandos, resumos) já serve para ele.
   - Vale fazer se, em testes com amigos de verdade, o atraso incomodar.
+
+## Pacote de melhorias (v122)
+
+Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vitest: `npx vitest run` passa 121 testes.
+
+- **Piano em dueto com a flauta** (`music.ts`): cada frase de 4 compassos sorteia um jeito de acompanhar (`answer` responde nos silêncios da melodia, `thirds` canta em terças, `echo` repete atrasado, `contrary` vai na direção oposta). A voz fica sempre 3 semitons ou mais abaixo da melodia, nas notas 50–73, e cai em nota do acorde no tempo forte. A mão esquerda toca a fundamental (e a quinta nos compassos pares). Teste: `__composeForTest`.
+- **Menu inicial:**
+  - um pedaço do mundo (praia, vila, fogueira, mina, gnomos, canto do Xamã);
+  - botões de volume e música (V/M);
+  - digitar "ovelha" nos créditos chama a ovelha;
+  - quando a ovelha come a tela, o Xamã para de transformar (`cast`, `onFrame` e o raio checam `munching`).
+- **Versus em série** (`series.ts`):
+  - melhor de 1/3/5 (botão R na escolha de poderes, salvo em `settings.bestOf`);
+  - "PRÓXIMA RODADA" no meio da série;
+  - no fim, tabela com rodadas, derrubadas, contra-golpes, transformações e itens.
+- **Versus contra a CPU** (`cpu.ts`):
+  - escolha "Computador (CPU)" como P2;
+  - ela corre para o gol, luta quando o rival está no caminho, contra-golpeia com chance de 45% e atraso humano, pula buracos e pega itens;
+  - sem poderes marcados, sorteia alguns.
+- **Replay** (`replay.ts`):
+  - guarda os últimos 6 s;
+  - na vitória do Versus, "REPLAY ⟲" (V / Y) mostra fantasmas com faixas de cinema e câmera lenta (0,25×) perto da derrubada final;
+  - qualquer botão pula.
+- **Contra-relógio** (`timetrial.ts`):
+  - opção em Configurações → JOGO;
+  - na história, cronômetro e o fantasma do recorde (amostra a cada 100 ms, até 25 fantasmas);
+  - medalha de ouro, prata ou bronze pela largura da fase;
+  - fica fora de chefes, voo, dungeon e vila.
+- **Desafio do dia** (`daily.ts`):
+  - na vila, linha "Desafio do dia" com uma dungeon de semente da data, igual para todos no mesmo dia;
+  - conta tentativas, melhor campanha e dias seguidos;
+  - a primeira vitória do dia paga ouro em dobro e não marca a dungeon como feita.
+- **Novo Jogo+** (`progress.ts`):
+  - depois de um final, na tela do mundo: G / LB, apertar duas vezes;
+  - a história recomeça, mas nível, ouro e poderes ficam (`wasDone`);
+  - inimigos de dungeon com até +2 de armadura e ouro ×1,5.
+- **Mapa de mortes** (`deathmap.ts`):
+  - cada morte na história é guardada por fase (até 300);
+  - `?mortes=1` desenha X coloridos onde mais se morre;
+  - `__skullshiftDeaths()` no console dá o relatório em faixas de 320 px.
+- **Trocar botões** (`remap.ts`, `RemapScene`):
+  - Configurações → TROCAR BOTÕES;
+  - vale para os teclados da história, do P1 e do P2 e para o controle;
+  - tecla já usada troca com a outra ação;
+  - só a diferença para o padrão é salva (`settings.keys` / `settings.pad`), e as placas de botão mostram a tecla nova.
+- **Modo foto** (pausa → MODO FOTO):
+  - a interface some e a câmera anda livre com o jogo parado: setas/WASD, controle ou arrastar;
+  - zoom de 50% a 300% (+/−, LB/RB);
+  - filtros: sépia, preto e branco, polaroid, kodachrome e noite (F / X);
+  - H esconde as dicas; Enter / A salva um PNG (`renderer.snapshot`);
+  - Esc volta com a câmera e o zoom como estavam;
+  - não aparece no online, que não pausa.
+- **Correção:**
+  - texturas de chão sumiam no mapa da área depois de preparar a fase;
+  - `finishActions` agora mantém os grupos `reg:` ao liberar memória.

@@ -620,6 +620,10 @@ export class GameScene extends Phaser.Scene {
   private cam2?: Phaser.Cameras.Scene2D.Camera;
   /** Corta o cenário fora da tela (ver cull.ts). */
   private culler?: Culler;
+  /** Modo foto (pausa): a câmera anda com o jogo parado, então o corte do cenário roda à mão. */
+  recull(): void {
+    this.culler?.update();
+  }
 
   private setupCamera(): void {
     const cam = this.cameras.main;

@@ -114,6 +114,8 @@ export class UIScene extends Phaser.Scene {
     for (const k of ['ENTER', 'SPACE', 'J', 'K']) kb.on(`keydown-${k}`, () => this.chooseBox && this.confirmChoice());
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-P', () => this.togglePause());
+    kb.on('keydown', (e: KeyboardEvent) => this.photo?.ready && this.photoKey(e.keyCode));
+    this.photo = undefined;
     const g = this.g;
     if (g.split) {
       this.createSplit();
@@ -270,6 +272,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   togglePause(): void {
+    if (this.photo) return;
     if (this.pauseBox) this.closePause();
     else this.openPause();
   }
@@ -295,17 +298,19 @@ export class UIScene extends Phaser.Scene {
           this.scene.pause();
         },
       },
+      { label: 'MODO FOTO', act: () => this.openPhoto() },
       { label: 'REINICIAR FASE', act: () => g.restartMatch() },
       { label: story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
     // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo.
     if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => leaveOnline(g) }];
+    const last = this.pauseRows.length - 1;
     // Jogo da vila: sair volta para a vila (sem prêmio).
-    if (LEVELS[g.levelIndex]?.village) this.pauseRows[3] = { label: '◀ VILA', act: () => g.scene.start('village', {}) };
+    if (!g.net && LEVELS[g.levelIndex]?.village) this.pauseRows[last] = { label: '◀ VILA', act: () => g.scene.start('village', {}) };
     // Sala de dungeon: sair é desistir da dungeon (perde o que a run juntou).
     const run = LEVELS[g.levelIndex]?.dungeon ? getRun() : undefined;
-    if (run) {
-      this.pauseRows[3] = {
+    if (run && !g.net) {
+      this.pauseRows[last] = {
         label: 'DESISTIR DA DUNGEON',
         act: () => {
           const back = run.from;
@@ -396,6 +401,7 @@ export class UIScene extends Phaser.Scene {
         this.prevChoosePad = st;
       }
     }
+    if (this.photo) return this.photoTick();
     if (!this.pauseBox || this.scene.isActive('settings')) return;
     const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);
     if (!pad) return;
@@ -408,6 +414,190 @@ export class UIScene extends Phaser.Scene {
     if (st.a && !p.a) this.pauseRows[this.pauseSel]?.act();
     if ((st.b && !p.b) || (st.s && !p.s)) this.closePause();
     this.prevPausePad = st;
+  }
+
+  /** Modo foto: a pausa some, a câmera anda livre (o jogo segue parado) e dá para salvar a tela. */
+  private photo?: {
+    cam: Phaser.Cameras.Scene2D.Camera;
+    sx: number;
+    sy: number;
+    zoom: number;
+    z: number;
+    hidden: Phaser.GameObjects.GameObject[];
+    ui: Phaser.GameObjects.Container;
+    label: Phaser.GameObjects.Text;
+    filter: number;
+    fx?: Phaser.FX.ColorMatrix;
+    pad: Record<string, boolean>;
+    keys: Record<string, Phaser.Input.Keyboard.Key>;
+    /** A tecla que abriu o modo foto não tira a foto. */
+    ready: boolean;
+  };
+
+  private static FILTERS = ['NORMAL', 'SÉPIA', 'PRETO E BRANCO', 'POLAROID', 'KODACHROME', 'NOITE'];
+
+  openPhoto(): void {
+    if (this.photo || !this.pauseBox) return;
+    const cam = this.g.cameras.main;
+    const P = VIEW.portrait;
+    const H = this.scale.height;
+    const hidden = this.children.list.filter((o) => (o as unknown as Phaser.GameObjects.Components.Visible).visible);
+    for (const o of hidden) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
+    const s = P ? 1.6 : 1;
+    const by = H - (P ? 90 : 44);
+    const label = noTr(this.add.text(W / 2, P ? 60 : 30, '', { fontFamily: FONT, fontSize: `${P ? 40 : 24}px`, color: '#ffe066', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5));
+    const items: Phaser.GameObjects.GameObject[] = [label];
+    if (!P)
+      items.push(
+        this.add
+          .text(W / 2, by - 44, 'setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar', { fontFamily: BODY_FONT, fontSize: '15px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
+          .setOrigin(0.5),
+      );
+    const bw = P ? 190 : 150;
+    const btns: Array<[string, () => void]> = [
+      ['−', () => this.photoZoom(-1)],
+      ['+', () => this.photoZoom(1)],
+      ['FILTRO', () => this.photoFilter()],
+      ['SALVAR FOTO', () => this.photoShoot()],
+      ['◀ VOLTAR', () => this.closePhoto()],
+    ];
+    const ws = btns.map(([t]) => (t.length < 2 ? bw * 0.45 : t.length > 8 ? bw * 1.4 : bw));
+    const gap = P ? 24 : 14;
+    const total = ws.reduce((a, b) => a + b * s, 0) + gap * (ws.length - 1);
+    let x = W / 2 - total / 2;
+    btns.forEach(([t, f], i) => {
+      const w = ws[i] * s;
+      items.push(pillButton(this, x + w / 2, by, t, f, ws[i], i === 3 ? 0xffe066 : 0xe7eef2).setScale(s));
+      x += w + gap;
+    });
+    const ui = this.add.container(0, 0, items).setDepth(DEPTH.hud + 40);
+    const kb = this.input.keyboard!;
+    const keys = kb.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S', false) as Record<string, Phaser.Input.Keyboard.Key>;
+    this.photo = { cam, sx: cam.scrollX, sy: cam.scrollY, zoom: cam.zoom, z: 1, hidden, ui, label, filter: 0, pad: { a: true, b: true, s: true, x: true, y: true, lb: true, rb: true }, keys, ready: false };
+    this.time.delayedCall(0, () => this.photo && (this.photo.ready = true));
+    this.photoLabel();
+    sfx('select');
+  }
+
+  private photoLabel(): void {
+    const p = this.photo;
+    if (!p) return;
+    p.label.setText(`${say('MODO FOTO')}  ·  ${say(UIScene.FILTERS[p.filter])}  ·  ${Math.round(p.z * 100)}%`);
+  }
+
+  private photoKey(k: number): void {
+    if (k === 27 || k === 8) this.closePhoto();
+    else if (k === 13 || k === 32 || k === 67) this.photoShoot();
+    else if (k === 70) this.photoFilter();
+    else if (k === 72) this.photo!.ui.setVisible(!this.photo!.ui.visible);
+    else if (k === 187 || k === 107 || k === 61 || k === 69) this.photoZoom(1);
+    else if (k === 189 || k === 109 || k === 173 || k === 81) this.photoZoom(-1);
+  }
+
+  private photoZoom(d: number): void {
+    const p = this.photo;
+    if (!p) return;
+    p.z = Phaser.Math.Clamp(Math.round((p.z + d * 0.25) * 100) / 100, 0.5, 3);
+    p.cam.setZoom(p.zoom * p.z);
+    this.g.recull();
+    this.photoLabel();
+    sfx('select');
+  }
+
+  private photoFilter(): void {
+    const p = this.photo;
+    if (!p) return;
+    const fxs = p.cam.postFX;
+    if (!fxs) return;
+    p.filter = (p.filter + 1) % UIScene.FILTERS.length;
+    if (!p.fx) p.fx = fxs.addColorMatrix();
+    const m = p.fx;
+    m.reset();
+    if (p.filter === 0) {
+      fxs.remove(m as unknown as Phaser.FX.Controller);
+      p.fx = undefined;
+    } else if (p.filter === 1) m.sepia();
+    else if (p.filter === 2) m.blackWhite();
+    else if (p.filter === 3) m.polaroid();
+    else if (p.filter === 4) m.kodachrome();
+    else {
+      m.brightness(0.6);
+      m.hue(200, true);
+    }
+    this.photoLabel();
+    sfx('select');
+  }
+
+  private photoShoot(): void {
+    const p = this.photo;
+    if (!p) return;
+    const wasVisible = p.ui.visible;
+    p.ui.setVisible(false);
+    this.game.renderer.snapshot((img) => {
+      if (img instanceof HTMLImageElement) {
+        const a = document.createElement('a');
+        a.href = img.src;
+        a.download = `skullshift-${Date.now()}.png`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+      }
+      if (this.photo !== p) return;
+      p.ui.setVisible(wasVisible);
+      const flash = this.add.rectangle(W / 2, this.scale.height / 2, W * 2, this.scale.height * 2, 0xffffff, 0.85).setDepth(DEPTH.hud + 50);
+      this.tweens.add({ targets: flash, alpha: 0, duration: 260, onComplete: () => flash.destroy() });
+      sfx('pick');
+    });
+  }
+
+  closePhoto(): void {
+    const p = this.photo;
+    if (!p) return;
+    if (p.fx) p.cam.postFX?.remove(p.fx as unknown as Phaser.FX.Controller);
+    p.cam.setZoom(p.zoom).setScroll(p.sx, p.sy);
+    this.g.recull();
+    p.ui.destroy();
+    for (const o of p.hidden) if (o.active) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
+    this.photo = undefined;
+    sfx('select');
+  }
+
+  private photoTick(): void {
+    const p = this.photo!;
+    const dt = this.game.loop.delta / 1000;
+    const k = p.keys;
+    let dx = (k.RIGHT.isDown || k.D.isDown ? 1 : 0) - (k.LEFT.isDown || k.A.isDown ? 1 : 0);
+    let dy = (k.DOWN.isDown || k.S.isDown ? 1 : 0) - (k.UP.isDown || k.W.isDown ? 1 : 0);
+    const pad = this.input.gamepad?.gamepads.find((g) => g && g.connected);
+    if (pad) {
+      const b = (i: number) => !!pad.buttons[i]?.pressed;
+      const ax = pad.axes[0]?.getValue() ?? 0;
+      const ay = pad.axes[1]?.getValue() ?? 0;
+      if (Math.abs(ax) > 0.2) dx += ax;
+      if (Math.abs(ay) > 0.2) dy += ay;
+      dx += (b(15) ? 1 : 0) - (b(14) ? 1 : 0);
+      dy += (b(13) ? 1 : 0) - (b(12) ? 1 : 0);
+      const st = { a: b(0), b: b(1), s: b(9), x: b(2), y: b(3), lb: b(4), rb: b(5) };
+      const pv = p.pad;
+      if (st.lb && !pv.lb) this.photoZoom(-1);
+      if (st.rb && !pv.rb) this.photoZoom(1);
+      if (st.x && !pv.x) this.photoFilter();
+      if (st.y && !pv.y) p.ui.setVisible(!p.ui.visible);
+      if (st.a && !pv.a) this.photoShoot();
+      if (this.photo && ((st.b && !pv.b) || (st.s && !pv.s))) return this.closePhoto();
+      p.pad = st;
+    }
+    const ptr = this.input.activePointer;
+    if (ptr.isDown && ptr.y < this.scale.height - (VIEW.portrait ? 180 : 100)) {
+      p.cam.scrollX -= (ptr.x - ptr.prevPosition.x) / p.cam.zoom;
+      p.cam.scrollY -= (ptr.y - ptr.prevPosition.y) / p.cam.zoom;
+    }
+    if (dx || dy) {
+      const v = (700 * dt) / p.cam.zoom;
+      p.cam.scrollX += dx * v;
+      p.cam.scrollY += dy * v;
+      this.g.recull();
+    }
   }
 
   private bossBox?: Phaser.GameObjects.Container;

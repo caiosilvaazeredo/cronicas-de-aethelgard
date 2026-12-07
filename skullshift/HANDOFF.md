@@ -761,3 +761,8 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - **Patamar de fundo sem pedaço na água:** a camada de fundo (atrás das casas) descia até o fundo da tela, e a parte de baixo aparecia escura dentro da água, embaixo do chão.
   - Agora `backLayer` só desce até ficar atrás do chão da frente (`floor + 24`).
   - Nos patamares erguidos pela maré, a camada desce até o chão de verdade (`ground + lift`).
+- **Escada nova** (`makePuzzleArt` em `pixelart.ts`):
+  - os montantes têm 5 px, com luz, meio e sombra, e nós na madeira;
+  - as travessas são grossas, a cada 32 px, com luz embaixo e em cima e veio da madeira;
+  - há amarrações de corda nas juntas e contorno escuro, como o resto da arte;
+  - a primeira peça (`ladder_top`) tem pontas arredondadas e uma corda prendendo na borda de cima.

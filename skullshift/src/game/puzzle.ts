@@ -127,7 +127,7 @@ export class PuzzleSystem {
       const x = X(sc, t);
       const top = topOf(toH);
       const bottom = topOf(fromH);
-      for (let y = top - 40; y < bottom; y += 64) s.add.image(x, y, 'ladder').setOrigin(0.5, 0).setDepth(DEPTH.deco);
+      for (let y = top - 40; y < bottom; y += 64) s.add.image(x, y, y === top - 40 ? 'ladder_top' : 'ladder').setOrigin(0.5, 0).setDepth(DEPTH.deco);
       this.ladders.push({ x, top, bottom });
     }
     // Porta trancada.

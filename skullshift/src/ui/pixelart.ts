@@ -1112,20 +1112,67 @@ export function makeLavaWave(scene: Phaser.Scene): void {
 
 export function makePuzzleArt(scene: Phaser.Scene): void {
   const INK = 0x1d1a2b;
-  // Escada de madeira (tile 64x64, emendável na vertical).
-  const lad = new Px(32, 32);
-  for (let y = 0; y < 32; y++) {
-    lad.set(5, y, 0xb07a48);
-    lad.set(6, y, 0x8a5a35);
-    lad.set(25, y, 0xb07a48);
-    lad.set(26, y, 0x8a5a35);
-  }
-  for (const y of [4, 12, 20, 28]) {
-    lad.rect(7, y, 18, 2, 0x8a5a35);
-    lad.rect(7, y, 18, 1, 0xc08a52);
-  }
-  lad.outline(INK);
-  lad.toTexture(scene, 'ladder', 2);
+  // Escada de madeira no estilo do resto (contorno escuro grosso, madeira com luz e sombra,
+  // amarrações de corda nas juntas). Tile 64x64 emendável na vertical + topo que passa da borda.
+  const W_HI = 0xe8b26c;
+  const W_MID = 0xc07d45;
+  const W_LO = 0x8f5532;
+  const W_DEEP = 0x6a3a22;
+  const ROPE = 0xeed9a4;
+  const ROPE_LO = 0xb39463;
+  const ladder = (top: boolean): Px => {
+    const p = new Px(32, 32);
+    const y0 = top ? 3 : 0;
+    // Travessas (2 por tile: uma a cada 32 px na tela).
+    for (const ry of top ? [18] : [6, 22]) {
+      p.rect(8, ry, 16, 4, W_MID);
+      p.rect(8, ry, 16, 1, W_HI);
+      p.rect(8, ry + 3, 16, 1, W_LO);
+      // veio da madeira
+      p.set(12, ry + 2, W_LO);
+      p.set(13, ry + 2, W_LO);
+      p.set(19, ry + 1, W_LO);
+    }
+    // Montantes (5 px: luz, meio, sombra), com nós da madeira.
+    for (const x0 of [3, 24]) {
+      for (let y = y0; y < 32; y++) {
+        p.set(x0, y, W_HI);
+        p.set(x0 + 1, y, W_MID);
+        p.set(x0 + 2, y, W_MID);
+        p.set(x0 + 3, y, W_LO);
+        p.set(x0 + 4, y, W_DEEP);
+      }
+      for (const ky of x0 === 3 ? [13, 29] : [2, 15]) if (ky >= y0 + 2) {
+        p.set(x0 + 2, ky, W_LO);
+        p.set(x0 + 2, ky + 1, W_DEEP);
+      }
+      if (top) {
+        // ponta arredondada
+        p.set(x0, y0, -1);
+        p.set(x0 + 4, y0, -1);
+        p.rect(x0 + 1, y0, 3, 1, W_HI);
+      }
+    }
+    // Amarrações de corda em X nas juntas.
+    for (const ry of top ? [18] : [6, 22])
+      for (const x0 of [3, 24]) {
+        for (let k = 0; k < 4; k++) {
+          p.set(x0 + k + (k > 1 ? 1 : 0), ry + k, ROPE);
+          p.set(x0 + 4 - k - (k > 1 ? 1 : 0), ry + k, k % 2 ? ROPE_LO : ROPE);
+        }
+      }
+    if (top) {
+      // corda que prende o topo na borda
+      p.rect(3, 8, 5, 2, ROPE);
+      p.rect(24, 8, 5, 2, ROPE);
+      p.rect(3, 9, 5, 1, ROPE_LO);
+      p.rect(24, 9, 5, 1, ROPE_LO);
+    }
+    p.outline(INK);
+    return p;
+  };
+  ladder(false).toTexture(scene, 'ladder', 2);
+  ladder(true).toTexture(scene, 'ladder_top', 2);
 
   // Mola: quadro 0 parada, 1 comprimida.
   const spring = (squash: boolean) => {

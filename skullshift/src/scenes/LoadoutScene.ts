@@ -3,7 +3,9 @@ import { BODY_FONT, FONT, H, VIEW, W } from '../config';
 import type { DeviceId } from '../game/controls';
 import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES, hasUpgrade } from '../game/upgrades';
-import { sfx } from '../game/settings';
+import { setSetting, settings, sfx } from '../game/settings';
+import { nextBestOf } from '../game/series';
+import { trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { backdrop } from '../ui/backdrop';
@@ -56,11 +58,19 @@ export class LoadoutScene extends Phaser.Scene {
     this.help = this.add
       .text(W / 2, P ? HH - 420 : 578, '', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: '#fff7dc', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
       .setOrigin(0.5);
-    this.testBtn = hotkey(this, pillButton(this, P ? W / 2 : 250, P ? HH - 270 : 662, '', () => this.toggleTest(), 400, 0xd8b8ff).setScale(P ? 1.3 : 0.85), 'T', PAD.Y);
+    this.testBtn = hotkey(this, pillButton(this, P ? W / 2 - 250 : 225, P ? HH - 270 : 662, '', () => this.toggleTest(), 400, 0xd8b8ff).setScale(P ? 1.1 : 0.75), 'T', PAD.Y);
+    // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
+    const bo = hotkey(this, pillButton(this, P ? W / 2 + 270 : 770, P ? HH - 270 : 662, '', () => {
+      setSetting('bestOf', nextBestOf(settings().bestOf));
+      sfx('select');
+      label();
+    }, 300, 0x9fe8ff).setScale(P ? 1.1 : 0.75), 'R', PAD.X);
+    const label = () => (bo.list.find((c) => c instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined)?.setText(settings().bestOf === 1 ? trf('RODADA ÚNICA') : trf('MELHOR DE {0}', settings().bestOf));
+    label();
     hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 200, P ? HH - 120 : 662, 'LUTAR  ▶', () => this.go(), 240, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.START);
-    hotkey(this, pillButton(this, P ? W / 2 - 280 : 640, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8), 'ESC', PAD.B);
+    hotkey(this, pillButton(this, P ? W / 2 - 280 : 520, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8), 'ESC', PAD.B);
     this.add
-      .text(W / 2, P ? HH - 500 : 612, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  Enter: lutar  ·  toque marca', {
+      .text(W / 2, P ? HH - 500 : 612, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca', {
         fontFamily: BODY_FONT,
         fontSize: P ? '22px' : '14px',
         color: '#bfd0e0',

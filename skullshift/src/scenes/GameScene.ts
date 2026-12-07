@@ -46,6 +46,7 @@ import { MausoleumSystem } from '../game/mausoleum';
 import { ABILITIES, hasAbility } from '../game/abilities';
 import { playerName } from '../game/names';
 import { settings, sfx } from '../game/settings';
+import { addStat as addSeriesStat, champion, newSeries, recordWin, type Series, type StatKey } from '../game/series';
 import { CRACKS, FIRST_SHIFT, PROLOGUE_SCENES, REVIVE_LINES, SHIFT_QUIPS, SPEAKER_NAME, type Line } from '../data/lore';
 import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 import type { UIScene, VictoryInfo } from './UIScene';
@@ -175,6 +176,8 @@ export class GameScene extends Phaser.Scene {
   /** Centro x da câmera (em pé, ela segue o jogador dentro do cenário). */
   private camX = 0;
   victoryInfo?: VictoryInfo;
+  /** Versus local: a série (melhor de N) com placar e estatísticas. */
+  series?: Series;
   private transitioning = false;
   private checkpointX = 0;
   private deaths = 0;
@@ -219,7 +222,7 @@ export class GameScene extends Phaser.Scene {
   private allies: Fighter[] = [];
   private bossAnchor?: Fighter;
 
-  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[]; names?: string[] }): void {
+  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[]; names?: string[]; series?: Series }): void {
     this.net = data.net;
     this.names = data.names;
     this.netLocal = data.netLocal;
@@ -235,6 +238,7 @@ export class GameScene extends Phaser.Scene {
     this.perks = (data.loadouts ?? []).map((l) => new Set(l));
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.mode = data.mode ?? 'story';
+    this.series = this.mode === 'versus' && !data.net ? (data.series ?? newSeries(settings().bestOf)) : undefined;
     this.devices = data.devices ?? (this.mode === 'story' ? ['kb-full'] : ['kb-left', 'kb-right']);
     this.players = [];
     this.controllers = [];
@@ -542,7 +546,7 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
-    kb.on('keydown-R', () => this.ended && !this.net && this.restartMatch());
+    kb.on('keydown-R', () => this.ended && !this.net && (this.midSeries ? this.nextRound() : this.restartMatch()));
     kb.on('keydown-ENTER', () => {
       if (!this.ended || this.net) return;
       if (this.hasNextLevel) this.nextLevel();
@@ -664,6 +668,20 @@ export class GameScene extends Phaser.Scene {
     if (LEVELS[this.levelIndex].id === CENTER.levels[CENTER.levels.length - 1]) this.scene.start('vn', { devices: this.devices, epilogue: true });
     else if (LEVELS[this.levelIndex].trial) this.scene.start('village', { devices: this.devices });
     else this.scene.start('map', { devices: this.devices, justCompleted: this.levelIndex });
+  }
+
+  /** Série em andamento (a rodada acabou, mas ninguém levou ainda). */
+  get midSeries(): boolean {
+    return !!this.series && this.ended && champion(this.series) < 0;
+  }
+
+  /** Próxima rodada da série: mesma fase e poderes, placar mantido. */
+  nextRound(): void {
+    this.scene.restart({ mode: this.mode, devices: this.devices, level: this.levelIndex, loadouts: this.loadouts, series: this.series });
+  }
+
+  private seriesStat(pi: number, key: StatKey): void {
+    if (this.series && !this.ended && pi >= 0) addSeriesStat(this.series, pi, key);
   }
 
   restartMatch(): void {
@@ -946,6 +964,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Brilho do contra-golpe: meia-lua dourada piscando e "CONTRA!". */
   private parryFx(f: Fighter, fromX: number): void {
+    this.seriesStat(this.players.indexOf(f), 'counters');
     if (this.mode === 'story' && f === this.players[0]) this.stat('parries');
     const dir = Math.sign(fromX - f.x) || f.facing;
     const arc = this.add
@@ -1774,6 +1793,7 @@ export class GameScene extends Phaser.Scene {
     const x = victim.x;
     sfx(victim.isPlayer ? 'death' : 'hit', victim.isPlayer ? 1 : this.comboPitch(killer));
     if (victim.isPlayer) buzz([40, 30, 60]);
+    if (killer && killer !== victim && this.players.includes(victim)) this.seriesStat(this.players.indexOf(killer), 'kos');
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
 
     if (cause === 'water' && this.level.isLava) {
@@ -2571,6 +2591,7 @@ export class GameScene extends Phaser.Scene {
           const old = this.reserves[i];
           this.setReserve(i, it.kind);
           this.popText(p.x, p.feet - 110, 'GUARDADO!', '#9fe8ff');
+          this.seriesStat(i, 'items');
           sfx('pick');
           buzz(15);
           it.active = false;
@@ -2586,6 +2607,7 @@ export class GameScene extends Phaser.Scene {
           // Já transformado e caixa vazia: a forma atual vai para a reserva (como a flor no Mario).
           const had = CHAR_TO_ITEM[p.def.base ?? p.def.id];
           if (had && this.reserveOn && !this.reserves[i]) this.setReserve(i, had);
+          this.seriesStat(i, 'items');
           this.transform(i, char);
           it.active = false;
           it.sprite.setVisible(false);
@@ -2776,6 +2798,7 @@ export class GameScene extends Phaser.Scene {
 
   private transform(pi: number, char: CharId): void {
     if (this.mode === 'story' && pi === 0 && char !== 'skull') this.stat('shifts');
+    if (char !== 'skull') this.seriesStat(pi, 'shifts');
     const p = this.players[pi];
     sfx('pick');
     buzz(15);
@@ -3558,11 +3581,18 @@ export class GameScene extends Phaser.Scene {
       if (!this.goal.done && p1.alive && (p1.x >= this.goal.rig.x - 240 && p1.onGround || p1.x >= end - 20)) void this.goalFinale(p1);
       return;
     }
-    if (p1.alive && p1.x >= end) {
-      this.victory(0, `${this.nameOf(0).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
-    } else if (p2 && p2.alive && p2.x <= 70) {
-      this.victory(1, `${this.nameOf(1).toUpperCase()} VENCEU!`, 'Chegou ao fim do lado oposto');
-    }
+    if (p1.alive && p1.x >= end) this.versusWin(0);
+    else if (p2 && p2.alive && p2.x <= 70) this.versusWin(1);
+  }
+
+  /** Versus: alguém chegou ao outro lado. Na série, conta a rodada; a última mostra as estatísticas. */
+  private versusWin(pi: number): void {
+    const name = this.nameOf(pi).toUpperCase();
+    if (!this.series) return this.victory(pi, `${name} VENCEU!`, 'Chegou ao fim do lado oposto');
+    this.series = recordWin(this.series, pi);
+    const score = this.series.wins.join(' – ');
+    if (champion(this.series) >= 0) this.victory(pi, `${name} VENCEU!`, this.series.bestOf > 1 ? trf('Placar final {0}', score) : 'Chegou ao fim do lado oposto');
+    else this.victory(pi, trf('{0} LEVA A RODADA!', name), trf('Placar {0}  ·  melhor de {1}', score, this.series.bestOf));
   }
 
   /** Fim de um jogo da vila: paga o prêmio e volta para a vila (que mostra o resultado). */
@@ -3711,7 +3741,7 @@ export class GameScene extends Phaser.Scene {
       },
     });
 
-    this.victoryInfo = { pi, title, sub };
+    this.victoryInfo = { pi, title, sub, series: this.series };
     this.ui?.showVictory(this.victoryInfo);
   }
 

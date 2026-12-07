@@ -36,6 +36,8 @@ export interface Settings {
   resolution: number;
   /** Profundidade das casas (teste): 0 atual · 1 na borda · 2 camadas · 3 pátio. */
   houseStyle: number;
+  /** Versus: melhor de 1, 3 ou 5 rodadas. */
+  bestOf: number;
 }
 
 export const DEFAULTS: Settings = {
@@ -56,6 +58,7 @@ export const DEFAULTS: Settings = {
   simpleTransition: false,
   resolution: 0,
   houseStyle: 2,
+  bestOf: 3,
 };
 
 const KEY = 'skullshift.settings.v1';

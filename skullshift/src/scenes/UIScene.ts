@@ -15,11 +15,14 @@ import { hotkey, PAD } from '../ui/hotkey';
 import { sfx } from '../game/settings';
 import { getPact } from '../game/progress';
 import type { GameScene } from './GameScene';
+import { champion, statRows, type Series } from '../game/series';
 
 export interface VictoryInfo {
   pi: number;
   title: string;
   sub: string;
+  /** Versus local: a série; acabou (alguém levou) → tabela de estatísticas. */
+  series?: Series;
 }
 
 /**
@@ -807,7 +810,8 @@ export class UIScene extends Phaser.Scene {
         const next = g.hasNextLevel;
         const side = !VIEW.portrait || split;
         // Sem clicar: Enter / R no teclado (tratados na fase), A / B no controle.
-        let again: () => unknown = () => (next ? g.nextLevel() : g.restartMatch());
+        const mid = g.midSeries;
+        let again: () => unknown = () => (next ? g.nextLevel() : mid ? g.nextRound() : g.restartMatch());
         let menu: () => unknown = () => g.scene.start('menu', { stage: 'modes' });
         const online = g.net ? currentOnline() : null;
         let againBtn: Phaser.GameObjects.Container | undefined;
@@ -819,7 +823,7 @@ export class UIScene extends Phaser.Scene {
           };
           menu = () => leaveOnline(g);
         }
-        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next ? 'CONTINUAR' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
+        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
         hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
@@ -827,6 +831,35 @@ export class UIScene extends Phaser.Scene {
           .setDepth(DEPTH.hud + 4);
       });
     });
+  }
+
+  /** Fim da série: tabela com as estatísticas dos dois (o melhor de cada linha em destaque). */
+  private seriesTable(s: Series, top: number, d: (ms: number) => number): void {
+    const g = this.g;
+    const P = VIEW.portrait;
+    const rowH = P ? 44 : 24;
+    const colX = [W / 2 + (P ? 150 : 120), W / 2 + (P ? 330 : 250)];
+    const labelX = W / 2 - (P ? 390 : 300);
+    const rows = statRows(s);
+    const box = this.add.graphics().setDepth(DEPTH.hud + 1).setAlpha(0);
+    box.fillStyle(0x10223a, 0.82).fillRoundedRect(labelX - 30, top - rowH * 0.8, colX[1] - labelX + 110, rowH * (rows.length + 1) + 14, 14);
+    const objs: Phaser.GameObjects.GameObject[] = [box];
+    const style = (size: number, color: string) => ({ fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#10223a', strokeThickness: 5 });
+    const fs = P ? 30 : 17;
+    g.players.forEach((_, i) => objs.push(this.add.text(colX[i], top, `P${i + 1}`, style(fs, Phaser.Display.Color.IntegerToColor(PLAYER_TINT[i]).rgba)).setOrigin(0.5)));
+    rows.forEach((r, k) => {
+      const y = top + rowH * (k + 1);
+      objs.push(this.add.text(labelX, y, r.label, { ...style(fs, '#fff7dc'), fontFamily: BODY_FONT }).setOrigin(0, 0.5));
+      r.values.forEach((v, i) => {
+        const t = this.add.text(colX[i], y, String(v), style(fs + 2, r.best === i ? '#ffe066' : '#bfd0e0')).setOrigin(0.5);
+        if (r.best === i) t.setText(`★ ${v}`);
+        objs.push(t);
+      });
+    });
+    objs.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Depth).setDepth?.(DEPTH.hud + 3));
+    box.setDepth(DEPTH.hud + 2);
+    objs.slice(1).forEach((o) => (o as Phaser.GameObjects.Text).setAlpha(0));
+    this.tweens.add({ targets: objs, alpha: 1, duration: 400, delay: d(1100) });
   }
 
   private victoryFace(v: VictoryInfo, mid: number, color: number, d: (ms: number) => number): void {
@@ -870,6 +903,7 @@ export class UIScene extends Phaser.Scene {
       .setDepth(DEPTH.hud + 3)
       .setAlpha(0);
     this.tweens.add({ targets: sub, alpha: 1, duration: 400, delay: d(900) });
+    if (v.series && champion(v.series) >= 0 && !g.split) this.seriesTable(v.series, ry + (VIEW.portrait ? 200 : 172), d);
 
   }
 }

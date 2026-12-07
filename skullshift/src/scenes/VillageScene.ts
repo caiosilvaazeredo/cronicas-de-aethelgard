@@ -1,4 +1,5 @@
 import { prepareVillageGame, takeVillageResult, type VillageGame } from '../game/villagegames';
+import { seat } from '../game/foot';
 import { soloDevices } from '../game/controls';
 import { TouchPad } from '../game/touch';
 import { CHARS, type CharId } from '../game/characters';
@@ -417,10 +418,10 @@ export class VillageScene extends Phaser.Scene {
     }
     // Vila dos Ossos: estacas com caveiras e montinhos de ossos pela rua.
     for (const x of [120, 400, 1560, 2580, 3480, 3900]) {
-      this.add.image(x - 22, GY + 6, 'skull_spike').setOrigin(0.5, 1).setScale(0.62).setDepth(4.8);
-      this.add.image(x + 22, GY + 6, 'skull_spike').setOrigin(0.5, 1).setScale(0.62).setDepth(4.8).setFlipX(true);
+      seat(this.add.image(x - 22, GY + 6, 'skull_spike').setOrigin(0.5, 1).setScale(0.62).setDepth(4.8), GY, 6);
+      seat(this.add.image(x + 22, GY + 6, 'skull_spike').setOrigin(0.5, 1).setScale(0.62).setDepth(4.8).setFlipX(true), GY, 6);
     }
-    for (const x of [330, 1200, 1720, 2240, 3060]) this.add.image(x, GY + 8, 'bones').setOrigin(0.5, 1).setScale(0.9).setDepth(6.4);
+    for (const x of [330, 1200, 1720, 2240, 3060]) seat(this.add.image(x, GY + 8, 'bones').setOrigin(0.5, 1).setScale(0.9).setDepth(6.4), GY, 6);
     // Varal de lanternas de osso entre a estalagem e o ferreiro.
     const line = this.add.graphics().setDepth(5.2);
     line.lineStyle(2, 0x3a2412, 1);

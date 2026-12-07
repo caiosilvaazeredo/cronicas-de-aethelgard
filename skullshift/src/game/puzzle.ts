@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { seat } from './foot';
 import { BODY_FONT, DEPTH, FLOOR_Y, FONT, TILE } from '../config';
 import type { Fighter } from './Fighter';
 import type { Level } from './level';
@@ -132,7 +133,9 @@ export class PuzzleSystem {
     // Porta trancada.
     const [ds, dt, dh] = def.door;
     this.doorX = X(ds, dt);
-    this.doorFloor = topOf(dh);
+    // O chão de verdade embaixo da porta (a fase pode ter mudado de altura ali; antes a casa ficava
+    // enterrada atrás do paredão, com o cadeado no meio da pedra).
+    this.doorFloor = lvl.groundY(this.doorX) ?? topOf(dh);
     // A saída é a porta de uma casa de verdade, na proporção do Ossian.
     this.house = lvl.drawExitHouse(this.doorX, this.doorFloor);
     // Cadeado na porta (antes era uma chave translúcida, que parecia uma segunda chave por cima
@@ -192,7 +195,7 @@ export class PuzzleSystem {
     }
     for (const [sc, t, h, len] of def.trees ?? []) {
       const x = X(sc, t);
-      const sprite = s.add.sprite(x, topOf(h) + 4, 'res_tree').setOrigin(0.5, 0.94).setScale((len * TILE) / 170).setDepth(DEPTH.deco + 0.4).play('res_tree');
+      const sprite = seat(s.add.sprite(x, topOf(h) + 4, 'res_tree').setOrigin(0.5, 0.94).setScale((len * TILE) / 170).setDepth(DEPTH.deco + 0.4).play('res_tree'), topOf(h), 8);
       this.trees.push({ x, top: topOf(h), len, sprite, down: false });
     }
 

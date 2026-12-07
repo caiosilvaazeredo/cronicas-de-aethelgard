@@ -746,3 +746,15 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - **Correção:**
   - texturas de chão sumiam no mapa da área depois de preparar a fase;
   - `finishActions` agora mantém os grupos `reg:` ao liberar memória.
+
+## Enfeites que pareciam voar (v123)
+
+- **Causa:** várias imagens de cenário têm uma faixa transparente embaixo. A estaca de caveira tem 33 px vazios; pedras, ossos e tocos têm de 10 a 15 px. Com a origem na borda da imagem, elas ficavam acima do chão.
+- **Correção:** `seat()` em `src/game/foot.ts` acha a última linha visível do quadro (guardada em cache) e põe essa linha no chão, afundando um pouco.
+  - A parte pura (`opaqueBottom`, `seatY`) tem testes.
+  - Usado em `Level.addDeco` (estacas, pedras, ossos, tocos, pedrinhas, árvores), na árvore-ponte das fases de chave, no mundo, na vila e no menu.
+- **Enfeite pequeno em cima de buraco:** anda até o chão mais perto (até 96 px). Se não houver chão por perto, não aparece.
+- **Casa de saída das fases de chave:** usa a altura real do chão na porta. No "fisherman" a porta ficava num paredão alto e a casa aparecia enterrada atrás dele, com o cadeado no meio da pedra.
+- **Verificador:** `scripts/check-floaters.cjs` (com o `npx vite --port 5173` rodando) abre as 127 fases e lista tudo que está a mais de 6 px do chão ou em cima de buraco.
+  - Prédios em +44 estão em cima da camada de fundo, de propósito.
+  - Prédios em +108/+172/+236 estão em patamares acima da maré, também de propósito.

@@ -10,6 +10,7 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 import { cullArea } from './cull';
+import { seat } from './foot';
 
 /** Altura das pontas claras dos pilares de rocha (topo de cada tile de rocha) e do miolo liso. */
 /** Pedra na água com espuma (1 a 4); a 1 é a 'water_rocks' original. */
@@ -4577,14 +4578,21 @@ export class Level {
 
   private addDeco(x: number, kind: DecoKind, seed: number, ground: number): void {
     const s = this.scene;
+    // Enfeite pequeno em cima de buraco ficaria no ar: anda até o chão mais perto ou não aparece.
+    if (SMALL_DECO.has(kind) && this.groundY(x) === null) {
+      const near = [16, -16, 32, -32, 48, -48, 64, -64, 96, -96].map((d) => x + d).find((nx) => this.groundY(nx) !== null);
+      if (near === undefined) return;
+      x = near;
+      ground = this.groundY(x)!;
+    }
     const base = ground - 6; // um pouco atrás da linha dos pés
     const tint = this.theme === 'cave' ? 0x9fb7bd : 0xffffff;
     switch (kind) {
       case 'tree':
-        s.add.sprite(x, base + 18, treeKey()).setOrigin(0.5, 1).setScale(0.8).setDepth(DEPTH.deco).play({ key: treeKey(), startFrame: seed % 8 });
+        seat(s.add.sprite(x, base + 18, treeKey()).setOrigin(0.5, 1).setScale(0.8).setDepth(DEPTH.deco).play({ key: treeKey(), startFrame: seed % 8 }), ground, 10);
         break;
       case 'stump':
-        s.add.image(x, base + 8, stumpKey()).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint);
+        seat(s.add.image(x, base + 8, stumpKey()).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint), ground);
         break;
       case 'dead_tree':
         s.add.image(x, base + 30, 'dead_tree').setOrigin(0.5, 1).setScale(0.62).setDepth(DEPTH.deco);
@@ -4609,7 +4617,7 @@ export class Level {
         s.add.sprite(x, base + 8, 'x_cave_mouth').setOrigin(0.5, 173 / 192).setScale(1.1).setDepth(DEPTH.deco).setTint(tint).play({ key: 'x_cave_mouth', startFrame: seed % 8 });
         break;
       case 'skull_spike':
-        s.add.image(x, base + 10, 'skull_spike').setOrigin(0.5, 1).setDepth(DEPTH.deco);
+        seat(s.add.image(x, base + 10, 'skull_spike').setOrigin(0.5, 1).setDepth(DEPTH.deco), ground, 6);
         break;
       case 'crystal':
         this.crystal(x, ground);
@@ -4623,7 +4631,7 @@ export class Level {
         s.add.sprite(x, base + 44, `bush${1 + (seed % 4)}`).setOrigin(0.5, 1).setScale(0.75).setDepth(DEPTH.deco).setTint(tint).play({ key: `bush${1 + (seed % 4)}`, startFrame: seed % 8 });
         break;
       case 'stone':
-        s.add.image(x, base + 14, `stone${1 + (seed % 4)}`).setOrigin(0.5, 1).setScale(0.9).setDepth(DEPTH.deco).setTint(tint);
+        seat(s.add.image(x, base + 14, `stone${1 + (seed % 4)}`).setOrigin(0.5, 1).setScale(0.9).setDepth(DEPTH.deco).setTint(tint), ground);
         break;
       case 'house':
       case 'hut':
@@ -4682,10 +4690,13 @@ export class Level {
         break;
       }
       default:
-        s.add.image(x, base + 8, kind).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint);
+        seat(s.add.image(x, base + 8, kind).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint), ground);
     }
   }
 }
+
+/** Enfeites de chão pequenos (os que não podem ficar em cima de buraco). */
+const SMALL_DECO = new Set<DecoKind>(['rock1', 'rock2', 'stump', 'bones', 'skull_spike', 'stone', 'tree', 'dead_tree', 'gold', 'bush']);
 
 /** Fases que entram no Versus (as casas assombradas, voo, perseguição etc. são do modo história). */
 export function versusLevels(): number[] {

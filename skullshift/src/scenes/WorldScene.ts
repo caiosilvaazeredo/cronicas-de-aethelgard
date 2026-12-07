@@ -1,4 +1,5 @@
 import { sfx } from '../game/settings';
+import { seat } from '../game/foot';
 import Phaser from 'phaser';
 import { tr } from '../i18n';
 import { announceAchievements } from '../game/achievements';
@@ -343,7 +344,7 @@ export class WorldScene extends Phaser.Scene {
     const sheep = this.add.sprite(x + 40, y + 6, 'sheep_idle').setScale(0.42).setOrigin(0.5, 0.8).setFlipX(true).setDepth(6.5).play('sheep_idle');
     this.tweens.add({ targets: sheep, y: y + 2, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // Vila dos Ossos: cerquinha de ossos e caveiras nas estacas (o nome vem da área do prólogo).
-    for (const dx of [-62, 58]) this.add.image(x + dx, y + 12, 'skull_spike').setOrigin(0.5, 1).setScale(0.32).setDepth(6.6);
+    for (const dx of [-62, 58]) seat(this.add.image(x + dx, y + 12, 'skull_spike').setOrigin(0.5, 1).setScale(0.32).setDepth(6.6), y + 12, 0);
     this.add.image(x - 8, y + 16, 'bones').setScale(0.5).setDepth(6.6);
     const coin = this.add.image(x + 30, y - 58, 'gold').setScale(0.35).setDepth(12);
     this.tweens.add({ targets: coin, y: y - 64, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -636,7 +637,7 @@ export class WorldScene extends Phaser.Scene {
   private drawArea(a: AreaDef, i: number): void {
     const [x, y] = a.pos;
     const open = areaUnlocked(a);
-    const deco = (key: string, dx: number, dy: number, sc = 1) => this.add.image(x + dx, y + dy, key).setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000);
+    const deco = (key: string, dx: number, dy: number, sc = 1) => seat(this.add.image(x + dx, y + dy, key).setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000), y + dy, 0);
     const bush = (dx: number, dy: number, k = 1) => this.add.sprite(x + dx, y + dy, `bush${k}`).setOrigin(0.5, 0.75).setScale(0.45).setDepth(6 + (y + dy) / 1000).play({ key: `bush${k}`, startFrame: (dx + 99) % 8 });
     const tk = areaTree(a.id);
     const tree = (dx: number, dy: number, sc = 0.42) => this.add.sprite(x + dx, y + dy, tk).setOrigin(0.5, 1).setScale(sc).setDepth(6 + (y + dy) / 1000).play({ key: tk, startFrame: Math.abs(dx) % 4 });

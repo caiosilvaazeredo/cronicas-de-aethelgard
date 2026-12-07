@@ -1,4 +1,5 @@
 import { drawMountains } from '../ui/props';
+import { seat } from '../game/foot';
 import Phaser from 'phaser';
 import { langInfo, noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
@@ -203,7 +204,7 @@ export class MenuScene extends Phaser.Scene {
       prop(1120, 'x_gnome_hut', 0.95, 0.7, { depth: 3 });
       // O canto do Xamã: árvore morta e caveiras espetadas.
       prop(1238, 'dead_tree', 1, 0.42, { dy: 14, depth: 2.9, shadow: 0.3 });
-      for (const [x, sc] of [[1196, 0.8], [1262, 0.65]] as Array<[number, number]>) if (this.textures.exists('skull_spike')) this.add.image(x, base + 4, 'skull_spike').setOrigin(0.5, 1).setScale(sc).setDepth(3.35);
+      for (const [x, sc] of [[1196, 0.8], [1262, 0.65]] as Array<[number, number]>) if (this.textures.exists('skull_spike')) seat(this.add.image(x, base + 4, 'skull_spike').setOrigin(0.5, 1).setScale(sc).setDepth(3.35), base, 4);
     }
     // Pedras e um toco espalhados.
     for (const [x, k, sc] of (L ? [[250, 'rock1', 0.8], [600, 'stone2', 0.7], [990, 'stone4', 0.7], [1010, 'stump2', 0.7]] : [[300, 'rock1', 1.4], [720, 'stone2', 1.2]]) as Array<[number, string, number]>)

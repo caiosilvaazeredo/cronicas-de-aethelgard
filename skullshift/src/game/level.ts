@@ -856,13 +856,13 @@ export const LEVEL_KEY5: LevelDef = {
   winText: 'Do alto da torre até a porta!',
   screens: [
     { segments: [[0, 6, 0], [6, 3, 5], [9, 11, 0]], floats: [[13, 2, 3]], sign: [2, 'PICARETA: pule na\nparede e a caveira\nsobe sozinha.'] },
-    { segments: [[0, 4, 0], [4, 4, 3], [8, 3, 0], [11, 1, 5], [12, 8, 0]] },
+    { segments: [[0, 4, 0], [4, 4, 3], [8, 3, 0], [11, 1, 5], [12, 8, 0]], floats: [[0, 3, 3]] },
   ],
   puzzle: {
     key: [0, 7, 5],
     door: [1, 17, 0],
     gifts: [[0, 8, 5], [0, 13, 3], [1, 11, 5]],
-    ladders: [[1, 3, 0, 3]],
+    ladders: [[1, 1, 0, 3]],
   },
   storyStart: [0, 1],
   versusStart: [3, 16],
@@ -979,7 +979,7 @@ export const LEVEL_HOLLOW: LevelDef = {
     key: [0, 12, 4],
     door: [1, 17, 1],
     gifts: [[0, 6, 2], [1, 3, 3], [1, 15, 4]],
-    ladders: [[0, 9, 0, 4]],
+    ladders: [[0, 12, 0, 4]],
     springs: [[1, 8, 0]],
   },
   storyStart: [0, 1],
@@ -993,21 +993,21 @@ const BONUS_PLANS: Array<Pick<LevelDef, 'screens' | 'puzzle'>> = [
       { segments: [[0, 20, 0]], floats: [[5, 3, 2], [11, 3, 4]], sign: [2, 'Área bônus!\nPresentes valem ouro.'] },
       { segments: [[0, 8, 0], [10, 10, 1]], floats: [[3, 2, 3], [14, 3, 4]] },
     ],
-    puzzle: { key: [0, 12, 4], door: [1, 17, 1], gifts: [[0, 6, 2], [1, 3, 3], [1, 15, 4]], ladders: [[0, 9, 0, 4]], springs: [[1, 8, 0]] },
+    puzzle: { key: [0, 12, 4], door: [1, 17, 1], gifts: [[0, 6, 2], [1, 3, 3], [1, 15, 4]], ladders: [[0, 12, 0, 4]], springs: [[1, 8, 0]] },
   },
   {
     screens: [
       { segments: [[0, 10, 0], [12, 8, 1]], floats: [[4, 3, 3], [15, 3, 4]], sign: [2, 'Área bônus!\nA chave está lá no fim.'] },
       { segments: [[0, 20, 0]], floats: [[6, 3, 2], [12, 3, 4]] },
     ],
-    puzzle: { key: [1, 13, 4], door: [0, 3, 0], gifts: [[0, 5, 3], [0, 16, 4], [1, 7, 2]], ladders: [[1, 10, 0, 4]], springs: [[0, 13, 1]] },
+    puzzle: { key: [1, 13, 4], door: [0, 3, 0], gifts: [[0, 5, 3], [0, 16, 4], [1, 7, 2]], ladders: [[1, 13, 0, 4]], springs: [[0, 13, 1]] },
   },
   {
     screens: [
       { segments: [[0, 6, 0], [8, 12, 0]], floats: [[6, 2, 2], [11, 3, 3], [15, 3, 5]], sign: [2, 'Área bônus!\nSuba até a chave.'] },
       { segments: [[0, 20, 0]], floats: [[3, 3, 3], [9, 3, 5]] },
     ],
-    puzzle: { key: [0, 16, 5], door: [1, 17, 0], gifts: [[0, 12, 3], [1, 4, 3], [1, 10, 5]], ladders: [[0, 14, 0, 3], [1, 8, 0, 5]], springs: [[1, 15, 0]] },
+    puzzle: { key: [0, 16, 5], door: [1, 17, 0], gifts: [[0, 12, 3], [1, 4, 3], [1, 10, 5]], ladders: [[0, 12, 0, 3], [1, 10, 0, 5]], springs: [[1, 15, 0]] },
   },
 ];
 
@@ -1541,7 +1541,7 @@ export const LEVEL_FARM: LevelDef = {
       [1, 18, 0],
       [2, 6, 4],
     ],
-    ladders: [[1, 5, 0, 2]],
+    ladders: [[1, 3, 0, 2]],
     springs: [[2, 6, 0]],
     sheep: [
       [0, 4, 0],
@@ -1558,7 +1558,7 @@ export const LEVEL_FARM: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[13, 3, 3]], deco: [[1, 'house'], [18, 'bush']], sign: [2, 'Ovelha na placa:\no portão abre.'] },
-    { segments: [[0, 6, 0], [6, 4, 2], [10, 10, 0]], deco: [[2, 'house']] },
+    { segments: [[0, 6, 0], [6, 4, 2], [10, 10, 0]], floats: [[2, 3, 2]], deco: [[14, 'house']] },
     { segments: [[0, 20, 0]], floats: [[5, 3, 4]], deco: [[12, 'house'], [2, 'bush']] },
   ],
   storyStart: [0, 2],
@@ -1803,7 +1803,7 @@ export const LEVEL_EGGS: LevelDef = {
       [1, 2, 0],
       [2, 13, 3],
     ],
-    ladders: [[1, 5, 0, 3]],
+    ladders: [[1, 3, 0, 3]],
     springs: [[0, 12, 0]],
     switches: [[2, 6, 0]],
     blocks: [
@@ -1815,7 +1815,7 @@ export const LEVEL_EGGS: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[14, 3, 3]], sign: [2, 'A chave está no ninho,\nlá em cima.'] },
-    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]] },
+    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]] },
     { segments: [[0, 20, 0]], floats: [[12, 3, 3]], sign: [3, 'Solte a chave (PEGAR),\ngolpeie a alavanca\ne pegue de novo.'] },
   ],
   storyStart: [0, 2],
@@ -1990,7 +1990,7 @@ export const LEVEL_ANVIL: LevelDef = {
       [1, 2, 0],
       [2, 5, 4],
     ],
-    ladders: [[1, 5, 0, 3]],
+    ladders: [[1, 3, 0, 3]],
     springs: [[2, 5, 0]],
     stones: [
       [0, 9, 0],
@@ -2000,7 +2000,7 @@ export const LEVEL_ANVIL: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[13, 3, 3]], sign: [3, 'No ar: ▼ + ATACAR\nquebra as pedras.'] },
-    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]] },
+    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]] },
     { segments: [[0, 20, 0]], floats: [[4, 3, 4]] },
   ],
 };
@@ -2306,7 +2306,7 @@ export const LEVEL_GOLDVEIN: LevelDef = {
       [1, 2, 0],
       [2, 6, 4],
     ],
-    ladders: [[1, 5, 0, 3]],
+    ladders: [[1, 3, 0, 3]],
     springs: [
       [0, 12, 0],
       [2, 6, 0],
@@ -2321,7 +2321,7 @@ export const LEVEL_GOLDVEIN: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[14, 3, 3]], deco: [[2, 'gold']] },
-    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], deco: [[17, 'gold']] },
+    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]], deco: [[17, 'gold']] },
     { segments: [[0, 20, 0]], floats: [[5, 3, 4]] },
   ],
 };
@@ -2559,7 +2559,7 @@ export const LEVEL_FISHERMAN: LevelDef = {
       [0, 3, 0],
       [2, 7, 0],
     ],
-    ladders: [[2, 12, 0, 2]],
+    ladders: [[2, 9, 0, 4]],
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[5, 3, 3]], deco: [[1, 'hut'], [18, 'bush']] },
@@ -2851,7 +2851,7 @@ export const LEVEL_SKYKEY: LevelDef = {
       [1, 2, 0],
       [2, 13, 3],
     ],
-    ladders: [[1, 5, 0, 3]],
+    ladders: [[1, 3, 0, 3]],
     springs: [
       [0, 12, 0],
       [2, 4, 0],
@@ -2866,7 +2866,7 @@ export const LEVEL_SKYKEY: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[14, 3, 3]] },
-    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]] },
+    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]] },
     { segments: [[0, 20, 0]], floats: [[12, 3, 3]] },
   ],
 };
@@ -2947,7 +2947,7 @@ export const LEVEL_WINGKEY: LevelDef = {
       [1, 2, 0],
       [2, 6, 4],
     ],
-    ladders: [[1, 5, 0, 3]],
+    ladders: [[1, 3, 0, 3]],
     springs: [
       [0, 12, 0],
       [2, 6, 0],
@@ -2955,7 +2955,7 @@ export const LEVEL_WINGKEY: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[14, 3, 3]], deco: [[2, 'tower']] },
-    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]] },
+    { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]] },
     { segments: [[0, 20, 0]], floats: [[5, 3, 4]], deco: [[12, 'tower']] },
   ],
 };

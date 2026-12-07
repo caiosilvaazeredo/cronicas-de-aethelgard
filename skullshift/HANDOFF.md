@@ -771,3 +771,9 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
     - as tábuas ficam inclinadas e as pontas passam dos montantes;
     - o cipó se enrola no montante da esquerda e tem folhas; ele se repete a cada 32 px, então emenda sem corte entre as peças;
     - um raminho sobe pelo montante da direita.
+- **Escadas só embaixo de plataforma (v127):** nenhuma escada fica mais encostada ou por cima de paredão.
+  - Fazenda, ovos, bigorna, veio de ouro, chave do céu, chave das asas e key5 ganharam uma plataforma flutuante (`floats`) na altura do bloco, com um vão de 1 tile até ele. A escada sobe do chão até ela.
+  - Na fazenda, a casa daquela tela foi para o tile 14.
+  - No pescador, a escada vai até a plataforma flutuante de altura 4; dali se pula para o paredão.
+  - Nas áreas bônus (hollowtree e as variantes), a escada foi para baixo do meio da plataforma que ela alcança, em vez de ficar solta ao lado.
+  - Cipó mais grosso (4 px, com brilho), enrolado nos dois montantes, com folhas a cada 5 px.

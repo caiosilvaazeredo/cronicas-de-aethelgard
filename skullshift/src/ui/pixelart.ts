@@ -1177,31 +1177,48 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
       p.rect(3, 9, 5, 1, ROPE_LO);
       p.rect(24, 9, 5, 1, ROPE_LO);
     }
-    // Cipó enrolado no montante da esquerda (e um galhinho no da direita), com folhas.
-    // Período de 32 px: emenda sem corte entre os tiles.
-    for (let y = top ? 10 : 0; y < 32; y++) {
-      const t = (y / 32) * Math.PI * 2;
-      const vx = Math.round(5 + Math.sin(t) * 4);
-      if (Math.cos(t) > -0.2 || vx < 3 || vx > 7) {
+    // Cipó grosso enrolado nos dois montantes, cheio de folhas. Período de 32 px: emenda sem
+    // corte entre os tiles.
+    const vine = (cx: number, phase: number, from: number) => {
+      for (let y = from; y < 32; y++) {
+        const t = ((y + phase) / 32) * Math.PI * 2;
+        const vx = Math.round(cx + Math.sin(t) * 4);
+        const front = Math.cos(t) > -0.35;
+        if (!front && Math.abs(vx - cx) < 3) continue; // passa por trás do galho
+        p.set(vx - 1, y, V_LO);
         p.set(vx, y, V_MID);
-        p.set(vx + 1, y, V_LO);
+        p.set(vx + 1, y, V_MID);
+        p.set(vx + 2, y, V_LO);
+        if (front) p.set(vx, y, V_HI);
       }
-    }
-    const leaf = (x: number, y: number, dir: number) => {
-      p.set(x, y, V_MID);
-      p.set(x + dir, y, V_HI);
-      p.set(x + dir * 2, y - 1, V_MID);
-      p.set(x + dir, y - 1, V_HI);
-      p.set(x + dir, y + 1, V_LO);
     };
-    leaf(1, 4, 1);
-    leaf(9, 13, 1);
-    leaf(1, 27, 1);
-    if (!top) {
-      leaf(9, 30, 1);
-      for (let y = 22; y < 31; y++) p.set(29 - ((y >> 2) & 1), y, V_MID);
-      leaf(29, 25, -1);
-    } else leaf(30, 4, -1);
+    const leaf = (x: number, y: number, dir: number) => {
+      // folha de 4x3 com nervura
+      p.set(x, y, V_MID);
+      p.set(x + dir, y, V_MID);
+      p.set(x + dir * 2, y, V_HI);
+      p.set(x + dir * 3, y - 1, V_HI);
+      p.set(x + dir, y - 1, V_HI);
+      p.set(x + dir * 2, y - 1, V_HI);
+      p.set(x + dir, y + 1, V_LO);
+      p.set(x + dir * 2, y + 1, V_MID);
+    };
+    const from = top ? 10 : 0;
+    vine(5, 0, from);
+    vine(26, 16, from);
+    for (let y = from + 2; y < 32; y += 5) {
+      const t = (y / 32) * Math.PI * 2;
+      const lx = Math.round(5 + Math.sin(t) * 4);
+      leaf(lx + (y % 10 < 5 ? 2 : -1), y, y % 10 < 5 ? 1 : -1);
+      const t2 = ((y + 16) / 32) * Math.PI * 2;
+      const rx = Math.round(26 + Math.sin(t2) * 4);
+      if (y % 10 >= 5) leaf(rx - 1, y + 2, -1);
+      else leaf(rx + 2, y + 2, 1);
+    }
+    if (top) {
+      leaf(2, 5, -1);
+      leaf(29, 5, 1);
+    }
     p.outline(INK);
     return p;
   };

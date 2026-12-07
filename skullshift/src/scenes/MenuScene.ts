@@ -45,8 +45,12 @@ export class MenuScene extends Phaser.Scene {
   private levelText?: Phaser.GameObjects.Text;
   private levelRow: Phaser.GameObjects.Text[] = [];
 
-  init(data: { stage?: 'title' | 'modes'; level?: number }): void {
-    this.lastData = data;
+  /** Veio dos créditos com o segredo ("ovelha"): a ovelha entra logo. */
+  private munchNow = false;
+
+  init(data: { stage?: 'title' | 'modes'; level?: number; munch?: boolean }): void {
+    this.munchNow = !!data.munch;
+    this.lastData = { stage: data.stage, level: data.level };
     this.level = data.level ?? this.level;
     this.stage = data.stage ?? 'title';
     this.prevPad = { up: false, down: false, ok: true, back: true };
@@ -87,6 +91,10 @@ export class MenuScene extends Phaser.Scene {
     this.texts = [];
     this.levelRow = [];
     this.setupMunch();
+    if (this.munchNow) {
+      this.munchNow = false;
+      this.time.delayedCall(700, () => this.munch());
+    }
     const P = VIEW.portrait;
     const HH = this.scale.height;
     // Linha do chão: deitado como no jogo; em pé, um pouco abaixo do meio.

@@ -9,6 +9,8 @@ import { loadingVignette } from '../ui/loading';
  * segue sozinho; qualquer tecla ou toque pula.
  */
 const STUDIO = 'Lumia Studio';
+/** Digitado nos créditos, chama a ovelha comilona no menu. */
+const SECRET = 'ovelha';
 
 /** Créditos finais (depois do fim da história): sobem devagar, seção por seção. */
 const ROLL: Array<[string, string[]]> = [
@@ -79,7 +81,7 @@ export class CreditsScene extends Phaser.Scene {
       this.tweens.add({ targets: go, alpha: 1, scaleX: sx, scaleY: sy, y: go.y - 16, duration: 380, delay: 150 + i * 260, ease: 'Back.easeOut' });
     });
     // Fica um pouco na tela e segue.
-    this.time.delayedCall(5200, () => this.leave());
+    let auto = this.time.delayedCall(5200, () => this.leave());
 
     const hint = this.add
       .text(W - 20, HH - 16, 'qualquer tecla ou toque para pular', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '15px', color: '#bfd0e0' })
@@ -87,7 +89,22 @@ export class CreditsScene extends Phaser.Scene {
       .setAlpha(0);
     this.time.delayedCall(400, () => {
       hint.setAlpha(1);
-      this.input.keyboard?.once('keydown', () => this.leave());
+      // Segredo: digitar "ovelha" aqui chama a ovelha que come o menu. Enquanto as letras formam
+      // o começo da palavra, os créditos esperam; qualquer outra tecla pula, como sempre.
+      let typed = '';
+      const onKey = (e: KeyboardEvent) => {
+        const next = typed + e.key.toLowerCase();
+        if (e.key.length === 1 && SECRET.startsWith(next)) {
+          typed = next;
+          auto.remove();
+          auto = this.time.delayedCall(3500, () => this.leave());
+          if (typed === SECRET) this.leave({ key: 'menu', data: { stage: 'title', munch: true } });
+          return;
+        }
+        this.input.keyboard?.off('keydown', onKey);
+        this.leave();
+      };
+      this.input.keyboard?.on('keydown', onKey);
       this.input.once('pointerdown', () => this.leave());
       this.input.gamepad?.once('down', () => this.leave());
     });
@@ -141,10 +158,10 @@ export class CreditsScene extends Phaser.Scene {
     this.cameras.main.fadeIn(600, 255, 247, 220);
   }
 
-  private leave(): void {
+  private leave(to?: { key: string; data: object }): void {
     if (this.leaving) return;
     this.leaving = true;
     this.cameras.main.fadeOut(350, 0, 0, 0);
-    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start(this.lastData.next ?? 'menu', this.lastData.data ?? {}));
+    this.cameras.main.once('camerafadeoutcomplete', () => (to ? this.scene.start(to.key, to.data) : this.scene.start(this.lastData.next ?? 'menu', this.lastData.data ?? {})));
   }
 }

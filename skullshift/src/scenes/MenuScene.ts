@@ -300,6 +300,8 @@ export class MenuScene extends Phaser.Scene {
       this.tweens.add({ targets: glow, alpha: 0.3, duration: 900, yoyo: true, repeat: -1 });
       let k = 0;
       const cast = () => {
+        // A ovelha está comendo a tela: o Xamã para de transformar.
+        if (this.munching) return;
         const w = walkers[k++ % walkers.length];
         const next = Phaser.Utils.Array.GetRandom(FORMS.filter((f) => f !== w.id));
         // Ele ergue a mão (animação de ataque); quando a chama sobe, ela sai da mão de verdade:
@@ -307,7 +309,12 @@ export class MenuScene extends Phaser.Scene {
         sh.setFlipX(w.spr.x < rig.x).play('shaman_attack');
         let thrown = false;
         const onFrame = (_a: unknown, f: Phaser.Animations.AnimationFrame) => {
-          if (thrown || f.index < 5) return;
+          if (this.munching) {
+          sh.off('animationupdate', onFrame);
+          sh.play('shaman_idle');
+          return;
+        }
+        if (thrown || f.index < 5) return;
           thrown = true;
           sh.off('animationupdate', onFrame);
           sh.play('shaman_idle_noorb');
@@ -757,6 +764,15 @@ export class MenuScene extends Phaser.Scene {
     w.spr.play(`${w.id}_idle`);
     const tick = () => {
       if (!g.active) return;
+      if (this.munching) {
+        // A ovelha chegou: a magia some no meio do caminho.
+        this.events.off('update', tick);
+        g.destroy();
+        orb.destroy();
+        w.spr.clearTint();
+        sh.play('shaman_idle');
+        return;
+      }
       const t = this.time.now - t0;
       const to = { x: w.spr.x, y: feet - 40 };
       g.clear();

@@ -19,6 +19,22 @@ import { DEPTH, FLOOR_Y, GRAVITY, INVULN_TIME, BODY_FONT, FONT, H, PORTRAIT, RES
 import { EnemyAI } from '../game/ai';
 import { CpuController } from '../game/cpu';
 import { ReplayBuffer } from '../game/replay';
+import { GHOST_STEP_MS, MEDAL_COLOR, TrialBook, ghostAt, type GhostSample } from '../game/timetrial';
+
+let book: TrialBook | undefined;
+/** Recordes e fantasmas do contra-relógio (fora dos saves; vale para todos). */
+export function trialBook(): TrialBook {
+  return (book ??= new TrialBook({
+    get: () => {
+      try {
+        return localStorage.getItem('skullshift.trial.v1');
+      } catch {
+        return null;
+      }
+    },
+    set: (v) => localStorage.setItem('skullshift.trial.v1', v),
+  }));
+}
 import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
@@ -181,6 +197,10 @@ export class GameScene extends Phaser.Scene {
   /** Versus: os últimos segundos guardados para o replay da vitória. */
   replay?: ReplayBuffer;
   replaying = false;
+  /** História: tempo jogado na fase (sem contar conversas e pausas). */
+  runMs = 0;
+  private ghostRec: GhostSample[] = [];
+  private ghost?: { spr: Phaser.GameObjects.Sprite; path: GhostSample[] };
   private victoryFx: Phaser.GameObjects.GameObject[] = [];
   /** Versus local: a série (melhor de N) com placar e estatísticas. */
   series?: Series;
@@ -563,6 +583,7 @@ export class GameScene extends Phaser.Scene {
     });
 
     this.startTime = this.time.now;
+    this.setupTrial();
     this.kills = 0;
     this.idleSince = -1;
     this.napping = undefined;
@@ -735,6 +756,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const dt = delta / 1000;
+    if (this.mode === 'story') this.trialTick(delta);
 
     this.players.forEach((p, i) => {
       p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
@@ -3544,7 +3566,7 @@ export class GameScene extends Phaser.Scene {
     }
     if (!this.ended && !quiet) jingle('win');
     if (this.ended) return;
-    const secs = ((this.time.now - this.startTime) / 1000).toFixed(1);
+    const secs = (this.runMs / 1000).toFixed(1);
     // Experiência: cresce com a área; chefe vale o triplo; repetir fase já vencida dá 25%.
     const def = LEVELS[this.levelIndex];
     const first = def.secret ? !isSecretDone(def.id) : !isDone(def.id);
@@ -3562,6 +3584,14 @@ export class GameScene extends Phaser.Scene {
         addCoins(40);
       }
       sub = medal ? `MEDALHA!   ·   ${sub}` : `Meta da medalha: ${def.trial.par}s   ·   ${sub}`;
+    }
+    // Contra-relógio: medalha pelo tempo e recorde (com o fantasma do caminho).
+    if (this.trialEligible) {
+      const r = trialBook().submit(def.id, Math.round(this.runMs), this.level.width, this.ghostRec);
+      const parts = [];
+      if (r.record && r.prevMs !== undefined) parts.push('NOVO RECORDE!');
+      if (parts.length) sub = `${parts.join('  ·  ')}   ·   ${sub}`;
+      if (r.medal) this.time.delayedCall(1300, () => this.ui?.medal(r.medal!, MEDAL_COLOR[r.medal!]));
     }
     completeLevel(this.levelIndex);
     this.time.delayedCall(600, () => announceAchievements(this.ui ?? this));
@@ -3769,6 +3799,53 @@ export class GameScene extends Phaser.Scene {
 
     this.victoryInfo = { pi, title, sub, series: this.series };
     this.ui?.showVictory(this.victoryInfo);
+  }
+
+  /** Fases com contra-relógio: as de atravessar (sem chefe, voo, vila, dungeon, prova ou casa assombrada). */
+  get trialEligible(): boolean {
+    const d = LEVELS[this.levelIndex];
+    return this.mode === 'story' && !this.net && !d.boss && !d.shmup && !d.dungeon && !d.village && !d.trial && !d.haunt && !d.finale;
+  }
+
+  private setupTrial(): void {
+    this.runMs = 0;
+    this.ghostRec = [];
+    this.ghost = undefined;
+    if (!this.trialEligible || !settings().timeTrial) return;
+    const best = trialBook().best(LEVELS[this.levelIndex].id);
+    if (best?.ghost?.length) {
+      const g0 = best.ghost[0];
+      const spr = this.add.sprite(g0[0], g0[1], this.textures.exists(g0[3]) ? g0[3] : 'skull_idle').setAlpha(0.4).setTint(0x9fe8ff).setDepth(DEPTH.fighters - 0.5);
+      this.ghost = { spr, path: best.ghost };
+    }
+    const tick = () => {
+      if (this.ended) return;
+      const rec = best ? trf('   ·   recorde {0}s', (best.ms / 1000).toFixed(1)) : '';
+      this.ui?.setVillageInfo(`${(this.runMs / 1000).toFixed(1)}s${rec}`);
+    };
+    this.time.addEvent({ delay: 100, loop: true, callback: tick });
+  }
+
+  /** Conta o tempo, grava o caminho (para virar fantasma) e move o fantasma do recorde. */
+  private trialTick(delta: number): void {
+    if (this.ended) return;
+    this.runMs += delta;
+    if (!this.trialEligible) return;
+    const p = this.players[0];
+    while (p && this.ghostRec.length * GHOST_STEP_MS <= this.runMs && this.ghostRec.length < 9000) {
+      const s = p.sprite;
+      this.ghostRec.push([Math.round(s.x), Math.round(s.y), s.flipX ? -1 : 1, s.texture.key, s.frame.name]);
+    }
+    const g = this.ghost;
+    if (g) {
+      const q = ghostAt(g.path, this.runMs);
+      if (q) {
+        if (q[3] !== g.spr.texture.key || q[4] !== g.spr.frame.name) {
+          if (this.textures.exists(q[3])) g.spr.setTexture(q[3], q[4]);
+        }
+        g.spr.setPosition(q[0], q[1]).setFlipX(q[2] < 0);
+      }
+    }
   }
 
   private recordReplay(time: number): void {

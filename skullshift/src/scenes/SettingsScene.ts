@@ -24,6 +24,7 @@ const TABS: Array<{ name: string; rows: Row[] }> = [
     rows: [
       { key: 'textSpeed', label: 'Velocidade do texto', help: 'Quão rápido as falas da história aparecem.', kind: 'choice', options: ['LENTO', 'NORMAL', 'RÁPIDO', 'INSTANTÂNEO'] },
       { key: 'quips', label: 'Comentários da caveira', help: 'Balão sarcástico na primeira vez em cada forma.', kind: 'toggle' },
+      { key: 'timeTrial', label: 'Contra-relógio', help: 'Cronômetro na fase e o fantasma do seu recorde correndo junto. Medalhas de ouro, prata e bronze pelo tempo.', kind: 'toggle' },
       { key: 'shake', label: 'Tremor da tela', help: 'Intensidade do tremor em impactos e explosões.', kind: 'slider', min: 0, max: 10, fmt: (v) => `${v * 10}%` },
     ],
   },

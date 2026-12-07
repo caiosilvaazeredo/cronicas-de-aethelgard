@@ -645,6 +645,22 @@ export class UIScene extends Phaser.Scene {
   private infoText?: Phaser.GameObjects.Text;
 
   /** Placar dos jogos da vila (inimigos da arena, tempo da corrida), no canto das vidas. */
+  /** Medalha do contra-relógio: moeda que gira e cai no canto. */
+  medal(kind: string, color: string): void {
+    const P = VIEW.portrait;
+    const x = W - (P ? 130 : 110);
+    const y = P ? PORTRAIT.topPad + 200 : 120;
+    const c = Phaser.Display.Color.HexStringToColor(color).color;
+    const disc = this.add.circle(0, 0, P ? 56 : 42, c).setStrokeStyle(P ? 8 : 6, 0x10223a);
+    const shine = this.add.circle(-12, -12, P ? 14 : 10, 0xffffff, 0.6);
+    const star = this.add.text(0, 2, '★', { fontFamily: FONT, fontSize: P ? '60px' : '44px', color: '#10223a' }).setOrigin(0.5);
+    const ribbon = this.add.text(0, P ? 86 : 64, kind === 'gold' ? 'OURO' : kind === 'silver' ? 'PRATA' : 'BRONZE', { fontFamily: FONT, fontSize: P ? '32px' : '22px', color, stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5);
+    const m = this.add.container(x, -120, [disc, shine, star, ribbon]).setDepth(DEPTH.hud + 6);
+    this.tweens.add({ targets: m, y, duration: 700, ease: 'Bounce.easeOut' });
+    this.tweens.add({ targets: [disc, shine, star], scaleX: { from: 0.1, to: 1 }, duration: 260, repeat: 3, yoyo: false });
+    sfx('pick');
+  }
+
   setVillageInfo(text: string): void {
     if (!this.infoText) {
       const P = VIEW.portrait;
@@ -910,6 +926,7 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud + 3)
       .setAlpha(0);
+    if (sub.width > W - 60) sub.setScale((W - 60) / sub.width);
     this.tweens.add({ targets: sub, alpha: 1, duration: 400, delay: d(900) });
     if (v.series && champion(v.series) >= 0 && !g.split) this.seriesTable(v.series, ry + (VIEW.portrait ? 200 : 172), d);
 

@@ -38,6 +38,8 @@ export interface Settings {
   houseStyle: number;
   /** Versus: melhor de 1, 3 ou 5 rodadas. */
   bestOf: number;
+  /** História: cronômetro na tela e o fantasma do recorde. */
+  timeTrial: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -59,6 +61,7 @@ export const DEFAULTS: Settings = {
   resolution: 0,
   houseStyle: 2,
   bestOf: 3,
+  timeTrial: false,
 };
 
 const KEY = 'skullshift.settings.v1';

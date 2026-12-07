@@ -24,7 +24,7 @@ const TABS: Array<{ name: string; rows: Row[] }> = [
     rows: [
       { key: 'textSpeed', label: 'Velocidade do texto', help: 'Quão rápido as falas da história aparecem.', kind: 'choice', options: ['LENTO', 'NORMAL', 'RÁPIDO', 'INSTANTÂNEO'] },
       { key: 'quips', label: 'Comentários da caveira', help: 'Balão sarcástico na primeira vez em cada forma.', kind: 'toggle' },
-      { key: 'timeTrial', label: 'Contra-relógio', help: 'Cronômetro na fase e o fantasma do seu recorde correndo junto. Medalhas de ouro, prata e bronze pelo tempo.', kind: 'toggle' },
+      { key: 'timeTrial', label: 'Contra-relógio', help: 'Cronômetro e o fantasma do seu recorde na fase; medalhas pelo tempo.', kind: 'toggle' },
       { key: 'shake', label: 'Tremor da tela', help: 'Intensidade do tremor em impactos e explosões.', kind: 'slider', min: 0, max: 10, fmt: (v) => `${v * 10}%` },
     ],
   },
@@ -119,6 +119,9 @@ export class SettingsScene extends Phaser.Scene {
     const by = P ? HH - 150 : 668;
     hotkey(this, pillButton(this, P ? 330 : 400, by, 'RESTAURAR PADRÃO', () => this.reset(), 300, 0xe7eef2).setScale(P ? 1.7 : 0.85), 'R', PAD.Y, () => this.reset());
     hotkey(this, pillButton(this, P ? 960 : W - 170, by, '◀  VOLTAR', () => this.back(), 230, 0xffe066).setScale(P ? 1.7 : 1), 'ESC', PAD.B);
+    // Trocar botões (teclado e controle): tela própria.
+    const remap = () => this.scene.start('remap', { from: this.from });
+    hotkey(this, pillButton(this, P ? W / 2 : 740, P ? by - 170 : by, 'TROCAR BOTÕES', remap, 300, 0x9fe8ff).setScale(P ? 1.5 : 0.85), 'T', PAD.X, remap);
     // A dica de teclado só faz sentido deitado (no celular em pé, tudo é por toque).
     if (!P) this.add
       .text(820, 612, '↑ ↓ opção  ·  ← → ajustar  ·  Q / E (LB / RB) aba  ·  R / Y padrão  ·  Esc / B voltar', {
@@ -192,7 +195,7 @@ export class SettingsScene extends Phaser.Scene {
 
   private value(r: Row): number | boolean {
     if (r.kind === 'fullscreen') return this.scale.isFullscreen;
-    return settings()[r.key];
+    return settings()[r.key] as number | boolean;
   }
 
   private adjust(d: number, row = this.row): void {
@@ -247,9 +250,11 @@ export class SettingsScene extends Phaser.Scene {
         this.drawPanel();
       });
       items.push(hit);
-      items.push(this.add.text(30, y + 14, r.label, { fontFamily: FONT, fontSize: P ? fs(40) : '24px', color: on ? '#ffe066' : '#fff7dc' }));
-      items.push(this.add.text(30, y + (P ? 64 * k : 44 * (rowH / 150)), r.help, { fontFamily: BODY_FONT, fontSize: P ? fs(28) : '16px', color: '#bfd0e0', wordWrap: { width: pw - 60 } }));
-      const cy = y + (P ? 170 * k : 104 * (rowH / 150));
+      // Deitado com 4 opções ou mais: linhas compactas (título, dica numa linha e o controle embaixo).
+      const tight = !P && rowH < 140;
+      items.push(this.add.text(30, y + (tight ? 8 : 14), r.label, { fontFamily: FONT, fontSize: P ? fs(40) : tight ? '21px' : '24px', color: on ? '#ffe066' : '#fff7dc' }));
+      items.push(this.add.text(30, y + (P ? 64 * k : tight ? 36 : 44 * (rowH / 150)), r.help, { fontFamily: BODY_FONT, fontSize: P ? fs(28) : tight ? '14px' : '16px', color: '#bfd0e0', wordWrap: { width: pw - 60 } }));
+      const cy = y + (P ? 170 * k : tight ? rowH - 32 : 104 * (rowH / 150));
       const v = this.value(r);
       if (r.kind === 'toggle' || r.kind === 'fullscreen') {
         // DESLIGADO | LIGADO

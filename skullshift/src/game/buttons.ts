@@ -1,5 +1,7 @@
 import { lang, tr } from '../i18n';
 import type { DeviceId } from './controls';
+import { settings } from './settings';
+import { PAD_NAME, keyName } from './remap';
 
 /**
  * Placas, falas e textos de abertura citam as ações pelo nome ("segure PULAR para voar"). Com
@@ -51,8 +53,13 @@ export function buttonize(text: string): string {
   const words = WORDS[lang()] ?? WORDS['pt-BR'];
   const cjk = lang() === 'ja' || lang() === 'zh-CN';
   let out = text;
+  const pad = active === 'pad0' || active === 'pad1';
+  const custom = pad ? settings().pad : settings().keys?.[active!];
   for (const a of ACTS) {
-    const label = `[${tr(keys[a])}]`;
+    // Trocado pelo jogador: o nome da tecla/botão novo.
+    const c = custom?.[a]?.[0];
+    const name = c === undefined ? keys[a] : pad ? (PAD_NAME[c] ?? `#${c}`) : keyName(c);
+    const label = `[${tr(name)}]`;
     for (const w of words[a]) {
       // Letras coladas antes/depois: é outra palavra ("ATACARAM"); em japonês/chinês não há espaços.
       const re = cjk ? new RegExp(esc(w), 'g') : new RegExp(`(?<![\\p{L}])${esc(w)}(?![\\p{L}])`, 'gu');

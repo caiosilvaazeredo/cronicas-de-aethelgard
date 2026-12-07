@@ -22,6 +22,7 @@ import { MemoryScene } from './scenes/MemoryScene';
 import { StoryScene } from './scenes/StoryScene';
 import { SlotsScene } from './scenes/SlotsScene';
 import { SettingsScene } from './scenes/SettingsScene';
+import { RemapScene } from './scenes/RemapScene';
 import { applySettings, settings } from './game/settings';
 import { applyResolution } from './game/platform';
 import { initPwa } from './game/pwa';
@@ -88,7 +89,7 @@ function boot(): void {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },
-    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, TRANSITION_SCENE],
+    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, TRANSITION_SCENE],
   });
   installTransitions(game);
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;

@@ -2,6 +2,7 @@ import { wantsTouchControls } from '../config';
 import Phaser from 'phaser';
 import { GestureInput } from './gesture';
 import { settings } from './settings';
+import { PAD_DEFAULT, merged, type PadLayout } from './remap';
 import type { TouchPad } from './touch';
 
 /** O que o personagem quer fazer neste quadro (vem do teclado, do controle, do toque ou da IA). */
@@ -124,6 +125,7 @@ export class PlayerController implements Controller {
   private prevPadPick = false;
   private prevPadReserve = false;
   private gesture?: GestureInput;
+  private padMap: PadLayout = PAD_DEFAULT;
 
   constructor(
     private scene: Phaser.Scene,
@@ -131,7 +133,9 @@ export class PlayerController implements Controller {
     /** Botões de toque deste jogador (recriados quando a tela gira, por isso é uma função). */
     private touch?: () => TouchPad | undefined,
   ) {
-    const layout = KEY_LAYOUTS[device];
+    const base = KEY_LAYOUTS[device];
+    // As teclas que o jogador trocou (Configurações → Trocar botões) por cima do padrão.
+    const layout = base ? (merged(base, settings().keys?.[device]) as KeyLayout) : undefined;
     if (layout) {
       const kb = scene.input.keyboard!;
       const mk = (codes: number[]) => codes.map((c) => kb.addKey(c, true, false));
@@ -149,6 +153,7 @@ export class PlayerController implements Controller {
       };
     }
     this.padIndex = padOrdinal(device);
+    this.padMap = merged(PAD_DEFAULT, settings().pad) as PadLayout;
     if (device === 'gesture') this.gesture = new GestureInput(scene);
   }
 
@@ -188,13 +193,15 @@ export class PlayerController implements Controller {
       const b = (i: number) => (pad.buttons[i] ? pad.buttons[i].pressed : false);
       if (b(14) || ax < -0.4) move = -1;
       else if (b(15) || ax > 0.4) move = 1;
-      const padJump = b(0) || b(12);
-      const padAttack = b(2);
-      const padPick = b(3);
+      const any = (list: number[]) => list.some(b);
+      const pm = this.padMap;
+      const padJump = any(pm.jump) || b(12);
+      const padAttack = any(pm.attack);
+      const padPick = any(pm.pick);
       if (padPick && !this.prevPadPick) pick = true;
       this.prevPadPick = padPick;
       // Select / View: solta o item da reserva.
-      const padReserve = b(8);
+      const padReserve = any(pm.reserve);
       if (padReserve && !this.prevPadReserve) reserve = true;
       this.prevPadReserve = padReserve;
       if (padJump && !this.prevPadJump) jump = true;
@@ -205,7 +212,7 @@ export class PlayerController implements Controller {
       if (b(12) || ay < -0.5) climb = true;
       this.prevPadJump = padJump;
       this.prevPadAttack = padAttack;
-      if (b(1) || b(4) || b(5) || b(6) || b(7)) guard = true;
+      if (any(pm.guard)) guard = true;
       if (b(13) || ay > 0.6) crouch = true;
     }
 

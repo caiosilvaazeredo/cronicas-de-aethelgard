@@ -40,6 +40,10 @@ export interface Settings {
   bestOf: number;
   /** História: cronômetro na tela e o fantasma do recorde. */
   timeTrial: boolean;
+  /** Teclas trocadas pelo jogador, por predefinição de teclado (só o que difere do padrão). */
+  keys: Record<string, Partial<Record<string, number[]>>>;
+  /** Botões do controle trocados (só o que difere do padrão). */
+  pad: Partial<Record<string, number[]>>;
 }
 
 export const DEFAULTS: Settings = {
@@ -62,6 +66,8 @@ export const DEFAULTS: Settings = {
   houseStyle: 2,
   bestOf: 3,
   timeTrial: false,
+  keys: {},
+  pad: {},
 };
 
 const KEY = 'skullshift.settings.v1';

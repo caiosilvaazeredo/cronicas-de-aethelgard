@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { PAD_DEFAULT, bind, keyName, merged } from './remap';
+
+const base = { left: [65], right: [68], jump: [87, 32], attack: [70], guard: [81] };
+
+describe('trocar botões', () => {
+  it('tecla livre: só a ação muda; o resto segue o padrão', () => {
+    const c = bind(base, undefined, 'attack', 74);
+    expect(c).toEqual({ attack: [74] });
+    expect(merged(base, c).jump).toEqual([87, 32]);
+  });
+
+  it('tecla de outra ação: as duas trocam', () => {
+    const c = bind(base, undefined, 'attack', 81); // Q era da defesa
+    expect(merged(base, c).attack).toEqual([81]);
+    expect(merged(base, c).guard).toEqual([70]);
+  });
+
+  it('se a outra ação tinha mais teclas, só perde aquela', () => {
+    const c = bind(base, undefined, 'attack', 32); // espaço era um dos pulos
+    expect(merged(base, c).jump).toEqual([87]);
+    expect(merged(base, c).attack).toEqual([32]);
+  });
+
+  it('voltar à tecla padrão tira a troca das configurações', () => {
+    let c = bind(base, undefined, 'attack', 74);
+    c = bind(base, c, 'attack', 70);
+    expect(c).toEqual({});
+  });
+
+  it('controle: trocar pular e atacar', () => {
+    const c = bind(PAD_DEFAULT, undefined, 'jump', 2);
+    expect(merged(PAD_DEFAULT, c)).toMatchObject({ jump: [2], attack: [0] });
+  });
+
+  it('nomes das teclas', () => {
+    expect(keyName(32)).toBe('ESPAÇO');
+    expect(keyName(74)).toBe('J');
+    expect(keyName(38)).toBe('↑');
+    expect(keyName(97)).toBe('NUM 1');
+    expect(keyName(9999)).toBe('#9999');
+  });
+});

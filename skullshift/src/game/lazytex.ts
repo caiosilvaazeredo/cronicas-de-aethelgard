@@ -416,7 +416,9 @@ export function finishActions(): void {
       created = true;
     }
   }
-  if (created) releaseLazy();
+  // Só o que foi gerado a partir das folhas dos personagens precisa ser refeito; os grupos
+  // registrados (chão, fundos...) não dependem delas e podem estar na tela (ex.: o mapa da área).
+  if (created) releaseLazy(new Set([...warmKeep.groups, ...[...made.keys()].filter((id) => id.startsWith('reg:'))]));
 }
 
 /**

@@ -766,3 +766,8 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
   - as travessas são grossas, a cada 32 px, com luz embaixo e em cima e veio da madeira;
   - há amarrações de corda nas juntas e contorno escuro, como o resto da arte;
   - a primeira peça (`ladder_top`) tem pontas arredondadas e uma corda prendendo na borda de cima.
+  - **Versão rústica (v126):**
+    - os montantes são galhos um pouco tortos, que continuam retos nas emendas;
+    - as tábuas ficam inclinadas e as pontas passam dos montantes;
+    - o cipó se enrola no montante da esquerda e tem folhas; ele se repete a cada 32 px, então emenda sem corte entre as peças;
+    - um raminho sobe pelo montante da direita.

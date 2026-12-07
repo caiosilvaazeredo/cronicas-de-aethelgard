@@ -1120,54 +1120,88 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
   const W_DEEP = 0x6a3a22;
   const ROPE = 0xeed9a4;
   const ROPE_LO = 0xb39463;
+  const V_HI = 0x8fd45e;
+  const V_MID = 0x5ea640;
+  const V_LO = 0x34702f;
   const ladder = (top: boolean): Px => {
     const p = new Px(32, 32);
     const y0 = top ? 3 : 0;
-    // Travessas (2 por tile: uma a cada 32 px na tela).
-    for (const ry of top ? [18] : [6, 22]) {
-      p.rect(8, ry, 16, 4, W_MID);
-      p.rect(8, ry, 16, 1, W_HI);
-      p.rect(8, ry + 3, 16, 1, W_LO);
-      // veio da madeira
-      p.set(12, ry + 2, W_LO);
-      p.set(13, ry + 2, W_LO);
-      p.set(19, ry + 1, W_LO);
-    }
-    // Montantes (5 px: luz, meio, sombra), com nós da madeira.
+    // Montantes de galho: 5 px (luz, meio, sombra) e levemente tortos (emenda com y 0 e 31 retos).
+    const bend = (x0: number, y: number) => (x0 === 3 ? (y >= 11 && y <= 20 ? 1 : 0) : y >= 3 && y <= 9 ? -1 : 0);
     for (const x0 of [3, 24]) {
       for (let y = y0; y < 32; y++) {
-        p.set(x0, y, W_HI);
-        p.set(x0 + 1, y, W_MID);
-        p.set(x0 + 2, y, W_MID);
-        p.set(x0 + 3, y, W_LO);
-        p.set(x0 + 4, y, W_DEEP);
+        const x = x0 + bend(x0, y);
+        p.set(x, y, W_HI);
+        p.set(x + 1, y, W_MID);
+        p.set(x + 2, y, W_MID);
+        p.set(x + 3, y, W_LO);
+        p.set(x + 4, y, W_DEEP);
       }
-      for (const ky of x0 === 3 ? [13, 29] : [2, 15]) if (ky >= y0 + 2) {
-        p.set(x0 + 2, ky, W_LO);
-        p.set(x0 + 2, ky + 1, W_DEEP);
+      // nós e casca
+      for (const ky of x0 === 3 ? [7, 25] : [14, 27]) if (ky >= y0 + 2) {
+        const x = x0 + bend(x0, ky);
+        p.set(x + 1, ky, W_LO);
+        p.set(x + 2, ky, W_DEEP);
+        p.set(x + 2, ky + 1, W_LO);
       }
       if (top) {
-        // ponta arredondada
         p.set(x0, y0, -1);
         p.set(x0 + 4, y0, -1);
         p.rect(x0 + 1, y0, 3, 1, W_HI);
       }
     }
-    // Amarrações de corda em X nas juntas.
-    for (const ry of top ? [18] : [6, 22])
-      for (const x0 of [3, 24]) {
-        for (let k = 0; k < 4; k++) {
-          p.set(x0 + k + (k > 1 ? 1 : 0), ry + k, ROPE);
-          p.set(x0 + 4 - k - (k > 1 ? 1 : 0), ry + k, k % 2 ? ROPE_LO : ROPE);
-        }
+    // Travessas de tábua torta, com as pontas saindo para fora dos montantes.
+    const rungs: Array<[number, number]> = top ? [[18, 1]] : [[5, 1], [21, -1]];
+    for (const [ry, tilt] of rungs) {
+      for (let x = 1; x <= 30; x++) {
+        const dy = tilt > 0 ? (x > 16 ? 1 : 0) : x < 14 ? 1 : 0;
+        const y = ry + dy;
+        p.set(x, y, W_HI);
+        p.set(x, y + 1, W_MID);
+        p.set(x, y + 2, W_LO);
       }
+      p.set(11, ry + 2, W_DEEP);
+      p.set(20, ry + 1, W_LO);
+      // amarração de corda nas juntas
+      for (const x0 of [3, 24]) {
+        const x = x0 + bend(x0, ry);
+        p.rect(x + 1, ry - 1, 3, 1, ROPE);
+        p.rect(x + 1, ry + 3, 3, 1, ROPE_LO);
+        p.set(x, ry + 1, ROPE);
+        p.set(x + 4, ry + 2, ROPE_LO);
+      }
+    }
     if (top) {
-      // corda que prende o topo na borda
       p.rect(3, 8, 5, 2, ROPE);
       p.rect(24, 8, 5, 2, ROPE);
       p.rect(3, 9, 5, 1, ROPE_LO);
       p.rect(24, 9, 5, 1, ROPE_LO);
     }
+    // Cipó enrolado no montante da esquerda (e um galhinho no da direita), com folhas.
+    // Período de 32 px: emenda sem corte entre os tiles.
+    for (let y = top ? 10 : 0; y < 32; y++) {
+      const t = (y / 32) * Math.PI * 2;
+      const vx = Math.round(5 + Math.sin(t) * 4);
+      if (Math.cos(t) > -0.2 || vx < 3 || vx > 7) {
+        p.set(vx, y, V_MID);
+        p.set(vx + 1, y, V_LO);
+      }
+    }
+    const leaf = (x: number, y: number, dir: number) => {
+      p.set(x, y, V_MID);
+      p.set(x + dir, y, V_HI);
+      p.set(x + dir * 2, y - 1, V_MID);
+      p.set(x + dir, y - 1, V_HI);
+      p.set(x + dir, y + 1, V_LO);
+    };
+    leaf(1, 4, 1);
+    leaf(9, 13, 1);
+    leaf(1, 27, 1);
+    if (!top) {
+      leaf(9, 30, 1);
+      for (let y = 22; y < 31; y++) p.set(29 - ((y >> 2) & 1), y, V_MID);
+      leaf(29, 25, -1);
+    } else leaf(30, 4, -1);
     p.outline(INK);
     return p;
   };

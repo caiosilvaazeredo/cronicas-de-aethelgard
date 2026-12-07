@@ -4,6 +4,33 @@ import { areaById, areaTier, recommendedLevel, type AreaDef } from './areas';
 import { getLevel, isFreePlay, currentSlot, loadRunData, saveRunData, smithLevel } from './progress';
 import { variantOf } from './variants';
 import type { EnemyId } from './characters';
+import { dailySeed, finishTry, startTry, today, type DailyState } from './daily';
+
+const DAILY_KEY = 'skullshift.daily.v1';
+/** O desafio do dia de hoje (tentativas, melhor campanha, sequência). */
+export function dailyState(key: string): DailyState {
+  let old: DailyState | undefined;
+  try {
+    old = JSON.parse(localStorage.getItem(DAILY_KEY) ?? 'null') ?? undefined;
+  } catch {
+    old = undefined;
+  }
+  return today(old, key);
+}
+function saveDaily(s: DailyState): void {
+  try {
+    localStorage.setItem(DAILY_KEY, JSON.stringify(s));
+  } catch {
+    /* sem armazenamento */
+  }
+}
+/** Fim de uma tentativa do desafio do dia (salas vencidas = salas visitadas menos a entrada). */
+export function finishDaily(rn: DungeonRun, won: boolean): { firstWin: boolean; state: DailyState } | undefined {
+  if (!rn.daily) return undefined;
+  const r = finishTry(dailyState(rn.daily), Math.max(0, rn.visited.length - 1), won);
+  saveDaily(r.state);
+  return r;
+}
 
 /**
  * Dungeons geradas (estilo For the King): um mapa de salas em colunas, ligadas por caminhos que
@@ -65,6 +92,8 @@ export interface DungeonRun {
   fighting?: number;
   /** De qual save é esta run. */
   slot?: string;
+  /** Desafio do dia: a data (a semente vem dela). */
+  daily?: string;
 }
 
 export const DUNGEON_SLOT = LEVELS.length;
@@ -140,9 +169,10 @@ const between = (r: () => number, a: number, b: number) => a + Math.floor(r() * 
 export const heartsFor = (level: number): number => 5 + Math.floor(level / 3) + smithLevel('heart');
 
 /** Começa uma run nova na dungeon da área. */
-export function startRun(areaId: string, from: 'village' | 'map', replay: boolean): DungeonRun {
+export function startRun(areaId: string, from: 'village' | 'map', replay: boolean, daily?: string): DungeonRun {
   const a = areaById(areaId)!;
-  const seed = (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  const seed = daily ? dailySeed(daily) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
+  if (daily) saveDaily(startTry(dailyState(daily)));
   const max = heartsFor(getLevel());
   run = {
     area: areaId,
@@ -160,6 +190,7 @@ export function startRun(areaId: string, from: 'village' | 'map', replay: boolea
     replay,
     from,
     slot: slotTag(),
+    daily,
   };
   saveRun();
   return run;

@@ -8,7 +8,8 @@ import { noTr, tr, trf } from '../i18n';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { AREAS, areaTitle, areaUnlocked, recommendedLevel } from '../game/areas';
-import { getRun, heartsFor, startRun } from '../game/dungeon';
+import { dailyState, getRun, heartsFor, startRun } from '../game/dungeon';
+import { dailyArea, dailyKey } from '../game/daily';
 import { musicNotesSince, playMusic, setMusicIntensity } from '../game/music';
 import { buySmith, getCoins, getEnding, getLevel, hasSeen, isDone, isDungeonDone, isFreePlay, isSecretDone, levelProgress, smithLevel } from '../game/progress';
 import { LEVELS, PROLOGUE_LEVELS, TRIAL_LEVELS } from '../game/level';
@@ -793,8 +794,25 @@ export class VillageScene extends Phaser.Scene {
         act: () => this.scene.start('dungeon', {}),
       });
     }
-    // As mais próximas do seu nível (quantas couberem), em ordem de dificuldade.
     const open = AREAS.filter((a) => a.levels.length && areaUnlocked(a));
+    // Desafio do dia: a mesma dungeon para todo mundo hoje (área sorteada entre as liberadas).
+    const key = dailyKey();
+    const da = dailyArea(key, open.length ? open : AREAS.filter((a) => a.levels.length).slice(0, 1));
+    if (da && !run?.daily) {
+      const ds = dailyState(key);
+      const info = ds.won ? tr('vencido hoje ✓') : ds.tries ? trf('melhor de hoje: {0} salas', ds.bestRooms) : tr('ainda não tentou hoje');
+      rows.push({
+        name: `${tr('Desafio do dia')} · ${tr(areaTitle(da).name)}`,
+        desc: `${info}  ·  ${trf('tentativas: {0}', ds.tries)}${ds.streak ? `  ·  ${trf('{0} dias seguidos', ds.streak)}` : ''}`,
+        btn: tr('ENTRAR'),
+        color: 0xd8b8ff,
+        act: () => {
+          startRun(da.id, 'village', true, key);
+          this.scene.start('dungeon', {});
+        },
+      });
+    }
+    // As mais próximas do seu nível (quantas couberem), em ordem de dificuldade.
     const fit = (VIEW.portrait ? 6 : 5) - rows.length;
     const best = [...open].sort((a, b) => Math.abs(recommendedLevel(a) - L) - Math.abs(recommendedLevel(b) - L)).slice(0, fit);
     best.sort((a, b) => recommendedLevel(a) - recommendedLevel(b));

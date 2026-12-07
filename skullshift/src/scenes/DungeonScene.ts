@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { tr, trf } from '../i18n';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { soloDevices } from '../game/controls';
 import { areaById, areaTitle } from '../game/areas';
@@ -17,6 +18,7 @@ import {
   type Blessing,
   type DNode,
   type DungeonRun,
+  finishDaily,
 } from '../game/dungeon';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
@@ -756,12 +758,21 @@ export class DungeonScene extends Phaser.Scene {
     const gold = rn.gold + bonus.gold;
     const ups = addXp(xp);
     addCoins(gold);
-    markDungeonDone(rn.area);
+    // Desafio do dia: não abre selo de rei (a área é sorteada); a 1ª vitória do dia paga em dobro.
+    const daily = finishDaily(rn, true);
+    if (!rn.daily) markDungeonDone(rn.area);
+    if (daily?.firstWin) addCoins(gold);
     const back = rn.from;
     const area = rn.area;
     endRun();
     sfx('pick');
-    this.openModal('DUNGEON LIMPA!', `O guardião caiu. O selo do rei desta área está aberto.\n\nExperiência: +${xp}\nOuro: +${gold}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
+    if (daily)
+      this.openModal(
+        'DESAFIO DO DIA VENCIDO!',
+        `${trf('Experiência: +{0}', xp)}\n${trf('Ouro: +{0}', daily.firstWin ? gold * 2 : gold)}${daily.firstWin ? `\n${tr('Primeira vitória do dia: ouro em dobro!')}` : ''}\n\n${trf('Dias seguidos: {0}', daily.state.streak)}`,
+        [{ label: 'VOLTAR', act: () => this.leave(back, area) }],
+      );
+    else this.openModal('DUNGEON LIMPA!', `O guardião caiu. O selo do rei desta área está aberto.\n\nExperiência: +${xp}\nOuro: +${gold}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
     if (ups > 0) levelUpBanner(this, getLevel(), 600);
   }
 
@@ -772,7 +783,8 @@ export class DungeonScene extends Phaser.Scene {
     // Bolsa Costurada (Ferreiro): guarda uma parte do ouro mesmo caindo.
     const kept = Math.floor(rn.gold * 0.15 * smithLevel('purse'));
     if (kept > 0) addCoins(kept);
-    const lost = `Ouro perdido: ${rn.gold - kept}\nExperiência perdida: ${rn.xp}${kept ? `\nA Bolsa Costurada guardou: ${kept}` : ''}`;
+    const daily = finishDaily(rn, false);
+    const lost = `Ouro perdido: ${rn.gold - kept}\nExperiência perdida: ${rn.xp}${kept ? `\nA Bolsa Costurada guardou: ${kept}` : ''}${daily ? `\n\n${trf('Desafio do dia: {0} salas (melhor de hoje: {1})', Math.max(0, rn.visited.length - 1), daily.state.bestRooms)}` : ''}`;
     endRun();
     this.openModal('VOCÊ CAIU NA DUNGEON', `O Xamã te trouxe de volta, mas tudo o que você achou ficou lá embaixo.\n\n${lost}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
   }

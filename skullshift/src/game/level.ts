@@ -4513,7 +4513,7 @@ export class Level {
    * jogável, só onde há construção (um pouco mais largo que ela) e nunca além das pontas do
    * trecho de chão (não fica pendurado sobre buracos). O chão da frente cobre a parte de baixo.
    */
-  private backLayer(span: [number, number] | null, x: number, w: number, ground: number): void {
+  private backLayer(span: [number, number] | null, x: number, w: number, ground: number, floor = ground): void {
     const s = this.scene;
     const key = this.def.tiles;
     if (!key || this.def.theme === 'sky' || this.def.theme === 'haunted' || !s.textures.exists(key)) return;
@@ -4528,13 +4528,15 @@ export class Level {
     const n = Math.max(1, Math.round(width / TILE));
     const tw = width / n;
     const top = ground - BACK_DY - 40;
-    const rows = Math.max(1, Math.ceil((FLOOR_Y + TILE - top) / TILE));
+    // Só desce até ficar atrás do chão da frente (que o cobre): antes ia até o fundo e aparecia
+    // um pedaço escuro do patamar dentro da água, embaixo do chão.
+    const rows = Math.max(1, Math.ceil((floor + 24 - top) / TILE) - 1);
     const tint = Phaser.Display.Color.ValueToColor(this.rockTint).darken(30).color;
     for (let i = 0; i < n; i++) {
       const col = n === 1 ? 8 : i === 0 ? 5 : i === n - 1 ? 7 : 6;
       const px = x0 + i * tw;
       s.add.image(px, top, key, 3 * COLS + col).setOrigin(0).setDisplaySize(tw + 0.5, TILE).setDepth(DEPTH.terrain - 0.5).setTint(tint);
-      for (let r = 1; r <= rows; r++) s.add.image(px, top + r * TILE, key, (r === rows ? 5 : 4) * COLS + col).setOrigin(0).setDisplaySize(tw + 0.5, TILE).setDepth(DEPTH.terrain - 0.5).setTint(tint);
+      for (let r = 1; r <= rows; r++) s.add.image(px, top + r * TILE, key, 4 * COLS + col).setOrigin(0).setDisplaySize(tw + 0.5, TILE).setDepth(DEPTH.terrain - 0.5).setTint(tint);
     }
   }
 
@@ -4672,7 +4674,7 @@ export class Level {
         const lift = high && ground > limit ? Math.ceil((ground - limit) / TILE) * TILE : 0;
         ground -= lift;
         // Estilo LittleBigPlanet: o prédio fica em cima da camada de fundo (só embaixo dele).
-        this.backLayer(span, x, w, ground);
+        this.backLayer(span, x, w, ground, ground + lift);
         this.blds.push([x - w / 2, x + w / 2]);
         const top = backFoot(ground);
         if (spec) {

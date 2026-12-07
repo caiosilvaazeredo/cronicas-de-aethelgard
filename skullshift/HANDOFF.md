@@ -758,3 +758,6 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - **Verificador:** `scripts/check-floaters.cjs` (com o `npx vite --port 5173` rodando) abre as 127 fases e lista tudo que está a mais de 6 px do chão ou em cima de buraco.
   - Prédios em +44 estão em cima da camada de fundo, de propósito.
   - Prédios em +108/+172/+236 estão em patamares acima da maré, também de propósito.
+- **Patamar de fundo sem pedaço na água:** a camada de fundo (atrás das casas) descia até o fundo da tela, e a parte de baixo aparecia escura dentro da água, embaixo do chão.
+  - Agora `backLayer` só desce até ficar atrás do chão da frente (`floor + 24`).
+  - Nos patamares erguidos pela maré, a camada desce até o chão de verdade (`ground + lift`).

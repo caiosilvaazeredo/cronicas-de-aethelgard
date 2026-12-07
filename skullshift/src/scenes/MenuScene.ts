@@ -146,27 +146,71 @@ export class MenuScene extends Phaser.Scene {
       this.add.ellipse(x, base - 2, img.displayWidth * 0.82, 20 * bs, 0x10223a, 0.25).setDepth(depth - 0.5);
       taken.push([x - img.displayWidth * 0.45, x + img.displayWidth * 0.45]);
     };
-    // Uma vila variada: casas de cores diferentes, uma torre ao fundo e uma ovelha no quintal.
-    // (Só desenhos de frente: house2 e a arquearia são em diagonal e pareciam tortos.)
+    // Um pedaço do mundo, da praia até a ilha do Xamã: cabana de pesca, a vila, uma fogueira
+    // debaixo da árvore grande, a mina de ouro, a casinha dos gnomos e, no canto, a árvore morta
+    // com caveiras espetadas (o lado do Xamã). (Só desenhos de frente.)
     type Bld = [x: number, key: string, foot: number, sc: number, flip: boolean, depth?: number];
     const BLD: Bld[] = P
       ? [
-          [190, 'bld_blue_house1', 173 / 192, 0.85, false],
-          [420, 'bld_blue_tower', 230 / 256, 0.58, false, 2.8],
-          [700, 'bld_red_house1', 173 / 192, 0.78, true],
-          [1100, 'bld_yellow_house1', 173 / 192, 0.85, false],
+          [200, 'bld_blue_house1', 173 / 192, 0.85, false],
+          [880, 'bld_red_house1', 173 / 192, 0.78, true],
         ]
       : [
-          [150, 'bld_blue_house1', 173 / 192, 0.95, false],
-          [330, 'bld_blue_tower', 230 / 256, 0.62, false, 2.8],
-          [560, 'bld_red_house1', 173 / 192, 0.8, true],
-          [845, 'bld_yellow_house1', 173 / 192, 0.85, false],
-          [1130, 'bld_purple_house1', 173 / 192, 0.92, true],
+          [330, 'bld_blue_house1', 173 / 192, 0.9, false],
+          [520, 'bld_red_house1', 173 / 192, 0.78, true],
         ];
     for (const [x, key, foot, sc, flip, depth] of BLD) stand(x, key, foot, sc, flip, depth);
+    /** Sprite animado (ou imagem) assentado na grama, com sombra; ocupa o trecho no gramado. */
+    const prop = (x: number, key: string, foot: number, sc: number, o: { frames?: number; fps?: number; depth?: number; dy?: number; flip?: boolean; shadow?: number } = {}) => {
+      if (!this.textures.exists(key)) return undefined;
+      const depth = o.depth ?? 3;
+      const img = this.add.sprite(x, base + (o.dy ?? 0), key).setOrigin(0.5, foot).setScale(sc * bs).setDepth(depth).setFlipX(!!o.flip);
+      if (o.frames) {
+        const ak = `menu_${key}`;
+        if (!this.anims.exists(ak)) this.anims.create({ key: ak, frames: this.anims.generateFrameNumbers(key, { start: 0, end: o.frames - 1 }), frameRate: o.fps ?? 8, repeat: -1 });
+        img.play({ key: ak, startFrame: x % o.frames });
+      }
+      if (o.shadow !== 0) this.add.ellipse(x, base - 2, img.displayWidth * (o.shadow ?? 0.7), 16 * bs, 0x10223a, 0.22).setDepth(depth - 0.5);
+      taken.push([x - img.displayWidth * 0.4, x + img.displayWidth * 0.4]);
+      return img;
+    };
+    const L = !P;
+    // Praia: cabana de pesca (a fumaça e a água mexem) e, atrás, a torre dos piratas.
+    if (L) prop(36, 'x_pirate_tower', 179 / 192, 0.62, { depth: 2.7, shadow: 0.5 });
+    prop(L ? 140 : 560, 'x_fish_hut', 179 / 192, L ? 0.85 : 0.8, { frames: 8, fps: 6 });
+    // Árvore grande com uma fogueira acesa e lenha empilhada.
+    const fireX = L ? 690 : 400;
+    if (this.textures.exists('tree2')) prop(fireX - 40 * bs, 'tree2', 0.97, 0.78, { frames: 8, fps: 6, depth: 2.9, shadow: 0.4 });
+    if (this.textures.exists('fx_fire2')) {
+      if (!this.anims.exists('menu_fire')) this.anims.create({ key: 'menu_fire', frames: this.anims.generateFrameNumbers('fx_fire2', { start: 0, end: 9 }), frameRate: 12, repeat: -1 });
+      this.add.image(fireX + 30 * bs, base + 4 * bs, 'wood').setOrigin(0.5, 1).setScale(0.9 * bs).setDepth(3.25);
+      this.add.ellipse(fireX + 30 * bs, base + 2, 60 * bs, 14 * bs, 0xffb347, 0.25).setDepth(3.1);
+      const fire = this.add.sprite(fireX + 30 * bs, base + 2 * bs, 'fx_fire2').setOrigin(0.5, 0.985).setScale(1.5 * bs).setDepth(3.3).play('menu_fire');
+      // Brilho da fogueira pulsando.
+      const glow = this.add.ellipse(fire.x, fire.y - 20 * bs, 120 * bs, 70 * bs, 0xffc46b, 0.12).setDepth(3.05).setBlendMode(Phaser.BlendModes.ADD);
+      this.tweens.add({ targets: glow, alpha: 0.6, scale: 1.1, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    }
+    // Mina: boca da caverna com ouro e a picareta encostada.
+    {
+      const mx = L ? 900 : 1130;
+      prop(mx, 'x_cave_mouth', 173 / 192, L ? 0.85 : 0.75, { frames: 8, fps: 6 });
+      if (this.textures.exists('gold_stone_big')) this.add.image(mx + 62 * bs, base + 2, 'gold_stone_big').setOrigin(0.5, 1).setScale(0.6 * bs).setDepth(3.35);
+      if (this.textures.exists('tool_pickaxe')) this.add.image(mx + 86 * bs, base - 2, 'tool_pickaxe').setOrigin(0.5, 1).setScale(0.75 * bs).setAngle(18).setDepth(3.3);
+    }
+    if (L) {
+      // Casinha dos gnomos com a torrezinha atrás.
+      prop(1070, 'x_gnome_tower', 0.95, 0.6, { depth: 2.7, shadow: 0.4 });
+      prop(1120, 'x_gnome_hut', 0.95, 0.7, { depth: 3 });
+      // O canto do Xamã: árvore morta e caveiras espetadas.
+      prop(1238, 'dead_tree', 1, 0.42, { dy: 14, depth: 2.9, shadow: 0.3 });
+      for (const [x, sc] of [[1196, 0.8], [1262, 0.65]] as Array<[number, number]>) if (this.textures.exists('skull_spike')) this.add.image(x, base + 4, 'skull_spike').setOrigin(0.5, 1).setScale(sc).setDepth(3.35);
+    }
+    // Pedras e um toco espalhados.
+    for (const [x, k, sc] of (L ? [[250, 'rock1', 0.8], [600, 'stone2', 0.7], [990, 'stone4', 0.7], [1010, 'stump2', 0.7]] : [[300, 'rock1', 1.4], [720, 'stone2', 1.2]]) as Array<[number, string, number]>)
+      if (this.textures.exists(k) && !taken.some(([a, b]) => x > a && x < b)) this.add.image(x, base + 4, k).setOrigin(0.5, 1).setScale(sc).setDepth(3.15);
     const free = (x: number, half: number) => !taken.some(([a, b]) => x + half > a && x - half < b);
     // Árvores de tamanhos diferentes nos vãos.
-    const TREES: Array<[number, number]> = P ? [[20, 0.9], [560, 0.7], [1270, 0.85]] : [[30, 0.9], [440, 0.7], [700, 0.95], [985, 0.75], [1255, 0.9]];
+    const TREES: Array<[number, number]> = P ? [[20, 0.9], [1270, 0.85]] : [[425, 0.75], [790, 0.8]];
     for (const [x, sc] of TREES) {
       if (!this.textures.exists('res_tree') || !free(x, 30 * sc * bs)) continue;
       this.add.ellipse(x, base - 2, 70 * sc * bs, 14 * bs, 0x10223a, 0.25).setDepth(2.5);
@@ -185,7 +229,7 @@ export class MenuScene extends Phaser.Scene {
       this.add.sprite(x, gy + 44, k).setOrigin(0.5, 0.78).setScale(0.7 * bs).setDepth(3.2).play({ key: `menu_${k}`, startFrame: x % 8 });
     }
     // Ovelha solta no gramado: pasta um pouco, anda até outro ponto, pasta de novo.
-    const sheepX = P ? 920 : 1000;
+    const sheepX = P ? 760 : 1010;
     if (this.textures.exists('sheep_idle') && free(sheepX, 60 * bs)) {
       const sheep = this.add.sprite(sheepX - 10, base, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.75 * bs).setDepth(3.3).play('sheep_idle');
       const wander = (): void => {

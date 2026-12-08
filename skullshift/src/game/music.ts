@@ -2,7 +2,7 @@ import { Soundfont } from 'smplr';
 import { audio, settings } from './settings';
 
 /**
- * Trilha do jogo: solista (flauta; ocarina no menu, flauta de Pã nas ilhas, clarinete nas minas, celesta no céu), VIOLÃO e HARPA (e piano elétrico macio), com amostras de instrumentos de verdade
+ * Trilha do jogo: solista (flauta; ocarina no menu, em dueto só com o violão dedilhado, flauta de Pã nas ilhas, clarinete nas minas, celesta no céu), VIOLÃO e HARPA (e piano elétrico macio), com amostras de instrumentos de verdade
  * (soundfont FluidR3_GM, em public/assets/sf) tocadas pela biblioteca `smplr`.
  *
  * Três "famílias" de arranjo, inspiradas no clima (não nas melodias) de Zelda:
@@ -43,6 +43,8 @@ interface Style {
   lp?: number;
   /** Áreas de ação: o violão dobra o baixo uma oitava abaixo, com mais peso. */
   bassDouble?: boolean;
+  /** Dueto: só o solista e o violão clássico dedilhado (fingerstyle), sem piano nem harpa. */
+  duo?: boolean;
 }
 
 const DORIAN = [0, 2, 3, 5, 7, 9, 10];
@@ -61,7 +63,7 @@ export type Track =
 const ANDALUZ = [0, 6, 5, 4, 0, 6, 5, 4];
 
 const STYLES: Record<Track, Style> = {
-  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.3, lead: 'ocarina', shift: -12, piano: 54, lp: 2400 },
+  menu: { family: 'storm', bpm: 112, root: 50, mode: DORIAN, progA: [0, 0, 3, 3, 0, 0, 4, 4], progB: [6, 6, 3, 3, 0, 5, 4, 4], density: 0.6, seed: 11, harp: 0.3, lead: 'ocarina', shift: -12, lp: 2400, duo: true },
   world: { family: 'calm', bpm: 96, root: 48, mode: IONIAN, progA: [0, 3, 4, 0, 5, 3, 1, 4], progB: [5, 3, 0, 4, 5, 1, 3, 4], density: 0.5, seed: 23, harp: 0.8 },
   mare: { family: 'storm', bpm: 120, root: 50, mode: AEOLIAN, progA: [0, 0, 5, 6, 0, 0, 3, 4], progB: [3, 3, 0, 0, 5, 6, 4, 4], density: 0.62, seed: 37, harp: 0.4, lead: 'panflute' },
   pradaria: { family: 'gerudo', bpm: 132, root: 47, mode: MIXO, progA: [0, 6, 3, 0, 0, 6, 4, 0], progB: [3, 3, 0, 0, 6, 6, 4, 4], density: 0.66, seed: 41, harp: 0.3, bassDouble: true },
@@ -265,11 +267,15 @@ function compose(st: Style, alt = false): Bar[] {
       }
       // Piano que canta junto (ver duet abaixo).
       const mode = phraseModes[bi < 4 ? 0 : 1];
-      if (!rest) duet(ev, mel[bi], mel[bi + 1], c, mode, variant, bi, leadMidi, rd);
+      if (!rest && !st.duo) duet(ev, mel[bi], mel[bi + 1], c, mode, variant, bi, leadMidi, rd);
       const gc = guitarChord(c);
       const bass = midiOf(c, 0) > 52 ? midiOf(c, 0) - 12 : midiOf(c, 0);
       const strum = (at: number, vel: number, down = true, spread = 0.06, layer?: Layer) =>
         (down ? gc : [...gc].reverse()).forEach((m, k) => add('guitar', at + k * spread, m, 1.6, vel - k * 3, layer));
+      if (st.duo) {
+        fingerstyle(ev, c, bi, prog.length, rest, gc, bass);
+        return { events: ev.sort((x, y) => x.at - y.at), size: spb, chordPcs: chord(c).map((t) => ((midiOf(t, 0) % 12) + 12) % 12) };
+      }
       if (rest) {
         // sem violão neste compasso
       } else if (st.family === 'storm') {
@@ -319,6 +325,42 @@ function compose(st: Style, alt = false): Bar[] {
       up.forEach((m, k) => add('harp', k * (spb / 4), m, 3, 36, 'calm'));
       return { events: ev.sort((x, y) => x.at - y.at), size: spb, mode, chordPcs: chord(c).map((t) => ((midiOf(t, 0) % 12) + 12) % 12) };
     });
+  };
+
+  /**
+   * Violão clássico dedilhado (fingerstyle), para o dueto com o solista: o polegar faz o baixo no
+   * 1º tempo (e a quinta no meio dos compassos pares), os dedos i-m-a sobem e descem pelas cordas de
+   * cima, notas deixadas soando. No fim de cada frase, o acorde é arpejado devagar (como um
+   * "rasgueo" de dedo) e desce de volta. Nunca toca por cima da melodia no mesmo instante.
+   */
+  const fingerstyle = (ev: Ev[], c: number, bi: number, bars: number, rest: boolean, gc: number[], bass: number) => {
+    const g: Ev[] = [];
+    const pluck = (at: number, midi: number, len: number, vel: number, layer?: Layer) =>
+      g.push({ inst: 'guitar', at, midi, len, vel: Math.round(vel + (hum() - 0.5) * 8), layer });
+    const [i, m, a] = [gc[2], gc[3], gc[4]];
+    const end = bi % 4 === 3 || bi === bars - 1 || rest;
+    pluck(0, bass, spb, 84);
+    if (end) {
+      // Acorde arpejado devagar e a volta descendo.
+      gc.slice(1).forEach((n2, k) => pluck(0.12 * (k + 1), n2, spb - 0.5, 60 - k * 3));
+      [a, m, i].forEach((n2, k) => pluck(spb / 2 + k, n2, 2, 52));
+    } else {
+      // p-i-m-a-m-i (na volta da música, p-a-m-i-m-a), cada nota deixada soando.
+      const up = alt ? [a, m, i, m, a] : [i, m, a, m, i];
+      const steps = spb === 6 ? up : [...up, alt ? m : a, i];
+      steps.forEach((n2, k) => pluck(k + 1, n2, 2.6, k === 2 ? 60 : 54));
+      if (bi % 2 === 1) pluck(spb / 2, Math.min(bass + 7, gc[1]), spb / 2, 70);
+    }
+    // Calmo (pausa, conversa): o mesmo violão, só um arpejo lento e baixinho.
+    [bass, i, m, a].forEach((n2, k) => pluck(k * (spb / 4), n2, 3, 38 - k * 2, 'calm'));
+    // Nada por cima da melodia: a nota do violão que bater junto, acima dela, desce uma oitava ou sai.
+    const leads = ev.filter((e) => e.lead);
+    for (const e of g) {
+      const l = leads.find((x) => Math.abs(x.at - e.at) < 0.2);
+      if (l && e.midi >= l.midi) e.midi -= 12;
+      if (l && e.midi >= l.midi) continue;
+      ev.push(e);
+    }
   };
 
   /**

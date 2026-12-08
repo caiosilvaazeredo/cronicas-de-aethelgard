@@ -803,3 +803,18 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
   - ~21 fases ganharam segredo. Moedas voltam a cada vez que a fase é jogada (não há save de segredo).
 - Falas atualizadas: fazenda ("Ovelhas soltas, pasto aberto") e key4 ("Machado e ponte").
 - Testes: `secrets.test.ts` (11).
+
+## Tela inicial limpa e música em dueto (v129)
+
+- **Cenário do menu enxuto** (`MenuScene.create`): saíram as folhas voando, a magia do Xamã
+  (`zap`/`setForm`, que soltava chama, raios e clarão), a fogueira, a mina com ouro e picareta, a
+  torre pirata, a cabana de pesca, a casinha dos gnomos, a árvore morta com caveiras, as pedras
+  soltas e os arbustinhos miúdos (alguns ficavam meio enterrados). Ficou: céu, nuvens, montanhas ao longe,
+  duas casas, três árvores, quatro arbustos, a ovelha pastando no meio, uma
+  caveira passeando e o Xamã na nuvem só flutuando. O segredo da ovelha que come o menu continua.
+- **Música do menu = dueto** (`Style.duo` em `music.ts`): só a ocarina e o violão clássico
+  dedilhado (fingerstyle, `fingerstyle()`): polegar no baixo do 1º tempo (e a quinta no meio dos
+  compassos pares), dedos i-m-a subindo e descendo (p-a-m-i na volta seguinte), acorde arpejado
+  devagar no fim de cada frase. Sem piano nem harpa (nem na camada calma). Nenhuma nota do violão
+  soa por cima da ocarina no mesmo instante. As notas ficam dentro das amostras já aparadas.
+  Testes em `music.test.ts` (o menu saiu dos testes do piano).

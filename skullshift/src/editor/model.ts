@@ -40,7 +40,22 @@ export interface Editable {
   puzzle?: Record<string, unknown>;
   haunt?: Record<string, unknown>;
   arena?: AnyScreen;
+  /** Propriedades da fase (nome, frase de abertura, tema, tiles, vitória, regras). */
+  props?: LevelProps;
 }
+
+/** Propriedades da fase que o editor muda. */
+export interface LevelProps {
+  name?: string;
+  intro?: string;
+  winText?: string;
+  theme?: string;
+  tiles?: string;
+  clearToAdvance?: boolean;
+  swamp?: boolean;
+  ember?: boolean;
+}
+export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember'] as const;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyScreen = Record<string, any>;
@@ -387,6 +402,9 @@ export function editableOf(def: AnyDef): Editable {
   if (def.puzzle) e.puzzle = clone(def.puzzle);
   if (def.haunt) e.haunt = clone(def.haunt);
   if (def.boss?.arena) e.arena = clone(def.boss.arena);
+  const props: LevelProps = {};
+  for (const k of PROP_KEYS) if (def[k] !== undefined) (props as any)[k] = def[k];
+  e.props = props;
   return e;
 }
 
@@ -398,6 +416,14 @@ export function applyEditable(def: AnyDef, e: Editable): void {
     else delete def[k];
   }
   if (def.boss && e.arena) def.boss = { ...def.boss, arena: clone(e.arena) };
+  // Propriedades: só as que vieram (edições antigas, sem `props`, não mexem nelas).
+  if (e.props) {
+    for (const k of PROP_KEYS) {
+      const v = (e.props as any)[k];
+      if (v !== undefined && v !== '' && v !== false) def[k] = v;
+      else if (k !== 'name' && k !== 'theme' && k !== 'tiles') delete def[k];
+    }
+  }
 }
 
 /** Cópias originais (antes de qualquer edição), para "restaurar fase". */

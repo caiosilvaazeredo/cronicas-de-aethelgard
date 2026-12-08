@@ -847,3 +847,22 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - O editor é uma ferramenta de criação e está só em português (o botão do menu está nos 11 idiomas).
 - Edições congelam as listas da fase: se `placeBeasts`/`placeDeco` mudarem no código, a fase
   editada continua como foi salva (restaurar volta ao novo original).
+
+## Editor de fases completo (v131): benchmarking e ferramentas
+
+**Benchmarking (editores de referência):**
+- *Super Mario Maker 2*: paleta para arrastar, borracha, "multigrab" (seleção em caixa), copiar/colar, alternar na hora entre editar e jogar, código do nível.
+- *Lönn* (editor de Celeste): salas que se inserem/duplicam/apagam, painel de propriedades da sala e da entidade, camadas.
+- *LDtk* / *Tiled*: pintar o terreno com pincel em vez de montar blocos, camadas que se escondem, verificação de problemas.
+
+**O que entrou** (`src/editor/editor.ts` = interface; `tools.ts` e `check.ts` = lógica pura com testes):
+- Ferramentas: Mover/selecionar (V), Pincel de chão (B, altura 1–6 ou campo), Abrir buraco (G), Borracha (X), Arrastar a vista (H ou Espaço/botão do meio).
+- Seleção em caixa (arrastar no vazio), Shift+clique, mover em grupo (mouse ou setas, Shift = 5 tiles), Ctrl+C/X/V (cola onde o mouse está, vale entre fases), Ctrl+D, Ctrl+A, Delete; troca em massa do tipo de inimigo.
+- Botões em cada cenário: trocar com vizinho, duplicar, inserir vazio, esvaziar, apagar (mínimo 3). Mudar o número de cenários zera o desfazer.
+- Propriedades da fase (nada selecionado): nome, frases de abertura/vitória, tema, tiles, limpar para avançar, pântano, brasa.
+- Verificação (`checkLevel`): alcance com pulo/duplo/molas/escadas/vento/pontes + poderes de forma (prólogo, prova, objetos de forma no caminho); início em buraco, inimigos em buraco, itens enterrados, chave/porta, portas da casa assombrada, cenário sem inimigos em "limpar", duplicados, excesso de inimigos. Pula fases de voo, fundo do mar, perseguição, `sea`, `haunt` e `field`. Nas 127 fases originais: 0 erros, 0 avisos (só dicas).
+- Plataformas fora de alcance ficam tracejadas em vermelho; clique num aviso leva até o lugar.
+- Minimapa clicável; figuras do jogo (`textures.getBase64`) na paleta e no mapa, com emoji de reserva.
+- "▶ Testar daqui" (T) começa no cenário da tela (troca `storyStart` só durante o teste); "⏮ Testar do início" (Shift+T); botão "✎ Voltar ao editor (F2)" durante o teste.
+- "🔗 Código": `SKS1-…` (deflate-raw + base64url); Importar aceita código ou JSON.
+- Esc não fecha mais o editor (só tira a seleção/volta a mover); sair é "✕ Fechar".

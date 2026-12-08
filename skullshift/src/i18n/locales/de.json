@@ -2624,5 +2624,7 @@
 "Passagem secreta!": "Geheimgang!",
 "Segredo!": "Geheimnis!",
 "✎ EDITOR": "✎ EDITOR",
-"EDITOR DE FASES": "LEVEL-EDITOR"
+"EDITOR DE FASES": "LEVEL-EDITOR",
+"Alta resolução": "Hohe Auflösung",
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Zeichnet das Spiel in der Auflösung des Monitors: scharfe Texte und Kanten. Ausschalten, wenn es ruckelt."
 }

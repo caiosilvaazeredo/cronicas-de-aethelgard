@@ -875,3 +875,32 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
   - A textura do texto usa filtro LINEAR. O resto do jogo continua com pixelArt/NEAREST.
   - Assim, o texto não fica mais serrilhado nem manchado quando é encolhido ou aumentado (botões a 0,85×, opção selecionada a 1,08×).
 - **Limite que sobra:** o jogo inteiro é desenhado numa tela de 1280×720, que o navegador estica. Para ficar mais nítido em monitores grandes, seria preciso desenhar a tela inteira em resolução maior. Isso afeta o motor gráfico todo e o desempenho no celular, então fica para depois e só com o aval do usuário.
+
+## Edições do editor valendo no jogo (GitHub) e alta resolução no computador (v133)
+
+### Editor → GitHub → jogo
+- **Arquivo das fases editadas:** `skullshift/src/data/leveledits.json`. O jogo o importa (vale em cada versão gerada) e também o lê do GitHub ao abrir.
+- **Botão ⇪ GitHub no editor** (`src/editor/github.ts` e `githubDialog` em `editor.ts`):
+  - Mostra o que muda: fases editadas e fases que voltam ao original.
+  - Pede um token do GitHub de quem edita. Precisa ser um token fine-grained, só neste repositório, com Contents: Read and write. Ele fica salvo só no navegador e tem o botão "Esquecer token".
+  - Lê o arquivo atual pela API, junta com os rascunhos e grava um commit no ramo. Se o arquivo mudou no meio, tenta mais uma vez.
+- **Ramo e repositório padrão:** vêm do git na hora do build (`__EDITS_SRC__` em `vite.config.ts`). Dá para trocar por `EDITS_REPO`/`EDITS_BRANCH` ou na própria janela.
+- **Três camadas de edição** (`src/editor/store.ts`):
+  1. o arquivo que veio com a versão, ou o lido do GitHub se foi lido depois desta versão;
+  2. os rascunhos deste navegador (`skullshift.leveledits.v1`). Rascunho `null` = "volta ao original" (o ⟲ Restaurar de uma fase que já está editada no jogo);
+  3. depois de enviar, os rascunhos são apagados e o arquivo enviado vira a cópia guardada (`skullshift.leveledits.published.v1`).
+- **Ao abrir o jogo:** `refreshPublished` busca o arquivo em raw.githubusercontent.com (repositório público, sem token), em paralelo com o idioma, por até 2,5 s. Se mudou, reaplica nas fases. Uma fase que perdeu a edição volta ao original. Sem internet, vale a última cópia guardada.
+- **Na lista de fases:** ● = rascunho para enviar; ☁ = editada no jogo. O rodapé diz em qual estado a fase está.
+- **Atenção:** o editor grava no ramo de onde o jogo foi gerado. Antes de enviar um commit seu, faça `git fetch` + merge desse ramo, porque pode haver commits do editor lá.
+- **Não verificado:** se a página publicada (artifact) consegue acessar `api.github.com` e `raw.githubusercontent.com`. Se ela bloquear, o envio mostra "Sem conexão…". Nesse caso, use ⇩ Exportar e coloque o arquivo em `src/data/leveledits.json`.
+
+### Alta resolução no computador (`src/ui/hires.ts`)
+- **Onde vale:** só com mouse como ponteiro principal (`pointer: fine`) ou na versão Steam. No celular nada muda.
+- **O que muda:**
+  - O canvas passa a ter o tamanho real da janela, até 2× (2560×1440). O jogo continua em 1280×720 por dentro: coordenadas, câmeras e toque.
+  - `gl.viewport`/`gl.scissor` são multiplicados pelo fator quando o desenho vai para a tela. Quando vai para texturas internas, não.
+  - `drawingBufferWidth/Height` devolvem o tamanho "do jogo".
+  - `readPixels` da tela reduz a imagem (a foto da pausa continua 1280×720).
+- **Quando recalcula:** ao mudar a janela ou entrar em tela cheia, e pelo ajuste **Alta resolução** (TELA, só no computador; `settings.hires`, ligado por padrão).
+- **Testado:** menu, mapa do mundo, versus em jogo, memória (efeitos de câmera), janela pequena (volta a 1×) e celular (continua 1280).
+- **Linhas finas nas emendas** da cena de memória: já existiam antes, em 1×. Não foram causadas por esta mudança.

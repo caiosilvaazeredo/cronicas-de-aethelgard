@@ -3,6 +3,30 @@ import { defineConfig, type Plugin } from 'vite';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { execSync } from 'node:child_process';
+
+/**
+ * De onde vem o arquivo de fases editadas no GitHub (o editor envia para lá e o jogo lê de lá):
+ * o repositório e o ramo em que esta versão foi gerada.
+ */
+function editsSource(): { repo: string; branch: string; path: string } {
+  const git = (c: string) => {
+    try {
+      return execSync(`git ${c}`, { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    } catch {
+      return '';
+    }
+  };
+  const url = git('remote get-url origin');
+  const m = /github\.com[/:]([^/]+\/[^/.]+?)(?:\.git)?$/.exec(url) ?? /\/git\/([^/]+\/[^/.]+?)(?:\.git)?$/.exec(url);
+  const branch = process.env.EDITS_BRANCH || git('rev-parse --abbrev-ref HEAD') || 'main';
+  const prefix = git('rev-parse --show-prefix');
+  return {
+    repo: process.env.EDITS_REPO || (m ? m[1] : 'caiosilvaazeredo/cronicas-de-aethelgard'),
+    branch: branch === 'HEAD' ? 'main' : branch,
+    path: `${prefix}src/data/leveledits.json`,
+  };
+}
 
 /**
  * PWA: depois do build, gera dist/sw.js com a lista de todos os arquivos do jogo. O service
@@ -58,7 +82,7 @@ function serviceWorker(): Plugin {
 // base relativa: o build funciona tanto em hospedagem web quanto empacotado (Electron/Steam).
 export default defineConfig({
   // Versão do jogo para o online: só jogam juntos dois jogos idênticos (a simulação tem que bater).
-  define: { __GAME_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)) },
+  define: { __GAME_BUILD__: JSON.stringify(new Date().toISOString().slice(0, 16)), __EDITS_SRC__: JSON.stringify(editsSource()) },
   base: './',
   server: { port: 5173, host: true },
   plugins: [serviceWorker()],

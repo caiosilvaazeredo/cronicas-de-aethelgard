@@ -34,6 +34,8 @@ export interface Settings {
   simpleTransition: boolean;
   /** Janela do computador (versão Steam): 0 atual · 1 720p · 2 900p · 3 1080p · 4 1440p. */
   resolution: number;
+  /** Computador: desenha na resolução da janela (textos e bordas nítidos). */
+  hires: boolean;
   /** Profundidade das casas (teste): 0 atual · 1 na borda · 2 camadas · 3 pátio. */
   houseStyle: number;
   /** Versus: melhor de 1, 3 ou 5 rodadas. */
@@ -63,6 +65,7 @@ export const DEFAULTS: Settings = {
   motionFx: true,
   simpleTransition: false,
   resolution: 0,
+  hires: true,
   houseStyle: 2,
   bestOf: 3,
   timeTrial: false,

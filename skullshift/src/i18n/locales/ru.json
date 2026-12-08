@@ -2624,5 +2624,7 @@
 "Passagem secreta!": "Тайный проход!",
 "Segredo!": "Секрет!",
 "✎ EDITOR": "✎ РЕДАКТОР",
-"EDITOR DE FASES": "РЕДАКТОР УРОВНЕЙ"
+"EDITOR DE FASES": "РЕДАКТОР УРОВНЕЙ",
+"Alta resolução": "Высокое разрешение",
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Рисует игру в разрешении монитора: чёткий текст и контуры. Выключите, если игра тормозит."
 }

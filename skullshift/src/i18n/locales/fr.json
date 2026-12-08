@@ -2624,5 +2624,7 @@
 "Passagem secreta!": "Passage secret !",
 "Segredo!": "Secret !",
 "✎ EDITOR": "✎ ÉDITEUR",
-"EDITOR DE FASES": "ÉDITEUR DE NIVEAUX"
+"EDITOR DE FASES": "ÉDITEUR DE NIVEAUX",
+"Alta resolução": "Haute résolution",
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Affiche le jeu à la résolution de l'écran : textes et contours nets. Désactivez si le jeu ralentit."
 }

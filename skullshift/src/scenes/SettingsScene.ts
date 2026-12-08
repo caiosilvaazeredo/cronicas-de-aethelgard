@@ -6,6 +6,7 @@ import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { noTr, tr } from '../i18n';
 import { applyResolution, isDesktop } from '../game/platform';
+import { isComputer, updateHiRes } from '../ui/hires';
 
 const INK = 0x1d1a2b;
 /** Em pé: altura da primeira linha de abas e distância entre as linhas. */
@@ -14,7 +15,7 @@ const TAB_STEP = 140;
 
 type Row =
   | { key: keyof Settings; label: string; help: string; kind: 'slider'; min: number; max: number; fmt?: (v: number) => string }
-  | { key: keyof Settings; label: string; help: string; kind: 'toggle' }
+  | { key: keyof Settings; label: string; help: string; kind: 'toggle'; pc?: boolean }
   | { key: keyof Settings; label: string; help: string; kind: 'choice'; options: string[]; desktop?: boolean }
   | { key: 'fullscreen'; label: string; help: string; kind: 'fullscreen' };
 
@@ -33,6 +34,7 @@ const TABS: Array<{ name: string; rows: Row[] }> = [
     rows: [
       { key: 'fullscreen', label: 'Tela cheia', help: 'Liga ou desliga a tela cheia.', kind: 'fullscreen' },
       { key: 'resolution', label: 'Resolução da janela', help: 'Tamanho da janela do jogo no computador (fora da tela cheia).', kind: 'choice', options: ['ATUAL', '1280 × 720', '1600 × 900', '1920 × 1080', '2560 × 1440'], desktop: true },
+      { key: 'hires', label: 'Alta resolução', help: 'Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.', kind: 'toggle', pc: true },
       { key: 'brightness', label: 'Brilho', help: 'Clareia ou escurece a imagem do jogo.', kind: 'slider', min: 5, max: 15, fmt: (v) => `${v * 10}%` },
     ],
   },
@@ -66,6 +68,8 @@ const TABS: Array<{ name: string; rows: Row[] }> = [
 
 // Opções só da versão de computador (resolução da janela) somem no navegador e no celular.
 for (const t of TABS) t.rows = t.rows.filter((r) => !('desktop' in r && r.desktop) || isDesktop());
+// Alta resolução: só no computador (no celular pesaria e não aparece).
+for (const t of TABS) t.rows = t.rows.filter((r) => !('pc' in r && r.pc) || isComputer());
 
 /**
  * Configurações: abas na lateral (Jogo, Tela, Áudio, Controles, Acessibilidade) e, à direita,
@@ -205,7 +209,10 @@ export class SettingsScene extends Phaser.Scene {
       if (this.scale.isFullscreen) this.scale.stopFullscreen();
       else this.scale.startFullscreen();
       this.time.delayedCall(250, () => this.drawPanel());
-    } else if (r.kind === 'toggle') setSetting(r.key, !settings()[r.key] as never);
+    } else if (r.kind === 'toggle') {
+      setSetting(r.key, !settings()[r.key] as never);
+      if (r.key === 'hires') updateHiRes();
+    }
     else if (r.kind === 'slider') setSetting(r.key, Phaser.Math.Clamp((settings()[r.key] as number) + d, r.min, r.max) as never);
     else {
       setSetting(r.key, Phaser.Math.Wrap((settings()[r.key] as number) + d, 0, r.options.length) as never);

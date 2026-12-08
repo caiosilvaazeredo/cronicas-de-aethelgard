@@ -28,11 +28,12 @@ import { applyResolution } from './game/platform';
 import { initPwa } from './game/pwa';
 import { installLazyGame } from './game/gamechunk';
 import { LEVELS } from './game/level';
-import { applyStoredEdits } from './editor/store';
+import { applyStoredEdits, refreshPublished } from './editor/store';
 import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
 import { sharpenText } from './ui/sharptext';
+import { installHiRes } from './ui/hires';
 
 Object.assign(VIEW, computeView());
 // Textos em resolução maior e suavizados (sem borrar nem serrilhar).
@@ -108,9 +109,14 @@ function boot(): void {
     void checkStorage();
     applySettings();
     applyResolution(settings().resolution);
+    // Computador: desenha na resolução da janela (até 2×).
+    installHiRes(game, () => settings().hires);
   });
 }
+// Fases editadas publicadas no GitHub depois desta versão: busca junto com o idioma (até 2,5 s).
+const published = refreshPublished(LEVELS as never).catch(() => false);
 initI18n()
+  .then(() => published)
   .then(() => {
     hookText();
     return loadFont();

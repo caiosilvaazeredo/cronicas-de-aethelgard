@@ -2624,5 +2624,7 @@
 "Passagem secreta!": "秘密の通路！",
 "Segredo!": "ひみつ！",
 "✎ EDITOR": "✎ エディター",
-"EDITOR DE FASES": "ステージエディター"
+"EDITOR DE FASES": "ステージエディター",
+"Alta resolução": "高解像度",
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "モニターの解像度で描画します（文字や輪郭がくっきり）。重い場合はオフにしてください。"
 }

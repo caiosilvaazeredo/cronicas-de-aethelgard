@@ -19,7 +19,8 @@ import {
 } from './model';
 import { MIN_SCREENS, clearScreen, copyEls, decodeLevel, deleteScreen, encodeLevel, gOf, inRect, insertScreen, moveMany, paintGround, pasteEls, removeMany, shownH, swapScreens, type Clip } from './tools';
 import { checkLevel, type Problem } from './check';
-import { loadEdits, saveEdits } from './store';
+import { loadEdits, saveEdits, savePublished, sharedEdits } from './store';
+import { DEFAULT_TARGET, layerEdits, publishDrafts, publishPlan, type RepoTarget } from './github';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Def = (typeof LEVELS)[number];
@@ -162,6 +163,9 @@ const CSS = `
 .ed-modal h3{margin:0 0 10px}
 .ed-modal table{width:100%;border-collapse:collapse}.ed-modal td{padding:3px 6px;border-bottom:1px solid #2c3748;vertical-align:top}
 .ed-modal td:first-child{white-space:nowrap;color:#ffd54a;font-family:monospace}
+.ed-modal input.gh{width:100%;box-sizing:border-box;font:12px monospace;background:#0f141c;color:#e8eef6;border:1px solid #3a4860;border-radius:6px;padding:6px;margin:2px 0 8px}
+.ed-modal ul.gh{margin:4px 0 10px;padding-left:18px;max-height:160px;overflow:auto}
+.ed-modal a{color:#7cc4ff}
 .ed-modal textarea{width:100%;font:11px monospace;background:#0f141c;color:#e8eef6;border:1px solid #3a4860;border-radius:6px;padding:6px}
 .ed-modal .ed-btn{background:#2a3546;border:1px solid #3a4860;border-radius:7px;padding:5px 10px;cursor:pointer;color:#e8eef6}
 .ed-modal .ed-btn.go{background:#2f7d4f;border-color:#3f9a64}
@@ -369,6 +373,7 @@ class Editor {
     this.btn(top, '▶ Testar daqui', () => this.test(true), 'go', 'Começa no cenário que está na tela (T)');
     this.btn(top, '⏮ Testar do início', () => this.test(false), 'go', 'Começa do início da história (Shift+T)');
     this.btn(top, '🔗 Código', () => void this.shareCode(), '', 'Código desta fase para mandar para alguém');
+    this.btn(top, '⇪ GitHub', () => this.githubDialog(), 'go', 'Envia as fases editadas para o jogo (GitHub)');
     this.btn(top, '⇩ Exportar', () => this.exportAll(), '', 'Baixa um arquivo com todas as fases editadas');
     this.btn(top, '⇧ Importar', () => this.importDialog(), '', 'Carrega um código ou um arquivo exportado');
     this.btn(top, '⟲ Restaurar', () => this.restore(), 'warn', 'Volta esta fase ao original');
@@ -489,10 +494,11 @@ class Editor {
 
   private fillLevels(): void {
     this.levelSel.innerHTML = '';
+    const shared = sharedEdits();
     LEVELS.forEach((d, i) => {
       const o = document.createElement('option');
       o.value = String(i);
-      o.textContent = `${this.edits[d.id] ? '● ' : ''}${i + 1}. ${d.name} (${d.id})`;
+      o.textContent = `${d.id in this.edits ? '● ' : shared[d.id] ? '☁ ' : ''}${i + 1}. ${d.name} (${d.id})`;
       this.levelSel.appendChild(o);
     });
     this.levelSel.value = String(this.idx);
@@ -1495,8 +1501,12 @@ class Editor {
     if (!p) return;
     if (!window.confirm(`Voltar "${this.def.name}" ao original? (as edições desta fase somem)`)) return;
     applyEditable(this.def as any, p);
-    delete this.edits[this.def.id];
+    // Se a fase está editada no jogo (versão ou GitHub), o rascunho "volta ao original" fica
+    // guardado até ser enviado. Senão, é só apagar o rascunho.
+    if (sharedEdits()[this.def.id]) this.edits[this.def.id] = null;
+    else delete this.edits[this.def.id];
     saveEdits(this.edits);
+    this.fillLevels();
     this.load(this.idx);
     this.flash('Fase restaurada.');
   }
@@ -1579,10 +1589,140 @@ class Editor {
     });
   }
 
+  // ---------- GitHub ----------
+
+  /** Janela "Enviar para o GitHub": as fases editadas passam a valer no jogo. */
+  private githubDialog(): void {
+    const TOKEN = 'skullshift.github.token';
+    const TARGET = 'skullshift.github.target';
+    const get = (k: string) => {
+      try {
+        return window.localStorage.getItem(k) ?? '';
+      } catch {
+        return '';
+      }
+    };
+    const set = (k: string, v: string | null) => {
+      try {
+        if (v === null) window.localStorage.removeItem(k);
+        else window.localStorage.setItem(k, v);
+      } catch {
+        /* sem armazenamento */
+      }
+    };
+    let target: RepoTarget = DEFAULT_TARGET;
+    try {
+      target = { ...DEFAULT_TARGET, ...(JSON.parse(get(TARGET) || '{}') as Partial<RepoTarget>) };
+    } catch {
+      /* padrão */
+    }
+    const name = (id: string) => LEVELS.find((d) => d.id === id)?.name ?? id;
+    this.modal('Enviar para o jogo (GitHub)', (b) => {
+      const plan = publishPlan(sharedEdits(), this.edits);
+      const intro = document.createElement('p');
+      intro.className = 'ed-hint';
+      intro.textContent =
+        'As fases que você editou ficam guardadas só neste navegador. Enviando, elas vão para o arquivo de fases do jogo no GitHub: quem abrir o jogo publicado passa a jogar com elas (é só recarregar a página), e elas entram nas próximas versões.';
+      b.appendChild(intro);
+      const ul = document.createElement('ul');
+      ul.className = 'gh';
+      for (const id of plan.changed) {
+        const li = document.createElement('li');
+        li.textContent = `● ${name(id)} — editada`;
+        ul.appendChild(li);
+      }
+      for (const id of plan.removed) {
+        const li = document.createElement('li');
+        li.textContent = `⟲ ${name(id)} — volta ao original`;
+        ul.appendChild(li);
+      }
+      if (!ul.children.length) {
+        const li = document.createElement('li');
+        li.textContent = 'Nenhuma mudança para enviar (edite uma fase primeiro).';
+        ul.appendChild(li);
+      }
+      b.appendChild(ul);
+      const field = (label: string, value: string, type = 'text', ph = '') => {
+        const l = document.createElement('label');
+        l.textContent = label;
+        const i = document.createElement('input');
+        i.className = 'gh';
+        i.type = type;
+        i.value = value;
+        i.placeholder = ph;
+        i.autocomplete = 'off';
+        i.spellcheck = false;
+        b.append(l, i);
+        return i;
+      };
+      const repo = field('Repositório (dono/nome)', target.repo);
+      const branch = field('Ramo (branch) que o jogo usa', target.branch);
+      const token = field('Token do GitHub', get(TOKEN), 'password', 'github_pat_…');
+      const help = document.createElement('p');
+      help.className = 'ed-hint';
+      help.innerHTML =
+        'Crie um token em <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens</a>: “Only select repositories” → este repositório, e em “Repository permissions” → <b>Contents: Read and write</b>. O token fica salvo só neste navegador; não envie para ninguém.';
+      b.appendChild(help);
+      const msg = field('Mensagem do commit', `Editor de fases: ${[...plan.changed, ...plan.removed].map(name).join(', ') || 'fases'}`);
+      const status = document.createElement('p');
+      status.style.cssText = 'min-height:1.4em;margin:6px 0 0;font-weight:600';
+      const acts = document.createElement('div');
+      acts.style.cssText = 'display:flex;gap:6px;margin-top:4px;flex-wrap:wrap';
+      const send = this.btn(acts, '⇪ Enviar para o GitHub', () => void go(), 'go');
+      this.btn(acts, 'Esquecer token', () => {
+        set(TOKEN, null);
+        token.value = '';
+        status.textContent = 'Token apagado deste navegador.';
+      });
+      b.append(acts, status);
+      if (!plan.changed.length && !plan.removed.length) send.disabled = true;
+      const go = async () => {
+        const t: RepoTarget = { repo: repo.value.trim(), branch: branch.value.trim(), path: target.path };
+        if (!/^[\w.-]+\/[\w.-]+$/.test(t.repo) || !t.branch) {
+          status.textContent = 'Confira o repositório (dono/nome) e o ramo.';
+          return;
+        }
+        if (!token.value.trim()) {
+          status.textContent = 'Cole o token do GitHub.';
+          token.focus();
+          return;
+        }
+        set(TOKEN, token.value.trim());
+        set(TARGET, JSON.stringify({ repo: t.repo, branch: t.branch }));
+        send.disabled = true;
+        status.style.color = '#e8eef6';
+        status.textContent = 'Enviando…';
+        const r = await publishDrafts(t, token.value, this.edits, msg.value.trim() || 'Editor de fases');
+        send.disabled = false;
+        status.style.color = r.ok ? '#7be39b' : '#ff8a80';
+        status.textContent = r.msg;
+        if (r.ok && r.file) {
+          // Enviado: o que estava em rascunho agora é a versão do jogo.
+          savePublished(r.file);
+          for (const id of Object.keys(this.edits)) delete this.edits[id];
+          saveEdits(this.edits);
+          this.fillLevels();
+          this.updateStatus();
+          send.disabled = true;
+          if (r.url) {
+            const a = document.createElement('a');
+            a.href = r.url;
+            a.target = '_blank';
+            a.rel = 'noopener';
+            a.textContent = ' Ver o commit';
+            status.appendChild(a);
+          }
+        }
+      };
+    });
+  }
+
   private exportAll(): void {
-    const ids = Object.keys(this.edits);
+    // O arquivo completo: o que já está no jogo + os rascunhos deste navegador.
+    const all = layerEdits(sharedEdits(), this.edits);
+    const ids = Object.keys(all);
     if (!ids.length) return this.flash('Nenhuma fase editada ainda.');
-    const text = JSON.stringify(this.edits, null, 1);
+    const text = JSON.stringify(all, null, 1);
     try {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
@@ -1961,8 +2101,10 @@ class Editor {
   }
   private updateStatus(): void {
     if (this.drag) return;
-    const edited = Object.keys(this.edits).length;
-    this.msgEl.textContent = `${this.def.name} · ${this.els.length} elementos · ${this.edits[this.def.id] ? 'editada (salva neste navegador)' : 'original'} · ${edited} fase(s) editada(s)`;
+    const drafts = Object.keys(this.edits).length;
+    const id = this.def.id;
+    const state = id in this.edits ? (this.edits[id] ? 'rascunho neste navegador (⇪ GitHub para valer no jogo)' : 'volta ao original quando enviar') : sharedEdits()[id] ? 'editada no jogo' : 'original';
+    this.msgEl.textContent = `${this.def.name} · ${this.els.length} elementos · ${state} · ${drafts} rascunho(s) para enviar`;
   }
 }
 

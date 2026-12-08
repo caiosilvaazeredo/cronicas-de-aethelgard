@@ -2624,5 +2624,7 @@
 "Passagem secreta!": "秘密通道！",
 "Segredo!": "秘密！",
 "✎ EDITOR": "✎ 编辑器",
-"EDITOR DE FASES": "关卡编辑器"
+"EDITOR DE FASES": "关卡编辑器",
+"Alta resolução": "高分辨率",
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "按显示器分辨率绘制游戏：文字和边缘更清晰。如果变卡请关闭。"
 }

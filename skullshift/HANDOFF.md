@@ -818,3 +818,32 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
   devagar no fim de cada frase. Sem piano nem harpa (nem na camada calma). Nenhuma nota do violão
   soa por cima da ocarina no mesmo instante. As notas ficam dentro das amostras já aparadas.
   Testes em `music.test.ts` (o menu saiu dos testes do piano).
+
+## Editor de fases com arrastar e soltar (v130)
+
+- **Como abrir**: botão **✎ EDITOR** na tela inicial (tecla E) ou o link com `?editor`. Abre por
+  cima do jogo (HTML, `src/editor/editor.ts`, carregado só quando pedido) e pausa a tela de baixo.
+- **O que dá para editar** (todas as 127 fases de `LEVELS`, inclusive a arena do chefe, que aparece
+  como o cenário depois do último): chão e plataformas (mover, mudar altura e puxar as pontas para
+  mudar o tamanho), inimigos (todas as criaturas, variantes e as do Reino das Asas), itens da
+  história e do versus, enfeites, aranhas penduradas, placas (texto), vento, item secreto, início da
+  história e do versus; quebra-cabeça (chave, porta, presentes, escadas, molas, alavancas e blocos de
+  cor, pedras de ouro, árvores, ovelhas, caranguejos) e casa assombrada (portas e destino, chave,
+  alavancas, pisos-fantasma, pisos falsos, velas).
+- **Uso**: arrastar da paleta (com busca) cria; arrastar no mapa move; painel da direita muda
+  posição, tipo, texto, apaga e duplica. Setas movem, Delete apaga, Ctrl+D duplica, Ctrl+Z/Ctrl+Y,
+  Ctrl+roda dá zoom, camadas mostram/escondem grupos. **Testar fase** abre a fase editada no modo
+  livre.
+- **Onde fica salvo**: na hora, no `localStorage` (`skullshift.leveledits.v1`, por id de fase, só a
+  parte editável: cenários, inícios, vento, item secreto, quebra-cabeça, casa assombrada, arena).
+  Na abertura do jogo, `main.ts` chama `applyStoredEdits(LEVELS)`: primeiro as edições que vêm com
+  o jogo (`src/data/leveledits.json`), depois as do navegador. **Exportar** baixa (e copia) o
+  `leveledits.json`; para valer para todo mundo, é só pôr o conteúdo em `src/data/leveledits.json`.
+  **Restaurar fase** volta ao original (guardado antes de aplicar as edições).
+- **Núcleo puro** (`src/editor/model.ts`, testes em `model.test.ts`): `listElements` /
+  `writeElements` (lista plana de elementos ↔ fase; ida e volta sem perda conferida nas 127 fases),
+  `moveElement`, `resizeElement`, `addElement`, `removeElement`, `setField`, `applyEdits`. Trechos
+  ficam dentro de um cenário, uma placa por cenário, os inícios não somem.
+- O editor é uma ferramenta de criação e está só em português (o botão do menu está nos 11 idiomas).
+- Edições congelam as listas da fase: se `placeBeasts`/`placeDeco` mudarem no código, a fase
+  editada continua como foi salva (restaurar volta ao novo original).

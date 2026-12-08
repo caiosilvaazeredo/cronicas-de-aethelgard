@@ -287,6 +287,14 @@ export class MenuScene extends Phaser.Scene {
       // Celular/navegador: instalar como app (abre sem barra e funciona sem internet).
       if (!isDesktop()) this.installButton(P ? W - 190 : W - 120, P ? 250 + tp : 124, P ? 1.75 : 0.85);
       if (isDesktop()) hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 250 + tp : 124, '✕ SAIR', () => quitGame(), 190, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
+      // Editor de fases (arrastar e soltar): abre por cima do jogo, carregado só quando pedido.
+      const editor = () => void import('../editor/editor').then((m) => m.openEditor(this.game));
+      hotkey(this, pillButton(this, P ? 190 : 120, P ? HH - 110 : 198, '✎ EDITOR', editor, 190).setScale(P ? 1.75 : 0.85), 'E', null, editor);
+      // Link com ?editor abre o editor direto (uma vez).
+      if (!MenuScene.editorAuto && new URLSearchParams(window.location.search).has('editor')) {
+        MenuScene.editorAuto = true;
+        this.time.delayedCall(300, editor);
+      }
       const credits = () => this.scene.start('credits', { next: 'menu', data: {} });
       hotkey(this, pillButton(this, P ? 190 : 120, P ? 110 + tp : 50, 'CRÉDITOS', credits, 190).setScale(P ? 1.75 : 0.85), 'C', PAD.LB, credits);
       this.tweens.add({ targets: play, scale: play.scale * 1.06, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -388,6 +396,8 @@ export class MenuScene extends Phaser.Scene {
   // ---------- segredo: a ovelha come o menu ----------
 
   /** Tempo parado no menu até a ovelha aparecer (10 min) e quanto ela leva comendo (1 min). */
+  /** O ?editor do link já abriu o editor nesta sessão. */
+  static editorAuto = false;
   static IDLE_MS = 10 * 60 * 1000;
   static EAT_MS = 60 * 1000;
   private idleTimer?: Phaser.Time.TimerEvent;

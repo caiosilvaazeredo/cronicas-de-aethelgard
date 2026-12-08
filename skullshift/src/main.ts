@@ -27,6 +27,8 @@ import { applySettings, settings } from './game/settings';
 import { applyResolution } from './game/platform';
 import { initPwa } from './game/pwa';
 import { installLazyGame } from './game/gamechunk';
+import { LEVELS } from './game/level';
+import { applyStoredEdits } from './editor/store';
 import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
@@ -35,6 +37,8 @@ Object.assign(VIEW, computeView());
 initPwa();
 // A fase vem num arquivo à parte (src/game/gamechunk.ts).
 installLazyGame();
+// Fases editadas no editor (as que vieram com o jogo e as deste navegador).
+applyStoredEdits(LEVELS as never);
 
 /** Carrega a fonte antes de desenhar qualquer texto (sem ela, usa a reserva). */
 async function loadFace(family: string, url: string): Promise<void> {

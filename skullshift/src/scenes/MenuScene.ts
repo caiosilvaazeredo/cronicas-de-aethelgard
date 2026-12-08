@@ -22,6 +22,7 @@ const OPTIONS = [
   { label: 'VERSUS  ·  2 jogadores', mode: 'versus' },
   { label: 'ONLINE  ·  com um amigo', mode: 'online' },
   { label: 'LIVRE  ·  testes', mode: 'free' },
+  { label: 'EDITOR DE FASES', mode: 'editor' },
   { label: 'CONFIGURAÇÕES', mode: 'settings' },
 ] as const;
 
@@ -320,7 +321,7 @@ export class MenuScene extends Phaser.Scene {
     }
     OPTIONS.forEach((o, i) => {
       const t = this.add
-        .text(W / 2, P ? 640 + i * 116 : 262 + i * 42, o.label, {
+        .text(W / 2, P ? 630 + i * 100 : 256 + i * 38, o.label, {
           fontFamily: FONT,
           fontSize: P ? '68px' : '36px',
           color: '#fff7dc',
@@ -609,6 +610,11 @@ export class MenuScene extends Phaser.Scene {
 
   private start(i: number): void {
     const mode = OPTIONS[i].mode;
+    if (mode === 'editor') {
+      // Editor de fases: abre por cima do menu (carregado só agora).
+      void import('../editor/editor').then((m) => m.openEditor(this.game));
+      return;
+    }
     if (mode === 'settings') {
       this.scene.start('settings', { from: 'menu' });
       return;

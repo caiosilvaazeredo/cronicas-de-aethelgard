@@ -32,8 +32,11 @@ import { applyStoredEdits } from './editor/store';
 import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
+import { sharpenText } from './ui/sharptext';
 
 Object.assign(VIEW, computeView());
+// Textos em resolução maior e suavizados (sem borrar nem serrilhar).
+sharpenText();
 initPwa();
 // A fase vem num arquivo à parte (src/game/gamechunk.ts).
 installLazyGame();

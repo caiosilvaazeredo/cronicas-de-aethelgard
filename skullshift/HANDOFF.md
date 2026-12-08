@@ -866,3 +866,12 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - "▶ Testar daqui" (T) começa no cenário da tela (troca `storyStart` só durante o teste); "⏮ Testar do início" (Shift+T); botão "✎ Voltar ao editor (F2)" durante o teste.
 - "🔗 Código": `SKS1-…` (deflate-raw + base64url); Importar aceita código ou JSON.
 - Esc não fecha mais o editor (só tira a seleção/volta a mover); sair é "✕ Fechar".
+
+## Editor no menu e textos mais nítidos (v132)
+
+- **Editor de fases no menu:** a opção "EDITOR DE FASES" fica na lista de modos (depois de JOGAR), entre LIVRE e CONFIGURAÇÕES. Ela está traduzida nos 11 idiomas. O botão ✎ EDITOR (tecla E) da tela inicial e o link `?editor` continuam funcionando. Para caber a opção nova, o espaço entre as linhas diminuiu: 38 px no computador e 100 px em pé.
+- **Textos nítidos** (`src/ui/sharptext.ts`, chamado em `main.ts`):
+  - Todo `Text` do Phaser é desenhado em resolução 2× a 3×, conforme o devicePixelRatio. O padrão era 1×.
+  - A textura do texto usa filtro LINEAR. O resto do jogo continua com pixelArt/NEAREST.
+  - Assim, o texto não fica mais serrilhado nem manchado quando é encolhido ou aumentado (botões a 0,85×, opção selecionada a 1,08×).
+- **Limite que sobra:** o jogo inteiro é desenhado numa tela de 1280×720, que o navegador estica. Para ficar mais nítido em monitores grandes, seria preciso desenhar a tela inteira em resolução maior. Isso afeta o motor gráfico todo e o desempenho no celular, então fica para depois e só com o aval do usuário.

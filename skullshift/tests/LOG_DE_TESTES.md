@@ -74,3 +74,13 @@ Horários em UTC.
      Príncipes vencidos e sem acordo (jogo fechado entre a fala e o salvamento, save antigo) nunca
      chegava ao fim. Corrigido: Príncipes vencidos valem como acordo padrão para abrir o reino.
 - Resultado: 31 arquivos, 231 testes passando.
+
+## Rodada 4 (2026-12-10 21:40) · masmorras geradas
+
+- `src/test/dungeon.test.ts`: 9 áreas × 25 datas do desafio do dia. Mapa sempre liga o começo ao
+  guardião, sem sala sem entrada ou saída, sem elite na primeira coluna, acampamento antes do
+  guardião. Mesma data gera a mesma masmorra. Mais de 1000 salas de luta geradas: chão dentro do
+  cenário, só inimigos que existem, e o conferidor do editor não acha erro nem aviso em nenhuma.
+  Chance dos eventos sempre entre 20% e 95%.
+- O Phaser de mentira dos testes agora faz as contas de `Phaser.Math` de verdade (a geração usa).
+- Nenhum problema achado. 32 arquivos, 235 testes.

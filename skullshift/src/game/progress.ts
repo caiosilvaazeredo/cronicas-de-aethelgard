@@ -55,9 +55,15 @@ const SLOT_KEY = 'skullshift.slot';
 const saveKey = (n: number) => `skullshift.save.${n}`;
 const TOTAL_LEVELS = LEVELS.filter((l) => !l.secret).length;
 
-/** Reserva em memória, caso o navegador não deixe salvar. */
+/**
+ * Reserva em memória, caso o navegador não deixe salvar. Chave cuja última gravação falhou
+ * (sem espaço, navegador bloqueando) é lida da memória: o localStorage ainda guarda o valor
+ * velho, e ler de lá desfazia em silêncio o progresso da sessão.
+ */
 const memory = new Map<string, string>();
+const failed = new Set<string>();
 function read(key: string): string | null {
+  if (failed.has(key)) return memory.get(key) ?? null;
   try {
     const v = window.localStorage.getItem(key);
     if (v !== null) return v;
@@ -72,7 +78,9 @@ function write(key: string, value: string | null): void {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
+    failed.delete(key);
   } catch (e) {
+    failed.add(key);
     // Vale só nesta sessão; avisa (sem espaço ou navegador bloqueando).
     storageFailed(e);
   }
@@ -93,35 +101,51 @@ function migrate(): void {
   write(saveKey(1), JSON.stringify({ completed: Number(old) || 0, difficulty: diff, seen, updated: Date.now() } satisfies SaveData));
 }
 
+const strs = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
+const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+/** Contadores: só números finitos. */
+const nums = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (plain(v)) for (const [k, x] of Object.entries(v)) if (typeof x === 'number' && Number.isFinite(x)) out[k] = x;
+  return out;
+};
+/** Presentes por fase: só listas de índices. */
+const giftMap = (v: unknown): Record<string, number[]> => {
+  const out: Record<string, number[]> = {};
+  if (plain(v)) for (const [k, x] of Object.entries(v)) if (Array.isArray(x)) out[k] = [...new Set(x.filter((i): i is number => Number.isInteger(i)))];
+  return out;
+};
+
 export function loadSlot(n: number): SaveData | null {
   migrate();
   const raw = read(saveKey(n));
   if (!raw) return null;
   try {
-    const d = JSON.parse(raw) as Partial<SaveData>;
+    const d = JSON.parse(raw) as Partial<SaveData> | null;
+    if (!plain(d)) return null;
     const completed = Math.max(0, Math.min(LEVELS.filter((l) => !l.secret).length, Number(d.completed) || 0));
     // Saves antigos (antes das áreas): as N primeiras fases da lista contam como concluídas.
-    const done = Array.isArray(d.done) ? d.done : LEVELS.filter((l) => !l.secret).slice(0, completed).map((l) => l.id);
+    const done = Array.isArray(d.done) ? strs(d.done) : LEVELS.filter((l) => !l.secret).slice(0, completed).map((l) => l.id);
     return {
       completed: done.length,
       done,
       difficulty: d.difficulty === 'hard' || d.difficulty === 'easy' ? d.difficulty : 'normal',
-      seen: Array.isArray(d.seen) ? d.seen : [],
-      gifts: d.gifts && typeof d.gifts === 'object' ? d.gifts : {},
-      secrets: Array.isArray(d.secrets) ? d.secrets : [],
-      secretDone: Array.isArray(d.secretDone) ? d.secretDone : [],
+      seen: strs(d.seen),
+      gifts: giftMap(d.gifts),
+      secrets: strs(d.secrets),
+      secretDone: strs(d.secretDone),
       pact: d.pact === 'bat' || d.pact === 'bee' ? d.pact : undefined,
       ending: d.ending === 'free' || d.ending === 'home' || d.ending === 'chosen' ? d.ending : undefined,
       reserve: typeof d.reserve === 'string' ? d.reserve : undefined,
       coins: Math.max(0, Number(d.coins) || 0),
-      upgrades: Array.isArray(d.upgrades) ? d.upgrades : [],
-      stats: d.stats && typeof d.stats === 'object' ? d.stats : {},
-      ach: Array.isArray(d.ach) ? d.ach : [],
+      upgrades: strs(d.upgrades),
+      stats: nums(d.stats),
+      ach: strs(d.ach),
       xp: Math.max(0, Number(d.xp) || 0),
-      dungeons: Array.isArray(d.dungeons) ? d.dungeons : [],
-      smith: d.smith && typeof d.smith === 'object' ? d.smith : {},
+      dungeons: strs(d.dungeons),
+      smith: nums(d.smith),
       ngPlus: Math.max(0, Number(d.ngPlus) || 0),
-      kept: Array.isArray(d.kept) ? d.kept : [],
+      kept: strs(d.kept),
       updated: Number(d.updated) || 0,
     };
   } catch {

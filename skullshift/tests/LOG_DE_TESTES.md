@@ -61,3 +61,16 @@ Horários em UTC.
 - `src/test/sane.test.ts`: as edições de todas as fases do jogo passam sem mudar nada; 5000
   edições estragadas ao acaso nunca derrubam e o que passa abre no editor e no conferidor.
 - Resultado: 30 arquivos, 224 testes passando; `tsc` e `build` limpos.
+
+## Rodada 3 (2026-12-10 21:30) · progressão do modo história
+
+- `src/test/progression.test.ts`: um jogador que sempre joga a próxima fase liberada, a partir de um
+  save novo, com as regras de liberação de verdade. Chega ao fim com os dois acordos; o prólogo vem
+  primeiro, a Maré antes da Pradaria, a ilha central só depois de todos os reis; sem masmorras
+  nenhum rei libera e nada mais trava; toda fase comum está numa área.
+- Achado:
+  6. **Fim do jogo inalcançável sem acordo gravado** (`game/areas.ts`): o Reino das Asas só abria
+     com o acordo dos Príncipes salvo, e a ilha central exige todas as áreas. Um save com os
+     Príncipes vencidos e sem acordo (jogo fechado entre a fala e o salvamento, save antigo) nunca
+     chegava ao fim. Corrigido: Príncipes vencidos valem como acordo padrão para abrir o reino.
+- Resultado: 31 arquivos, 231 testes passando.

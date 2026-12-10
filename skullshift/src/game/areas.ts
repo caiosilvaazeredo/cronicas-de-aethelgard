@@ -212,7 +212,9 @@ export function areaUnlocked(a: AreaDef): boolean {
     case 'after-pradaria':
       return areaCleared(pradaria);
     case 'pact':
-      return hasPact() && areaCleared(pradaria);
+      // Save em que os Príncipes caíram sem acordo gravado (jogo fechado no meio, save antigo):
+      // vale o acordo padrão (morcego), senão a ilha central nunca abriria.
+      return (hasPact() || isDone('princes')) && areaCleared(pradaria);
     case 'all':
       return AREAS.filter((x) => x.levels.length > 0).every(areaCleared);
   }

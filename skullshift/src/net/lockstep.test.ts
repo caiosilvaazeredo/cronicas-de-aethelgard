@@ -213,3 +213,59 @@ describe('ritmo combinado (quem está à frente desacelera)', () => {
     expect(a.drift).toBe(0);
   });
 });
+
+describe('pacotes estragados do outro lado', () => {
+  const pair = () => {
+    const out: Packet[][] = [[], []];
+    const a = new Lockstep({ delay: 3, local: 0, send: (p) => out[1].push(p) });
+    const b = new Lockstep({ delay: 3, local: 1, send: (p) => out[0].push(p) });
+    return { a, b, out };
+  };
+
+  it('confirmação absurda não trava o jogo nem faz parar de mandar comandos', () => {
+    const { a, out } = pair();
+    const t0 = Date.now();
+    a.receive({ start: 3, inputs: [], ack: 1e12, sums: [] });
+    expect(Date.now() - t0).toBeLessThan(200);
+    a.pushLocal(7);
+    a.flush();
+    expect(out[1].at(-1)!.inputs).toEqual([7]);
+  });
+
+  it('comandos muito à frente ou fora do formato são ignorados', () => {
+    const { a } = pair();
+    const bad: unknown[] = [
+      null,
+      { start: 1e9, inputs: [1], ack: 0, sums: [] },
+      { start: 3, inputs: new Array(10000).fill(1), ack: 0, sums: [] },
+      { start: 3, inputs: ['x'], ack: 0, sums: [] },
+      { start: -5, inputs: [1], ack: 0, sums: [] },
+      { start: 3, inputs: [1], ack: 0, sums: 'x' },
+      { start: 3.5, inputs: [1], ack: 0, sums: [] },
+      { start: 3, inputs: [1], ack: NaN, sums: [] },
+    ];
+    for (const p of bad) expect(() => a.receive(p as Packet)).not.toThrow();
+    // Nada disso virou comando do outro: o quadro 3 continua esperando.
+    for (let i = 0; i < 3; i++) a.advance();
+    a.pushLocal(1);
+    expect(a.canAdvance()).toBe(false);
+  });
+
+  it('quadro e resumos absurdos não estragam o ritmo nem a comparação', () => {
+    const { a } = pair();
+    a.receive({ start: 3, inputs: [], ack: 2, sums: [[1e15, 5], ['x', 1] as unknown as [number, number]], f: 1e15, adv: 1e15 });
+    expect(a.peerFrame).toBe(-1);
+    expect(a.drift).toBe(0);
+  });
+
+  it('depois do lixo, um pacote bom ainda funciona', () => {
+    const { a, b, out } = pair();
+    a.receive({ start: 1e9, inputs: [1], ack: 1e12, sums: [] } as Packet);
+    for (let i = 0; i < 3; i++) (a.advance(), b.advance());
+    b.pushLocal(42);
+    b.flush();
+    for (const p of out[0]) a.receive(p);
+    a.pushLocal(1);
+    expect(a.advance()).toEqual([1, 42]);
+  });
+});

@@ -26,6 +26,19 @@ export function delayFor(rttMs: number, jitterMs = 0): number {
   return Math.max(3, Math.min(10, Math.ceil((rttMs + jitterMs) / 2 / STEP_MS) + 1));
 }
 
+/** Atraso aceito vindo do outro lado: o mesmo intervalo que o lockstep aguenta sem travar. */
+export const MIN_DELAY = 1;
+export const MAX_DELAY = 20;
+
+/** Fase, semente e atraso de um 'start' recebido, ou null se a mensagem vier estragada. */
+export function saneStart(m: { level?: unknown; seed?: unknown; delay?: unknown }): { level: number; seed: number; delay: number } | null {
+  const { level, seed, delay } = m;
+  if (typeof level !== 'number' || !Number.isInteger(level) || level < 0) return null;
+  if (typeof delay !== 'number' || !Number.isInteger(delay) || delay < MIN_DELAY || delay > MAX_DELAY) return null;
+  if (typeof seed !== 'number' || !Number.isFinite(seed)) return null;
+  return { level, seed: seed >>> 0, delay };
+}
+
 export class OnlineMatch {
   peerName = '';
   /** Oscilação da rede na última medição (pior menos melhor ida e volta), em ms. */
@@ -63,6 +76,8 @@ export class OnlineMatch {
     } catch {
       return;
     }
+    // 'null', números e listas também são JSON válido; não são mensagem de ninguém.
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return;
     if (!m.t) return this.gameSubs.forEach((s) => s(d));
     switch (m.t) {
       case 'hello':
@@ -80,9 +95,12 @@ export class OnlineMatch {
         }
         break;
       }
-      case 'start':
-        this.begin({ seat: this.seat, seed: m.seed >>> 0, level: m.level, delay: m.delay, loadouts: [[], []] });
+      case 'start': {
+        // Só quem criou a sala começa; e uma fase ou atraso estragado travaria a partida.
+        const s = this.seat === 1 ? saneStart(m) : null;
+        if (s) this.begin({ seat: this.seat, ...s, loadouts: [[], []] });
         break;
+      }
       case 'again':
         this.peerWantsRematch = true;
         this.maybeRematch();

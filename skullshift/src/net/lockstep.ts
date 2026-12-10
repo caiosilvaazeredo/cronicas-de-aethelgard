@@ -122,7 +122,18 @@ export class Lockstep {
     this.sendFn({ start, inputs, ack: this.myAck, sums: this.recentSums.slice(), f: this.frame, adv: this.advantage });
   }
 
-  receive(p: Packet): void {
+  /**
+   * O quadro mais adiantado de que o outro pode legitimamente falar: ele não passa do meu último
+   * comando mandado, e manda os dele até 'delay' quadros à frente. Com folga; o que passar disso é
+   * pacote estragado (outra versão, defeito) e travaria ou encheria a memória.
+   */
+  private get horizon(): number {
+    return this.localNext + 2 * this.delay + MAX_INPUTS;
+  }
+
+  receive(raw: Packet): void {
+    const p = this.sane(raw);
+    if (!p) return;
     if (typeof p.f === 'number' && p.f >= this.peerFrame) {
       this.peerFrame = p.f;
       this.peerAdv = typeof p.adv === 'number' ? p.adv : 0;
@@ -133,7 +144,7 @@ export class Lockstep {
     });
     while (this.remote.has(this.myAck + 1) || this.myAck + 1 < this.frame) this.myAck++;
     if (p.ack > this.peerAck) {
-      for (let f = this.peerAck + 1; f <= p.ack; f++) if (f < this.frame) this.local.delete(f);
+      for (let f = this.peerAck + 1; f <= Math.min(p.ack, this.frame - 1); f++) this.local.delete(f);
       this.peerAck = p.ack;
     }
     for (const [f, h] of p.sums) {
@@ -141,6 +152,21 @@ export class Lockstep {
       this.peerSums.set(f, h >>> 0);
       this.compare(f);
     }
+  }
+
+  /** O pacote com números que fazem sentido, ou null. Não muda nada num pacote bom. */
+  private sane(p: Packet): Packet | null {
+    const int = (v: unknown): v is number => typeof v === 'number' && Number.isInteger(v);
+    if (!p || typeof p !== 'object') return null;
+    if (!int(p.start) || p.start < 0 || !Array.isArray(p.inputs) || p.inputs.length > MAX_INPUTS) return null;
+    if (p.start + p.inputs.length > this.horizon || !p.inputs.every(int)) return null;
+    // Ninguém confirma um comando meu que ainda não mandei.
+    if (!int(p.ack) || p.ack >= this.localNext) return null;
+    if (!Array.isArray(p.sums) || p.sums.length > 16) return null;
+    const sums = p.sums.filter((e): e is [number, number] => Array.isArray(e) && int(e[0]) && e[0] >= 0 && e[0] <= this.horizon && int(e[1]));
+    const f = int(p.f) && p.f >= 0 && p.f <= this.horizon ? p.f : undefined;
+    const adv = int(p.adv) && Math.abs(p.adv) <= this.horizon ? p.adv : undefined;
+    return { start: p.start, inputs: p.inputs.map((b) => b & 0xffff), ack: p.ack, sums, f, adv };
   }
 
   private compare(f: number): void {

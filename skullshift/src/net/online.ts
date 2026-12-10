@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import type { DeviceId } from '../game/controls';
+import { versusLevels } from '../game/level';
 import { inputMode } from '../ui/hotkey';
 import type { OnlineMatch } from './match';
 import { seatNames } from './invite';
@@ -28,6 +29,8 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
   active = match;
   match.onStart((m) => {
     if (active !== match) return;
+    // Fase que este jogo não tem (versões diferentes): sai da sala em vez de travar a cena do jogo.
+    if (!versusLevels().includes(m.level)) return leaveOnline(topScene(game));
     const net = new NetSession(m, match.transport());
     const mine = localDevice();
     // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.

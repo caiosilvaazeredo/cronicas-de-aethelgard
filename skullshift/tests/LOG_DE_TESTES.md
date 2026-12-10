@@ -24,7 +24,7 @@ Horários em UTC.
      arquivo vazio e gravava só os próprios rascunhos. Corrigido: lê o arquivo cru e, se não
      conseguir, não envia.
 
-## Rodada 1 (2026-12-10 22:10) · N2 integridade dos dados
+## Rodada 1 (2026-12-10 21:20) · N2 integridade dos dados
 
 - Novo `src/test/integrity.test.ts` (17 testes) com um Phaser falso (`src/test/phaser-stub.ts`)
   para importar os dados do jogo no Node: ids únicos, inimigos e variantes existentes, áreas com
@@ -39,7 +39,7 @@ Horários em UTC.
      solta as falas por tempo, como o voo.
 - Resultado: 28 arquivos, 214 testes passando; `tsc` limpo.
 
-## Rodada 2 (2026-12-10 21:25) · N7 propriedade e fuzz (sem navegador)
+## Rodada 2 (2026-12-10 21:26) · N7 propriedade e fuzz (sem navegador)
 
 - Chromium do Playwright: o Caio autorizou, mas o computador de teste bloqueia o download de
   navegadores. Os níveis N3 a N6 no navegador ficam com o roteiro pronto em `tests/e2e/harness.cjs`
@@ -62,7 +62,7 @@ Horários em UTC.
   edições estragadas ao acaso nunca derrubam e o que passa abre no editor e no conferidor.
 - Resultado: 30 arquivos, 224 testes passando; `tsc` e `build` limpos.
 
-## Rodada 3 (2026-12-10 21:30) · progressão do modo história
+## Rodada 3 (2026-12-10 21:27) · progressão do modo história
 
 - `src/test/progression.test.ts`: um jogador que sempre joga a próxima fase liberada, a partir de um
   save novo, com as regras de liberação de verdade. Chega ao fim com os dois acordos; o prólogo vem
@@ -75,7 +75,7 @@ Horários em UTC.
      chegava ao fim. Corrigido: Príncipes vencidos valem como acordo padrão para abrir o reino.
 - Resultado: 31 arquivos, 231 testes passando.
 
-## Rodada 4 (2026-12-10 21:40) · masmorras geradas
+## Rodada 4 (2026-12-10 21:28) · masmorras geradas
 
 - `src/test/dungeon.test.ts`: 9 áreas × 25 datas do desafio do dia. Mapa sempre liga o começo ao
   guardião, sem sala sem entrada ou saída, sem elite na primeira coluna, acampamento antes do
@@ -85,7 +85,7 @@ Horários em UTC.
 - O Phaser de mentira dos testes agora faz as contas de `Phaser.Math` de verdade (a geração usa).
 - Nenhum problema achado. 32 arquivos, 235 testes.
 
-## Rodada 5 (2026-12-10 21:45) · códigos de fase hostis
+## Rodada 5 (2026-12-10 21:29) · códigos de fase hostis
 
 - Achado:
   7. **Código de fase podia travar a aba** (`editor/tools.ts`): o código SKS1 é comprimido, e um
@@ -95,7 +95,7 @@ Horários em UTC.
 - Testes novos em `editor/tools.test.ts`: bomba de 64 MB recusada; base64 quebrado, código vazio e
   JSON que não é fase recusados. 32 arquivos, 237 testes.
 
-## Rodada 6 (2026-12-10 22:00) · dados guardados no navegador e idiomas
+## Rodada 6 (2026-12-10 21:31) · dados guardados no navegador e idiomas
 
 - `src/test/locales.test.ts`: nos 11 dicionários, toda tradução tem os mesmos espaços {0}, {1}...
   do texto de origem, nenhuma está vazia e as quebras de linha das pontas batem. Nada achado.
@@ -112,7 +112,7 @@ Horários em UTC.
       Corrigido: cada opção só vale com o tipo certo, senão volta ao padrão.
 - 34 arquivos, 255 testes; `tsc` limpo.
 
-## Rodada 7 (2026-12-10 22:10) · camadas do editor e teclas trocadas
+## Rodada 7 (2026-12-10 21:32) · camadas do editor e teclas trocadas
 
 - `src/editor/store.test.ts`: rascunho vale por cima do publicado; apagar o rascunho volta ao
   publicado e depois ao original (chão e começo inclusive); rascunho null volta ao original;
@@ -122,3 +122,21 @@ Horários em UTC.
       não é lista de teclas (por exemplo `jump: 5`) entrava no mapa de teclas e quebrava a leitura
       do teclado e a tela de trocar teclas. Corrigido: só entra troca que é lista de códigos.
 - 35 arquivos, 259 testes.
+
+## Rodada 8 (2026-12-10 21:37) · mensagens da partida online vindas do outro lado
+
+- O outro computador pode estar numa versão diferente ou com defeito. Testado o que acontece quando
+  chegam mensagens de controle e pacotes do jogo com números absurdos ou no formato errado.
+- Achados:
+  12. **Pacote do jogo com confirmação absurda congelava a partida** (`net/lockstep.ts`): um pacote
+      dizendo que confirmou o quadro 10^12 fazia um laço de 10^12 voltas (o jogo para de responder)
+      e depois deixava de mandar os próprios comandos. Comandos muito à frente enchiam a memória, e
+      um quadro absurdo estragava o ritmo combinado até o fim da partida. Corrigido: o pacote só
+      vale se os números estiverem no alcance possível do outro lado; o laço vai só até o quadro
+      atual. Pacote bom não muda em nada (os testes de propriedade com 300 redes continuam passando).
+  13. **'start' estragado do outro lado** (`net/match.ts`, `net/online.ts`): atraso 0 ou fracionado,
+      fase que não existe nesta versão ou um 'start' recebido por quem criou a sala começavam uma
+      partida quebrada. JSON `null` derrubava a leitura das mensagens. Corrigido: só quem entrou
+      aceita 'start', com fase inteira e atraso de 1 a 20; fase que este jogo não tem para o modo
+      versus faz sair da sala (o amigo recebe o aviso de saída) em vez de abrir uma cena quebrada.
+- 35 arquivos, 267 testes; `tsc` limpo.

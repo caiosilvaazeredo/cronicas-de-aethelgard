@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { delayFor, OnlineMatch } from './match';
+import { delayFor, MAX_DELAY, OnlineMatch, saneStart } from './match';
 import type { Link } from './peer';
 
 /** Duas pontas ligadas em memória (entrega assíncrona, como a rede). */
@@ -117,5 +117,62 @@ describe('partida online', () => {
     guest.leave();
     await wait();
     expect(left).toBe(1);
+  });
+});
+
+describe('mensagens estragadas do outro lado', () => {
+  it('saneStart aceita só fase inteira, atraso no intervalo e semente numérica', () => {
+    expect(saneStart({ level: 3, seed: 99, delay: 4 })).toEqual({ level: 3, seed: 99, delay: 4 });
+    expect(saneStart({ level: 3, seed: -1, delay: 4 })?.seed).toBe(4294967295);
+    for (const bad of [
+      { level: -1, seed: 1, delay: 4 },
+      { level: 1.5, seed: 1, delay: 4 },
+      { level: '2', seed: 1, delay: 4 },
+      { level: 2, seed: 1, delay: 0 },
+      { level: 2, seed: 1, delay: MAX_DELAY + 1 },
+      { level: 2, seed: 1, delay: 2.5 },
+      { level: 2, seed: 'x', delay: 4 },
+      { level: 2, seed: NaN, delay: 4 },
+      { level: 2, delay: 4 },
+    ]) expect(saneStart(bad)).toBeNull();
+  });
+
+  it('quem entrou ignora um start estragado', async () => {
+    const [a, b] = linkPair();
+    new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    let n = 0;
+    guest.onStart(() => n++);
+    a.send(JSON.stringify({ t: 'start', level: 2, seed: 1, delay: 0 }));
+    a.send(JSON.stringify({ t: 'start', level: 'x', seed: 1, delay: 4 }));
+    await wait();
+    expect(n).toBe(0);
+  });
+
+  it('quem criou a sala nunca recebe start do outro', async () => {
+    const [a, b] = linkPair();
+    const host = new OnlineMatch(a, 0, 'Ana');
+    new OnlineMatch(b, 1, 'Bia');
+    let n = 0;
+    host.onStart(() => n++);
+    b.send(JSON.stringify({ t: 'start', level: 2, seed: 1, delay: 4 }));
+    await wait();
+    expect(n).toBe(0);
+  });
+
+  it('JSON que não é objeto (null, número, lista) não derruba nada', async () => {
+    const [a, b] = linkPair();
+    const host = new OnlineMatch(a, 0, 'Ana');
+    new OnlineMatch(b, 1, 'Bia');
+    const seen: string[] = [];
+    host.transport().onMessage((d) => seen.push(d));
+    const errors: unknown[] = [];
+    const onErr = (e: unknown) => errors.push(e);
+    process.on('uncaughtException', onErr);
+    for (const d of ['null', '7', '[1,2]', '"oi"', 'true']) b.send(d);
+    await wait();
+    process.off('uncaughtException', onErr);
+    expect(errors).toEqual([]);
+    expect(seen).toEqual([]);
   });
 });

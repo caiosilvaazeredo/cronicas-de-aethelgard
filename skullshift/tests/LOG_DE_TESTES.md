@@ -38,3 +38,26 @@ Horários em UTC.
      `GameScene.updateBeats`: fala marcada além do fim sai no último cenário, e fase de uma tela só
      solta as falas por tempo, como o voo.
 - Resultado: 28 arquivos, 214 testes passando; `tsc` limpo.
+
+## Rodada 2 (2026-12-10 21:25) · N7 propriedade e fuzz (sem navegador)
+
+- Chromium do Playwright: o Caio autorizou, mas o computador de teste bloqueia o download de
+  navegadores. Os níveis N3 a N6 no navegador ficam com o roteiro pronto em `tests/e2e/harness.cjs`
+  para rodar numa máquina com os sprites.
+- `src/net/lockstep.fuzz.test.ts`: 300 redes sorteadas (atraso de comando 1 a 8, latência até 12
+  ticks, variação até 10, perda até 50%, duplicação até 30%, troca de ordem, cada lado pulando até
+  30% dos ticks, comandos com bits acima de 16). Em todas os dois lados simulam os mesmos comandos
+  no quadro certo e o pacote nunca passa de 64 comandos. Depois que a rede volta ao normal, ninguém
+  trava de novo. Nenhum problema achado.
+- Achado:
+  5. **Código de fase estragado travava o jogo para sempre** (`editor/model.ts`, `editor.ts`): o
+     importador só conferia se `screens` era uma lista. Um código SKS1 ou arquivo com um cenário
+     `null`, um trecho de chão com texto no lugar de número ou uma lista da casa assombrada que não
+     é lista entrava nos rascunhos e quebrava a fase em toda abertura do jogo. Corrigido com
+     `editor/sane.ts`: item estragado sai da lista; edição sem o que a fase precisa (cenários,
+     chave, porta, presentes) é recusada. Vale no importador e em toda edição aplicada no jogo
+     (rascunho, publicada, a que veio com o jogo). Na fase, inimigo ou item desconhecido fica de
+     fora em vez de quebrar.
+- `src/test/sane.test.ts`: as edições de todas as fases do jogo passam sem mudar nada; 5000
+  edições estragadas ao acaso nunca derrubam e o que passa abre no editor e no conferidor.
+- Resultado: 30 arquivos, 224 testes passando; `tsc` e `build` limpos.

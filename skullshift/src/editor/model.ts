@@ -7,6 +7,8 @@
  * `tile` (0..19 dentro do cenário) e `h` (altura em tiles acima do chão base).
  */
 
+import { saneEditable } from './sane';
+
 export const SCREEN_TILES = 20;
 
 export type Kind =
@@ -437,8 +439,9 @@ export function applyEdits(levels: AnyDef[], edits: Record<string, Editable>): n
   let n = 0;
   for (const def of levels) {
     if (!pristine.has(def.id)) pristine.set(def.id, editableOf(def));
-    const e = edits[def.id];
-    if (e && Array.isArray(e.screens) && e.screens.length) {
+    // Edição com formato errado (código colado, arquivo antigo ou estragado) não entra no jogo.
+    const e = saneEditable(edits[def.id]);
+    if (e) {
       applyEditable(def, e);
       n++;
     }

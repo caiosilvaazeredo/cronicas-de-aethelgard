@@ -403,6 +403,8 @@ export class GameScene extends Phaser.Scene {
         for (const [t, rawChar] of s.enemies ?? []) {
           const ex = this.level.tileX(si, t);
           const char = this.resolveWing(rawChar);
+          // Inimigo que o jogo não conhece (fase editada à mão ou código estragado): fica de fora.
+          if (!CHARS[char as CharId] && !variantOf(char)) continue;
           const f = new Fighter(this, ex, ground(ex), char as CharId, 1, 'enemy');
           this.setupSwim(f);
           f.facing = -1;
@@ -413,7 +415,7 @@ export class GameScene extends Phaser.Scene {
           this.enemies.push({ f, ai: new EnemyAI(f, () => this.players[0], this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
           this.dungeonArmor(f);
         }
-        for (const [t, kind, h] of s.storyItems ?? []) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
+        for (const [t, kind, h] of s.storyItems ?? []) if (ITEM_TEXTURE[kind]) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
       });
       // Trono do Xamã: a caveira, de volta ao corpo, é o aldeão.
       if (def.finale) this.time.delayedCall(10, () => this.becomeMinion(this.players[0], true));
@@ -558,7 +560,7 @@ export class GameScene extends Phaser.Scene {
       this.applyPerks(0);
       this.applyPerks(1);
       def.screens.forEach((s, si) => {
-        for (const [t, kind, h] of s.versusItems ?? []) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
+        for (const [t, kind, h] of s.versusItems ?? []) if (ITEM_TEXTURE[kind]) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
       });
     }
     def.screens.forEach((s, si) => {

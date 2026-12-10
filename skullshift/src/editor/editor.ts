@@ -19,6 +19,7 @@ import {
 } from './model';
 import { MIN_SCREENS, clearScreen, copyEls, decodeLevel, deleteScreen, encodeLevel, gOf, inRect, insertScreen, moveMany, paintGround, pasteEls, removeMany, shownH, swapScreens, type Clip } from './tools';
 import { checkLevel, type Problem } from './check';
+import { saneEditable } from './sane';
 import { loadEdits, saveEdits, savePublished, sharedEdits } from './store';
 import { DEFAULT_TARGET, layerEdits, publishDrafts, publishPlan, type RepoTarget } from './github';
 
@@ -1774,9 +1775,10 @@ class Editor {
 
   private async importText(text: string): Promise<void> {
     const t = text.trim();
-    const apply = (id: string, ed: any): boolean => {
+    const apply = (id: string, raw: unknown): boolean => {
       const d = LEVELS.find((x) => x.id === id);
-      if (!d || !Array.isArray(ed?.screens)) return false;
+      const ed = saneEditable(raw);
+      if (!d || !ed) return false;
       this.edits[id] = ed;
       applyEditable(d as any, ed);
       return true;

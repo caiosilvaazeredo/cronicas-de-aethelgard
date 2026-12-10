@@ -108,6 +108,12 @@ export async function initI18n(): Promise<void> {
   } catch {
     dict = {};
   }
+  // Chaves com quebra de linha ou espaço nas pontas ("\nA Bolsa Costurada guardou: {0}") também
+  // valem sem elas: quando o texto chega dentro de outro molde, as pontas ficam de fora.
+  for (const [pt, t] of Object.entries(dict)) {
+    const k = pt.trim();
+    if (k && k !== pt && dict[k] === undefined) dict[k] = t.trim();
+  }
   lower = {};
   const list: Array<[RegExp, string, number]> = [];
   for (const [pt, t] of Object.entries(dict)) {

@@ -156,3 +156,20 @@ Horários em UTC.
       conferia se havia lista de salas. Corrigido: `saneRun` confere salas, sala atual, visitadas,
       corações, ouro e o resto; run estragada é descartada. Toda run nova de todas as áreas passa.
 - 36 arquivos, 273 testes; `tsc` limpo.
+
+## Rodada 10 (2026-12-10 21:55) · idiomas na hora do jogo
+
+- Varredura estática dos textos do jogo (fora o editor e os testes) contra os 11 dicionários: 90
+  textos ficam sem tradução em todos, e todos de propósito (nomes de teclas, rótulos dos botões já
+  escritos em cada idioma, créditos, consultas de CSS). O pt-PT só guarda o que muda.
+- `src/test/i18n-runtime.test.ts`: liga o inglês de verdade e traduz frases montadas do jogo; todo
+  molde do dicionário inglês, preenchido com números, sai em inglês. Moldes que ganharam pedaços no
+  fim (barra do mapa com Novo Jogo+) continuam traduzidos.
+- `src/test/integrity.test.ts`: ids únicos também em aprimoramentos, habilidades, variantes,
+  ferreiro, áreas e mundos do final. Nada achado.
+- Achado:
+  16. **Linha "A Bolsa Costurada guardou" ficava em português** (`i18n/index.ts`): no fim de uma
+      dungeon perdida, em qualquer idioma, essa linha não era traduzida. A tradução existe, mas a
+      chave começa com quebra de linha, e dentro de outro molde a quebra fica de fora. Corrigido:
+      chaves com espaço ou quebra nas pontas também valem sem elas (vale para todas as chaves assim).
+- 37 arquivos, 279 testes; `tsc` e `npm run build` limpos.

@@ -138,3 +138,17 @@ describe('editor nas fases reais', () => {
     for (const c of ['', 'SKS1-', 'SKS1-!!!', 'SKS1-AAAA', 'abc', 'SKS1-' + 'x'.repeat(500)]) expect(await decodeLevel(c)).toBeNull();
   });
 });
+
+describe('ids únicos em tudo que o save guarda pelo id', () => {
+  it('aprimoramentos, habilidades, variantes, ferreiro, áreas e mundos do final', async () => {
+    const lists: Record<string, string[]> = {
+      upgrades: (await import('../game/upgrades')).UPGRADES.map((u) => u.id),
+      abilities: (await import('../game/abilities')).ABILITIES.map((a) => a.id),
+      variants: VARIANTS.map((v) => v.id),
+      smith: (await import('../game/dungeon')).SMITH.map((s) => s.id),
+      areas: ALL_AREAS.map((a) => a.id),
+      finale: (await import('../game/finale')).FINALE_WORLDS.map((w) => w.area),
+    };
+    for (const [k, ids] of Object.entries(lists)) expect(ids.filter((id, i) => ids.indexOf(id) !== i), k).toEqual([]);
+  });
+});

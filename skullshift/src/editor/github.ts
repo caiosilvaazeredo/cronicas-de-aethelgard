@@ -131,9 +131,18 @@ export async function publishDrafts(t: RepoTarget, token: string, drafts: Drafts
     try {
       const res = await fetch(`${apiUrl(t)}?ref=${encodeURIComponent(t.branch)}`, { headers, cache: 'no-store' });
       if (res.ok) {
-        const j = (await res.json()) as { sha: string; content?: string };
+        const j = (await res.json()) as { sha: string; content?: string; encoding?: string; size?: number };
         sha = j.sha;
-        remote = j.content ? parseFile(b64decode(j.content)) : {};
+        if (j.content && j.encoding !== 'none') remote = parseFile(b64decode(j.content));
+        else if ((j.size ?? 0) > 0) {
+          // Arquivo acima de 1 MB: a API não manda o conteúdo junto. Lê o arquivo cru; sem ele,
+          // não envia (gravar só os rascunhos apagaria as fases dos outros).
+          const raw = await fetch(`${apiUrl(t)}?ref=${encodeURIComponent(t.branch)}`, { headers: { ...headers, Accept: 'application/vnd.github.raw+json' }, cache: 'no-store' });
+          if (!raw.ok) return { ok: false, msg: describeHttp(raw.status) };
+          const text = await raw.text();
+          remote = parseFile(text);
+          if (!Object.keys(remote).length && text.trim() !== '{}') return { ok: false, msg: 'Não deu para ler o arquivo de fases que está no GitHub. Nada foi enviado.' };
+        }
       } else if (res.status !== 404) return { ok: false, msg: describeHttp(res.status) };
     } catch {
       return { ok: false, msg: describeHttp(0) };

@@ -23,3 +23,18 @@ Horários em UTC.
      conteúdo do GitHub não manda o conteúdo de arquivos acima de 1 MB; o editor tratava isso como
      arquivo vazio e gravava só os próprios rascunhos. Corrigido: lê o arquivo cru e, se não
      conseguir, não envia.
+
+## Rodada 1 (2026-12-10 22:10) · N2 integridade dos dados
+
+- Novo `src/test/integrity.test.ts` (17 testes) com um Phaser falso (`src/test/phaser-stub.ts`)
+  para importar os dados do jogo no Node: ids únicos, inimigos e variantes existentes, áreas com
+  10 fases e bônus válidos, capítulos da história, rachaduras, memórias, ida e volta no editor
+  (todas as fases que não são masmorra), `checkLevel` sem erro, códigos SKS1 e códigos corrompidos.
+- Achado:
+  4. **Falas do Xamã que nunca apareciam** (`data/beats.ts`): 12 fases de enigma de 2 ou 3 cenários
+     (caranguejos, chave 1 a 5, fazenda, pescador, ovos, bigorna, veio de ouro, chave das asas)
+     tinham fala marcada para o cenário 3, que não existe. O mausoléu, de uma tela só, também não
+     soltava as falas de cenário 1. Corrigido nos dados (fala vai para o último cenário) e no
+     `GameScene.updateBeats`: fala marcada além do fim sai no último cenário, e fase de uma tela só
+     solta as falas por tempo, como o voo.
+- Resultado: 28 arquivos, 214 testes passando; `tsc` limpo.

@@ -25,7 +25,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   crabs: [
     [1, 's', 'Caranguejo com chave nas costas. Este mundo tem um senso de humor esquisito.'],
-    [3, 'x', 'Tudo aqui guarda alguma coisa, Ossian. Aprende a ver quem carrega o quê.'],
+    [2, 'x', 'Tudo aqui guarda alguma coisa, Ossian. Aprende a ver quem carrega o quê.'],
   ],
   hightide: [
     [1, 's', 'A água sobe, a água desce. E eu no meio, sem saber nadar.'],
@@ -72,7 +72,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   key1: [
     [1, 's', 'Chave dourada, porta trancada. Alguém aqui gosta de enigmas.'],
-    [3, 'x', 'Portas existem para manter coisas dentro, Ossian. Ou fora. Depende de quem tem a chave.'],
+    [1, 'x', 'Portas existem para manter coisas dentro, Ossian. Ou fora. Depende de quem tem a chave.'],
   ],
   stampede: [
     [1, 's', 'O chão está tremendo. Isso nunca é bom sinal.'],
@@ -91,7 +91,7 @@ export const BEATS: Record<string, Beat[]> = {
   farm: [
     [1, 's', 'Uma fazenda. Ovelhas soltas, pasto aberto. Quase normal.'],
     [2, 'f', 'Cheiro de pão. Uma mesa de madeira. Alguém pôs um prato a mais, para mim.'],
-    [3, 'x', 'Estás quieto, Ossian. O que foi que tu viste?'],
+    [2, 'x', 'Estás quieto, Ossian. O que foi que tu viste?'],
   ],
   tallgrass: [
     [1, 's', 'O capim se mexeu. O capim não devia se mexer sozinho.'],
@@ -131,7 +131,7 @@ export const BEATS: Record<string, Beat[]> = {
   fisherman: [
     [1, 's', 'Rede, anzol, bote furado. Um lagarto pescador. Simpatizo.'],
     [2, 'f', 'Uma vara de pesca maior do que eu. Um velho rindo: "Peixe não, só galho!"'],
-    [3, 'x', '...Tu sorriste agora? Caveiras não deviam conseguir isso.'],
+    [2, 'x', '...Tu sorriste agora? Caveiras não deviam conseguir isso.'],
   ],
   deeplagoon: [
     [1, 's', 'De novo no fundo. Pelo menos desta vez eu tenho dentes de tubarão.'],
@@ -173,7 +173,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   key2: [
     [1, 's', 'Mais uma chave, mais uma porta. Quem tranca tanto assim uma caverna?'],
-    [3, 'x', 'Quem tem medo do que está no fundo. Ou do que está fora. Dá no mesmo.'],
+    [1, 'x', 'Quem tem medo do que está no fundo. Ou do que está fora. Dá no mesmo.'],
   ],
   darkcave: [
     [1, 's', 'Não vejo nada. Só as tochas. E uns olhos, lá longe.'],
@@ -195,7 +195,7 @@ export const BEATS: Record<string, Beat[]> = {
   eggs: [
     [1, 's', 'Ovos. Centenas. Eu ando na ponta do pé que eu não tenho.'],
     [2, 'f', 'Um cesto de ovos no braço. Um quebrou no caminho. Riram de mim a semana inteira.'],
-    [3, 'x', 'A Rainha está logo ali. Ela vai falar. Elas sempre falam.'],
+    [2, 'x', 'A Rainha está logo ali. Ela vai falar. Elas sempre falam.'],
   ],
   queen: [
     [1, 's', 'Ela me olhou com todos os olhos. E parecia... com pena?'],
@@ -214,7 +214,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   key3: [
     [1, 's', 'Uma mina dentro do vulcão. Alguém cavou até aqui só para trancar uma porta.'],
-    [3, 'x', 'Cavaram fundo, sim. Achavam que quanto mais fundo, mais seguro. Enganaram-se.'],
+    [1, 'x', 'Cavaram fundo, sim. Achavam que quanto mais fundo, mais seguro. Enganaram-se.'],
   ],
   lavatide: [
     [1, 's', 'Pedra boiando em fogo. Meu meio de transporte preferido, agora.'],
@@ -236,7 +236,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   anvil: [
     [1, 's', 'Marteladas. De longe parecem um coração batendo.'],
-    [3, 'x', 'Ele martela a mesma coisa desde que eu... desde sempre. Uma corrente. Digo, uma coroa.'],
+    [2, 'x', 'Ele martela a mesma coisa desde que eu... desde sempre. Uma corrente. Digo, uma coroa.'],
   ],
   magma: [
     [1, 's', 'Rio de magma. Sem ponte, sem bote. Só a minha coragem. Estamos perdidos.'],
@@ -255,7 +255,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   key4: [
     [1, 's', 'Uma árvore no caminho e um vão do outro lado. Machado e ponte, então.'],
-    [3, 'x', 'Os gnomos constroem para durar. Nada do que eles fecham abre sozinho.'],
+    [1, 'x', 'Os gnomos constroem para durar. Nada do que eles fecham abre sozinho.'],
   ],
   mushrooms: [
     [1, 's', 'Cogumelo que joga a gente para o alto. Finalmente uma planta do meu lado.'],
@@ -268,7 +268,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   key5: [
     [1, 's', 'Blocos coloridos, alavancas, portão. Os gnomos devem se entediar muito.'],
-    [3, 'x', 'Quem vigia a mesma coisa por séculos inventa passatempos.'],
+    [1, 'x', 'Quem vigia a mesma coisa por séculos inventa passatempos.'],
   ],
   logriver: [
     [1, 's', 'Toras descendo o rio. Pular de uma para a outra. O que pode dar errado?'],
@@ -313,7 +313,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   goldvein: [
     [1, 's', 'Ouro na parede inteira. E ninguém aqui parece mais feliz por isso.'],
-    [3, 'x', 'Riqueza numa prisão continua sendo prisão. ...É um ditado. Esquece.'],
+    [2, 'x', 'Riqueza numa prisão continua sendo prisão. ...É um ditado. Esquece.'],
   ],
   dynamite: [
     [1, 's', 'Barril com pavio. Meu tipo de solução: rápida e barulhenta.'],
@@ -401,7 +401,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   wingkey: [
     [1, 's', 'Uma chave no alto da torre. Sempre no alto. Nunca no chão, ao lado da porta.'],
-    [3, 'x', 'O que é fácil de abrir não precisa ser guardado.'],
+    [2, 'x', 'O que é fácil de abrir não precisa ser guardado.'],
   ],
   wingwinds: [
     [1, 's', 'Correntes de ar cruzadas. O reino inteiro quer me soprar para fora.'],

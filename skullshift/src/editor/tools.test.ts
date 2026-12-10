@@ -126,6 +126,24 @@ describe('código de compartilhamento', () => {
     expect(back?.ed.screens[0].enemies).toEqual([[10, 'goblin']]);
     expect(await decodeLevel('lixo')).toBeNull();
   });
+
+  it('código que descomprime em algo enorme (bomba) é recusado sem travar', async () => {
+    // 64 MB de espaços numa fase válida: comprime para poucos KB.
+    const big = new TextEncoder().encode(JSON.stringify({ id: 't', ed: { screens: [{ segments: [] }], pad: ' '.repeat(64 << 20) } }));
+    const z = new Uint8Array(await new Response(new Blob([big]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    let s = '';
+    for (const b of z) s += String.fromCharCode(b);
+    const code = 'SKS1-' + btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    expect(code.length).toBeLessThan(200_000);
+    expect(await decodeLevel(code)).toBeNull();
+  });
+
+  it('código com base64 quebrado ou JSON sem fase é recusado', async () => {
+    expect(await decodeLevel('SKS1-!!!')).toBeNull();
+    expect(await decodeLevel('SKS1-')).toBeNull();
+    const z = new Uint8Array(await new Response(new Blob([new TextEncoder().encode('[1,2]')]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+    expect(await decodeLevel('SKS1-' + btoa(String.fromCharCode(...z)))).toBeNull();
+  });
 });
 
 describe('verificador', () => {

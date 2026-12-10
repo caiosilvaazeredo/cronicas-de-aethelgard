@@ -199,9 +199,28 @@ function fromB64(s: string): Uint8Array {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
 }
-async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream): Promise<Uint8Array> {
-  const out = new Response(new Blob([bytes as BlobPart]).stream().pipeThrough(t));
-  return new Uint8Array(await out.arrayBuffer());
+/** Maior fase que um código pode trazer, já descomprimida (as fases do jogo têm menos de 30 KB). */
+export const MAX_CODE_BYTES = 1 << 20;
+
+async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStream, max = Infinity): Promise<Uint8Array> {
+  const reader = new Blob([bytes as BlobPart]).stream().pipeThrough(t).getReader();
+  const parts: Uint8Array[] = [];
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    n += value.length;
+    // Código colado que descomprime em algo enorme (bomba de compressão): para antes de travar a aba.
+    if (n > max) {
+      await reader.cancel();
+      throw new Error('código grande demais');
+    }
+    parts.push(value);
+  }
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const p of parts) (out.set(p, o), (o += p.length));
+  return out;
 }
 
 /** Código curto (texto) com uma fase editada: "SKS1-..." (comprimido). */
@@ -215,7 +234,7 @@ export async function decodeLevel(code: string): Promise<{ id: string; ed: Edita
   const c = code.trim();
   if (!c.startsWith(PREFIX)) return null;
   try {
-    const raw = await pipe(fromB64(c.slice(PREFIX.length)), new DecompressionStream('deflate-raw'));
+    const raw = await pipe(fromB64(c.slice(PREFIX.length)), new DecompressionStream('deflate-raw'), MAX_CODE_BYTES);
     const v = JSON.parse(new TextDecoder().decode(raw));
     return typeof v?.id === 'string' && Array.isArray(v?.ed?.screens) ? v : null;
   } catch {

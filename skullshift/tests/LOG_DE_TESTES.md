@@ -84,3 +84,13 @@ Horários em UTC.
   Chance dos eventos sempre entre 20% e 95%.
 - O Phaser de mentira dos testes agora faz as contas de `Phaser.Math` de verdade (a geração usa).
 - Nenhum problema achado. 32 arquivos, 235 testes.
+
+## Rodada 5 (2026-12-10 21:45) · códigos de fase hostis
+
+- Achado:
+  7. **Código de fase podia travar a aba** (`editor/tools.ts`): o código SKS1 é comprimido, e um
+     código de poucos KB pode descomprimir em dezenas de MB (bomba de compressão). O leitor
+     descomprimia tudo na memória antes de conferir. Corrigido: a leitura para em 1 MB (as fases do
+     jogo têm menos de 30 KB) e o código é recusado.
+- Testes novos em `editor/tools.test.ts`: bomba de 64 MB recusada; base64 quebrado, código vazio e
+  JSON que não é fase recusados. 32 arquivos, 237 testes.

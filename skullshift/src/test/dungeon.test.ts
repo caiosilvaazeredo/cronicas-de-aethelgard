@@ -102,3 +102,45 @@ describe('masmorras geradas', () => {
     }
   });
 });
+
+describe('run guardada no navegador', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    P.setFreePlay(false);
+    P.newSlot(1, 'normal');
+  });
+
+  it('toda run nova passa na conferência e volta igual depois de fechar a página', () => {
+    for (const a of areas) {
+      const rn = D.startRun(a.id, 'map', false);
+      expect(D.saneRun(rn), a.id).toBe(true);
+      D.saveRun();
+      expect(D.saneRun(JSON.parse(JSON.stringify(rn)))).toBe(true);
+    }
+  });
+
+  it('run guardada estragada é descartada em vez de quebrar a dungeon', () => {
+    const rn = D.startRun(areas[0].id, 'map', false);
+    const good = JSON.parse(JSON.stringify(rn));
+    const bad = [
+      null,
+      7,
+      { ...good, nodes: [] },
+      { ...good, at: 999 },
+      { ...good, at: '0' },
+      { ...good, visited: null },
+      { ...good, visited: [999] },
+      { ...good, hearts: 'x' },
+      { ...good, blessings: undefined },
+      { ...good, fighting: -1 },
+      { ...good, from: 'lua' },
+      { ...good, nodes: good.nodes.map((n: { next: number[] }, i: number) => (i === 0 ? { ...n, next: [9999] } : n)) },
+    ];
+    for (const b of bad) expect(D.saneRun(b), JSON.stringify(b)?.slice(0, 60)).toBe(false);
+    // Pela leitura de verdade: run estragada no navegador some, sem erro.
+    D.endRun();
+    P.saveRunData(JSON.stringify({ ...good, visited: null }));
+    expect(() => D.getRun()).not.toThrow();
+    expect(D.getRun()).toBeUndefined();
+  });
+});

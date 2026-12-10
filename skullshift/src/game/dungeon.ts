@@ -120,11 +120,31 @@ export function getRun(): DungeonRun | undefined {
   if (!raw) return undefined;
   try {
     const r = JSON.parse(raw) as DungeonRun;
-    if (r && Array.isArray(r.nodes) && r.slot === slotTag()) run = r;
+    if (saneRun(r) && r.slot === slotTag()) run = r;
   } catch {
     /* run corrompida: descarta */
   }
   return run;
+}
+
+/** A run guardada tem o formato certo? (Guardada estragada quebrava o mapa da dungeon ao voltar.) */
+export function saneRun(r: unknown): r is DungeonRun {
+  if (!r || typeof r !== 'object') return false;
+  const o = r as Record<string, unknown>;
+  const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  const ints = (v: unknown) => Array.isArray(v) && v.every((x) => Number.isInteger(x));
+  if (!Array.isArray(o.nodes) || o.nodes.length === 0) return false;
+  const nodes = o.nodes as unknown[];
+  const okNode = (n: unknown, i: number) => {
+    const d = n as Record<string, unknown> | null;
+    return !!d && d.id === i && typeof d.kind === 'string' && ints(d.next) && (d.next as number[]).every((k) => k >= 0 && k < nodes.length);
+  };
+  if (!nodes.every(okNode)) return false;
+  const inNodes = (k: unknown) => Number.isInteger(k) && (k as number) >= 0 && (k as number) < nodes.length;
+  if (!inNodes(o.at) || !ints(o.visited) || !(o.visited as number[]).every(inNodes)) return false;
+  if (o.fighting !== undefined && !inNodes(o.fighting)) return false;
+  if (!['hearts', 'maxHearts', 'gold', 'xp', 'seed', 'tier', 'rec'].every((k) => num(o[k]))) return false;
+  return typeof o.area === 'string' && Array.isArray(o.blessings) && (o.from === 'village' || o.from === 'map');
 }
 
 /** Guarda a run no navegador (chamado a cada passo importante). */

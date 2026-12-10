@@ -140,3 +140,19 @@ Horários em UTC.
       aceita 'start', com fase inteira e atraso de 1 a 20; fase que este jogo não tem para o modo
       versus faz sair da sala (o amigo recebe o aviso de saída) em vez de abrir uma cena quebrada.
 - 35 arquivos, 267 testes; `tsc` limpo.
+
+## Rodada 9 (2026-12-10 21:45) · conquistas e dungeon guardada
+
+- `src/test/achievements.test.ts`: ids únicos e no formato da Steam, lista da Steam em dia, cada
+  conquista ganha pelo que diz e avisada uma vez só.
+- Achados:
+  14. **Duas conquistas com o mesmo id `chosen`** (`game/achievements.ts`): "O Escolhido" (terminar
+      o prólogo) e "Os Nomes de Volta" (final secreto) usavam o mesmo id. Quem terminava o prólogo
+      via as duas como ganhas no Diário, e o final secreto nunca avisava nem chegava à Steam.
+      Corrigido: a do final secreto agora é `freechosen`; quem já tem o final secreto no save ganha
+      a conquista na próxima conferência. `desktop/achievements.csv` refeito (31 conquistas).
+      **No painel do Steamworks falta cadastrar `ACH_FREECHOSEN`.**
+  15. **Run da dungeon guardada estragada quebrava o mapa ao voltar** (`game/dungeon.ts`): só se
+      conferia se havia lista de salas. Corrigido: `saneRun` confere salas, sala atual, visitadas,
+      corações, ouro e o resto; run estragada é descartada. Toda run nova de todas as áreas passa.
+- 36 arquivos, 273 testes; `tsc` limpo.

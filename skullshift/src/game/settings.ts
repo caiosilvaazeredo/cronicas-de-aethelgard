@@ -76,10 +76,28 @@ export const DEFAULTS: Settings = {
 const KEY = 'skullshift.settings.v1';
 let current: Settings = load();
 
+/**
+ * Configurações lidas do navegador: cada opção só vale se tiver o tipo da padrão (número de
+ * verdade, sim/não, tabela de teclas). Um arquivo estragado não derruba o jogo, volta ao padrão.
+ */
+export function clean(v: unknown): Settings {
+  const out: Settings = { ...DEFAULTS };
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return out;
+  const src = v as Record<string, unknown>;
+  for (const k of Object.keys(DEFAULTS) as Array<keyof Settings>) {
+    const x = src[k];
+    const d = DEFAULTS[k];
+    const ok =
+      typeof d === 'number' ? typeof x === 'number' && Number.isFinite(x) : typeof d === 'boolean' ? typeof x === 'boolean' : !!x && typeof x === 'object' && !Array.isArray(x);
+    if (ok) (out as unknown as Record<string, unknown>)[k] = x;
+  }
+  return out;
+}
+
 function load(): Settings {
   try {
     const raw = window.localStorage.getItem(KEY);
-    if (raw) return { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Settings>) };
+    if (raw) return clean(JSON.parse(raw));
   } catch {
     /* sem armazenamento */
   }

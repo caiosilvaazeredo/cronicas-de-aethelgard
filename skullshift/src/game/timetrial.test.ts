@@ -61,4 +61,16 @@ describe('contra-relógio', () => {
     const book = new TrialBook({ get: () => '{oops', set: () => {} });
     expect(book.best('x')).toBeUndefined();
   });
+
+  it('guardado estragado não derruba o fim da fase', () => {
+    for (const raw of ['5', '[1]', 'null', '{"a":null,"b":5,"c":{"ms":"x"},"d":{"ms":900,"ghost":"x"}}', '{nao e json']) {
+      let saved = '';
+      const book = new TrialBook({ get: () => raw, set: (v) => (saved = v) });
+      expect(() => book.submit('a', 1000, 4800, [[0, 0, 1, 't', 0]])).not.toThrow();
+      expect(() => book.submit('b', 1000, 4800, [])).not.toThrow();
+      expect(JSON.parse(saved).a.ms).toBe(1000);
+    }
+    const book = new TrialBook({ get: () => '{"d":{"ms":900,"ghost":"x","medal":"gold","at":5}}', set: () => {} });
+    expect(book.best('d')).toEqual({ ms: 900, medal: 'gold', at: 5 });
+  });
 });

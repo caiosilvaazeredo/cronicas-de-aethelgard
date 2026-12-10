@@ -49,11 +49,20 @@ export class TrialBook {
   private data: Record<string, Record_> = {};
 
   constructor(private store: Store) {
+    let raw: unknown;
     try {
-      this.data = JSON.parse(store.get() ?? '{}') ?? {};
+      raw = JSON.parse(store.get() ?? '{}');
     } catch {
-      this.data = {};
+      raw = {};
     }
+    // Guardado estragado: fica só o que é recorde de verdade (tempo numérico; fantasma é lista).
+    if (raw && typeof raw === 'object' && !Array.isArray(raw))
+      for (const [id, r] of Object.entries(raw as Record<string, Record_>)) {
+        if (!r || typeof r !== 'object' || !Number.isFinite(r.ms)) continue;
+        const ok: Record_ = { ms: r.ms, medal: r.medal === 'gold' || r.medal === 'silver' || r.medal === 'bronze' ? r.medal : null, at: Number.isFinite(r.at) ? r.at : 0 };
+        if (Array.isArray(r.ghost) && r.ghost.every((g) => Array.isArray(g) && g.length >= 5)) ok.ghost = r.ghost;
+        this.data[id] = ok;
+      }
   }
 
   best(id: string): Record_ | undefined {

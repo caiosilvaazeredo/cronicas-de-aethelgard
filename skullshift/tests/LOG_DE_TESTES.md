@@ -94,3 +94,20 @@ Horários em UTC.
      jogo têm menos de 30 KB) e o código é recusado.
 - Testes novos em `editor/tools.test.ts`: bomba de 64 MB recusada; base64 quebrado, código vazio e
   JSON que não é fase recusados. 32 arquivos, 237 testes.
+
+## Rodada 6 (2026-12-10 22:00) · dados guardados no navegador e idiomas
+
+- `src/test/locales.test.ts`: nos 11 dicionários, toda tradução tem os mesmos espaços {0}, {1}...
+  do texto de origem, nenhuma está vazia e as quebras de linha das pontas batem. Nada achado.
+  (Os 3 textos antigos do Goblin Pirata em `strings.json` ficam: a numeração das traduções depende
+  da posição de cada texto.)
+- Achados (mesmo tipo do achado 2, em outros arquivos guardados):
+  8. **Recorde do contra-relógio estragado quebrava o fim da fase** (`game/timetrial.ts`): um
+     recorde `null` ou um número no lugar do objeto fazia o fim da fase dar erro ao gravar o tempo.
+     Corrigido: ao ler, só fica recorde com tempo numérico; fantasma só se for lista.
+  9. **Mapa de mortes com lista estragada quebrava ao morrer** (`game/deathmap.ts`). Corrigido do
+     mesmo jeito.
+  10. **Configurações e desafio do dia com tipo errado** (`game/settings.ts`, `game/daily.ts`): uma
+      tabela de teclas `null` quebrava os controles; tentativas guardadas como texto viravam "31".
+      Corrigido: cada opção só vale com o tipo certo, senão volta ao padrão.
+- 34 arquivos, 255 testes; `tsc` limpo.

@@ -39,8 +39,18 @@ const prevDay = (key: string): string => {
   return dailyKey(new Date(y, m - 1, d - 1));
 };
 
+const int = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? Math.floor(v) : 0);
+
+/** Estado guardado com tipo errado (navegador, versão antiga): corrige campo a campo. */
+function sane(v: unknown): DailyState | undefined {
+  if (!v || typeof v !== 'object' || typeof (v as DailyState).key !== 'string') return undefined;
+  const s = v as DailyState;
+  return { key: s.key, tries: int(s.tries), bestRooms: int(s.bestRooms), won: s.won === true, streak: int(s.streak), lastWon: typeof s.lastWon === 'string' ? s.lastWon : undefined };
+}
+
 /** O estado de hoje (zera tentativas num dia novo; a sequência quebra se pulou um dia). */
-export function today(state: DailyState | undefined, key: string): DailyState {
+export function today(raw: DailyState | undefined, key: string): DailyState {
+  const state = sane(raw);
   if (state && state.key === key) return state;
   const alive = state?.lastWon === prevDay(key) || state?.lastWon === key;
   return { key, tries: 0, bestRooms: 0, won: false, streak: alive ? (state?.streak ?? 0) : 0, lastWon: state?.lastWon };

@@ -22,7 +22,10 @@ export class DeathLog {
   constructor(private store: Store) {
     try {
       const d = JSON.parse(store.get() ?? '{}');
-      this.data = d && typeof d === 'object' ? d : {};
+      // Só listas de mortes [x, y, causa]; o resto (guardado estragado) é descartado.
+      if (d && typeof d === 'object' && !Array.isArray(d))
+        for (const [level, list] of Object.entries(d))
+          if (Array.isArray(list)) this.data[level] = list.filter((e): e is Death => Array.isArray(e) && Number.isFinite(e[0]) && Number.isFinite(e[1]) && typeof e[2] === 'string');
     } catch {
       this.data = {};
     }

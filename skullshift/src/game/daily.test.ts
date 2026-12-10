@@ -38,4 +38,11 @@ describe('desafio do dia', () => {
     const m = finishTry(today(undefined, '2026-11-30'), 1, true).state;
     expect(finishTry(today(m, '2026-12-01'), 1, true).state.streak).toBe(2);
   });
+
+  it('estado guardado com tipo errado é corrigido (tentativas não viram texto)', () => {
+    const s = today({ key: '2026-12-10', tries: '3', bestRooms: -2, won: 'sim', streak: NaN } as never, '2026-12-10');
+    expect(s).toEqual({ key: '2026-12-10', tries: 0, bestRooms: 0, won: false, streak: 0, lastWon: undefined });
+    expect(startTry(s).tries).toBe(1);
+    for (const v of [5, 'x', [], null, { tries: 2 }]) expect(today(v as never, '2026-12-10').tries).toBe(0);
+  });
 });

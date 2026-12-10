@@ -35,4 +35,14 @@ describe('mapa de mortes', () => {
   it('dados estragados não quebram', () => {
     expect(new DeathLog({ get: () => 'x{', set: () => {} }).report()).toEqual([]);
   });
+
+  it('guardado com tipo errado: só as mortes de verdade ficam, e dá para anotar mais', () => {
+    let saved = '';
+    const log = new DeathLog({ get: () => '{"a":5,"b":[[1,2,"fall"],"x",[3,null,"fall"]],"c":null}', set: (v) => (saved = v) });
+    expect(log.of('b')).toEqual([[1, 2, 'fall']]);
+    expect(() => log.add('a', 10, 20, 'fall')).not.toThrow();
+    expect(() => log.report()).not.toThrow();
+    expect(JSON.parse(saved).a).toEqual([[10, 20, 'fall']]);
+    expect(() => new DeathLog({ get: () => '[1,2]', set: () => {} }).add('a', 1, 1, 'fall')).not.toThrow();
+  });
 });

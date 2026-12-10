@@ -30,7 +30,11 @@ export const PAD_NAME: Record<number, string> = { 0: 'A', 1: 'B', 2: 'X', 3: 'Y'
 
 /** Layout em uso: o padrão com as trocas do jogador por cima. */
 export function merged(base: Layout, custom: Layout | undefined): Layout {
-  return { ...base, ...(custom ?? {}) };
+  const out: Layout = { ...base };
+  // Só troca o que é lista de teclas (configuração estragada não muda nem quebra os controles).
+  if (custom && typeof custom === 'object')
+    for (const [k, v] of Object.entries(custom)) if (Array.isArray(v) && v.every((c) => Number.isInteger(c))) (out as Record<string, number[]>)[k] = v;
+  return out;
 }
 
 /**
@@ -38,7 +42,7 @@ export function merged(base: Layout, custom: Layout | undefined): Layout {
  * Devolve só o que difere do padrão (o que vai para as configurações).
  */
 export function bind<A extends string>(base: Partial<Record<A, number[]>>, custom: Partial<Record<A, number[]>> | undefined, act: A, code: number): Partial<Record<A, number[]>> {
-  const cur = { ...base, ...(custom ?? {}) } as Partial<Record<A, number[]>>;
+  const cur = merged(base as Layout, custom as Layout | undefined) as Partial<Record<A, number[]>>;
   const old = cur[act] ?? [];
   const next: Partial<Record<A, number[]>> = { ...cur, [act]: [code] };
   for (const k of Object.keys(cur) as A[]) {

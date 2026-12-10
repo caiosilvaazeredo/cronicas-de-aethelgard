@@ -40,4 +40,11 @@ describe('trocar botões', () => {
     expect(keyName(97)).toBe('NUM 1');
     expect(keyName(9999)).toBe('#9999');
   });
+
+  it('troca estragada nas configurações não muda nem quebra os controles', () => {
+    const base = { jump: [32], attack: [74] };
+    const bad = { jump: 5, attack: ['x'], left: [37] } as never;
+    expect(merged(base, bad)).toEqual({ jump: [32], attack: [74], left: [37] });
+    expect(() => bind(base, bad, 'jump' as never, 87)).not.toThrow();
+  });
 });

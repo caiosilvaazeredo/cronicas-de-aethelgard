@@ -111,3 +111,14 @@ Horários em UTC.
       tabela de teclas `null` quebrava os controles; tentativas guardadas como texto viravam "31".
       Corrigido: cada opção só vale com o tipo certo, senão volta ao padrão.
 - 34 arquivos, 255 testes; `tsc` limpo.
+
+## Rodada 7 (2026-12-10 22:10) · camadas do editor e teclas trocadas
+
+- `src/editor/store.test.ts`: rascunho vale por cima do publicado; apagar o rascunho volta ao
+  publicado e depois ao original (chão e começo inclusive); rascunho null volta ao original;
+  rascunhos e arquivo publicado estragados no navegador não quebram. Nada achado.
+- Achado:
+  11. **Tecla trocada estragada quebrava os controles** (`game/remap.ts`): uma troca guardada que
+      não é lista de teclas (por exemplo `jump: 5`) entrava no mapa de teclas e quebrava a leitura
+      do teclado e a tela de trocar teclas. Corrigido: só entra troca que é lista de códigos.
+- 35 arquivos, 259 testes.

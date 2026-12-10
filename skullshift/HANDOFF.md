@@ -17,6 +17,10 @@ Mantenha-o atualizado a cada etapa concluída (seção "Estado atual" e "Próxim
   await G(`s.players[0].invulnUntil=1e12; s.players[0].body.reset(2*1280+230, 200); return 1`);
   ```
   O navegador headless é lento: use esperas generosas. Screenshots sempre fora do repositório.
+- Testes de unidade e de dados (sem navegador): `npx vitest run`. Plano em níveis em
+  `tests/PLANO_DE_TESTES.md`; o que cada rodada achou e corrigiu em `tests/LOG_DE_TESTES.md`.
+  Testes que leem os dados do jogo no Node usam `import './setup-node'` e
+  `vi.mock('phaser', async () => await import('./phaser-stub'))` (ver `src/test/`).
 - Publicação: o build vai para o artifact `https://claude.ai/artifact/96uAumw96ztrwHyGgi2pLh`
   (publicar `dist/index.html` com `files: {"assets/index-XXXX.js": "dist/assets/index-XXXX.js", "<js antigo>": null}`).
 - Branch de trabalho: `claude/gallant-ride-fznqjf`.
@@ -904,3 +908,21 @@ Todos os módulos novos são puros (sem Phaser nem `window`) e testados com Vite
 - **Quando recalcula:** ao mudar a janela ou entrar em tela cheia, e pelo ajuste **Alta resolução** (TELA, só no computador; `settings.hires`, ligado por padrão).
 - **Testado:** menu, mapa do mundo, versus em jogo, memória (efeitos de câmera), janela pequena (volta a 1×) e celular (continua 1280).
 - **Linhas finas nas emendas** da cena de memória: já existiam antes, em 1×. Não foram causadas por esta mudança.
+
+## Bateria de testes de 24h (dezembro de 2026)
+
+Rodadas registradas em `tests/LOG_DE_TESTES.md`; plano em `tests/PLANO_DE_TESTES.md`. Nesta máquina
+não foi possível baixar o Chromium, então os níveis com navegador (`tests/e2e/harness.cjs`) ficaram
+para depois. O que entrou:
+- **Integridade dos dados** (`src/test/integrity.test.ts`): ids únicos, cenários, falas do Xamã
+  ligadas a fases que existem e que disparam, códigos de fase que vão e voltam iguais.
+- **Dados guardados no navegador**: save, ajustes, teclas trocadas, recordes, mapa de mortes,
+  desafio do dia e run da dungeon estragados não quebram mais o jogo (cada um confere o formato
+  ao ler e volta ao padrão).
+- **Editor**: `src/editor/sane.ts` limpa edições estranhas antes de aplicar; códigos de fase com
+  bomba de descompressão são recusados; arquivo de fases acima de 1 MB no GitHub não é apagado.
+- **Online**: teste de propriedade do lockstep com redes sorteadas; pacotes e 'start' estragados
+  do outro lado são ignorados (antes, uma confirmação absurda congelava a partida).
+- **Progressão, masmorras, conquistas e idiomas**: testes próprios em `src/test/`.
+- **Steam**: a conquista do final secreto mudou de `chosen` para `freechosen` (o id repetia o de
+  "O Escolhido"). Falta cadastrar `ACH_FREECHOSEN` no painel do Steamworks.

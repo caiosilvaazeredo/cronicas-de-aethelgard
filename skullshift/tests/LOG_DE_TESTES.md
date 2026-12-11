@@ -660,3 +660,22 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
     de toque (dedo no botão, manche, aperto) não tem teste. Fica para a Rodada 40.
 - Nenhum erro novo no jogo nesta rodada; só testes.
 - 51 arquivos, 481 testes; `tsc` limpo.
+
+## Rodada 40 (2026-12-11 21:20) · leitura dos botões de toque (`game/touch.ts`)
+
+- `src/test/touchread.test.ts` (novo, 12 casos): o `TouchPad` de verdade com dedos de mentira
+  (eventos `touchstart`/`touchmove`/`touchend` com a lista de dedos, como o navegador manda).
+  Confere: "apertou" só no primeiro quadro; vários dedos ao mesmo tempo; dedo na área de dois
+  botões aperta só o mais perto; dedo longe não aperta nada; ▲ escondido não conta; "soltar"
+  perdido se corrige no toque seguinte; sair do app solta tudo; menu aberto não aperta; mouse
+  só antes do primeiro toque; manche de voo nas 8 direções e com o dedo escorregando para fora;
+  no versus, o dedo no botão do outro não aperta o meu; e os botões de cada modo (história,
+  versus, voo com e sem grito, vila e minijogos), deitado e em pé.
+- Erros plantados em `touch.ts`: a leitura dos dedos ficou sem nenhum vivo. Os que sobram são de
+  desenho (texto e cor dos botões), que precisam de navegador.
+- Observação, sem mudança: entre ◀ e ▶ (deitado) há uma faixa de uns 20 px que não aperta
+  nenhum dos dois. Passando o dedo de um para o outro, o personagem para por um instante.
+  É o desenho atual e não atrapalha a virada; se incomodar em teste no celular, dá para fazer
+  os dois dividirem a faixa ao meio.
+- Nenhum erro no jogo nesta rodada.
+- 52 arquivos, 493 testes; `tsc` limpo.

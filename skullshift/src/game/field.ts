@@ -116,7 +116,13 @@ export class FieldSystem {
     const lvl = this.host.level;
     const screen = lvl.screenOf(p.x);
     for (const f of this.falls) {
-      if (lvl.screenOf(f.x) !== screen) continue;
+      if (lvl.screenOf(f.x) !== screen) {
+        // Fora da tela do jogador, a pedra espera. Ao chegar na tela, a primeira ainda tem o
+        // aviso inteiro, e os pontos continuam caindo um depois do outro (o ritmo da fase).
+        f.warned = false;
+        if (f.every > 0) while (f.next < time + 900) f.next += f.every;
+        continue;
+      }
       if (!f.warned && time > f.next - 700) {
         f.warned = true;
         // Poeirinha caindo do teto avisa onde a pedra vai cair.
@@ -255,7 +261,12 @@ export class FieldSystem {
     const lvl = this.host.level;
     const screen = lvl.screenOf(p.x);
     for (const sp of this.spawners) {
-      if (lvl.screenOf(sp.x) !== screen || time < sp.next) continue;
+      if (lvl.screenOf(sp.x) !== screen) {
+        // Igual à largada da fase: ao chegar na tela, a primeira rocha demora um pouco.
+        sp.next = Math.max(sp.next, time + 1200);
+        continue;
+      }
+      if (time < sp.next) continue;
       sp.next = time + sp.every;
       const img = s.add.image(sp.x, sp.y, this.def.boulderTex ?? 'stone1').setScale(this.def.boulderTex ? 1 : 1.1).setDepth(DEPTH.fighters - 0.2);
       this.boulders.push({ img, vx: sp.dir * 230, vy: 0, r: 30 });

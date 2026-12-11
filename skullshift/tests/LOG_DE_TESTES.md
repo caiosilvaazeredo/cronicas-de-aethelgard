@@ -746,3 +746,24 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
 - Erros plantados em `escape.ts`: 34 vivos → só limite exato e desenho (tremor da tela, tamanho
   da onda).
 - 57 arquivos, 563 testes; `tsc` limpo.
+
+## Rodada 44 (2026-12-11 21:42) · perigos do campo (`game/field.ts`)
+
+- `src/test/field.test.ts` (novo, 16 casos): a `FieldSystem` de verdade com cena e caveira de
+  mentira. Pedras do teto: poeira 0,7 s antes, cai no ponto, acerta quem está embaixo, não mata
+  quem pisca, some no chão, não cai com o jogador em outra tela. Rochas que rolam: nascem 1,2 s
+  depois da largada, rolam no chão na direção certa, matam ao encostar, quebram com um golpe,
+  passam por quem pisca ou está em outra altura, caem no buraco. Gêiseres: borbulham 0,8 s
+  antes, a coluna mata só em cima dela e não quem pula alto, intervalo entre erupções, atraso
+  que desencontra dois gêiseres. Manada: aviso 1,8 s antes, 6 bois, atropela no chão baixo,
+  passa por baixo de quem está no alto, sai da tela. Cogumelos: quicam quem cai em cima; não
+  quicam subindo, ao lado, alto demais, preso ou morto.
+- **Achado 39 (corrigido):** pedras do teto e rochas que rolam só contam o tempo na tela do
+  jogador. Ao chegar numa tela nova (com o relógio delas vencido há muito tempo), as pedras do
+  teto caíam todas no mesmo quadro, sem a poeira de aviso, e depois seguiam caindo juntas (o
+  "uma depois da outra" da fase se perdia). A primeira rocha rolando também nascia no instante
+  da chegada. Agora, fora da tela, as pedras esperam: ao chegar, a primeira ainda tem o aviso
+  inteiro e o ritmo da fase continua; a primeira rocha demora 1,2 s, como na largada. Dois
+  testes novos falham sem a correção.
+- Erros plantados em `field.ts`: os que sobram são de limite exato e de desenho.
+- 58 arquivos, 579 testes; `tsc` limpo.

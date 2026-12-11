@@ -699,3 +699,29 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
   como conflito. Agora Pular e Subir podem dividir tecla; outra ação que pega o W ainda tira o W
   das duas. Teste novo em `remap.test.ts` (falha sem a correção).
 - 53 arquivos, 513 testes; `tsc` limpo.
+
+## Rodada 42 (2026-12-11 21:33) · IA dos inimigos e escadas
+
+- `src/test/ai.test.ts` (novo, 16 casos): a `EnemyAI` de verdade com lutadores de mentira e
+  sorteios controlados. Confere: sem alvo ou alvo morto fica parado; jogador longe ou bem mais
+  alto não é perseguido; tempo de reação ao avistar; anda até o jogador e golpeia; não golpeia
+  no meio do próprio golpe; não anda para buraco nem degrau; colado no jogador recua um passo a
+  cada 0,8 s (não todo quadro), e não recua sem chão atrás; quem arremessa recua, se aproxima e
+  arremessa parado, e não arremessa em outra altura; defende o golpe do jogador uma vez por
+  golpe e só ao alcance (arremesso de longe conta); investida do Tubarão-Martelo; Lagarto de
+  Areia enterrado sai pulando e volta para a areia depois de 3,5 s longe; nadando segue o
+  jogador para cima e para baixo.
+- `src/test/climb.test.ts` (novo, 14 casos): escadas com uma caveira de mentira. Confere: ▲ no
+  pé e ▼ no alto; morto ou escada bloqueada não agarra; pular perto não agarra; andar no meio
+  não solta; chegar no alto passa em arco para a plataforma do lado certo, ou dá impulso para
+  cima se não há plataforma; ▼ do alto desce até o pé e solta; andar no pé solta; pular solta
+  com impulso, também segurando ▲ no meio; morrer agarrado solta; agachar no pé não agarra;
+  longe ou no meio do passo em arco não agarra; animação parada quando a caveira para.
+- Erros plantados: `ai.ts` e `climb.ts` só com vivos de limite exato e de desenho (monte de
+  areia, seta ▲/▼). O script de erros plantados agora conta como morto o erro que trava os
+  testes (laço sem fim), em vez de parar.
+- Observação, sem mudança: inimigo longe (mais de 520 px) só se vira para a esquerda quando
+  está virado para a direita; virado para a esquerda, fica assim. Como os inimigos só agem na
+  tela do jogador, isso quase não aparece. Fica anotado caso algum inimigo apareça de costas.
+- Nenhum erro no jogo nesta rodada.
+- 55 arquivos, 543 testes; `tsc` limpo.

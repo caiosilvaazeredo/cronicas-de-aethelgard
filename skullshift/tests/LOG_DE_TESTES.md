@@ -589,3 +589,21 @@ Horários em UTC.
   convidado escrever só o campo `guest` (regra própria nele) em vez da sala toda; isso muda o
   `joinRoom` e as regras juntos, e vale testar no emulador antes de publicar.
 - 50 arquivos, 458 testes; `tsc` limpo.
+
+## Rodada 37 (2026-12-11 18:26) · gestos e mouse (`game/gesture.ts`)
+
+- O modo "Gestos/Mouse" não tinha teste. Agora roda no Node com ponteiros de mentira (dedos e
+  mouse), quadro a quadro: toque, arrasto, deslizada para cima, segurar, segundo dedo.
+- Achados:
+  34. **Toque do trackpad não atacava** (`gesture.ts`): o jogo só via o botão apertado se ele
+      ainda estivesse apertado no quadro seguinte. O "tocar para clicar" do trackpad (e um toque
+      muito rápido na tela) aperta e solta em poucos milissegundos, entre dois quadros, e o
+      ataque se perdia. Agora um toque curto e parado que começou e acabou entre dois quadros
+      também ataca. Não conta clique direito, toque arrastado, toque em botão da interface nem
+      clique feito com o jogo parado (menu, pausa).
+  35. **Defender em cima de um item transformava** (`gesture.ts`): com o primeiro dedo parado e
+      o segundo na tela para defender (ou o botão direito do mouse), depois de 0,4 s o jogo
+      entendia "segurar para pegar" e o personagem pegava o item do chão ou batia na porta.
+      Agora, enquanto defende, segurar não pega; vale até soltar o primeiro dedo.
+- `src/test/gesture.test.ts` (novo): 11 casos; 4 falham sem a correção.
+- 51 arquivos, 469 testes; `tsc` limpo.

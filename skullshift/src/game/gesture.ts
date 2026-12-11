@@ -33,6 +33,8 @@ const FLICK_MS = 320;
 const TAP_MS = 230;
 const TAP_MOVE = 16;
 const HOLD_MS = 380;
+/** Mais que isso entre duas leituras: o jogo parou (menu, pausa); não conta toque antigo. */
+const GAP_MS = 120;
 
 export class GestureInput {
   private main?: Phaser.Input.Pointer;
@@ -45,6 +47,9 @@ export class GestureInput {
   private flickT = 0;
   private prevMiddle = false;
   private wasDown = new Set<Phaser.Input.Pointer>();
+  /** downTime de cada ponteiro na última leitura (para achar toques que começaram e acabaram entre dois quadros). */
+  private seenDown = new Map<Phaser.Input.Pointer, number>();
+  private lastRead = -Infinity;
   private ring?: Phaser.GameObjects.Graphics;
 
   constructor(private scene: Phaser.Scene) {
@@ -67,11 +72,28 @@ export class GestureInput {
     return this.isMouse(p) ? p.leftButtonDown() : p.isDown;
   }
 
+  private guardDown(m: Phaser.Input.Pointer | undefined, pointers: Phaser.Input.Pointer[], mouse: Phaser.Input.Pointer): boolean {
+    return pointers.some((p) => p !== m && p.isDown && !this.isMouse(p) && !this.overUi(p)) || (!mouse.wasTouch && mouse.rightButtonDown());
+  }
+
   read(): GestureState {
     const now = this.scene.time.now;
     const out: GestureState = { move: 0, sprint: false, jump: false, jumpHeld: false, crouch: false, guard: false, attack: false, pick: false, up: false };
     const pointers = this.scene.input.manager.pointers.filter(Boolean);
     const mouse = this.scene.input.mousePointer;
+
+    // Toque/clique que começou e acabou entre dois quadros (o toque do trackpad faz isso):
+    // ninguém viu o botão apertado, mas o downTime mudou. Também é ataque.
+    const fresh = now - this.lastRead <= GAP_MS;
+    this.lastRead = now;
+    for (const q of pointers) {
+      const seen = this.seenDown.get(q);
+      this.seenDown.set(q, q.downTime);
+      if (!fresh || seen === undefined || seen === q.downTime || q === this.main || q.isDown) continue;
+      if (this.isMouse(q) && q.button !== 0) continue;
+      const quick = q.upTime >= q.downTime && q.upTime - q.downTime < TAP_MS;
+      if (quick && Math.hypot(q.upX - q.downX, q.upY - q.downY) < TAP_MOVE && !this.overUi(q)) out.attack = true;
+    }
 
     // Soltou o principal: toque curto e parado é ataque.
     if (this.main && !this.primaryDown(this.main)) {
@@ -119,6 +141,9 @@ export class GestureInput {
         this.flickT = now;
       }
       out.jumpHeld = this.jumped;
+      // Defendendo (segundo dedo ou botão direito) com o primeiro dedo parado não é "segurar para pegar":
+      // sem isso, quem defende em cima de um item se transforma sem querer. Vale até soltar o dedo.
+      if (this.guardDown(m, pointers, mouse)) this.longFired = true;
       // Segurar parado: pegar o item.
       if (!this.longFired && this.moved < TAP_MOVE && now - this.downAt > HOLD_MS) {
         out.pick = true;
@@ -127,7 +152,7 @@ export class GestureInput {
     }
 
     // Defesa: segundo dedo na tela, ou botão direito do mouse.
-    out.guard = pointers.some((p) => p !== m && p.isDown && !this.isMouse(p) && !this.overUi(p)) || (!mouse.wasTouch && mouse.rightButtonDown());
+    out.guard = this.guardDown(m, pointers, mouse);
     // Botão do meio: pegar.
     const middle = !mouse.wasTouch && mouse.middleButtonDown();
     if (middle && !this.prevMiddle) out.pick = true;

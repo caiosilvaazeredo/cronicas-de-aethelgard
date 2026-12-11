@@ -72,4 +72,29 @@ describe('nome da ação vira o botão do controle', () => {
     await use('tr');
     expect(B.buttonize('SAVUN ya da SAVUNMA, SAVUNMAK değil')).toBe('[B] ya da [B], SAVUNMAK değil');
   });
+
+  it('botão trocado pelo jogador: o texto mostra o novo (controle 1 e 2 usam a troca do controle)', async () => {
+    const KEY = 'skullshift.settings.v1';
+    const before = localStorage.getItem(KEY);
+    localStorage.setItem('skullshift.lang', 'pt-BR');
+    localStorage.setItem(KEY, JSON.stringify({ pad: { attack: [3] }, keys: { 'kb-full': { attack: [71] } } }));
+    vi.resetModules();
+    try {
+      const B2 = await import('../game/buttons');
+      await (await import('../i18n')).initI18n();
+      for (const d of ['pad0', 'pad1'] as const) {
+        B2.setButtonDevice(d);
+        expect(B2.buttonize('Segure ATACAR.'), d).toBe('Segure [Y].');
+      }
+      B2.setButtonDevice('kb-full');
+      expect(B2.buttonize('Segure ATACAR.')).toBe('Segure [G].');
+      B2.setButtonDevice('kb-right');
+      expect(B2.buttonize('Segure ATACAR.')).toBe('Segure [ENTER].');
+      B2.setButtonDevice('touch');
+      expect(B2.buttonize('Segure ATACAR.')).toBe('Segure [ATQ].');
+    } finally {
+      if (before === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, before);
+    }
+  });
 });

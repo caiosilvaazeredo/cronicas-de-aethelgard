@@ -168,4 +168,71 @@ describe('service worker', () => {
     w.net.offline = true;
     expect(((await s.run('fetch', nav('https://x/'))) as Res).body).toBe('<html>bom');
   });
+
+  it('ao ativar, apaga só as versões antigas do jogo (caches de outros apps no mesmo site ficam)', async () => {
+    const w = world({ './': '<html>v2', './index.html': '<html>v2', './assets/index-AAAAAAAA.js': 'js', './assets/logo.png': 'png' });
+    await w.caches.open('skullshift-v1');
+    await w.caches.open('outro-app');
+    const s = sw(w, 'v2', FILES, {});
+    await s.run('install');
+    await s.run('activate');
+    expect([...w.stores.keys()].sort()).toEqual(['outro-app', 'skullshift-v2']);
+  });
+
+  it('sem espaço reconhecido também pela mensagem do erro (navegadores que não usam o nome padrão)', async () => {
+    const w = world({});
+    const open = w.caches.open;
+    w.caches.open = async (n: string) => ({
+      ...(await open(n)),
+      add: async () => {
+        throw new Error('Storage quota has been exceeded');
+      },
+    });
+    const s = sw(w, 'v1', FILES, {});
+    await s.run('install');
+    expect(s.posted).toEqual([{ type: 'sw-quota' }]);
+  });
+
+  it('não mexe em pedido que não é GET nem em endereço de outro site', async () => {
+    const w = world({ './': '<html>', './index.html': '<html>', './assets/index-AAAAAAAA.js': 'js', './assets/logo.png': 'png' });
+    const s = sw(w, 'v1', FILES, {});
+    await s.run('install');
+    w.net.fetched.length = 0;
+    const post = Object.assign(new Req('https://x/api'), { method: 'POST' });
+    expect(await s.run('fetch', { request: post })).toBeUndefined();
+    expect(await s.run('fetch', { request: new Req('https://firebase.example/sala') })).toBeUndefined();
+    expect(w.net.fetched).toEqual([]);
+  });
+
+  it('página nova vista com internet passa a ser a cópia sem internet', async () => {
+    const server: Record<string, string> = { './': '<html>v1', './index.html': '<html>v1', './assets/index-AAAAAAAA.js': 'js', './assets/logo.png': 'png' };
+    const w = world(server);
+    const s = sw(w, 'v1', FILES, {});
+    await s.run('install');
+    await s.run('activate');
+    server['./'] = '<html>v1b';
+    expect(((await s.run('fetch', nav('https://x/'))) as Res).body).toBe('<html>v1b');
+    await new Promise((r) => setTimeout(r, 0));
+    w.net.offline = true;
+    expect(((await s.run('fetch', nav('https://x/'))) as Res).body).toBe('<html>v1b');
+  });
+
+  it('sem a cópia da página, cai no index.html guardado', async () => {
+    const w = world({ './index.html': '<html>idx' });
+    const st = await w.caches.open('skullshift-v1');
+    await st.put('./index.html', new Res('<html>idx'));
+    const s = sw(w, 'v1', FILES, {});
+    w.net.offline = true;
+    expect(((await s.run('fetch', nav('https://x/'))) as Res).body).toBe('<html>idx');
+  });
+
+  it('não copia arquivo de cache de outro app do mesmo site, mesmo com o mesmo nome', async () => {
+    const w = world({ './': '<html>', './index.html': '<html>', './assets/index-AAAAAAAA.js': 'js do jogo', './assets/logo.png': 'png' });
+    const other = await w.caches.open('outro-app');
+    await other.put('./assets/index-AAAAAAAA.js', new Res('js de outro app'));
+    const s = sw(w, 'v1', FILES, {});
+    await s.run('install');
+    const mine = await w.caches.open('skullshift-v1');
+    expect((await mine.match('./assets/index-AAAAAAAA.js'))?.body).toBe('js do jogo');
+  });
 });

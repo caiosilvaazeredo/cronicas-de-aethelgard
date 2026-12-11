@@ -197,4 +197,86 @@ describe('gestos e mouse (Rodada 37)', () => {
     r.up(r.f1);
     expect(r.step().attack).toBe(false);
   });
+
+  it('arrastar para os lados anda; longe, pique; para baixo agacha; para cima marca "para cima"', async () => {
+    const r = await rig();
+    r.step();
+    r.down(r.f1, 300, 300);
+    r.step();
+    r.f1.x = 340;
+    let s = r.step();
+    expect([s.move, s.sprint]).toEqual([1, false]);
+    r.f1.x = 180;
+    s = r.step();
+    expect([s.move, s.sprint]).toEqual([-1, true]);
+    r.f1.x = 300;
+    r.f1.y = 300;
+    r.up(r.f1);
+    r.step();
+    r.down(r.f1, 300, 300);
+    r.step();
+    r.f1.y = 370;
+    s = r.step();
+    expect([s.crouch, s.up, s.move]).toEqual([true, false, 0]);
+    r.f1.x = 400; // mais para o lado que para baixo: não agacha
+    expect(r.step().crouch).toBe(false);
+    r.f1.x = 300;
+    r.f1.y = 300;
+    r.up(r.f1);
+    r.step();
+    r.down(r.f1, 300, 300);
+    r.step();
+    for (let y = 300; y >= 250; y -= 2) {
+      r.f1.y = y; // subida lenta: não é pulo
+      expect(r.step().jump).toBe(false);
+    }
+    s = r.step();
+    expect(s.up).toBe(true);
+    r.f1.x = 420; // mais para o lado que para cima
+    expect(r.step().up).toBe(false);
+  });
+
+  it('arrastar e voltar ao ponto antes de soltar não ataca', async () => {
+    const r = await rig();
+    r.step();
+    r.down(r.f1, 300, 300);
+    r.step();
+    r.f1.x = 330;
+    r.step();
+    r.f1.x = 300;
+    r.step();
+    r.up(r.f1);
+    expect(r.step().attack).toBe(false);
+  });
+
+  it('dedo que encostou entre dois quadros e continua na tela não ataca antes de soltar', async () => {
+    const r = await rig();
+    r.step();
+    r.down(r.f1);
+    expect(r.step().attack).toBe(false);
+    expect(r.step().attack).toBe(false);
+  });
+
+  it('botão do meio pega uma vez por clique', async () => {
+    const r = await rig();
+    r.step();
+    r.mouse.middle = true;
+    expect(r.step().pick).toBe(true);
+    expect(r.step().pick).toBe(false);
+    r.mouse.middle = false;
+    r.step();
+    r.mouse.middle = true;
+    expect(r.step().pick).toBe(true);
+  });
+
+  it('descer o dedo e logo deslizar para cima conta do ponto mais baixo (pula)', async () => {
+    const r = await rig();
+    r.step();
+    r.down(r.f1, 300, 300);
+    r.step();
+    r.f1.y = 360;
+    r.step();
+    r.f1.y = 315;
+    expect(r.step().jump).toBe(true);
+  });
 });

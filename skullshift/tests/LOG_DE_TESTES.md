@@ -617,7 +617,7 @@ Horários em UTC.
 - Pendências para quem tem acesso estão no fim da seção "Bateria de testes de 24h" do
   `HANDOFF.md`.
 
-## Rodada 38 (2026-12-11 21:10) · textos para tradução e escadas
+## Rodada 38 (2026-12-11 21:02) · textos para tradução e escadas
 
 Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
 
@@ -636,3 +636,27 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
   Só existe um jogador nas fases que têm escada, então o estado único da escada está certo.
   Nada a corrigir.
 - 51 arquivos, 469 testes; `tsc` limpo.
+
+## Rodada 39 (2026-12-11 21:13) · erros plantados nos testes das correções de hoje
+
+- Mesmo método das rodadas 17 a 28, agora automático (um script troca um operador por vez:
+  `<` por `<=`, `===` por `!==`, `&&` por `||`, `max` por `min`, e roda o teste do arquivo),
+  aplicado aos arquivos corrigidos nas rodadas 29 a 37. Trocas só de limite (`<` por `<=`) não
+  contam: não mudam o jogo de forma que um teste consiga ver.
+- Antes / depois (erros que passavam sem nenhum teste falhar):
+  - `game/gesture.ts`: 31 → 7 (o que sobrou é desenho do manche e casos que o Phaser não
+    produz). Testes novos: andar, pique, agachar, "para cima", subida lenta não pula, arrastar e
+    voltar não ataca, dedo que encostou e continua na tela, botão do meio, deslizada depois de
+    descer o dedo.
+  - `game/buttons.ts`: 3 → 0. Teste novo: botão trocado pelo jogador aparece no texto (controle
+    1 e 2, teclado, toque).
+  - `sw-template.js`: 5 → 0. Testes novos: ativar apaga só versões antigas do jogo (cache de
+    outro app no mesmo site fica), falta de espaço reconhecida pela mensagem, pedidos que não
+    são GET ou de outro site passam direto, página nova vista com internet vira a cópia sem
+    internet, `index.html` como reserva, e nunca copiar arquivo de cache de outro app.
+  - `game/names.ts` e `game/health.ts`: os que sobram são da janela de nome e dos avisos na
+    tela (precisam de navegador).
+  - `game/touch.ts`: o posicionamento (Rodada 33) não deixa nenhum vivo; a leitura dos botões
+    de toque (dedo no botão, manche, aperto) não tem teste. Fica para a Rodada 40.
+- Nenhum erro novo no jogo nesta rodada; só testes.
+- 51 arquivos, 481 testes; `tsc` limpo.

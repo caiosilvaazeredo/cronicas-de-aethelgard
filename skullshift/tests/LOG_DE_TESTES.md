@@ -368,3 +368,17 @@ Horários em UTC.
 - As fases de voo, mar, perseguição, casa assombrada e cogumelos continuam fora da conferência de
   alcance, como antes (não são de pulo comum).
 - 41 arquivos, 351 testes; `tsc` limpo.
+
+## Rodada 23 (2026-12-11 17:55) · build de produção e fusos horários
+
+- Build de produção depois das rodadas 11 a 22: ok, tamanhos iguais aos da rodada 13 (index
+  661,0 kB, GameScene 282,2 kB, editor 74,0 kB, UIScene 34,4 kB, phaser 885,8 kB; dist 6,7 MB).
+  O `sw.js` lista todos os 22 arquivos de `dist/assets` para guardar offline, e todo arquivo que
+  ele lista existe.
+- A bateria inteira rodada em 5 fusos diferentes (São Paulo, Kiritimati +14, Pago Pago -11,
+  Kolkata +5:30 e Lord Howe, que muda meia hora no horário de verão): 351 de 351 em todos.
+- Teste novo no desafio do dia: vencer todos os dias de 2025 a 2027 nunca quebra a sequência,
+  passando pelas mudanças de horário de verão. Rodado em 7 fusos (UTC, São Paulo, Nova York,
+  Londres, Lord Howe, Apia e Santiago): passa em todos.
+- Nenhum problema novo.
+- 41 arquivos, 352 testes; `tsc` limpo.

@@ -45,4 +45,15 @@ describe('desafio do dia', () => {
     expect(startTry(s).tries).toBe(1);
     for (const v of [5, 'x', [], null, { tries: 2 }]) expect(today(v as never, '2026-12-10').tries).toBe(0);
   });
+
+  it('a sequência continua de um dia para o seguinte o ano inteiro (mudança de horário de verão incluída)', () => {
+    // Vence todo dia de 2025 a 2027, ao meio-dia local: a sequência nunca quebra.
+    let s = today(undefined, dailyKey(new Date(2025, 0, 1, 12)));
+    let n = 0;
+    for (let d = new Date(2025, 0, 1, 12); d.getFullYear() < 2028; d.setDate(d.getDate() + 1)) {
+      s = finishTry(startTry(today(s, dailyKey(d))), 1, true).state;
+      n++;
+      expect(s.streak, dailyKey(d)).toBe(n);
+    }
+  });
 });

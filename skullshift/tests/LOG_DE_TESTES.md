@@ -485,3 +485,23 @@ Horários em UTC.
   espaço com o tamanho (e sem aviso com 4 GB livres); sem o script de avisos nada quebra.
 - Build de produção ok; o script embutido do `index.html` continua válido.
 - 45 arquivos, 380 testes; `tsc` limpo.
+
+## Rodada 31 (2026-12-11 18:12) · nome da ação virando botão, em todos os idiomas
+
+- Placas e falas dizem "segure ATACAR"; com um controle definido, `game/buttons.ts` troca o nome
+  pelo botão ([X] no controle, [F] no teclado, [ATQ] na tela de toque). Não tinha teste. Passei
+  todos os textos do jogo que citam uma ação, nos 12 idiomas, em 4 controles.
+- Achados:
+  29. **Colchete dobrado em japonês e chinês na tela de toque** (`game/buttons.ts`): "「ガード」"
+      virava "[ガード]" e, na passada seguinte, "[[ガード]]" (o nome do botão de toque é a própria
+      palavra). Agora a troca é numa passada só, e o que entrou não é trocado de novo.
+  30. **Ação sem botão em 6 idiomas**: textos que usam outra forma da palavra ficavam com o nome
+      da ação. Japonês: 9 dicas de "segure ATACAR" (fases de tiro) usavam 攻撃 sem as aspas 「」 de
+      todas as outras; agora usam. Inglês: uma dica dizia PICK UP (as outras dizem GRAB). Espanhol
+      DEFENDER, italiano DIFENDI, turco SAVUN, russo АТАКУ e ЗАЩИТУ, polonês GARDĘ: entraram na
+      lista de palavras.
+- `src/test/buttons.test.ts` (novo): cada texto real com ação mostra um botão e nunca "[[", em
+  todos os idiomas e controles; colchete único em japonês e chinês; palavra colada em outra não
+  troca; formas flexionadas. 4 dos testes falham sem a correção.
+- Um comentário fora do lugar em `i18n/index.ts` voltou para a função certa.
+- 47 arquivos, 396 testes; `tsc` limpo.

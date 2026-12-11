@@ -16,15 +16,15 @@ const WORDS: Record<string, Record<Act, string[]>> = {
   'pt-BR': { jump: ['PULAR'], attack: ['ATACAR'], guard: ['DEFESA', 'DEFENDER'], pick: ['PEGAR'] },
   'pt-PT': { jump: ['SALTAR', 'PULAR'], attack: ['ATACAR'], guard: ['DEFESA', 'DEFENDER'], pick: ['APANHAR', 'PEGAR'] },
   en: { jump: ['JUMP'], attack: ['ATTACK'], guard: ['GUARD'], pick: ['GRAB'] },
-  es: { jump: ['SALTAR'], attack: ['ATACAR'], guard: ['DEFENSA'], pick: ['AGARRAR'] },
+  es: { jump: ['SALTAR'], attack: ['ATACAR'], guard: ['DEFENSA', 'DEFENDER'], pick: ['AGARRAR'] },
   fr: { jump: ['SAUTER'], attack: ['ATTAQUER'], guard: ['GARDE'], pick: ['PRENDRE'] },
   de: { jump: ['SPRINGEN'], attack: ['ANGRIFF'], guard: ['DECKUNG'], pick: ['NEHMEN'] },
-  it: { jump: ['SALTA'], attack: ['ATTACCA'], guard: ['DIFESA'], pick: ['PRENDI'] },
+  it: { jump: ['SALTA'], attack: ['ATTACCA'], guard: ['DIFESA', 'DIFENDI'], pick: ['PRENDI'] },
   ja: { jump: ['「ジャンプ」', 'ジャンプ'], attack: ['「こうげき」', '「攻撃」', 'こうげき'], guard: ['「ガード」', 'ガード'], pick: ['「ひろう」', 'ひろう'] },
   'zh-CN': { jump: ['“跳跃”', '跳跃'], attack: ['“攻击”', '攻击'], guard: ['“防御”', '防御'], pick: ['“拾取”', '拾取'] },
-  ru: { jump: ['ПРЫЖОК'], attack: ['АТАКА'], guard: ['ЗАЩИТА'], pick: ['ВЗЯТЬ'] },
-  pl: { jump: ['SKOK'], attack: ['ATAK'], guard: ['GARDA'], pick: ['WEŹ'] },
-  tr: { jump: ['ZIPLA'], attack: ['SALDIR'], guard: ['SAVUNMA'], pick: ['AL'] },
+  ru: { jump: ['ПРЫЖОК'], attack: ['АТАКА', 'АТАКУ'], guard: ['ЗАЩИТА', 'ЗАЩИТУ'], pick: ['ВЗЯТЬ'] },
+  pl: { jump: ['SKOK'], attack: ['ATAK'], guard: ['GARDA', 'GARDĘ'], pick: ['WEŹ'] },
+  tr: { jump: ['ZIPLA'], attack: ['SALDIR'], guard: ['SAVUNMA', 'SAVUN'], pick: ['AL'] },
 };
 
 /** Botão de cada ação por controle (a tela de toque usa o texto dos próprios botões). */
@@ -52,21 +52,23 @@ export function buttonize(text: string): string {
   if (!keys) return text;
   const words = WORDS[lang()] ?? WORDS['pt-BR'];
   const cjk = lang() === 'ja' || lang() === 'zh-CN';
-  let out = text;
   const pad = active === 'pad0' || active === 'pad1';
   const custom = pad ? settings().pad : settings().keys?.[active!];
+  const label = {} as Record<Act, string>;
+  const actOf = new Map<string, Act>();
   for (const a of ACTS) {
     // Trocado pelo jogador: o nome da tecla/botão novo.
     const c = custom?.[a]?.[0];
     const name = c === undefined ? keys[a] : pad ? (PAD_NAME[c] ?? `#${c}`) : keyName(c);
-    const label = `[${tr(name)}]`;
-    for (const w of words[a]) {
-      // Letras coladas antes/depois: é outra palavra ("ATACARAM"); em japonês/chinês não há espaços.
-      const re = cjk ? new RegExp(esc(w), 'g') : new RegExp(`(?<![\\p{L}])${esc(w)}(?![\\p{L}])`, 'gu');
-      out = out.replace(re, label);
-    }
+    label[a] = `[${tr(name)}]`;
+    for (const w of words[a]) actOf.set(w, a);
   }
-  return out;
+  // Uma passada só, palavra mais longa primeiro: o nome do botão que entrou não é trocado de novo
+  // (na tela de toque em japonês, "「ガード」" virava "[ガード]" e depois "[[ガード]]").
+  const alts = [...actOf.keys()].sort((x, y) => y.length - x.length).map(esc).join('|');
+  // Letras coladas antes/depois: é outra palavra ("ATACARAM"); em japonês/chinês não há espaços.
+  const re = cjk ? new RegExp(alts, 'g') : new RegExp(`(?<![\\p{L}])(?:${alts})(?![\\p{L}])`, 'gu');
+  return text.replace(re, (m) => label[actOf.get(m)!]);
 }
 
 /** Traduz e troca as ações pelos botões (para textos criados com noTr). */

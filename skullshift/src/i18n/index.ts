@@ -81,12 +81,12 @@ function esc(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** Marca um Text que recebe texto já traduzido aos poucos (efeito de máquina de escrever). */
 /** Traduz um modelo com {0}, {1}... e preenche (para textos curtos que os moldes não pegam). */
 export function trf(template: string, ...args: Array<string | number>): string {
   return tr(template).replace(/\{(\d+)\}/g, (_, k) => String(args[Number(k)] ?? ''));
 }
 
+/** Marca um Text que recebe texto já traduzido aos poucos (efeito de máquina de escrever). */
 export function noTr<T extends Phaser.GameObjects.Text>(t: T): T {
   (t as T & { __noTr?: boolean }).__noTr = true;
   return t;

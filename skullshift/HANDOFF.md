@@ -955,6 +955,18 @@ para depois. O que entrou:
   - a versão de computador só serve arquivos de dentro de `game/` e ignora resolução inválida;
   - gestos: toque do trackpad (aperta e solta entre dois quadros) ataca, e defender com o
     segundo dedo não pega item ao segurar.
+- **Rodadas 38 a 44** (achados 36 a 39, detalhes no log):
+  - o extrator de textos (`scripts/i18n/extract.py`) ignora testes e o editor (só português);
+  - Trocar botões: Pular e Subir (escada) podem dividir a mesma tecla (`SHARED` em
+    `game/remap.ts`); pôr Pular no W não tira mais o W de subir escada;
+  - `Fighter.respawn` solta a caveira (`zipping` e `body.moves`): quem morria na tirolesa ou na
+    escada renascia parado no ar e não pegava outra tirolesa;
+  - pedras do teto e rochas que rolam (`game/field.ts`) esperam fora da tela do jogador: ao
+    chegar, a primeira pedra tem o aviso inteiro e o ritmo da fase continua (igual aos canhões
+    de `game/sea.ts`);
+  - testes novos com peças de mentira: teclado e controle (`controls.test.ts`), toque
+    (`touchread.test.ts`), IA dos inimigos (`ai.test.ts`), escadas (`climb.test.ts`), Fuga da
+    Forja (`escape.test.ts`), perigos do campo (`field.test.ts`) e renascer (`respawn.test.ts`).
 - Pendente de quem tem acesso: registrar `ACH_FREECHOSEN` no Steamworks; rodar os testes de
   navegador (`tests/e2e`) numa máquina com Chromium; testar no emulador do Firebase a mudança
   sugerida na Rodada 36 (convidado escreve só o campo `guest`).

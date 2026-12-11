@@ -926,3 +926,20 @@ para depois. O que entrou:
 - **Progressão, masmorras, conquistas e idiomas**: testes próprios em `src/test/`.
 - **Steam**: a conquista do final secreto mudou de `chosen` para `freechosen` (o id repetia o de
   "O Escolhido"). Falta cadastrar `ACH_FREECHOSEN` no painel do Steamworks.
+- **Habilidade emprestada** (`levelNeeds` em `game/abilities.ts`): fase com pedras pede o martelo e
+  fase com árvores pede o machado. Se o jogador chega nela sem a habilidade (o Veio de Ouro das
+  Minas abre antes da Forja), o `GameScene` empresta só para aquela fase e mostra o aviso.
+  `src/test/abilitygate.test.ts` joga a história sem cada habilidade e confere.
+- **Memória dos selos**: a memória de um selo quebrado aparece de novo no mapa se o jogo fechou
+  antes dela (`memoryDue` em `game/areas.ts`); o final fica gravado no começo do epílogo.
+- **Saneamento de entradas**: nome do outro jogador online (`sanePeerName`, até 12 letras, uma
+  linha), movimento vindo da rede (fica entre -1 e 1), configurações (só valores que o menu deixa
+  escolher, ver `RANGES` em `game/settings.ts`) e recordes do contra-relógio (tempo maior que 0).
+- **Save**: a migração do save antigo só marca feita depois de gravar o slot 1; contadores diários
+  dos jogos da vila (`mg_*`) de dias passados saem ao contar uma partida (`dropStats`). O pega-ovelha
+  usa a mesma regra de recompensa da arena e da corrida (`game/villagegames.ts`).
+- **Verificador do editor**: escalar só sobe parede de chão (plataforma solta no ar se alcança
+  pulando); as fases do jogo passam sem erro e sem aviso.
+- **Testes de mutação** (rodadas 17 a 28): erros plantados de propósito, um por vez, nas regras
+  do jogo; cada um que passava sem teste ganhou o seu. Para repetir: trocar uma condição, rodar
+  `npx vitest run`, desfazer.

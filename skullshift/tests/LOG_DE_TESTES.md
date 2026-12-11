@@ -504,7 +504,7 @@ Horários em UTC.
   todos os idiomas e controles; colchete único em japonês e chinês; palavra colada em outra não
   troca; formas flexionadas. 4 dos testes falham sem a correção.
 - Um comentário fora do lugar em `i18n/index.ts` voltou para a função certa.
-- 47 arquivos, 396 testes; `tsc` limpo.
+- 46 arquivos, 396 testes; `tsc` limpo.
 
 ## Rodada 32 (2026-12-11 18:15) · dados das fases de chave, porta e casas assombradas
 
@@ -520,4 +520,23 @@ Horários em UTC.
   Portugal usa o do Brasil onde falta).
 - `src/test/puzzledata.test.ts` (novo), com um teste que confere que ele mesmo acha um portão
   sem placa e uma pedra no ar.
-- 48 arquivos, 436 testes; `tsc` limpo.
+- 47 arquivos, 436 testes; `tsc` limpo.
+
+## Rodada 33 (2026-12-11 18:18) · botões de toque em 13 aparelhos
+
+- A posição dos botões de toque saiu do desenho para uma função própria (`touchLayout` em
+  `game/touch.ts`), para dar para medir sem abrir o jogo. Medi 13 telas (iPhone SE ao iPad Pro,
+  Galaxy, Pixel, Fold, notebook, monitor), os 3 tamanhos de botão e todos os modos (1 jogador,
+  versus, vila, minijogo, voo, voo com grito, mesa de 2 jogadores no mesmo celular).
+- Achado:
+  31. **Botões cortados ou por cima do jogo** (`game/touch.ts`): o tamanho do botão vem da largura
+      da tela e a posição vem da altura do painel. Em tela em pé mais larga (iPad, Fold aberto,
+      janela quase quadrada) o painel é baixo, e no voo o botão do grito saía pela borda de baixo
+      (até 20 px cortados) e, no tamanho grande, o manche também. O botão ▲ da escada (aparece
+      perto de escadas) entrava na faixa do jogo, em 1 jogador e nos dois lados da mesa. Agora
+      cada botão é puxado para dentro do painel e, se encostar em outro, os dois diminuem um
+      pouco. Num celular comum os botões continuam no mesmo lugar.
+- `src/test/touchlayout.test.ts` (novo): nenhum botão fora da tela, fora do painel ou por cima
+  de outro, ◀ sempre à esquerda de ▶, em todos os aparelhos, tamanhos e modos; sem a correção,
+  10 dos 13 aparelhos falham.
+- 48 arquivos, 450 testes; `tsc` limpo.

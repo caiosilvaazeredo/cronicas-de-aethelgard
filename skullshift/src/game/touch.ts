@@ -159,6 +159,79 @@ function fitRadii(specs: Array<[ButtonId, number, number, number]>, gap: number)
 }
 
 /**
+ * Onde fica cada botão (x, y, raio) na tela, sem desenhar nada: o construtor do TouchPad desenha
+ * o que sai daqui. Separado para dar para testar em vários tamanhos de tela.
+ */
+export function touchLayout(
+  side: 'full' | 'left' | 'right',
+  area: { top: number; h: number } | undefined,
+  flip: boolean,
+  flight: boolean,
+  special: boolean,
+  preset: 'walk' | 'walk-jump' | undefined,
+  touchSize: number,
+): { specs: Array<[ButtonId, number, number, number]>; divider?: { y: number; h: number } } {
+  let divider: { y: number; h: number } | undefined;
+  const specs: Array<[ButtonId, number, number, number]> = [];
+  if (preset) {
+    const keep = (id: ButtonId) => preset === 'walk' || id !== 'pick';
+    if (VIEW.portrait) {
+      const top = area?.top ?? portraitPanelTop();
+      const h = area?.h ?? VIEW.h - top;
+      for (const [id, u, v, r] of WALK_PORTRAIT) if (keep(id)) specs.push([id, u * W, top + v * h, r * W]);
+    } else for (const [id, x, y, r] of WALK_LANDSCAPE) if (keep(id)) specs.push([id, x, y, r]);
+  } else if (flight) {
+    // Voo: só o manche e o tiro (1 jogador).
+    if (VIEW.portrait) {
+      const top = area?.top ?? portraitPanelTop();
+      const h = area?.h ?? VIEW.h - top;
+      for (const [id, u, v, r] of FLIGHT_PORTRAIT) if (special || id !== 'pick') specs.push([id, u * W, top + v * h, r * W]);
+    } else for (const [id, x, y, r] of FLIGHT_LANDSCAPE) if (special || id !== 'pick') specs.push([id, x, y, r]);
+  } else if (VIEW.portrait) {
+    const top = area?.top ?? portraitPanelTop();
+    const h = area?.h ?? VIEW.h - top;
+    for (const [id, u, v, r] of side === 'full' ? PORTRAIT_FULL : PORTRAIT_HALF) {
+      const x = side === 'right' ? W - u * W : u * W;
+      specs.push([id, x, top + v * h, r * W]);
+    }
+    if (side === 'left') divider = { y: top + h / 2, h: h * 0.8 };
+  } else {
+    for (const [id, x0, y, r] of side === 'full' ? LANDSCAPE_FULL : LANDSCAPE_HALF) {
+      specs.push([id, side === 'right' ? W - x0 : x0, y, r]);
+    }
+  }
+  // No lado espelhado (P2), as setas não podem ficar invertidas: ◀ sempre à esquerda de ▶.
+  if (side === 'right') {
+    const l = specs.find((b) => b[0] === 'left')!;
+    const r = specs.find((b) => b[0] === 'right')!;
+    [l[1], r[1]] = [r[1], l[1]];
+  }
+  const size = [0.82, 1, 1.15][touchSize] ?? 1;
+  for (const sp of specs) sp[3] *= size;
+  // Telas baixas: nenhum botão por cima de outro (o PULA cobria o ATQ e um travava o outro).
+  fitRadii(specs, 14);
+  // Nenhum botão cortado pela borda da tela nem por cima do jogo: o raio vem da largura e a altura
+  // do painel varia (no iPad em pé o painel é baixo e o botão do grito no voo saía pela borda de
+  // baixo). Puxa o botão para dentro e confere de novo se encostou em outro.
+  const top = VIEW.portrait ? (area?.top ?? portraitPanelTop()) : 0;
+  const bottom = VIEW.portrait ? top + (area?.h ?? VIEW.h - top) : VIEW.h;
+  for (const sp of specs) {
+    sp[3] = Math.min(sp[3], (bottom - top) / 2, W / 2);
+    sp[1] = Math.min(Math.max(sp[1], sp[3]), W - sp[3]);
+    sp[2] = Math.min(Math.max(sp[2], top + sp[3]), bottom - sp[3]);
+  }
+  fitRadii(specs, 14);
+  if (flip) {
+    // Gira 180° em torno do centro da tela: o layout fica de frente para quem está do outro lado.
+    for (const sp of specs) {
+      sp[1] = W - sp[1];
+      sp[2] = VIEW.h - sp[2];
+    }
+  }
+  return { specs, divider };
+}
+
+/**
  * Controle virtual na tela (multitoque), fixo na tela.
  * side: 'full' (1 jogador) ou 'left'/'right' (versus: uma metade para cada jogador).
  */
@@ -185,57 +258,12 @@ export class TouchPad {
     /** 'walk': só ◀ ▶ PULA e USAR (vila e minijogos); sem 'pick' fica só ◀ ▶ PULA. */
     preset?: 'walk' | 'walk-jump',
   ) {
-    const specs: Array<[ButtonId, number, number, number]> = [];
-    if (preset) {
-      const keep = (id: ButtonId) => preset === 'walk' || id !== 'pick';
-      if (VIEW.portrait) {
-        const top = area?.top ?? portraitPanelTop();
-        const h = area?.h ?? VIEW.h - top;
-        for (const [id, u, v, r] of WALK_PORTRAIT) if (keep(id)) specs.push([id, u * W, top + v * h, r * W]);
-      } else for (const [id, x, y, r] of WALK_LANDSCAPE) if (keep(id)) specs.push([id, x, y, r]);
-    } else if (flight) {
-      // Voo: só o manche e o tiro (1 jogador).
-      if (VIEW.portrait) {
-        const top = area?.top ?? portraitPanelTop();
-        const h = area?.h ?? VIEW.h - top;
-        for (const [id, u, v, r] of FLIGHT_PORTRAIT) if (special || id !== 'pick') specs.push([id, u * W, top + v * h, r * W]);
-      } else for (const [id, x, y, r] of FLIGHT_LANDSCAPE) if (special || id !== 'pick') specs.push([id, x, y, r]);
-    } else if (VIEW.portrait) {
-      const top = area?.top ?? portraitPanelTop();
-      const h = area?.h ?? VIEW.h - top;
-      for (const [id, u, v, r] of side === 'full' ? PORTRAIT_FULL : PORTRAIT_HALF) {
-        const x = side === 'right' ? W - u * W : u * W;
-        specs.push([id, x, top + v * h, r * W]);
-      }
-      // Divisória entre os dois jogadores.
-      if (side === 'left') {
-        scene.add.rectangle(W / 2, top + h / 2, 6, h * 0.8, 0xfff7dc, 0.25).setDepth(DEPTH.hud + 4);
-      }
-    } else {
-      for (const [id, x0, y, r] of side === 'full' ? LANDSCAPE_FULL : LANDSCAPE_HALF) {
-        specs.push([id, side === 'right' ? W - x0 : x0, y, r]);
-      }
-    }
-    // No lado espelhado (P2), as setas não podem ficar invertidas: ◀ sempre à esquerda de ▶.
-    if (side === 'right') {
-      const l = specs.find((b) => b[0] === 'left')!;
-      const r = specs.find((b) => b[0] === 'right')!;
-      [l[1], r[1]] = [r[1], l[1]];
-    }
-    if (flip) {
-      // Gira 180° em torno do centro da tela: o layout fica de frente para quem está do outro lado.
-      for (const sp of specs) {
-        sp[1] = W - sp[1];
-        sp[2] = VIEW.h - sp[2];
-      }
-    }
+    const { specs, divider } = touchLayout(side, area, flip, flight, special, preset, settings().touchSize);
+    // Divisória entre os dois jogadores.
+    if (divider) scene.add.rectangle(W / 2, divider.y, 6, divider.h, 0xfff7dc, 0.25).setDepth(DEPTH.hud + 4);
     trackTouches();
     const st = settings();
     const op = st.touchOpacity / 10;
-    const size = [0.82, 1, 1.15][st.touchSize] ?? 1;
-    for (const sp of specs) sp[3] *= size;
-    // Telas baixas: nenhum botão por cima de outro (o PULA cobria o ATQ e um travava o outro).
-    fitRadii(specs, 14);
     for (const [id, x, y, r] of specs) {
       const text = flight && id === 'attack' ? 'TIRO' : flight && id === 'pick' ? 'GRITO' : preset && id === 'pick' ? 'USAR' : LABELS[id];
       const bg = scene.add

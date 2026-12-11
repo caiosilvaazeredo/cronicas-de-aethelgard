@@ -205,7 +205,7 @@ Horários em UTC.
       de Ouro cai nesse caso.
 - 39 arquivos, 291 testes; `tsc` limpo; build ok.
 
-## Rodada 13 (2026-12-11 17:31) · verificador do editor, regra por regra (N1) e tamanho do build (N0)
+## Rodada 13 (2026-12-11 17:27) · verificador do editor, regra por regra (N1) e tamanho do build (N0)
 
 - `src/editor/check.test.ts`: uma fase pequena montada à mão para cada regra do verificador (fim
   alcançável, plataforma fora de alcance, início em buraco, inimigo e enfeite em buraco, item
@@ -219,3 +219,17 @@ Horários em UTC.
   `index` 660,3 kB (224,6 kB), `GameScene` 282,1 kB (89,5 kB), `editor` 73,9 kB (25,6 kB),
   `UIScene` 34,4 kB (12,0 kB); pasta `dist` 6,7 MB; `sw.js` gerado.
 - 40 arquivos, 306 testes; `tsc` limpo.
+
+## Rodada 14 (2026-12-11 17:33) · conquistas e o que as libera
+
+- Para cada conquista, procurei onde o jogo grava o que ela confere (medalhas, rachaduras,
+  memórias, contadores). Todas têm quem grave.
+- Achado:
+  20. **Memória de um selo podia sumir para sempre** (`scenes/WorldScene.ts`, `game/areas.ts`): a
+      memória aparecia só na volta ao mapa logo depois de vencer o rei, e era escolhida pelo número
+      de selos quebrados. Se o jogo fechava antes (na tela de vitória ou no escurecer), essa memória
+      nunca mais vinha: o selo seguinte já trazia a memória seguinte. Sem todas as memórias, a
+      conquista "Meu Nome" e o final secreto ficavam impossíveis. Corrigido: vem sempre a primeira
+      memória ganha e ainda não vista, e o mapa do mundo, ao abrir, mostra a que ficou para trás.
+      Teste em `src/test/progression.test.ts`.
+- 40 arquivos, 309 testes; `tsc` limpo; build ok.

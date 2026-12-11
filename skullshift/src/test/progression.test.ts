@@ -90,3 +90,34 @@ describe('progressão do modo história', () => {
     expect(loose).toEqual([]);
   });
 });
+
+describe('memórias dos selos', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    P.setFreePlay(false);
+    P.newSlot(1, 'normal');
+  });
+  const seen = (n: number) => P.hasSeen(`memory-${n}`);
+  const clear = (a: (typeof A.AREAS)[number]) => {
+    for (const id of a.levels) P.completeLevel(A.levelIndex(id));
+  };
+  it('sem selo quebrado, nenhuma memória pendente', () => {
+    expect(A.memoryDue(9, seen)).toBe(0);
+  });
+  it('a memória que não chegou a aparecer não se perde quando o selo seguinte cai', () => {
+    clear(A.AREAS[0]);
+    expect(A.memoryDue(9, seen)).toBe(1);
+    // O jogo fechou antes da memória 1 aparecer; depois o jogador vence outro rei.
+    clear(A.AREAS[1]);
+    expect(A.memoryDue(9, seen)).toBe(1);
+    P.markSeen('memory-1');
+    expect(A.memoryDue(9, seen)).toBe(2);
+    P.markSeen('memory-2');
+    expect(A.memoryDue(9, seen)).toBe(0);
+  });
+  it('nunca pede mais memórias do que existem', () => {
+    for (const a of A.AREAS) clear(a);
+    for (let n = 1; n <= 3; n++) P.markSeen(`memory-${n}`);
+    expect(A.memoryDue(3, seen)).toBe(0);
+  });
+});

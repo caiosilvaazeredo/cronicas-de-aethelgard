@@ -253,3 +253,14 @@ export function recommendedLevel(a: AreaDef): number {
 export function sealsBroken(): number {
   return AREAS.filter(areaCleared).length;
 }
+
+/**
+ * A memória que ainda falta ver: cada selo quebrado traz uma, na ordem. Devolve a primeira já
+ * ganha e não vista (0 = nenhuma). Se o jogo fechou antes da memória aparecer, ela não se perde:
+ * vem na próxima vez (antes, o selo seguinte pulava para a memória seguinte e essa sumia).
+ */
+export function memoryDue(total: number, seen: (n: number) => boolean): number {
+  const upTo = Math.min(sealsBroken(), total);
+  for (let n = 1; n <= upTo; n++) if (!seen(n)) return n;
+  return 0;
+}

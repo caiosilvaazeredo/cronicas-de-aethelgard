@@ -7,7 +7,7 @@ import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW } from '../config';
 import type { DeviceId } from '../game/controls';
 import { FRONT, ensureFront } from '../game/cloudrider';
-import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, areaUnlocked, sealsBroken, type AreaDef } from '../game/areas';
+import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, areaUnlocked, memoryDue, sealsBroken, type AreaDef } from '../game/areas';
 import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, ngPlus, startNewGamePlus, worldFree } from '../game/progress';
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
@@ -177,6 +177,8 @@ export class WorldScene extends Phaser.Scene {
     this.select(this.sel, true);
 
     if (this.lastData.cleared) this.sealBreak(this.lastData.cleared);
+    // Memória ganha que não chegou a aparecer (o jogo fechou antes): aparece agora.
+    else if (this.memoryDue(this.lastData.area ?? this.list[this.sel]?.id, 700)) this.busy = true;
     // Conquistas que saíram fora das fases (acordo, memórias, finais...).
     this.time.delayedCall(this.lastData.cleared ? 3500 : 400, () => announceAchievements(this));
   }
@@ -870,6 +872,18 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: g, alpha: 0.7, duration: 2400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
+  /** Se há memória ganha e não vista, abre a tela dela depois de `delay` ms. Diz se abriu. */
+  private memoryDue(area: string | undefined, delay: number): boolean {
+    if (isFreePlay()) return false;
+    const n = memoryDue(MEMORIES.length, (k) => hasSeen(`memory-${k}`));
+    if (!n) return false;
+    this.time.delayedCall(delay, () => {
+      this.cameras.main.fadeOut(600, 0, 0, 0);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('memory', { devices: this.devices, n, area }));
+    });
+    return true;
+  }
+
   /** Voltou de uma área vencida: a corrente dela parte com faíscas e a tela treme. */
   private sealBreak(id: string): void {
     const a = AREAS.find((x) => x.id === id);
@@ -898,13 +912,7 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: t, scale: 1, duration: 300, ease: 'Back.easeOut' });
       this.tweens.add({ targets: t, alpha: 0, delay: 2200, duration: 500, onComplete: () => t.destroy() });
       // Um pedaço da memória volta junto com o fragmento.
-      const n = sealsBroken();
-      if (n >= 1 && n <= MEMORIES.length && !hasSeen(`memory-${n}`) && !isFreePlay()) {
-        this.time.delayedCall(2400, () => {
-          this.cameras.main.fadeOut(600, 0, 0, 0);
-          this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('memory', { devices: this.devices, n, area: a.id }));
-        });
-      } else this.time.delayedCall(900, () => (this.busy = false));
+      if (!this.memoryDue(a.id, 2400)) this.time.delayedCall(900, () => (this.busy = false));
     });
   }
 }

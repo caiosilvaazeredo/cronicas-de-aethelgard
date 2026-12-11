@@ -64,6 +64,8 @@ interface Surf {
   x0: number;
   x1: number;
   y: number;
+  /** Chão (tem parede até embaixo, dá para escalar); plataforma solta no ar não tem. */
+  wall?: boolean;
   id?: number;
 }
 
@@ -73,7 +75,7 @@ function surfaces(els: El[]): Surf[] {
   for (const e of els) {
     if (e.kind !== 'seg' && e.kind !== 'float' && e.kind !== 'ghost' && e.kind !== 'block' && e.kind !== 'crumble') continue;
     const x0 = gOf(e) * T;
-    s.push({ x0, x1: x0 + (e.len ?? 1) * T, y: top(e.h), id: e.id });
+    s.push({ x0, x1: x0 + (e.len ?? 1) * T, y: top(e.h), id: e.id, wall: e.kind === 'seg' });
   }
   for (const e of els.filter((x) => x.kind === 'tree')) {
     const len = (e.data as number[])[3] ?? 3;
@@ -135,7 +137,8 @@ export function reach(def: AnyDef, els: El[]): { maxX: number; unreachable: numb
       const H = A.y - B.y;
       const pw = powersAt(A.x1);
       // Nadar: de um chão baixo a outro pela água.
-      let ok = canJump(D, H, 0, pw) || (!!pw.swim && A.y >= -T && B.y >= -T * 2 && D <= 20 * T);
+      // Escalar só sobe parede: a de um chão mais alto. Plataforma solta no ar só se alcança pulando.
+      let ok = canJump(D, H, 0, B.wall ? pw : { ...pw, climb: false }) || (!!pw.swim && A.y >= -T && B.y >= -T * 2 && D <= 20 * T);
       for (const l of lifts)
         if (!ok && l.x >= A.x0 - 10 && l.x <= A.x1 + 10 && Math.abs(l.from - A.y) < 8) {
           const D2 = Math.max(0, Math.max(l.x - 40, B.x0) - Math.min(l.x + 40, B.x1));

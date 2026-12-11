@@ -349,3 +349,22 @@ Horários em UTC.
       sempre, sem fantasma novo). Agora é descartado. O fantasma também só entra se cada amostra
       tiver posição em números e textura em texto; se não, fica o tempo sem o fantasma.
 - 41 arquivos, 349 testes; `tsc` limpo.
+
+## Rodada 22 (2026-12-11 17:53) · verificador do editor contra as fases do jogo
+
+- As fases do jogo agora passam pelo verificador sem nenhum aviso, não só sem erro (teste novo em
+  `integrity.test.ts`). Hoje são zero avisos em todas.
+- Para ver se o verificador acha o que deve, pus uma plataforma impossível (14 blocos de altura,
+  no ar) no começo de cada fase que ele confere. Ele achou em 67 de 72.
+- Achado:
+  25. **Escalar contava como subir até qualquer plataforma** (`editor/check.ts`): com a forma de
+      aranha (que escala), o verificador dava como alcançável toda plataforma a até um tile de
+      distância na horizontal, de qualquer altura, mesmo solta no ar. No jogo a aranha só escala
+      parede. Agora escalar vale só para subir a parede de um chão mais alto; plataforma solta no
+      ar tem de ser alcançada pulando. Com isso a plataforma impossível é achada nas 72 fases, e as
+      fases do jogo continuam sem aviso.
+- Teste novo: aranha sobe paredão de 8 blocos (sem ela, não dá), mas não chega a uma plataforma
+  no ar a 9 blocos. Falha sem a correção.
+- As fases de voo, mar, perseguição, casa assombrada e cogumelos continuam fora da conferência de
+  alcance, como antes (não são de pulo comum).
+- 41 arquivos, 351 testes; `tsc` limpo.

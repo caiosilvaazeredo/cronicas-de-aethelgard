@@ -125,6 +125,11 @@ describe('editor nas fases reais', () => {
     }
     expect(bad).toEqual([]);
   });
+  it('nem avisos nas fases originais (plataforma fora de alcance, item no chão, inimigo no buraco)', () => {
+    const warn: string[] = [];
+    for (const d of editable) for (const p of checkLevel(d, model.listElements(d)).problems) if (p.level === 'aviso') warn.push(`${d.id}: ${p.msg}`);
+    expect(warn).toEqual([]);
+  });
   it('código SKS1 volta igual (amostra de fases)', async () => {
     for (const d of editable.filter((_, i) => i % 9 === 0)) {
       const ed = model.editableOf(d);

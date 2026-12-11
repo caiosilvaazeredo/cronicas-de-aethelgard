@@ -45,6 +45,15 @@ describe('regras do verificador', () => {
     expect(has(w(4), 'aviso', 'fora de alcance')).toBe(false);
     expect(has(w(7), 'aviso', 'fora de alcance')).toBe(true);
   });
+  it('1) aranha escala parede de chão alto, mas não sobe até plataforma solta no ar', () => {
+    const spider = { trial: { char: 'spider' } };
+    // Paredão de 8 blocos logo depois do início: só escalando.
+    const wall = lvl([{ segments: [[0, 8, 0], [8, 12, 8]] }], spider);
+    expect(has(wall, 'erro', 'não é alcançável')).toBe(false);
+    expect(has(lvl([{ segments: [[0, 8, 0], [8, 12, 8]] }]), 'erro', 'não é alcançável')).toBe(true);
+    // Plataforma a 9 blocos de altura no meio do ar: escalar não ajuda.
+    expect(has(lvl([{ segments: [[0, 20, 0]], floats: [[10, 2, 9]] }], spider), 'aviso', 'fora de alcance')).toBe(true);
+  });
   it('2) início em cima de buraco', () => {
     expect(has(lvl([{ segments: [[5, 15, 0]] }]), 'erro', 'buraco')).toBe(true);
   });

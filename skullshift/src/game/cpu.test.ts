@@ -60,4 +60,40 @@ describe('CPU do Versus', () => {
     const it = cpu(fighter(1000, { alive: false }), fighter(900)).read();
     expect(it.move).toBe(0);
   });
+
+  it('degrau mais alto à frente: pula; chão plano ou mais baixo: não', () => {
+    const at = (ground: (x: number) => number) =>
+      new CpuController({ level: { groundY: ground } as never, self: () => fighter(1000) as never, foe: () => fighter(3000) as never, goal: -1, itemNear: () => false, dt: () => 1 / 60, rand: () => 0 }).read();
+    expect(at((x) => (x < 960 ? 436 : 500)).jump).toBe(true); // degrau de 1 bloco
+    expect(at(() => 500).jump).toBe(false);
+    expect(at((x) => (x < 960 ? 600 : 500)).jump).toBe(false); // descida
+  });
+
+  it('o outro em outra altura (plataforma de cima) não é briga: segue para o objetivo', () => {
+    const it = cpu(fighter(1000), fighter(950, { feet: 300 })).read();
+    expect(it.move).toBe(-1);
+    expect(it.attack).toBe(false);
+    expect(it.sprint).toBe(true);
+  });
+
+  it('brigando, corre até o outro só quando está longe', () => {
+    expect(cpu(fighter(1000), fighter(1300), { goal: 1 }).read().sprint).toBe(true);
+    expect(cpu(fighter(1000), fighter(1150), { goal: 1 }).read().sprint).toBe(false);
+  });
+
+  it('colado no outro, às vezes para (dá chance ao contra)', () => {
+    expect(cpu(fighter(1000), fighter(970)).read().move).toBe(0);
+  });
+
+  it('parado brigando não conta como preso: não sai pulando', () => {
+    const c = cpu(fighter(1000), fighter(950));
+    let jumped = false;
+    for (let k = 0; k < 60; k++) jumped ||= c.read().jump;
+    expect(jumped).toBe(false);
+    // Sem briga, parado no mesmo lugar por um tempo: pula para sair.
+    const free = cpu(fighter(1000), fighter(3000));
+    let freed = false;
+    for (let k = 0; k < 30; k++) freed ||= free.read().jump;
+    expect(freed).toBe(true);
+  });
 });

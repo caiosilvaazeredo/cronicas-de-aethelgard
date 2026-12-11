@@ -426,3 +426,15 @@ Horários em UTC.
   dá no máximo 5 na área mais difícil.
 - O código estava certo; agora uma mudança no balanço aparece na bateria.
 - 42 arquivos, 360 testes; `tsc` limpo.
+
+## Rodada 27 (2026-12-11 18:03) · CPU do versus
+
+- 8 mutações nas decisões da CPU. 3 eram pegas (morto não faz nada, tempo entre golpes, pegar
+  item). As 5 que passavam ganharam teste em `cpu.test.ts`:
+  - degrau mais alto à frente faz pular (chão plano ou descida, não);
+  - o outro numa plataforma de cima não é briga: a CPU segue para o objetivo;
+  - brigando, só corre quando o outro está longe;
+  - colada no outro, às vezes para e espera;
+  - parada no meio da briga não conta como presa (não sai pulando); sem briga, presa, pula.
+- O código da CPU estava certo nos 5 casos. Nenhum problema novo.
+- 42 arquivos, 365 testes; `tsc` limpo.

@@ -341,6 +341,18 @@ export function addStat(k: string, n = 1): void {
   saveSlot(currentSlot(), d);
 }
 
+/** Apaga os contadores cujo nome passa no filtro (não mexe em nada no modo livre). */
+export function dropStats(drop: (k: string) => boolean): void {
+  if (free) return;
+  const d = current();
+  const keys = Object.keys(d.stats ?? {}).filter(drop);
+  if (!keys.length) return;
+  const stats = { ...(d.stats ?? {}) };
+  for (const k of keys) delete stats[k];
+  d.stats = stats;
+  saveSlot(currentSlot(), d);
+}
+
 export function hasAch(id: string): boolean {
   return !!current().ach?.includes(id);
 }

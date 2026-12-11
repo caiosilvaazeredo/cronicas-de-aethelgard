@@ -3,7 +3,8 @@ import { drawHills, drawMountains } from '../ui/props';
 import { TouchPad } from '../game/touch';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W, portraitPanelTop } from '../config';
-import { addCoins, addStat, addXp, getLevel, getStat } from '../game/progress';
+import { addCoins, addXp, getLevel } from '../game/progress';
+import { countPlay, dailyFactor } from '../game/villagegames';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
@@ -11,12 +12,6 @@ import { levelUpBanner } from '../ui/levelup';
 
 const INK = 0x10223a;
 type Kind = 'sheep';
-
-/** Contador do dia (para as recompensas caírem quando se joga muitas vezes seguidas). */
-function todayKey(kind: Kind): string {
-  const d = new Date();
-  return `mg_${kind}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-}
 
 /**
  * Pega-ovelha (jogo do curral da vila): 40 segundos para encostar nas ovelhas que fogem pelo pasto.
@@ -270,10 +265,9 @@ export class MinigameScene extends Phaser.Scene {
 
   private finishPanel(points: number, summary: string): void {
     this.done = true;
-    const key = todayKey(this.kind);
-    const plays = getStat(key);
-    addStat(key);
-    const k = Math.max(0.25, 1 - plays * 0.25);
+    // Recompensa cai a cada vez que se joga no mesmo dia (mesma regra da arena e da corrida).
+    const { k, plays } = dailyFactor(this.kind);
+    countPlay(this.kind);
     const per = { xp: 5, gold: 4 };
     const goldBase = points * per.gold;
     const xpBase = points * per.xp;

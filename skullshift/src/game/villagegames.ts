@@ -1,7 +1,7 @@
 import { AREAS } from './areas';
 import { DUNGEON_SLOT, baseLevel, enemyPools, genScreen } from './dungeon';
 import { LEVELS, type LevelDef, type ScreenDef } from './level';
-import { addCoins, addStat, addXp, getLevel, getStat } from './progress';
+import { addCoins, addStat, addXp, dropStats, getLevel, getStat } from './progress';
 import { rng } from '../ui/pixelart';
 import type { EnemyId } from './characters';
 
@@ -26,9 +26,12 @@ export function takeVillageResult(): VillageResult | undefined {
   return r;
 }
 
+function today(d = new Date()): string {
+  return `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+}
+
 function todayKey(kind: string): string {
-  const d = new Date();
-  return `mg_${kind}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  return `mg_${kind}_${today()}`;
 }
 
 /** Fator da recompensa: cai 25% a cada vez que se joga o mesmo jogo no dia (mínimo 25%). */
@@ -37,7 +40,12 @@ export function dailyFactor(kind: string): { k: number; plays: number } {
   return { k: Math.max(0.25, 1 - plays * 0.25), plays };
 }
 
+/** Conta uma partida de hoje (arena, corrida ou pega-ovelha). */
 export function countPlay(kind: string): void {
+  // Os contadores de dias passados não servem mais para nada: saem, para o save não crescer
+  // um pouco a cada dia jogado.
+  const day = `_${today()}`;
+  dropStats((k) => k.startsWith('mg_') && !k.endsWith(day));
   addStat(todayKey(kind));
 }
 

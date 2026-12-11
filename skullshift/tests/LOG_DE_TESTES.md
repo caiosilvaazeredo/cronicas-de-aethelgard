@@ -382,3 +382,19 @@ Horários em UTC.
   Londres, Lord Howe, Apia e Santiago): passa em todos.
 - Nenhum problema novo.
 - 41 arquivos, 352 testes; `tsc` limpo.
+
+## Rodada 24 (2026-12-11 17:56) · jogos da vila e contadores do dia
+
+- A recompensa da arena, da corrida e do pega-ovelha cai 25% a cada partida no mesmo dia. Cada
+  jogo guardava um contador por dia no save (`mg_arena_20261211` e assim por diante).
+- Achado:
+  26. **Save crescendo todo dia** (`game/villagegames.ts`): os contadores de dias passados nunca
+      saíam. Quem joga todo dia ganhava até 3 contadores novos por dia no save, para sempre, sem
+      uso nenhum depois do dia. Agora, ao contar uma partida, os contadores de outros dias saem
+      (saves antigos se limpam na primeira partida). O resto das estatísticas não é tocado.
+- O pega-ovelha (`MinigameScene`) tinha a própria cópia da regra do contador e da recompensa;
+  agora usa a mesma dos outros dois jogos (mesmo resultado, um lugar só para mudar).
+- `src/test/villagegames.test.ts`: recompensa 100%, 75%, 50%, 25% e para em 25%; no dia
+  seguinte volta a 100%; um ano jogando todo dia deixa só os contadores de hoje; outros contadores
+  intactos.
+- 42 arquivos, 355 testes; `tsc` limpo.

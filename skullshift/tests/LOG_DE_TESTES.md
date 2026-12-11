@@ -410,3 +410,19 @@ Horários em UTC.
   conquistas) ocupa uns 5,9 KB.
 - Nenhum problema novo.
 - 42 arquivos, 355 testes.
+
+## Rodada 26 (2026-12-11 18:01) · balanço das salas da masmorra
+
+- 8 mutações nas contas das salas geradas da masmorra (dano, XP, força do golpe, armadura,
+  inimigos por tela, chance dos dados, elite do guardião). Nenhuma era pega: a bateria conferia
+  que toda sala é passável e que a chance fica entre 20% e 95%, mas não os números do balanço.
+- Testes novos em `dungeon.test.ts` (5), com as contas do jeito que o jogo faz hoje:
+  - sala 6 ou mais níveis acima: dano dobrado, XP 30% maior, golpe normal;
+  - caveira 6 ou mais níveis acima: golpe mais forte, dano normal, metade do XP;
+  - repetir a masmorra: 60% do XP;
+  - Força do ferreiro tira uma camada de armadura, Sorte soma 4% nos dados;
+  - até 5 inimigos por tela, e a última tela do guardião com 3 da elite.
+- 7 das 8 são pegas agora. A que sobra (limite de 5 inimigos por tela) não muda nada hoje: a conta
+  dá no máximo 5 na área mais difícil.
+- O código estava certo; agora uma mudança no balanço aparece na bateria.
+- 42 arquivos, 360 testes; `tsc` limpo.

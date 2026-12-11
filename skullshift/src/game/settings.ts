@@ -76,9 +76,26 @@ export const DEFAULTS: Settings = {
 const KEY = 'skullshift.settings.v1';
 let current: Settings = load();
 
+/** Valores que o menu deixa escolher em cada opção de número (inteiros, de/até). */
+const RANGES: Partial<Record<keyof Settings, [number, number]>> = {
+  textSpeed: [0, 3],
+  shake: [0, 10],
+  brightness: [5, 15],
+  master: [0, 10],
+  sfx: [0, 10],
+  music: [0, 10],
+  touchSize: [0, 2],
+  touchOpacity: [2, 10],
+  resolution: [0, 4],
+  houseStyle: [0, 3],
+  bestOf: [1, 5],
+};
+
 /**
  * Configurações lidas do navegador: cada opção só vale se tiver o tipo da padrão (número de
- * verdade, sim/não, tabela de teclas). Um arquivo estragado não derruba o jogo, volta ao padrão.
+ * verdade, sim/não, tabela de teclas) e, se for número, um valor que o menu deixa escolher. Um
+ * arquivo estragado não derruba o jogo, volta ao padrão (brilho 0 deixaria a tela toda preta, sem
+ * como chegar ao menu para consertar).
  */
 export function clean(v: unknown): Settings {
   const out: Settings = { ...DEFAULTS };
@@ -88,10 +105,19 @@ export function clean(v: unknown): Settings {
     const x = src[k];
     const d = DEFAULTS[k];
     const ok =
-      typeof d === 'number' ? typeof x === 'number' && Number.isFinite(x) : typeof d === 'boolean' ? typeof x === 'boolean' : !!x && typeof x === 'object' && !Array.isArray(x);
+      typeof d === 'number' ? inRange(k, x) : typeof d === 'boolean' ? typeof x === 'boolean' : !!x && typeof x === 'object' && !Array.isArray(x);
     if (ok) (out as unknown as Record<string, unknown>)[k] = x;
   }
   return out;
+}
+
+function inRange(k: keyof Settings, x: unknown): boolean {
+  if (typeof x !== 'number' || !Number.isFinite(x)) return false;
+  const r = RANGES[k];
+  if (!r) return true;
+  if (!Number.isInteger(x) || x < r[0] || x > r[1]) return false;
+  // Versus: melhor de 1, 3 ou 5.
+  return k !== 'bestOf' || x % 2 === 1;
 }
 
 function load(): Settings {

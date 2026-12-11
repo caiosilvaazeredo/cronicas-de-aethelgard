@@ -317,3 +317,19 @@ Horários em UTC.
 - 2 mutações não mudam nada (o limite de 8 passos no laço já vem do acúmulo, e a linha que tira o
   -0 nunca recebe -0).
 - 41 arquivos, 343 testes; `tsc` limpo.
+
+## Rodada 20 (2026-12-11 17:51) · configurações guardadas no navegador
+
+- Mutações em conquistas, mapa de mortes e configurações. A leitura das configurações aceitava
+  qualquer número de verdade em cada opção.
+- Achado:
+  23. **Configuração com número fora da faixa** (`game/settings.ts`): se o arquivo de
+      configurações vier estragado ou de uma versão antiga, um número fora do que o menu deixa
+      escolher entrava como veio. Brilho 0 deixa a tela toda preta, e aí não dá para chegar ao
+      menu para consertar; velocidade de texto 9 cai na velocidade padrão, mas o menu mostra uma
+      opção vazia; melhor de 4 no versus terminava em 3 vitórias. Agora cada opção de número só
+      vale com um valor que o menu deixa escolher (inteiro e dentro da faixa; versus melhor de 1,
+      3 ou 5). Fora disso volta ao padrão, como já acontecia com o tipo errado.
+- Testes: cada faixa com valores de fora e as pontas de dentro, e os padrões passando na própria
+  limpeza.
+- 41 arquivos, 345 testes; `tsc` limpo.

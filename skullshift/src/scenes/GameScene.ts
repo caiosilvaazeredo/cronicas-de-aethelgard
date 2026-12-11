@@ -81,7 +81,7 @@ import { PuzzleSystem } from '../game/puzzle';
 import { SecretSystem } from '../game/secretfx';
 import { findSecretSpot } from '../game/secrets';
 import { MausoleumSystem } from '../game/mausoleum';
-import { ABILITIES, hasAbility } from '../game/abilities';
+import { ABILITIES, hasAbility, levelNeeds } from '../game/abilities';
 import { playerName } from '../game/names';
 import { settings, sfx } from '../game/settings';
 import { addStat as addSeriesStat, champion, newSeries, recordWin, type Series, type StatKey } from '../game/series';
@@ -450,8 +450,12 @@ export class GameScene extends Phaser.Scene {
       }
       // Habilidades liberadas no save (no modo livre, todas).
       const p0 = this.players[0];
-      this.perks = [new Set([...ownedUpgrades(), ...ABILITIES.filter((a) => hasAbility(a.id)).map((a) => a.id)])];
+      const owned: string[] = ABILITIES.filter((a) => hasAbility(a.id)).map((a) => a.id);
+      // Fase que pede uma habilidade ainda não liberada: ela vem emprestada só aqui, com a dica de como usar.
+      const lent = ABILITIES.filter((a) => levelNeeds(def).includes(a.id) && !owned.includes(a.id));
+      this.perks = [new Set([...ownedUpgrades(), ...owned, ...lent.map((a) => a.id)])];
       this.applyPerks(0);
+      lent.forEach((a, k) => this.time.delayedCall(3400 + k * 4200, () => this.ui?.banner(a.name, 2600, a.how)));
       if (def.puzzle) {
         const levelId = def.id;
         this.puzzle = new PuzzleSystem(

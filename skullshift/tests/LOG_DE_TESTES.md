@@ -189,3 +189,18 @@ Horários em UTC.
   18. **Concluir fase com índice fora da lista quebrava** (`completeLevel`): agora é ignorado. Hoje
       nenhuma tela chama assim; o teste sorteado achou.
 - 38 arquivos, 285 testes; `tsc` limpo.
+
+## Rodada 12 (2026-12-11 17:45) · habilidades na ordem das áreas
+
+- `src/test/abilitygate.test.ts`: para cada habilidade, joga o modo história inteiro sem nunca
+  concluir a fase que a libera e vê quais fases que precisam dela (pedras de ouro: Martelo; árvores:
+  Machado; chave: Mãos de Osso) ficam abertas mesmo assim.
+- Achado:
+  19. **Veio de Ouro sem o Martelo** (`game/areas.ts`, `scenes/GameScene.ts`): as Minas e a Forja
+      abrem juntas depois da Pradaria. Quem fazia as Minas primeiro chegava ao Veio de Ouro (pedras
+      de ouro de 2 blocos entre a chave e a porta) sem o Martelo, que só vem na Perseguição, na
+      Forja, e sem nenhum aviso. Corrigido: a fase que pede uma habilidade ainda não liberada a
+      recebe emprestada só nela, e logo depois do nome da fase aparece o nome e o "como usar" da
+      habilidade (textos que já existem em todos os idiomas). O teste confere que, hoje, só o Veio
+      de Ouro cai nesse caso.
+- 39 arquivos, 291 testes; `tsc` limpo; build ok.

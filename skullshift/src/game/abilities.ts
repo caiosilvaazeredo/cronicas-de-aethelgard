@@ -69,3 +69,15 @@ export function unlockedBy(index: number): Ability[] {
   const id = LEVELS[index]?.id;
   return ABILITIES.filter((a) => a.after === id);
 }
+
+/**
+ * Habilidades que a fase pede: pedras de ouro pedem o Martelo, árvores pedem o Machado. Como as
+ * áreas abrem em qualquer ordem, dá para chegar numa dessas fases antes de liberar a habilidade
+ * (o Veio de Ouro, nas Minas, antes da Perseguição, na Forja): aí ela vem emprestada só na fase.
+ */
+export function levelNeeds(def: { puzzle?: { stones?: unknown[]; trees?: unknown[] } }): AbilityId[] {
+  const out: AbilityId[] = [];
+  if (def.puzzle?.stones?.length) out.push('hammer');
+  if (def.puzzle?.trees?.length) out.push('axe');
+  return out;
+}

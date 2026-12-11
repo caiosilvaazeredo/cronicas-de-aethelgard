@@ -237,3 +237,18 @@ Horários em UTC.
   livre e era preciso lutar de novo. Agora o final é gravado quando o epílogo começa
   (`scenes/StoryScene.ts`).
 - 40 arquivos, 309 testes; `tsc` limpo; build ok.
+
+## Rodada 15 (2026-12-11 17:40) · textos montados, em todos os idiomas
+
+- Varredura de todo texto montado com `${...}` no código do jogo (fora do editor): preenchido com
+  números e passado pelo tradutor em inglês, nenhum sai com português. A única sobra é um texto
+  com outro texto dentro (`LoadingScene`), conferido à mão para as 11 áreas.
+- `src/test/i18n-village.test.ts`: os resultados da Arena do Mestre Rufo e da Corrida do Goblin
+  (vitória, derrota e recompensa reduzida) nos 10 idiomas além do português, sem sobrar português
+  e, fora do inglês, sem cair no inglês de reserva. Os textos estão todos traduzidos.
+- Ajuste no tradutor (`i18n/index.ts`), que não muda nada para o jogador (trocar de idioma recarrega
+  a página), mas fazia os testes de vários idiomas passarem sem conferir nada: o tradutor guardava
+  as traduções do idioma anterior e, depois de carregar o inglês, as chaves aparadas da rodada 10
+  ficavam grudadas no dicionário inglês e venciam as de outros idiomas. Agora o carregamento limpa
+  o que guardou e não mexe no dicionário original.
+- 41 arquivos, 320 testes; `tsc` limpo.

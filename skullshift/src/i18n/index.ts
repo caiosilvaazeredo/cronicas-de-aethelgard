@@ -95,11 +95,14 @@ export function noTr<T extends Phaser.GameObjects.Text>(t: T): T {
 /** Carrega o dicionário do idioma escolhido (antes do jogo começar). */
 export async function initI18n(): Promise<void> {
   current = detect();
+  // Traduções guardadas são do idioma anterior (testes trocam de idioma sem recarregar a página).
+  cache.clear();
   document.documentElement.lang = current;
   if (current === 'pt-BR') return;
   try {
     const mod = await loaders[`./locales/${current}.json`]?.();
-    dict = mod?.default ?? {};
+    // Cópia: o objeto do módulo não pode ganhar as chaves aparadas lá embaixo (vale para outro idioma).
+    dict = { ...(mod?.default ?? {}) };
     // O que ainda não foi traduzido neste idioma aparece em inglês (e não em português).
     if (current !== 'en' && current !== 'pt-PT') {
       const en = await loaders['./locales/en.json']?.();

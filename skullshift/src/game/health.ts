@@ -29,8 +29,28 @@ export function markReady(): void {
 const isQuota = (e: unknown): boolean => {
   const err = e as { name?: string; code?: number; message?: string } | null;
   if (!err) return false;
-  return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014 || /quota|exceeded|storage full/i.test(err.message ?? '');
+  return err.name === 'QuotaExceededError' || err.name === 'NS_ERROR_DOM_QUOTA_REACHED' || err.code === 22 || err.code === 1014 || QUOTA.test(err.message ?? '');
 };
+
+// "quota" aparece nas mensagens de falta de espaço de todos os navegadores; "exceeded" sozinho não
+// (é também o "Maximum call stack size exceeded").
+const QUOTA = /quota|storage full/i;
+// Site sem permissão de guardar dados (Chrome com dados de sites bloqueados, Safari antigo em
+// janela anônima): "Failed to read the 'localStorage' property... Access is denied" e parecidos.
+const BLOCKED = /SecurityError|access is denied|operation is insecure|localStorage|indexedDB/i;
+const DOWNLOAD = /Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i;
+
+/**
+ * Que aviso dar para um erro solto (já com o jogo aberto). A mesma regra está no script do
+ * index.html, para antes de o jogo abrir. Mensagem que só cita "storage" (um erro qualquer do
+ * código) não vira "sem espaço": o aviso de espaço diz que o progresso não está sendo salvo.
+ */
+export function errorKind(msg: string): 'storage' | 'blocked' | 'download' | null {
+  if (QUOTA.test(msg)) return 'storage';
+  if (BLOCKED.test(msg)) return 'blocked';
+  if (DOWNLOAD.test(msg)) return 'download';
+  return null;
+}
 
 /** Uma gravação (save, ajustes, idioma) falhou: avisa uma vez, dizendo se é falta de espaço. */
 export function storageFailed(e: unknown): void {
@@ -86,11 +106,11 @@ export function watchCanvas(canvas: HTMLCanvasElement): void {
   });
 }
 
-/** Erros depois de aberto: só registra; falta de espaço vira aviso. */
+/** Erros depois de aberto: só registra; falta de espaço, save bloqueado e arquivo que não baixou viram aviso. */
 export function watchErrors(): void {
   const onErr = (msg: string) => {
-    if (/quota|storage/i.test(msg)) healthToast('storage');
-    else if (/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module/i.test(msg)) healthToast('download');
+    const k = errorKind(msg);
+    if (k) healthToast(k);
   };
   window.addEventListener('error', (e) => onErr(String(e.message ?? '')));
   window.addEventListener('unhandledrejection', (e) => onErr(String((e.reason as Error)?.message ?? e.reason ?? '')));

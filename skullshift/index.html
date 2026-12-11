@@ -127,16 +127,21 @@
             setTimeout(function () { d.remove(); H[key] = 0; }, 12000);
           },
         });
+        // Mesma regra de errorKind (src/game/health.ts): só "quota" é falta de espaço; site sem
+        // permissão de guardar dados é "blocked".
+        var kindOf = function (m) {
+          return /quota|storage full/i.test(m) ? 'storage' : /SecurityError|access is denied|operation is insecure|localStorage|indexedDB/i.test(m) ? 'blocked' : '';
+        };
         // Arquivo do jogo (script/estilo) que não baixou: o jogo nem chega a rodar.
         window.addEventListener('error', function (e) {
           var el = e.target;
           if (el && el !== window && (el.tagName === 'SCRIPT' || el.tagName === 'LINK')) H.panel('download', { info: (el.src || el.href || '').split('/').pop() });
-          else if (!H.ready) H.panel(/quota|storage/i.test(String(e.message)) ? 'storage' : 'crash', { info: String(e.message || '') });
+          else if (!H.ready) H.panel(kindOf(String(e.message)) || 'crash', { info: String(e.message || '') });
         }, true);
         window.addEventListener('unhandledrejection', function (e) {
           if (H.ready) return;
           var m = String((e.reason && (e.reason.message || e.reason)) || '');
-          H.panel(/quota|storage/i.test(m) ? 'storage' : /fetch|import|load|network/i.test(m) ? 'download' : 'crash', { info: m });
+          H.panel(kindOf(m) || (/fetch|import|load|network/i.test(m) ? 'download' : 'crash'), { info: m });
         });
         window.addEventListener('offline', function () { H.toast('offline'); });
         // Demorou demais e o jogo não abriu.

@@ -467,3 +467,21 @@ Horários em UTC.
 - Um comentário fora do lugar em `net/match.ts` (o de `saneStart` estava em cima de outra
   função) voltou para a função certa.
 - 44 arquivos, 373 testes; `tsc` limpo.
+
+## Rodada 30 (2026-12-11 18:10) · avisos do aparelho
+
+- `game/health.ts` (avisos de sem espaço, save bloqueado, arquivo que não baixou) não tinha teste.
+- Achado:
+  28. **Aviso de "sem espaço" no lugar errado** (`game/health.ts` e o script do `index.html`):
+      qualquer erro cuja mensagem tivesse a palavra "storage" virava o aviso "Espaço insuficiente:
+      o progresso NÃO está sendo salvo". Isso pegava erros comuns do código e, pior, o caso do
+      Chrome com dados de sites bloqueados ("Failed to read the 'localStorage' property... Access
+      is denied"), que é save bloqueado, não falta de espaço, e pede outra solução. E na
+      gravação, "exceeded" sozinho também contava como falta de espaço ("Maximum call stack size
+      exceeded"). Agora só "quota" é falta de espaço; acesso negado aos dados do site é "bloqueado";
+      o resto não gera aviso. A mesma regra vale antes de o jogo abrir (script do `index.html`).
+- `src/test/health.test.ts` (novo): falta de espaço pelo nome, código e mensagem; outras falhas
+  viram "bloqueado"; erros soltos; o script do `index.html` usa a mesma regra; aviso de pouco
+  espaço com o tamanho (e sem aviso com 4 GB livres); sem o script de avisos nada quebra.
+- Build de produção ok; o script embutido do `index.html` continua válido.
+- 45 arquivos, 380 testes; `tsc` limpo.

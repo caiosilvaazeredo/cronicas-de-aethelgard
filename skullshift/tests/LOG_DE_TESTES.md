@@ -438,3 +438,16 @@ Horários em UTC.
   - parada no meio da briga não conta como presa (não sai pulando); sem briga, presa, pula.
 - O código da CPU estava certo nos 5 casos. Nenhum problema novo.
 - 42 arquivos, 365 testes; `tsc` limpo.
+
+## Rodada 28 (2026-12-11 18:06) · tradutor, série do versus e segredos
+
+- 8 mutações. Série do versus (vencedor e melhor jogador de cada linha) e alargar plataformas de
+  escada: pegas. As 4 do tradutor passavam, porque a escolha do idioma na primeira abertura não
+  tinha teste.
+- `src/test/i18n-detect.test.ts` (novo): pelo idioma do aparelho (português de Angola vai para o
+  do Brasil, português de Portugal fica, chinês de Taiwan vai para o simplificado, espanhol do
+  México vai para o espanhol, suaíli vai para o inglês); o idioma escolhido antes vence o do
+  aparelho e o do endereço (`?lang=`) vence os dois; idioma que não existe é ignorado; em japonês,
+  fala entre aspas vira 「」. As 4 mutações agora são pegas.
+- Nenhum problema novo.
+- 43 arquivos, 368 testes; `tsc` limpo.

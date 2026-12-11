@@ -173,3 +173,19 @@ Horários em UTC.
       chave começa com quebra de linha, e dentro de outro molde a quebra fica de fora. Corrigido:
       chaves com espaço ou quebra nas pontas também valem sem elas (vale para todas as chaves assim).
 - 37 arquivos, 279 testes; `tsc` e `npm run build` limpos.
+
+## Rodada 11 (2026-12-11 17:35) · save sob uso sorteado
+
+- `src/test/progress.fuzz.test.ts`: 5 sementes x 3000 ações sorteadas do jogo (concluir fase,
+  ouro, XP, presentes, segredos, acordo, final, conquistas, ferreiro, Novo Jogo+, trocar, apagar e
+  criar save, ligar e desligar o modo livre). Depois de cada ação o save continua coerente (ouro e
+  XP válidos, fases sem repetir e na lista certa, conquistas sem repetir), e nada feito no modo
+  livre muda um save gravado.
+- Achados:
+  17. **Save 1 apagado voltava do save antigo** (`game/progress.ts`): quem tinha jogado antes dos
+      saves por slot e apagava o save 1 via o progresso antigo reaparecer na hora. Corrigido: a
+      cópia do save antigo acontece uma vez só (marca `skullshift.migrated.v1`, gravada só depois
+      de o save 1 ficar gravado).
+  18. **Concluir fase com índice fora da lista quebrava** (`completeLevel`): agora é ignorado. Hoje
+      nenhuma tela chama assim; o teste sorteado achou.
+- 38 arquivos, 285 testes; `tsc` limpo.

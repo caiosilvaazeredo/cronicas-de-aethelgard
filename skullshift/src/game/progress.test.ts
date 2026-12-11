@@ -121,6 +121,16 @@ describe('saves', () => {
     expect(d?.difficulty).toBe('hard');
   });
 
+  it('save 1 apagado não volta do save antigo (antes dos slots)', () => {
+    store.data.set('skullshift.progress.v1', '2');
+    expect(P.loadSlot(1)?.done).toEqual(['a', 'b']);
+    P.deleteSlot(1);
+    expect(P.loadSlot(1)).toBeNull();
+    // Nem depois de abrir o jogo de novo.
+    vi.resetModules();
+    return import('./progress').then((Q) => expect(Q.loadSlot(1)).toBeNull());
+  });
+
   it('Novo Jogo+ guarda as fases vencidas e recomeça a história', () => {
     P.newSlot(1, 'normal');
     P.completeLevel(0);

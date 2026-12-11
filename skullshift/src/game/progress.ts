@@ -86,11 +86,16 @@ function write(key: string, value: string | null): void {
   }
 }
 
-/** Saves antigos (antes dos slots) viram o save 1. */
+/**
+ * Saves antigos (antes dos slots) viram o save 1, uma vez só: depois de copiado, a marca impede
+ * que um save 1 apagado volte do save antigo.
+ */
+const MIGRATED = 'skullshift.migrated.v1';
 function migrate(): void {
-  if (read(saveKey(1)) !== null) return;
+  if (read(MIGRATED) !== null) return;
   const old = read('skullshift.progress.v1');
   if (old === null) return;
+  if (read(saveKey(1)) !== null) return write(MIGRATED, '1');
   let seen: string[] = [];
   try {
     seen = JSON.parse(read('skullshift.seen.v1') ?? '[]') as string[];
@@ -99,6 +104,8 @@ function migrate(): void {
   }
   const diff = read('skullshift.difficulty.v1') === 'hard' ? 'hard' : 'normal';
   write(saveKey(1), JSON.stringify({ completed: Number(old) || 0, difficulty: diff, seen, updated: Date.now() } satisfies SaveData));
+  // Só marca se o save 1 ficou gravado de verdade (sem espaço, o save antigo continua valendo).
+  if (!failed.has(saveKey(1))) write(MIGRATED, '1');
 }
 
 const strs = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string'))] : []);
@@ -216,9 +223,9 @@ export const MAIN_COUNT = LEVELS.filter((l) => !l.secret).length;
 
 /** Marca a fase como concluída (libera a seguinte). No modo livre, não salva nada. */
 export function completeLevel(index: number): void {
-  if (free) return;
-  const d = current();
   const lv = LEVELS[index];
+  if (free || !lv) return;
+  const d = current();
   if (lv?.secret) d.secretDone = [...new Set([...(d.secretDone ?? []), lv.id])];
   else {
     d.done = [...new Set([...(d.done ?? []), lv.id])];

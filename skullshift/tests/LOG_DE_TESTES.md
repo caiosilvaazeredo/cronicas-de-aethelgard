@@ -505,3 +505,19 @@ Horários em UTC.
   troca; formas flexionadas. 4 dos testes falham sem a correção.
 - Um comentário fora do lugar em `i18n/index.ts` voltou para a função certa.
 - 47 arquivos, 396 testes; `tsc` limpo.
+
+## Rodada 32 (2026-12-11 18:15) · dados das fases de chave, porta e casas assombradas
+
+- Conferi as 30 fases de quebra-cabeça e as 8 casas assombradas: tudo dentro da fase; cada placa
+  com o seu portão e cada portão com a sua placa; alavancas de cor com blocos; cada alavanca
+  da casa com a sua ponte-fantasma; portas que levam a portas que existem, sem id repetido, e
+  sempre uma saída; alavancas, ovelhas, placas, portões, caranguejos e árvores em cima de chão
+  de verdade; pedras no chão ou em cima de outra pedra.
+- Nada errado. Três fases bônus têm uma moita-mola na beira de um buraco (tela 2, tile 8): o
+  pulo dela é a travessia, não mexi.
+- As dicas da tela de carregamento também batem com o jogo (11 formas, R ou SELECT para a
+  reserva, 3 presentes por fase de chave) e estão traduzidas nos 10 idiomas (o português de
+  Portugal usa o do Brasil onde falta).
+- `src/test/puzzledata.test.ts` (novo), com um teste que confere que ele mesmo acha um portão
+  sem placa e uma pedra no ar.
+- 48 arquivos, 436 testes; `tsc` limpo.

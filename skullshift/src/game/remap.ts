@@ -38,6 +38,12 @@ export function merged(base: Layout, custom: Layout | undefined): Layout {
 }
 
 /**
+ * Ações que podem dividir a mesma tecla de propósito: no padrão, W e ↑ pulam e também sobem a
+ * escada (perto dela sobem em vez de pular). Trocar uma delas não tira a tecla da outra.
+ */
+const SHARED = new Set(['jump|up', 'up|jump']);
+
+/**
  * Põe `code` como tecla de `act`. Quem já usava `code` fica com a tecla que era de `act` (troca).
  * Devolve só o que difere do padrão (o que vai para as configurações).
  */
@@ -46,7 +52,7 @@ export function bind<A extends string>(base: Partial<Record<A, number[]>>, custo
   const old = cur[act] ?? [];
   const next: Partial<Record<A, number[]>> = { ...cur, [act]: [code] };
   for (const k of Object.keys(cur) as A[]) {
-    if (k === act) continue;
+    if (k === act || SHARED.has(`${act}|${k}`)) continue;
     const list = cur[k] ?? [];
     if (!list.includes(code)) continue;
     const rest = list.filter((c) => c !== code);

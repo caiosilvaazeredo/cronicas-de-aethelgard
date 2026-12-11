@@ -679,3 +679,23 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
   os dois dividirem a faixa ao meio.
 - Nenhum erro no jogo nesta rodada.
 - 52 arquivos, 493 testes; `tsc` limpo.
+
+## Rodada 41 (2026-12-11 21:24) · teclado, controle físico e trocar botões
+
+- `src/test/controls.test.ts` (novo, 19 casos): o `PlayerController` de verdade com teclas e
+  controles de mentira (códigos de tecla reais do navegador). Confere: direções e anular;
+  "apertou" só no primeiro quadro e "segurando" depois; W pula e sobe, espaço só pula; as duas
+  metades do teclado no versus não se misturam; pique com toque duplo (rápido, devagar,
+  direções diferentes, só segurar) e com Shift; opção de toque duplo desligada; tecla e botão
+  trocados nas configurações; troca estragada não tira as teclas padrão; zona morta do
+  analógico; direcional para cima pula e sobe; controle sem analógico; controle 2 lê o
+  segundo conectado e pula o desconectado; quem joga sozinho usa o controle se houver; botões
+  de toque e tela girando.
+- Erros plantados em `controls.ts`: 13 vivos → só os de limite exato (0,4 / 0,5 / 0,6 do
+  analógico, 300 ms) e a leitura de gestos (já coberta em `gesture.test.ts`).
+- **Achado 37 (corrigido):** em Configurações → Trocar botões, o teclado da história usa W e ↑
+  para pular e também para subir escada. Pôr Pular no W tirava o W de Subir (o W parava de
+  subir escada), e pôr Subir no espaço tirava o espaço de Pular. A troca tratava o W dividido
+  como conflito. Agora Pular e Subir podem dividir tecla; outra ação que pega o W ainda tira o W
+  das duas. Teste novo em `remap.test.ts` (falha sem a correção).
+- 53 arquivos, 513 testes; `tsc` limpo.

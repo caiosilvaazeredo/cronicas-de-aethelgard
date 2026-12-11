@@ -50,4 +50,18 @@ describe('trocar botões', () => {
     expect(merged(base, bad)).toEqual({ jump: [32], attack: [74], left: [37] });
     expect(() => bind(base, bad, 'jump' as never, 87)).not.toThrow();
   });
+
+  it('pular e subir a escada dividem teclas: trocar uma não tira a tecla da outra', () => {
+    // Padrão do teclado da história: W (87) e ↑ (38) pulam e sobem; espaço (32) só pula.
+    const kb = { jump: [87, 38, 32], up: [87, 38], attack: [70] };
+    // Pular só no W: o W continua subindo a escada.
+    const a = bind(kb, undefined, 'jump', 87);
+    expect(merged(kb, a)).toMatchObject({ jump: [87], up: [87, 38] });
+    // Subir com o espaço: o espaço continua pulando.
+    const b = bind(kb, undefined, 'up', 32);
+    expect(merged(kb, b)).toMatchObject({ jump: [87, 38, 32], up: [32] });
+    // Outra ação que pega o W tira o W das duas.
+    const c = bind(kb, undefined, 'attack', 87);
+    expect(merged(kb, c)).toMatchObject({ attack: [87], jump: [38, 32], up: [38] });
+  });
 });

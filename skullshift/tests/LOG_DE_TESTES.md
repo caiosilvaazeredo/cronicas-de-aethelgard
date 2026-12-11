@@ -451,3 +451,19 @@ Horários em UTC.
   fala entre aspas vira 「」. As 4 mutações agora são pegas.
 - Nenhum problema novo.
 - 43 arquivos, 368 testes; `tsc` limpo.
+
+## Rodada 29 (2026-12-11 18:08) · nomes dos jogadores
+
+- `game/names.ts` não tinha teste. Li a seleção de nome (padrão, Steam, temporário).
+- Achado:
+  27. **Emoji cortado ao meio no nome** (`game/names.ts`): o nome da Steam e o temporário eram
+      cortados em 12 posições de texto, e um emoji ocupa 2. Um nome da Steam como
+      "Caveira😀Muito Comprida" virava "Caveira😀Mui", mas com o emoji na posição 12 sobrava
+      meio emoji (um quadradinho com "?"). O nome da Steam também podia trazer quebra de linha.
+      Agora os três nomes (Steam, temporário e o do outro jogador online) passam pela mesma
+      limpeza, `cleanName`: sem quebras nem invisíveis, 12 letras contando o emoji inteiro.
+- `src/test/names.test.ts` (novo): limpeza, emoji inteiro, nome temporário vazio volta ao padrão,
+  trocar de modo guarda o nome digitado, opção Steam só com conta e nome da Steam limpo.
+- Um comentário fora do lugar em `net/match.ts` (o de `saneStart` estava em cima de outra
+  função) voltou para a função certa.
+- 44 arquivos, 373 testes; `tsc` limpo.

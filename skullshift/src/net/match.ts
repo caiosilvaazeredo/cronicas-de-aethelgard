@@ -1,6 +1,7 @@
 import type { Link } from './peer';
 import type { NetMatch, Transport } from './session';
 import { STEP_MS } from './stepper';
+import { cleanName } from '../game/names';
 
 /**
  * O que acontece em volta da partida online, pela conexão direta: os dois se apresentam, quem
@@ -30,14 +31,12 @@ export function delayFor(rttMs: number, jitterMs = 0): number {
 export const MIN_DELAY = 1;
 export const MAX_DELAY = 20;
 
-/** Fase, semente e atraso de um 'start' recebido, ou null se a mensagem vier estragada. */
-/** Nome que chega do outro lado: sem quebras de linha nem caracteres invisíveis, no tamanho dos nomes daqui (12). */
+/** Nome que chega do outro lado: a mesma limpeza dos nomes daqui (ver cleanName). */
 export function sanePeerName(v: unknown): string {
-  const s = (typeof v === 'string' ? v : '').replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim();
-  // Por letra (emoji inteiro), não por metade de emoji.
-  return [...s].slice(0, 12).join('').trim();
+  return cleanName(v);
 }
 
+/** Fase, semente e atraso de um 'start' recebido, ou null se a mensagem vier estragada. */
 export function saneStart(m: { level?: unknown; seed?: unknown; delay?: unknown }): { level: number; seed: number; delay: number } | null {
   const { level, seed, delay } = m;
   if (typeof level !== 'number' || !Number.isInteger(level) || level < 0) return null;

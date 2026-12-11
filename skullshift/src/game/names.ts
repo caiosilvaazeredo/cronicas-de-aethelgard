@@ -9,6 +9,16 @@
 export type NameMode = 'default' | 'steam' | 'temp';
 
 const MAX = 12;
+
+/**
+ * Nome limpo: sem quebras de linha nem caracteres invisíveis, com até 12 letras contadas por letra
+ * (um emoji inteiro conta 1), nunca cortando um emoji ao meio. Vale para o nome digitado, o da
+ * Steam e o que chega do outro jogador online.
+ */
+export function cleanName(v: unknown): string {
+  const s = (typeof v === 'string' ? v : '').replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim();
+  return [...s].slice(0, MAX).join('').trim();
+}
 const chosen: Array<{ mode: NameMode; temp: string }> = [
   { mode: 'default', temp: '' },
   { mode: 'default', temp: '' },
@@ -25,7 +35,8 @@ export function steamName(): string | null {
   const w = window as unknown as SteamWindow;
   try {
     const n = w.skullshiftSteam?.personaName ?? w.steamworks?.localplayer?.getName?.() ?? w.greenworks?.getSteamId?.().screenName;
-    return n ? n.slice(0, MAX) : null;
+    const c = cleanName(n);
+    return c || null;
   } catch {
     return null;
   }
@@ -43,7 +54,7 @@ export function nameMode(i: number): NameMode {
 }
 
 export function setNameMode(i: number, mode: NameMode, temp?: string): void {
-  chosen[i] = { mode, temp: temp !== undefined ? temp.trim().slice(0, MAX) : chosen[i].temp };
+  chosen[i] = { mode, temp: temp !== undefined ? cleanName(temp) : chosen[i].temp };
 }
 
 export function tempName(i: number): string {
@@ -94,7 +105,7 @@ export function askName(title: string, initial: string): Promise<string | null> 
     document.body.append(wrap);
     const done = (v: string | null) => {
       wrap.remove();
-      resolve(v && v.trim() ? v.trim().slice(0, MAX) : null);
+      resolve(cleanName(v) || null);
     };
     ok.onclick = () => done(input.value);
     cancel.onclick = () => done(null);

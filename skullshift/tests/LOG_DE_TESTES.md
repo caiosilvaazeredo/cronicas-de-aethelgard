@@ -337,3 +337,15 @@ Horários em UTC.
   no relatório do mapa de mortes a fase com mais mortes vindo primeiro mesmo quando morreu depois,
   e trechos empatados na ordem da fase.
 - 41 arquivos, 347 testes; `tsc` limpo.
+
+## Rodada 21 (2026-12-11 17:51) · tudo que o jogo guarda no navegador, de novo
+
+- Revisão de cada coisa guardada no navegador e de como volta: saves (rodadas 1, 11 e 14),
+  configurações (rodada 20), mapa de mortes, desafio diário, rascunhos do editor e recordes do
+  contra-relógio. Só os recordes ainda aceitavam valor que o jogo nunca grava.
+- Achado:
+  24. **Recorde com tempo 0** (`game/timetrial.ts`): um recorde guardado estragado com tempo 0 ou
+      negativo entrava, e aí nenhum tempo de verdade o batia (a fase mostrava "recorde 0.0s" para
+      sempre, sem fantasma novo). Agora é descartado. O fantasma também só entra se cada amostra
+      tiver posição em números e textura em texto; se não, fica o tempo sem o fantasma.
+- 41 arquivos, 349 testes; `tsc` limpo.

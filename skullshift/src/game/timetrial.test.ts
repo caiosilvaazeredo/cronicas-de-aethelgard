@@ -73,4 +73,21 @@ describe('contra-relógio', () => {
     const book = new TrialBook({ get: () => '{"d":{"ms":900,"ghost":"x","medal":"gold","at":5}}', set: () => {} });
     expect(book.best('d')).toEqual({ ms: 900, medal: 'gold', at: 5 });
   });
+
+  it('recorde guardado com tempo 0 ou negativo é descartado (seria impossível de bater)', () => {
+    const book = new TrialBook({ get: () => '{"z":{"ms":0},"n":{"ms":-50},"ok":{"ms":30000}}', set: () => {} });
+    expect(book.best('z')).toBeUndefined();
+    expect(book.best('n')).toBeUndefined();
+    expect(book.best('ok')?.ms).toBe(30000);
+    expect(book.submit('z', 25000, 4800, []).record).toBe(true);
+  });
+
+  it('fantasma guardado com posição que não é número fica de fora; o tempo fica', () => {
+    const raw = JSON.stringify({ a: { ms: 900, ghost: [[1, 2, 1, 't', 0], ['x', 2, 1, 't', 0]] }, b: { ms: 900, ghost: [[1, 2, 1, 7, 0]] }, c: { ms: 900, ghost: [[1, 2, -1, 't', 'f3']] } });
+    const book = new TrialBook({ get: () => raw, set: () => {} });
+    expect(book.best('a')?.ghost).toBeUndefined();
+    expect(book.best('b')?.ghost).toBeUndefined();
+    expect(book.best('a')?.ms).toBe(900);
+    expect(book.best('c')?.ghost).toEqual([[1, 2, -1, 't', 'f3']]);
+  });
 });

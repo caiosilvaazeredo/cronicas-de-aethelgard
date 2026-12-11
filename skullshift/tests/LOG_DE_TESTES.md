@@ -174,7 +174,7 @@ Horários em UTC.
       chaves com espaço ou quebra nas pontas também valem sem elas (vale para todas as chaves assim).
 - 37 arquivos, 279 testes; `tsc` e `npm run build` limpos.
 
-## Rodada 11 (2026-12-11 17:35) · save sob uso sorteado
+## Rodada 11 (2026-12-11 17:23) · save sob uso sorteado
 
 - `src/test/progress.fuzz.test.ts`: 5 sementes x 3000 ações sorteadas do jogo (concluir fase,
   ouro, XP, presentes, segredos, acordo, final, conquistas, ferreiro, Novo Jogo+, trocar, apagar e
@@ -190,7 +190,7 @@ Horários em UTC.
       nenhuma tela chama assim; o teste sorteado achou.
 - 38 arquivos, 285 testes; `tsc` limpo.
 
-## Rodada 12 (2026-12-11 17:45) · habilidades na ordem das áreas
+## Rodada 12 (2026-12-11 17:26) · habilidades na ordem das áreas
 
 - `src/test/abilitygate.test.ts`: para cada habilidade, joga o modo história inteiro sem nunca
   concluir a fase que a libera e vê quais fases que precisam dela (pedras de ouro: Martelo; árvores:
@@ -204,3 +204,18 @@ Horários em UTC.
       habilidade (textos que já existem em todos os idiomas). O teste confere que, hoje, só o Veio
       de Ouro cai nesse caso.
 - 39 arquivos, 291 testes; `tsc` limpo; build ok.
+
+## Rodada 13 (2026-12-11 17:31) · verificador do editor, regra por regra (N1) e tamanho do build (N0)
+
+- `src/editor/check.test.ts`: uma fase pequena montada à mão para cada regra do verificador (fim
+  alcançável, plataforma fora de alcance, início em buraco, inimigo e enfeite em buraco, item
+  enterrado, quebra-cabeça sem chave ou porta, porta da casa assombrada para lugar nenhum, cenário
+  sem inimigos numa fase de limpar, elementos repetidos, excesso de inimigos, ordem erro, aviso,
+  dica) e os limites do pulo (parede de 3 blocos sim, de 4 não; vão de 4 sim, de 10 não). Tudo bate
+  com o jogo; nenhum problema novo.
+- Placas de pressão e portões existem no código do quebra-cabeça, mas nenhuma fase usa e o editor
+  não cria: nada a conferir.
+- Tamanho do build (para comparar nas próximas rodadas): `phaser` 885,8 kB (233,9 kB gzip),
+  `index` 660,3 kB (224,6 kB), `GameScene` 282,1 kB (89,5 kB), `editor` 73,9 kB (25,6 kB),
+  `UIScene` 34,4 kB (12,0 kB); pasta `dist` 6,7 MB; `sw.js` gerado.
+- 40 arquivos, 306 testes; `tsc` limpo.

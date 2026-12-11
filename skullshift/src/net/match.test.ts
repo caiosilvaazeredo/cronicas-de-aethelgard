@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { delayFor, MAX_DELAY, OnlineMatch, saneStart } from './match';
+import { delayFor, MAX_DELAY, OnlineMatch, saneStart, sanePeerName } from './match';
 import type { Link } from './peer';
 
 /** Duas pontas ligadas em memória (entrega assíncrona, como a rede). */
@@ -174,5 +174,18 @@ describe('mensagens estragadas do outro lado', () => {
     process.off('uncaughtException', onErr);
     expect(errors).toEqual([]);
     expect(seen).toEqual([]);
+  });
+});
+
+describe('nome que chega do outro lado', () => {
+  it('sem quebra de linha, tabulação ou caractere invisível, e com no máximo 12 letras como os daqui', () => {
+    expect(sanePeerName('Bia')).toBe('Bia');
+    expect(sanePeerName('  Ana\nMaria\t ')).toBe('Ana Maria');
+    expect(sanePeerName('a\u200b\u0000b')).toBe('a b');
+    expect(sanePeerName('X'.repeat(40))).toHaveLength(12);
+    expect(sanePeerName(undefined)).toBe('');
+    expect(sanePeerName({})).toBe('');
+    expect(sanePeerName(42)).toBe('');
+    expect(sanePeerName('😀'.repeat(13))).toBe('😀'.repeat(12));
   });
 });

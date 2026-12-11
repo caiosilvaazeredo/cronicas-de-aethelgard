@@ -254,3 +254,14 @@ Horários em UTC.
 - Com o tradutor limpo, o teste "todo molde pega o texto montado" (rodada 10, só inglês) passou a
   rodar nos outros 10 idiomas: todos os moldes batem.
 - 41 arquivos, 330 testes; `tsc` limpo.
+
+## Rodada 16 (2026-12-11 17:34) · versus em série e nome do outro jogador
+
+- Série do versus (`game/series.ts`) e o fim de rodada no `GameScene`: a rodada só termina com um
+  vencedor de verdade (0 ou 1), então o placar nunca ganha posição estranha. Sem problema.
+- Achado:
+  21. **Nome do outro jogador sem limpeza** (`net/match.ts`): o nome que chega na partida online
+      era só cortado em 24 letras. Aqui os nomes têm no máximo 12 (nome temporário e o da Steam), e
+      um nome com quebra de linha ou caractere invisível entrava no placar como veio. Agora fica
+      igual aos daqui: uma linha só, sem invisíveis, até 12 letras (emoji não é cortado ao meio).
+- 41 arquivos, 331 testes; `tsc` limpo.

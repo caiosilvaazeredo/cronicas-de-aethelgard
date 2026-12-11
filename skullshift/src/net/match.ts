@@ -31,6 +31,13 @@ export const MIN_DELAY = 1;
 export const MAX_DELAY = 20;
 
 /** Fase, semente e atraso de um 'start' recebido, ou null se a mensagem vier estragada. */
+/** Nome que chega do outro lado: sem quebras de linha nem caracteres invisíveis, no tamanho dos nomes daqui (12). */
+export function sanePeerName(v: unknown): string {
+  const s = (typeof v === 'string' ? v : '').replace(/\p{C}+/gu, ' ').replace(/\s+/g, ' ').trim();
+  // Por letra (emoji inteiro), não por metade de emoji.
+  return [...s].slice(0, 12).join('').trim();
+}
+
 export function saneStart(m: { level?: unknown; seed?: unknown; delay?: unknown }): { level: number; seed: number; delay: number } | null {
   const { level, seed, delay } = m;
   if (typeof level !== 'number' || !Number.isInteger(level) || level < 0) return null;
@@ -81,7 +88,7 @@ export class OnlineMatch {
     if (!m.t) return this.gameSubs.forEach((s) => s(d));
     switch (m.t) {
       case 'hello':
-        this.peerName = String(m.name ?? '').slice(0, 24);
+        this.peerName = sanePeerName(m.name);
         this.helloCbs.forEach((c) => c());
         break;
       case 'ping':

@@ -3,7 +3,8 @@
 Literais com ${...} viram moldes com {0}, {1}... A ordem é estável: textos novos entram no fim."""
 import re, glob, json, os, sys
 ROOT = os.path.join(os.path.dirname(__file__), '..', '..')
-SKIP_FILES = ('src/i18n/', 'src/ui/pixelart.ts', 'src/game/music.ts', 'src/game/sfx.ts')
+# O editor de fases é só em português (ferramenta de criação); testes não aparecem no jogo.
+SKIP_FILES = ('src/i18n/', 'src/ui/pixelart.ts', 'src/game/music.ts', 'src/game/sfx.ts', 'src/editor/', 'src/test/')
 
 # Textos que o filtro automático descarta (uma palavra só, em minúsculas).
 EXTRA = ['{0} ouro']
@@ -70,7 +71,7 @@ def main():
     seen = set(old); new = []
     for f in sorted(glob.glob(os.path.join(ROOT, 'src/**/*.ts'), recursive=True)):
         rel = os.path.relpath(f, ROOT)
-        if rel.startswith(SKIP_FILES): continue
+        if rel.startswith(SKIP_FILES) or rel.endswith('.test.ts'): continue
         for s, before in scan(open(f).read()):
             if s not in seen and shown(s, before):
                 seen.add(s); new.append(s)

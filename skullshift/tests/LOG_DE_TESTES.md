@@ -616,3 +616,23 @@ Horários em UTC.
   e regras do Firebase no emulador (também precisa de download).
 - Pendências para quem tem acesso estão no fim da seção "Bateria de testes de 24h" do
   `HANDOFF.md`.
+
+## Rodada 38 (2026-12-11 21:10) · textos para tradução e escadas
+
+Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
+
+- Rodei o extrator de textos (`scripts/i18n/extract.py`) numa cópia para ver o que entraria de
+  novo na lista de tradução. Todo texto que aparece no jogo já tem tradução nos 11 idiomas
+  (inclusive o navio do Rei Tubarão e o Goblin Marujo, e os textos montados da dungeon e do mapa
+  do mundo, que o teste de moldes já cobre).
+- Achado:
+  36. **Extrator mandaria 940 textos à toa para tradução** (`scripts/i18n/extract.py`): ele lia
+      também os arquivos de teste (cerca de 600 frases) e o editor de fases (cerca de 300), que é
+      só em português de propósito. Na próxima vez que alguém rodasse o extrator, essas frases
+      entrariam em `strings.json` e iriam para os tradutores. Agora ele pula `src/test/`,
+      `*.test.ts` e `src/editor/`: de 988 textos novos, sobram 48, quase todos nomes de tecla e
+      palavras internas que o filtro já deixa como estão. `strings.json` não mudou.
+- Escadas (`game/climb.ts`): li o código de subir, descer, sair no alto e pular da escada.
+  Só existe um jogador nas fases que têm escada, então o estado único da escada está certo.
+  Nada a corrigir.
+- 51 arquivos, 469 testes; `tsc` limpo.

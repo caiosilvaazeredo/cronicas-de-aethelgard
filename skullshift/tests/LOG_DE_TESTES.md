@@ -540,3 +540,24 @@ Horários em UTC.
   de outro, ◀ sempre à esquerda de ▶, em todos os aparelhos, tamanhos e modos; sem a correção,
   10 dos 13 aparelhos falham.
 - 48 arquivos, 450 testes; `tsc` limpo.
+
+## Rodada 34 (2026-12-11 18:23) · jogo sem internet (service worker)
+
+- `src/sw-template.js` (vira o `sw.js` no build) não tinha teste. Agora roda no Node com caches e
+  rede de mentira: primeira visita, versão nova, internet caindo no meio, sem espaço, erro do
+  servidor.
+- Achados:
+  32. **Versão incompleta no lugar da completa** (`sw-template.js`): se a internet caísse no meio
+      da atualização, o arquivo que faltou era ignorado, a versão nova assumia e a anterior
+      (completa) era apagada. Sem internet depois disso, o jogo não abria (a página nova pede um
+      arquivo que não foi guardado). Agora a versão nova só assume se baixou tudo; senão a
+      anterior continua, e o navegador tenta de novo na próxima visita. Falta de espaço continua
+      como antes (avisa e segue com o que coube).
+  33. **Página de erro guardada como o jogo** (`sw-template.js`): toda resposta de navegação era
+      guardada como a cópia sem internet, até um erro 500 do servidor ou a página 404 de um
+      endereço errado. Depois disso, sem internet, aparecia a página de erro. Agora só uma página
+      boa é guardada.
+- `src/test/sw.test.ts` (novo): 5 casos; os 2 dos achados falham sem a correção. O build gera o
+  `sw.js` normalmente.
+- Comentário fora do lugar em `config.ts` corrigido.
+- 49 arquivos, 455 testes; `tsc` limpo.

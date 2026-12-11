@@ -33,6 +33,7 @@ self.addEventListener('install', (e) => {
       // Idiomas e instrumentos já usados antes: copia se não mudaram (não baixa os que faltam).
       for (const f of Object.keys(MARKS)) if (!FILES.includes(f)) await reuse(f).catch(() => false);
       let full = false;
+      let missing = 0;
       await Promise.all(
         FILES.map(async (f) => {
           if (f !== './' && (await reuse(f).catch(() => false))) return;
@@ -43,10 +44,16 @@ self.addEventListener('install', (e) => {
             if (!full && err && (err.name === 'QuotaExceededError' || /quota/i.test(String(err.message)))) {
               full = true;
               self.clients.matchAll({ includeUncontrolled: true }).then((cs) => cs.forEach((cl) => cl.postMessage({ type: 'sw-quota' })));
-            }
+            } else missing++;
           });
         }),
       );
+      // Arquivo que não baixou (internet caiu no meio): esta versão não fica no lugar da anterior,
+      // que está completa e abre sem internet. O navegador tenta de novo na próxima visita.
+      if (missing && !full) {
+        await caches.delete(CACHE);
+        throw new Error(`skullshift sw: ${missing} arquivo(s) sem baixar`);
+      }
       await c.put(MARKS_KEY, new Response(JSON.stringify(MARKS), { headers: { 'content-type': 'application/json' } }));
       await self.skipWaiting();
     })(),
@@ -70,8 +77,11 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(
       fetch(req)
         .then((r) => {
-          const copy = r.clone();
-          caches.open(CACHE).then((c) => c.put('./', copy));
+          // Só uma página boa vira a cópia sem internet (não um erro 404/500 do servidor).
+          if (r.ok && r.type === 'basic') {
+            const copy = r.clone();
+            caches.open(CACHE).then((c) => c.put('./', copy));
+          }
           return r;
         })
         .catch(() => caches.match('./').then((r) => r || caches.match('./index.html'))),

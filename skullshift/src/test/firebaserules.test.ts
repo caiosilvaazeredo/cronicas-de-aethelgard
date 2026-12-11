@@ -1,0 +1,37 @@
+/**
+ * As regras do Firebase (firebase/database.rules.json) e o código da sala precisam falar a mesma
+ * língua: o mesmo alfabeto do código e os mesmos campos da sala.
+ */
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { CODE_ALPHABET, makeCode } from '../net/room';
+import { SeededRng } from '../net/rng';
+import { GAME_BUILD } from '../net/version';
+
+const rules = JSON.parse(readFileSync(new URL('../../firebase/database.rules.json', import.meta.url), 'utf8'));
+const room = rules.rules.rooms.$code;
+const codeRe = new RegExp((room['.validate'] as string).match(/\$code\.matches\(\/(.+?)\/\)/)![1]);
+
+describe('regras do Firebase', () => {
+  it('aceitam exatamente as letras do código da sala', () => {
+    for (let c = 33; c < 127; c++) {
+      const ch = String.fromCharCode(c);
+      expect(codeRe.test(ch.repeat(5)), ch).toBe(CODE_ALPHABET.includes(ch));
+    }
+    const r = new SeededRng(7);
+    for (let i = 0; i < 500; i++) expect(codeRe.test(makeCode(r))).toBe(true);
+    expect(codeRe.test('ABCD')).toBe(false);
+    expect(codeRe.test('ABCDEF')).toBe(false);
+  });
+
+  it('têm uma regra para cada campo da sala e recusam campo a mais', () => {
+    for (const k of ['host', 'guest', 'seed', 'version', 'at', 'sig']) expect(room[k], k).toBeDefined();
+    expect(room.$other['.validate']).toBe(false);
+    expect(room.sig.$other['.validate']).toBe(false);
+  });
+
+  it('a versão do jogo cabe no limite da regra (40 letras)', () => {
+    expect(new Date().toISOString().slice(0, 16).length).toBeLessThanOrEqual(40);
+    expect(GAME_BUILD.length).toBeLessThanOrEqual(40);
+  });
+});

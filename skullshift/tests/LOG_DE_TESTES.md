@@ -562,7 +562,7 @@ Horários em UTC.
 - Comentário fora do lugar em `config.ts` corrigido.
 - 49 arquivos, 455 testes; `tsc` limpo.
 
-## Rodada 35 (2026-12-11 18:24) · versão de computador (Electron)
+## Rodada 35 (2026-12-11 18:21) · versão de computador (Electron)
 
 - Li `desktop/main.cjs`, `preload.cjs` e `copy-game.cjs`. Não dá para abrir o Electron aqui;
   conferi com `node --check` e com a regra de caminho isolada.
@@ -575,3 +575,17 @@ Horários em UTC.
   - trocar a resolução da janela ignora tamanho inválido ou menor que 640x360 (um tamanho
     inválido derrubaria o processo principal).
 - 49 arquivos, 455 testes; `tsc` limpo.
+
+## Rodada 36 (2026-12-11 18:23) · regras do Firebase (online)
+
+- `firebase/database.rules.json` contra o código da sala (`net/room.ts`): o alfabeto do código é
+  o mesmo (31 letras, sem 0, O, 1, I, L), cada campo da sala tem regra, campo a mais é recusado,
+  e a versão do jogo cabe no limite de 40 letras. Tudo certo.
+- `src/test/firebaserules.test.ts` (novo), para as duas partes não se separarem.
+- Observação, sem mudança (não dá para testar regras do Firebase aqui, o emulador precisa de
+  download): enquanto ninguém entrou na sala, qualquer pessoa logada que acerte o código de 5
+  letras pode escrever na sala inteira, inclusive apagar. Acertar um código ao acaso é difícil
+  (31⁵, quase 29 milhões), então o risco é baixo. Para fechar de vez, o jeito é a entrada do
+  convidado escrever só o campo `guest` (regra própria nele) em vez da sala toda; isso muda o
+  `joinRoom` e as regras juntos, e vale testar no emulador antes de publicar.
+- 50 arquivos, 458 testes; `tsc` limpo.

@@ -67,7 +67,8 @@ ipcMain.on('steam:achievement', (_e, api) => {
   }
 });
 ipcMain.on('window:resolution', (_e, w, h) => {
-  if (!win || win.isFullScreen()) return;
+  // Tamanho inválido derrubaria o processo principal (setContentSize não aceita NaN).
+  if (!win || win.isFullScreen() || !Number.isInteger(w) || !Number.isInteger(h) || w < 640 || h < 360) return;
   win.setContentSize(w, h);
   win.center();
 });
@@ -78,7 +79,9 @@ app.whenReady().then(() => {
   protocol.handle('app', (req) => {
     const rel = decodeURIComponent(new URL(req.url).pathname).replace(/^\/+/, '');
     const file = path.normalize(path.join(root, rel || 'index.html'));
-    if (!file.startsWith(root)) return new Response('', { status: 403 });
+    // Só arquivos dentro de game/ (startsWith(root) sozinho deixava passar uma pasta vizinha
+    // com o nome começando igual, como game-velho/).
+    if (file !== root && !file.startsWith(root + path.sep)) return new Response('', { status: 403 });
     return net.fetch(pathToFileURL(file).toString());
   });
   createWindow();

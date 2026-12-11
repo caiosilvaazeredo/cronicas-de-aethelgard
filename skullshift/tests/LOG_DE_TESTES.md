@@ -541,7 +541,7 @@ Horários em UTC.
   10 dos 13 aparelhos falham.
 - 48 arquivos, 450 testes; `tsc` limpo.
 
-## Rodada 34 (2026-12-11 18:23) · jogo sem internet (service worker)
+## Rodada 34 (2026-12-11 18:20) · jogo sem internet (service worker)
 
 - `src/sw-template.js` (vira o `sw.js` no build) não tinha teste. Agora roda no Node com caches e
   rede de mentira: primeira visita, versão nova, internet caindo no meio, sem espaço, erro do
@@ -560,4 +560,18 @@ Horários em UTC.
 - `src/test/sw.test.ts` (novo): 5 casos; os 2 dos achados falham sem a correção. O build gera o
   `sw.js` normalmente.
 - Comentário fora do lugar em `config.ts` corrigido.
+- 49 arquivos, 455 testes; `tsc` limpo.
+
+## Rodada 35 (2026-12-11 18:24) · versão de computador (Electron)
+
+- Li `desktop/main.cjs`, `preload.cjs` e `copy-game.cjs`. Não dá para abrir o Electron aqui;
+  conferi com `node --check` e com a regra de caminho isolada.
+- A lista de conquistas para o Steamworks (`desktop/achievements.csv`) está em dia: rodei de novo
+  `scripts/steam-achievements.cjs` e saiu igual (31 conquistas, com `ACH_FREECHOSEN`).
+- Melhorias, sem problema visto em uso:
+  - o servidor interno `app://` só entrega arquivos de dentro de `game/`; antes, uma pasta vizinha
+    com o nome começando igual (`game-velho/`) também passava. Hoje não existe pasta assim no
+    pacote, então é só prevenção;
+  - trocar a resolução da janela ignora tamanho inválido ou menor que 640x360 (um tamanho
+    inválido derrubaria o processo principal).
 - 49 arquivos, 455 testes; `tsc` limpo.

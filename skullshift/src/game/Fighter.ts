@@ -869,6 +869,10 @@ export class Fighter {
     this.sprite.setVisible(true).setAlpha(1).setAngle(0).clearTint();
     this.sprite.anims.timeScale = 1;
     this.body.setEnable(true);
+    // Quem morreu agarrado (escada, tirolesa, teia, morcego) renasce solto: sem isso a caveira
+    // voltava parada no ar e sem poder pegar outra tirolesa.
+    this.zipping = false;
+    this.body.moves = true;
     this.alive = true;
     this.reviving = false;
     this.knockT = 0;

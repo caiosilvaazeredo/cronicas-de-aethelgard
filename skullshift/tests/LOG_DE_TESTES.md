@@ -725,3 +725,24 @@ Caio pediu mais testes depois do fim da bateria; as rodadas seguem daqui.
   tela do jogador, isso quase não aparece. Fica anotado caso algum inimigo apareça de costas.
 - Nenhum erro no jogo nesta rodada.
 - 55 arquivos, 543 testes; `tsc` limpo.
+
+## Rodada 43 (2026-12-11 21:38) · Fuga da Forja e renascer
+
+- `src/test/escape.test.ts` (novo, 19 casos): a `EscapeSystem` de verdade com cena e caveira de
+  mentira. Onda: espera a largada, não anda pausada, nunca fica longe demais, ritmo medido
+  (corre ~200 px/s, cresce quase parada com o aviso "A ONDA ESTÁ CRESCENDO!" uma vez, dispara a
+  ~310 px/s, volta a correr), pega quem ficou para trás, não pega quem está renascendo, e recua
+  para trás do checkpoint (com o chão de volta) quando a caveira renasce. Tirolesas: agarra no
+  ar perto do começo; parada no chão só agarra apertando pular; longe do começo não agarra;
+  presa por outra coisa não agarra; corda da direita para a esquerda vira a caveira; chega ao
+  fim e segue com o embalo; pular no meio solta mais alto; velocidade com limite. Meteoros: caem
+  à frente com aviso, queimam quem está embaixo, não queimam quem pisca, somem no chão, e não
+  caem antes da largada nem com a caveira na tirolesa.
+- **Achado 38 (corrigido):** quem morria agarrado (na tirolesa da Fuga da Forja, pego pela onda
+  ou por um meteoro, ou na escada) renascia ainda marcado como agarrado: parado no ar, sem
+  poder pegar outra tirolesa (a fase travava no primeiro lago de lava) e sem cair. O renascer
+  (`Fighter.respawn`) não soltava a caveira. Agora solta. Testes novos em `respawn.test.ts` e no
+  caso "morrer na corda e renascer" de `escape.test.ts` (os dois falham sem a correção).
+- Erros plantados em `escape.ts`: 34 vivos → só limite exato e desenho (tremor da tela, tamanho
+  da onda).
+- 57 arquivos, 563 testes; `tsc` limpo.

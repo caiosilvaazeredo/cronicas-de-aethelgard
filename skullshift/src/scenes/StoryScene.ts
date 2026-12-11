@@ -70,6 +70,8 @@ export class StoryScene extends Phaser.Scene {
     this.devices = data.devices ?? ['kb-full'];
     this.level = data.level ?? 0;
     this.epilogue = !!data.epilogue;
+    // O final vale assim que o epílogo começa (fechar o jogo no meio dele não pede a luta de novo).
+    if (this.epilogue) setEnding(hasSeen('ending-chosen-path') ? 'chosen' : 'free');
     this.ending = undefined;
     this.chose = false;
     // Epílogo (depois de vencer o Xamã): o final em que o mundo fica livre.
@@ -376,7 +378,6 @@ export class StoryScene extends Phaser.Scene {
     if (this.isFinale && !this.chose) return this.showChoice();
     if (this.ending === 'home' || this.epilogue) {
       // Fim: a tela some num branco morno e volta ao mapa do mundo (agora livre ou dominado).
-      if (this.epilogue) setEnding(hasSeen('ending-chosen-path') ? 'chosen' : 'free');
       this.cameras.main.fadeOut(1600, 255, 247, 220);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('credits', { next: 'world', data: { devices: this.devices, ending: true } }));
       return;

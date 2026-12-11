@@ -220,7 +220,7 @@ Horários em UTC.
   `UIScene` 34,4 kB (12,0 kB); pasta `dist` 6,7 MB; `sw.js` gerado.
 - 40 arquivos, 306 testes; `tsc` limpo.
 
-## Rodada 14 (2026-12-11 17:33) · conquistas e o que as libera
+## Rodada 14 (2026-12-11 17:29) · conquistas e o que as libera
 
 - Para cada conquista, procurei onde o jogo grava o que ela confere (medalhas, rachaduras,
   memórias, contadores). Todas têm quem grave.
@@ -232,4 +232,8 @@ Horários em UTC.
       conquista "Meu Nome" e o final secreto ficavam impossíveis. Corrigido: vem sempre a primeira
       memória ganha e ainda não vista, e o mapa do mundo, ao abrir, mostra a que ficou para trás.
       Teste em `src/test/progression.test.ts`.
+- Melhoria do mesmo tipo: o final (livre ou secreto) era gravado só na última fala do epílogo.
+  Quem fechava o jogo no meio dele voltava com o Xamã vencido, mas sem final: o mundo não ficava
+  livre e era preciso lutar de novo. Agora o final é gravado quando o epílogo começa
+  (`scenes/StoryScene.ts`).
 - 40 arquivos, 309 testes; `tsc` limpo; build ok.

@@ -238,7 +238,7 @@ Horários em UTC.
   (`scenes/StoryScene.ts`).
 - 40 arquivos, 309 testes; `tsc` limpo; build ok.
 
-## Rodada 15 (2026-12-11 17:40) · textos montados, em todos os idiomas
+## Rodada 15 (2026-12-11 17:32) · textos montados, em todos os idiomas
 
 - Varredura de todo texto montado com `${...}` no código do jogo (fora do editor): preenchido com
   números e passado pelo tradutor em inglês, nenhum sai com português. A única sobra é um texto
@@ -251,4 +251,6 @@ Horários em UTC.
   as traduções do idioma anterior e, depois de carregar o inglês, as chaves aparadas da rodada 10
   ficavam grudadas no dicionário inglês e venciam as de outros idiomas. Agora o carregamento limpa
   o que guardou e não mexe no dicionário original.
-- 41 arquivos, 320 testes; `tsc` limpo.
+- Com o tradutor limpo, o teste "todo molde pega o texto montado" (rodada 10, só inglês) passou a
+  rodar nos outros 10 idiomas: todos os moldes batem.
+- 41 arquivos, 330 testes; `tsc` limpo.

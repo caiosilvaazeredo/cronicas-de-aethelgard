@@ -52,3 +52,21 @@ describe('todo molde do dicionário inglês pega o texto montado', () => {
     expect(bad).toEqual([]);
   });
 });
+
+describe('todo molde de cada idioma pega o texto montado', () => {
+  for (const l of ['es', 'fr', 'de', 'it', 'pl', 'ru', 'tr', 'ja', 'zh-CN', 'pt-PT'])
+    it(l, async () => {
+      localStorage.setItem('skullshift.lang', l);
+      await I.initI18n();
+      const d = (await import(`../i18n/locales/${l}.json`)).default as Record<string, string>;
+      const bad: string[] = [];
+      for (const [pt, t] of Object.entries(d)) {
+        if (!/\{\d+\}/.test(pt) || pt === t) continue;
+        const filled = pt.replace(/\{(\d+)\}/g, (_, k) => String(7 + Number(k)));
+        const want = t.replace(/\{(\d+)\}/g, (_, k) => String(7 + Number(k)));
+        const got = I.tr(filled);
+        if (got.trim() !== want.trim() && got.toLocaleLowerCase().trim() !== want.toLocaleLowerCase().trim()) bad.push(`${JSON.stringify(filled)} → ${JSON.stringify(got)}`);
+      }
+      expect(bad).toEqual([]);
+    });
+});

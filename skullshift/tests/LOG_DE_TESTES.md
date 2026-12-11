@@ -265,3 +265,21 @@ Horários em UTC.
       um nome com quebra de linha ou caractere invisível entrava no placar como veio. Agora fica
       igual aos daqui: uma linha só, sem invisíveis, até 12 letras (emoji não é cortado ao meio).
 - 41 arquivos, 331 testes; `tsc` limpo.
+
+## Rodada 17 (2026-12-11 17:42) · testes de mutação
+
+- Para ver se os testes de fato pegam erro, estraguei de propósito uma linha de cada vez nas
+  regras do jogo e rodei a bateria inteira (uma "mutação" por vez, desfeita logo depois). Foram 16
+  mutações: área liberada sem a Maré, curva de XP, sequência do desafio diário, prêmio reduzido nos
+  jogos da vila, melhor de N no versus, compra na loja e no ferreiro, ritmo e espera do lockstep,
+  câmera lenta do replay, medalhas do contra-relógio, alargar plataformas de escada e habilidades
+  emprestadas.
+- 11 foram pegas pelos testes que já existiam. 5 passavam sem nenhum teste falhar, e agora cada uma
+  tem o seu teste (as 16 são pegas):
+  - comprar o mesmo aprimoramento duas vezes na loja da ovelha;
+  - ferreiro aceitando a compra com 1 de ouro a menos;
+  - bits a mais num comando vindo do outro jogador chegando ao jogo;
+  - plataforma da escada alargando até encostar na vizinha;
+  - a fase com árvores pedindo o machado (`levelNeeds`).
+- O código do jogo estava certo nos 5 casos: faltava só o teste que garante que continue certo.
+- 41 arquivos, 336 testes; `tsc` limpo.

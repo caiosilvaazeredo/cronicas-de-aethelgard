@@ -268,4 +268,14 @@ describe('pacotes estragados do outro lado', () => {
     a.pushLocal(1);
     expect(a.advance()).toEqual([1, 42]);
   });
+
+  it('bits a mais num comando de fora não chegam ao jogo (só os 16 bits do controle)', () => {
+    const { a, b, out } = pair();
+    for (let i = 0; i < 3; i++) (a.advance(), b.advance());
+    b.pushLocal(42);
+    b.flush();
+    for (const p of out[0]) a.receive({ ...p, inputs: p.inputs.map((x) => x | 0x7fff0000) });
+    a.pushLocal(1);
+    expect(a.advance()).toEqual([1, 42]);
+  });
 });

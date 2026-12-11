@@ -59,3 +59,13 @@ describe('habilidades chegam antes das fases que precisam delas', () => {
     });
   }
 });
+
+describe('levelNeeds', () => {
+  it('pedras pedem o martelo, árvores pedem o machado, nada pede nada', () => {
+    expect(levelNeeds({})).toEqual([]);
+    expect(levelNeeds({ puzzle: { stones: [1] } })).toEqual(['hammer']);
+    expect(levelNeeds({ puzzle: { trees: [1] } })).toEqual(['axe']);
+    expect(levelNeeds({ puzzle: { stones: [1], trees: [2] } })).toEqual(['hammer', 'axe']);
+    expect(levelNeeds({ puzzle: { stones: [], trees: [] } })).toEqual([]);
+  });
+});

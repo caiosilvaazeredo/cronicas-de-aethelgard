@@ -163,3 +163,32 @@ describe('saves', () => {
     expect(P.levelProgress(1e9).frac).toBe(1);
   });
 });
+
+describe('compras', () => {
+  it('ferreiro: com ouro exato compra, com um a menos não compra', () => {
+    P.newSlot(1, 'normal');
+    P.addCoins(40);
+    expect(P.buySmith('heart', 41)).toBe(false);
+    expect(P.getCoins()).toBe(40);
+    expect(P.smithLevel('heart')).toBe(0);
+    expect(P.buySmith('heart', 40)).toBe(true);
+    expect(P.getCoins()).toBe(0);
+    expect(P.smithLevel('heart')).toBe(1);
+  });
+
+  it('loja da ovelha: o mesmo aprimoramento não se compra duas vezes', async () => {
+    const U = await import('./upgrades');
+    P.newSlot(1, 'normal');
+    P.addCoins(500);
+    expect(U.buyUpgrade('magnet')).toBe(true);
+    const after = P.getCoins();
+    expect(U.buyUpgrade('magnet')).toBe(false);
+    expect(P.getCoins()).toBe(after);
+    expect(P.ownedUpgrades().filter((x) => x === 'magnet')).toHaveLength(1);
+    // Sem ouro bastante, não compra nem desconta.
+    P.addCoins(-P.getCoins());
+    P.addCoins(24);
+    expect(U.buyUpgrade('goldtooth')).toBe(false);
+    expect(P.getCoins()).toBe(24);
+  });
+});

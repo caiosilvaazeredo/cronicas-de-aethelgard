@@ -28,6 +28,14 @@ describe('widenLadderFloats', () => {
     expect(out[0]).toEqual([9, 4, 3]);
     expect(out[1]).toEqual([14, 2, 3]);
   });
+  it('alarga até deixar um tile livre entre a plataforma e a vizinha', () => {
+    // A vizinha ocupa 17..19; a da escada (22..24) pode ir até 21, deixando o 20 vazio.
+    const floats: Seg[] = [[17, 3, 3], [22, 3, 3]];
+    expect(widenLadderFloats(floats, flat(60), [[23, 3]], 60)).toEqual([[17, 3, 3], [21, 5, 3]]);
+    // Encostada (vizinha em 17..20), não alarga para a esquerda.
+    expect(widenLadderFloats([[17, 4, 3], [22, 3, 3]], flat(60), [[23, 3]], 60)).toEqual([[17, 4, 3], [22, 4, 3]]);
+  });
+
   it('escada que chega num paredão (sem plataforma) não muda nada', () => {
     const floats: Seg[] = [[30, 2, 4]];
     expect(widenLadderFloats(floats, flat(60), [[10, 3]], 60)).toEqual([[30, 2, 4]]);

@@ -283,3 +283,20 @@ Horários em UTC.
   - a fase com árvores pedindo o machado (`levelNeeds`).
 - O código do jogo estava certo nos 5 casos: faltava só o teste que garante que continue certo.
 - 41 arquivos, 336 testes; `tsc` limpo.
+
+## Rodada 18 (2026-12-11 17:44) · mais mutações: áreas, teclas, verificador do editor
+
+- Mais 12 mutações, agora nas regras das áreas, nos nomes de tecla, no desafio diário, no
+  verificador do editor e nos ajustes de tremor e volume. 2 foram pegas; 10 passavam.
+- 6 das 10 mostravam regra sem teste, e cada uma ganhou o seu (todas pegas agora):
+  - área sem fase contando como limpa (e como selo quebrado);
+  - modo livre deixando de liberar todas as fases;
+  - a ilha central perdendo o lugar de mais difícil (nível sugerido da masmorra);
+  - tecla 9 do teclado numérico com nome errado (pontas de cada faixa de teclas);
+  - escalar subindo de longe demais no verificador do editor;
+  - vento levando a qualquer altura no verificador (ele sobe até 5 blocos).
+- As outras 4 não mudam nada que se veja: contar 0 como 0 no desafio diário, tremor zero e som
+  com volume zero (dá no mesmo que não tocar) e plataformas depois do fim da fase (não existem
+  numa fase feita no editor). Ficaram sem teste.
+- O código do jogo estava certo em todas: faltava o teste.
+- 41 arquivos, 341 testes; `tsc` limpo.

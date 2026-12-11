@@ -38,6 +38,9 @@ describe('trocar botões', () => {
     expect(keyName(74)).toBe('J');
     expect(keyName(38)).toBe('↑');
     expect(keyName(97)).toBe('NUM 1');
+    // Pontas de cada faixa: letras, números, teclado numérico e F1..F12.
+    expect([65, 90, 48, 57, 96, 105, 112, 123].map(keyName)).toEqual(['A', 'Z', '0', '9', 'NUM 0', 'NUM 9', 'F1', 'F12']);
+    expect(keyName(124)).toBe('#124');
     expect(keyName(9999)).toBe('#9999');
   });
 

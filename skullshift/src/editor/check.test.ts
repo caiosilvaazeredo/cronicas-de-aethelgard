@@ -19,6 +19,10 @@ describe('pulo (mesmos números do jogo)', () => {
     expect(canJump(4 * 64, 0)).toBe(true);
     expect(canJump(10 * 64, 0)).toBe(false);
   });
+  it('escalando, só o que está colado (até um tile de distância) sobe qualquer altura', () => {
+    expect(canJump(60, 1000, 0, { climb: true })).toBe(true);
+    expect(canJump(100, 1000, 0, { climb: true })).toBe(false);
+  });
   it('mola ou escada levam até a altura delas', () => {
     expect(canJump(100, 300, 380)).toBe(true);
     expect(canJump(100, 400, 380)).toBe(false);
@@ -35,6 +39,11 @@ describe('regras do verificador', () => {
   });
   it('1) plataforma alta demais fica fora de alcance', () => {
     expect(has(lvl([{ segments: [[0, 20, 0]], floats: [[8, 3, 7]] }]), 'aviso', 'fora de alcance')).toBe(true);
+  });
+  it('1) o vento sobe até 5 blocos de altura, não mais', () => {
+    const w = (h: number) => lvl([{ segments: [[0, 20, 0]], floats: [[10, 3, h]] }], { winds: [[0, 8, 2]] });
+    expect(has(w(4), 'aviso', 'fora de alcance')).toBe(false);
+    expect(has(w(7), 'aviso', 'fora de alcance')).toBe(true);
   });
   it('2) início em cima de buraco', () => {
     expect(has(lvl([{ segments: [[5, 15, 0]] }]), 'erro', 'buraco')).toBe(true);

@@ -120,4 +120,22 @@ describe('memórias dos selos', () => {
     for (let n = 1; n <= 3; n++) P.markSeen(`memory-${n}`);
     expect(A.memoryDue(3, seen)).toBe(0);
   });
+
+  it('área sem fase não conta como limpa (nem como selo quebrado)', () => {
+    expect(A.areaCleared({ ...A.AREAS[0], levels: [] })).toBe(false);
+    expect(A.sealsBroken()).toBe(0);
+  });
+
+  it('no modo livre toda fase de toda área está liberada', () => {
+    P.setFreePlay(true);
+    for (const a of A.ALL_AREAS) a.levels.forEach((_, i) => expect(A.levelUnlocked(a, i), `${a.id} ${i}`).toBe(true));
+    P.setFreePlay(false);
+  });
+
+  it('a ilha central fica por último na dificuldade (depois de todas as áreas)', () => {
+    expect(A.areaTier(A.PROLOGUE)).toBe(0);
+    expect(A.areaTier(A.AREAS[0])).toBe(0);
+    expect(A.areaTier(A.CENTER)).toBe(A.AREAS.length);
+    expect(A.recommendedLevel(A.CENTER)).toBeGreaterThan(Math.max(...A.AREAS.map(A.recommendedLevel)));
+  });
 });

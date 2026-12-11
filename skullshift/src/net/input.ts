@@ -36,7 +36,8 @@ export function packIntent(i: NetIntent): number {
 export function unpackIntent(bits: number): NetIntent {
   const out = emptyIntentPure();
   const v = bits & 0xf;
-  out.move = (v > 7 ? v - 16 : v) / LEVELS;
+  // O nível -8 não sai de packIntent; num pacote mexido viraria andar 14% mais rápido.
+  out.move = Math.max(-LEVELS, v > 7 ? v - 16 : v) / LEVELS;
   if (out.move === 0) out.move = 0; // sem -0
   FLAGS.forEach((k, n) => {
     const on = !!(bits & (1 << (4 + n)));

@@ -30,4 +30,12 @@ describe('empacotar comandos', () => {
     expect(packIntent(full)).toBeLessThan(1 << 16);
     expect(packIntent({ ...full, move: -1 })).toBeLessThan(1 << 16);
   });
+
+  it('qualquer número de 16 bits vira um comando válido: andar nunca passa de -1..1', () => {
+    for (let bits = 0; bits < 1 << 16; bits++) {
+      const m = unpackIntent(bits).move;
+      expect(m >= -1 && m <= 1, String(bits)).toBe(true);
+    }
+    expect(unpackIntent(8).move).toBe(-1);
+  });
 });

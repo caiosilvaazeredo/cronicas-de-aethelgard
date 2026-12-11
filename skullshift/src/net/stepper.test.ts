@@ -41,6 +41,11 @@ describe('ritmo: quem está adiantado espera um passinho', () => {
     expect(waits).toBeGreaterThanOrEqual(8);
     expect(waits).toBeLessThanOrEqual(10);
   });
+  it('com every=6, espera exatamente no 6º passo de cada 6', () => {
+    const p = new Pacer(6);
+    const at = Array.from({ length: 18 }, (_, i) => (p.shouldWait(2) ? i + 1 : 0)).filter(Boolean);
+    expect(at).toEqual([6, 12, 18]);
+  });
   it('atrasado (desvio negativo): nunca espera', () => {
     const p = new Pacer();
     for (let i = 0; i < 100; i++) expect(p.shouldWait(-3)).toBe(false);

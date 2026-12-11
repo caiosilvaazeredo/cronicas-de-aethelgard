@@ -9,6 +9,7 @@ describe('convite por link', () => {
   it('ignora código inválido ou ausente', () => {
     expect(parseInvite('')).toBeNull();
     expect(parseInvite('?sala=abc')).toBeNull();
+    expect(parseInvite('?sala=ab3cde')).toBeNull(); // código tem exatamente 5
     expect(parseInvite('?sala=AB1CD')).toBeNull(); // 1 não existe no alfabeto das salas
   });
   it('monta o link mantendo o endereço e os outros parâmetros', () => {

@@ -300,3 +300,20 @@ Horários em UTC.
   numa fase feita no editor). Ficaram sem teste.
 - O código do jogo estava certo em todas: faltava o teste.
 - 41 arquivos, 341 testes; `tsc` limpo.
+
+## Rodada 19 (2026-12-11 17:47) · mutações no online
+
+- 10 mutações no código da partida online: comando empacotado, relógio de passo fixo, ritmo
+  combinado, convite por link, entrada na sala e gravação na sala. 6 foram pegas.
+- Achado:
+  22. **Comando mexido deixava andar mais rápido** (`net/input.ts`): o movimento vai pela rede em
+      4 bits, de -7 a 7. O valor -8 nunca sai do jogo, mas um pacote mexido com ele virava andar
+      14% mais rápido para a esquerda (o jogo multiplica a velocidade pelo movimento). Os dois
+      computadores calculavam o mesmo, então não dessincronizava, mas era vantagem para quem
+      mexesse no pacote. Agora fica em -1. Teste: todos os 65.536 comandos possíveis dão
+      movimento entre -1 e 1.
+- Sem teste antes, com teste agora: código de sala com 6 letras no convite e o ritmo combinado
+  esperando exatamente a cada 6 passos.
+- 2 mutações não mudam nada (o limite de 8 passos no laço já vem do acúmulo, e a linha que tira o
+  -0 nunca recebe -0).
+- 41 arquivos, 343 testes; `tsc` limpo.

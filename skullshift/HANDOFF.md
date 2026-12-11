@@ -943,3 +943,18 @@ para depois. O que entrou:
 - **Testes de mutação** (rodadas 17 a 28): erros plantados de propósito, um por vez, nas regras
   do jogo; cada um que passava sem teste ganhou o seu. Para repetir: trocar uma condição, rodar
   `npx vitest run`, desfazer.
+- **Rodadas 29 a 37** (achados 27 a 35, detalhes no log):
+  - nomes de jogador passam por `cleanName` (`game/names.ts`), que nunca corta emoji ao meio;
+  - `errorKind` (`game/health.ts`) e o `kindOf` do `index.html` usam as mesmas regras para dizer
+    se o erro é de espaço, de navegador bloqueado ou de download;
+  - `buttonize` (`game/buttons.ts`) troca as palavras de ação numa passada só (antes saía
+    `[[ガード]]` no toque em japonês e chinês);
+  - `touchLayout` (`game/touch.ts`) mantém cada botão de toque dentro da faixa do painel em
+    qualquer tela (`src/test/touchlayout.test.ts` cobre 13 aparelhos);
+  - o `sw.js` só troca de versão se baixou tudo e só guarda página boa como cópia sem internet;
+  - a versão de computador só serve arquivos de dentro de `game/` e ignora resolução inválida;
+  - gestos: toque do trackpad (aperta e solta entre dois quadros) ataca, e defender com o
+    segundo dedo não pega item ao segurar.
+- Pendente de quem tem acesso: registrar `ACH_FREECHOSEN` no Steamworks; rodar os testes de
+  navegador (`tests/e2e`) numa máquina com Chromium; testar no emulador do Firebase a mudança
+  sugerida na Rodada 36 (convidado escreve só o campo `guest`).

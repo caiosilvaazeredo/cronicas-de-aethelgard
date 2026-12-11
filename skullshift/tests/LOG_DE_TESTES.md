@@ -607,3 +607,12 @@ Horários em UTC.
       Agora, enquanto defende, segurar não pega; vale até soltar o primeiro dedo.
 - `src/test/gesture.test.ts` (novo): 11 casos; 4 falham sem a correção.
 - 51 arquivos, 469 testes; `tsc` limpo.
+
+## Fim da bateria (2026-12-11 20:40)
+
+- 38 rodadas (0 a 37), 35 achados, todos corrigidos com teste que falha sem a correção.
+- Ao final: 51 arquivos, 469 testes; `tsc` limpo; build do Vite ok.
+- Não deu para fazer aqui: testes com navegador (o Chromium não pôde ser baixado nesta máquina)
+  e regras do Firebase no emulador (também precisa de download).
+- Pendências para quem tem acesso estão no fim da seção "Bateria de testes de 24h" do
+  `HANDOFF.md`.

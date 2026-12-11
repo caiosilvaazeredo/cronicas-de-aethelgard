@@ -398,3 +398,15 @@ Horários em UTC.
   seguinte volta a 100%; um ano jogando todo dia deixa só os contadores de hoje; outros contadores
   intactos.
 - 42 arquivos, 355 testes; `tsc` limpo.
+
+## Rodada 25 (2026-12-11 17:57) · o que mais pode crescer no navegador
+
+- Depois do achado 26, conferi cada coisa que o jogo guarda e se tem limite: rascunhos do editor
+  (um por fase, e só entram no jogo depois de `saneEditable`), edições publicadas (um arquivo),
+  mapa de mortes (limite por fase), recordes (25 fantasmas), desafio do dia (um estado), marcas de
+  "já visto" e conquistas (nomes fixos: memórias, rachaduras, medalhas e formas, um por fase ou
+  forma) e os contadores do save (só nomes fixos, fora os dos jogos da vila, já resolvidos).
+- Um save com o jogo inteiro feito (todas as fases, masmorras, memórias, rachaduras, medalhas e
+  conquistas) ocupa uns 5,9 KB.
+- Nenhum problema novo.
+- 42 arquivos, 355 testes.

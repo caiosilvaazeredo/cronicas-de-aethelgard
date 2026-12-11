@@ -318,7 +318,7 @@ Horários em UTC.
   -0 nunca recebe -0).
 - 41 arquivos, 343 testes; `tsc` limpo.
 
-## Rodada 20 (2026-12-11 17:51) · configurações guardadas no navegador
+## Rodada 20 (2026-12-11 17:48) · configurações guardadas no navegador
 
 - Mutações em conquistas, mapa de mortes e configurações. A leitura das configurações aceitava
   qualquer número de verdade em cada opção.
@@ -332,4 +332,8 @@ Horários em UTC.
       3 ou 5). Fora disso volta ao padrão, como já acontecia com o tipo errado.
 - Testes: cada faixa com valores de fora e as pontas de dentro, e os padrões passando na própria
   limpeza.
-- 41 arquivos, 345 testes; `tsc` limpo.
+- Das 7 mutações em conquistas e no mapa de mortes, 3 foram pegas. As 4 que passavam ganharam
+  teste: Metade da Coroa com 4 reis em vez de 5, Cacos de Lembrança com 2 memórias em vez de 3, e
+  no relatório do mapa de mortes a fase com mais mortes vindo primeiro mesmo quando morreu depois,
+  e trechos empatados na ordem da fase.
+- 41 arquivos, 347 testes; `tsc` limpo.

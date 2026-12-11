@@ -48,4 +48,19 @@ describe('conquistas', () => {
     expect(checkAchievements().map((a) => a.id)).toContain('wake');
     expect(checkAchievements()).toEqual([]);
   });
+
+  it('Metade da Coroa pede 5 reis e Cacos de Lembrança pede 3 memórias (nem um a menos)', async () => {
+    const { AREAS } = await import('../game/areas');
+    const got = () => checkAchievements().map((a) => a.id);
+    const beat = (n: number) => AREAS.slice(0, n).forEach((a) => a.levels.forEach((id) => P.completeLevel(LEVELS.findIndex((l) => l.id === id))));
+    beat(4);
+    expect(got()).not.toContain('seal5');
+    beat(5);
+    expect(got()).toContain('seal5');
+    P.markSeen('memory-1');
+    P.markSeen('memory-2');
+    expect(got()).not.toContain('mem3');
+    P.markSeen('memory-3');
+    expect(got()).toContain('mem3');
+  });
 });

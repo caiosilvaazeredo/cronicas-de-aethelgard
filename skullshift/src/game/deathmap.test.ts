@@ -25,6 +25,15 @@ describe('mapa de mortes', () => {
     expect(r[0].hot[0]).toEqual({ from: 640, to: 960, n: 5 });
   });
 
+  it('a ordem não depende de qual fase morreu primeiro; trechos empatados vêm na ordem da fase', () => {
+    const log = new DeathLog(mem());
+    log.add('facil', 10, 400, 'hit');
+    for (const x of [2000, 2010, 700, 710]) log.add('dura', x, 400, 'fall');
+    const r = log.report();
+    expect(r.map((x) => x.level)).toEqual(['dura', 'facil']);
+    expect(r[0].hot.map((h) => h.from)).toEqual([640, 1920]);
+  });
+
   it('limita as mortes guardadas por fase (as mais novas ficam)', () => {
     const log = new DeathLog(mem());
     for (let i = 0; i < 350; i++) log.add('a', i, 0, 'hit');

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.ines",
+    "eventoInicialId": "D1.ines",
+    "eventoFinalId": "D2.ines",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Inês deixou as ervas de molho e foi até a Enseada dos Barcos, fingindo checar as redes, mas na verdade de olho em Elias Brandão, temendo que ele armasse uma fuga antes de pagar a dívida. Por isso, Inês voltou à Enseada dos Barcos sob pretexto de remendar redes, vigiando o casco de Elias, procurando sinais de que ele preparava fuga antes de pagar a dívida."
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D5.teo",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Téo passou a manhã na Pedra Alta, vigiando o mar em busca de cardumes e barcos, zeloso para que nada faltasse em seu posto. Percebendo, porém, que a água e o pão ali guardados estavam no fim, desceu até o Armazém Comunal para buscar provisões, confiante de que Dalva cobriria a vigia enquanto estivesse fora. Com os braços cheios de pão e água, subiu de volta à Pedra Alta para retomar seu lugar, certo de que Dalva mantivera o posto seguro durante sua ausência. Ao amanhecer, retomou a vigia, observando o mar em busca de cardumes e velas, tranquilo por saber que Dalva estava ao seu lado. E assim permaneceu na Pedra Alta ao longo de todo o dia, vigiando o mar, confiante de que Dalva continuava dando suporte ao posto como sempre fizera."
+  },
+  {
+    "id": "D3.ines",
+    "eventoInicialId": "D3.ines",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 2,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D11.teo",
+    "eventoInicialId": "D11.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

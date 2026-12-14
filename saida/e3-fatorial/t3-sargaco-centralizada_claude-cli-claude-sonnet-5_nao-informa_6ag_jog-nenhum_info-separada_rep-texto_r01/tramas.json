@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D2.elias",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Pela manhã, Elias dedicou-se a revisar o livro de registros e a arrumar a sala de guarda, cuidando de cada detalhe do farol como se isso provasse seu valor no posto. Assim ocupado, acabou por permanecer na torre, revisando outra vez o livro de registros e evitando sair rumo ao armazém, com medo de cruzar com Inês Corvina antes de ter como pagar o que devia."
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D2.teo",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Téo caminha pela Pedra Alta verificando se tudo está em ordem, observa o horizonte à procura de cardumes e ajeita as pedras soltas do mirante. Depois, Téo volta à Pedra Alta ao amanhecer, termina de firmar as pedras soltas do mirante e vigia o horizonte à espera de cardumes ou barcos."
+  },
+  {
+    "id": "D4.teo",
+    "eventoInicialId": "D4.teo",
+    "eventoFinalId": "D6.teo",
+    "turnosSemNovoEvento": 6,
+    "status": "fechada",
+    "narracaoFechamento": "Téo chega à Pedra Alta ainda no escuro, confere de novo as pedras do mirante e fica de olho no mar à espera de cardumes ou velas, confiante de que Dalva cobre o resto. No dia seguinte, Téo chega à Pedra Alta antes do amanhecer, verifica mais uma vez as pedras do mirante e se instala a vigiar o mar, tranquilo por confiar que Dalva cuida do resto. E assim também no dia seguinte, Téo sobe à Pedra Alta antes do amanhecer, examina as pedras do mirante e se põe a vigiar o mar à espera de cardumes ou velas, confiante de que Dalva cuida do resto da ilha."
+  }
+]

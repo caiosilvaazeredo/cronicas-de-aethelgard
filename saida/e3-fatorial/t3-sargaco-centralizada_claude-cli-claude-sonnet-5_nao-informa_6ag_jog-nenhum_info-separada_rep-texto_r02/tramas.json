@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D5.teo",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Téo varre o topo da Pedra Alta e reforça as pedras de apoio, de olho no horizonte à espera de cardumes e barcos, confiante de que Dalva cuidará do resto se precisar. Em seguida, Téo inspeciona as cordas e o apoio de pedra, escaneando o mar em busca de cardumes ou velas, certo de que Dalva resolveria qualquer problema na vila. Depois, sobe à Pedra Alta cedo, reforça os apoios de pedra e vigia o horizonte à procura de cardumes ou velas, deixando os assuntos da vila para Dalva resolver. Mais uma vez, sobe à Pedra Alta, verifica as cordas e os apoios de pedra, e fica de olho no horizonte à procura de cardumes ou velas, deixando qualquer problema da vila para Dalva cuidar. E, mais um dia, sobe à Pedra Alta, checa cordas e apoios de pedra e vigia o horizonte em busca de cardumes ou velas, confiante que Dalva cuida de tudo na vila.</narracao>\n</invoke>\n"
+  }
+]

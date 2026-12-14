@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D2.teo",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Téo permanecia na Pedra Alta, observando o mar em busca de cardumes e ajeitando as pedras soltas do mirante para que nada faltasse ao seu posto. Assim, ao raiar do dia seguinte, Téo voltou ao mirante da Pedra Alta, escrutinando o horizonte por cardumes e reforçando as pedras soltas, confiante de que Dalva cuidaria do resto por ele."
+  }
+]

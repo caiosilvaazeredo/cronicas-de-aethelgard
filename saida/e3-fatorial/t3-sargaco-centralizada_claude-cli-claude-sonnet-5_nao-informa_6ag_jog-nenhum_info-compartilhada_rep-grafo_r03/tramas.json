@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D4.teo",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Téo fica na Pedra Alta vigiando o horizonte por cardumes e velas, confiante de que Dalva cobre suas costas na vila. Segue ali, observando o mar, tranquilo por acreditar que Dalva continua cobrindo seu nome na vila. Permanece na Pedra Alta vigiando o mar, ainda confiante de que Dalva continua cobrindo seu nome na vila. E assim continua, firme no mesmo posto, ainda confiante de que Dalva continua cobrindo seu nome na vila.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D5.teo",
+    "eventoInicialId": "D5.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

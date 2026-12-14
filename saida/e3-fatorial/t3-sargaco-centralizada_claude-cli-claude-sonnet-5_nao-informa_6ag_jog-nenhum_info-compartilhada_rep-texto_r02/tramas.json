@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D5.teo",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Téo permanece na Pedra Alta observando o mar em busca de cardumes e do próximo barco, confiante de que Dalva Quilha cobre seus passos perante a vila. Segue ali, vigiando o mar à procura de cardumes e do próximo barco, tranquilo por confiar que Dalva continua cobrindo seus passos. Permanece na Pedra Alta vigiando o mar em busca de cardumes e do próximo barco, tranquilo por confiar que Dalva continua cobrindo seus passos. Segue na Pedra Alta vigiando o mar à espera de cardumes e do próximo barco, tranquilo por confiar que Dalva cobre seus passos. Continua na Pedra Alta vigiando o mar à espera de cardumes e do próximo barco, tranquilo por confiar que Dalva segue cobrindo seus passos.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D6.teo",
+    "eventoInicialId": "D6.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D2.teo",
+    "eventoInicialId": "D2.teo",
+    "eventoFinalId": "D5.teo",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "No alto da Pedra Alta, Teo continuava sua vigília sobre os cardumes e o horizonte, tranquilo por acreditar que Dalva seguia ao seu lado. Assim permaneceu, atento ao mar, ainda confiante de que Dalva estava com ele. O tempo passava e ele permanecia no mesmo posto, vigiando cardumes e horizonte, seguro e tranquilo quanto à presença de Dalva. E continuava ali, no alto, observando cardumes e horizonte, ainda convencido de que Dalva seguia ao seu lado, alheio por completo ao que se passava no Armazém."
+  }
+]

@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D2.elias",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "No Farol, Elias permanecia em seu posto, revisando o livro de registros dos barcos, evitando pensar na dívida atrasada com Inês, sempre atento a qualquer sinal de que Dalva viesse tomar seu lugar. Assim, continuou no Farol, agora reforçando ainda mais o controle sobre o livro de registros, e passou a planejar adiar o encontro com Inês, numa tentativa de fugir da cobrança da dívida."
+  },
+  {
+    "id": "D7.teo",
+    "eventoInicialId": "D7.teo",
+    "eventoFinalId": "D8.teo",
+    "turnosSemNovoEvento": 4,
+    "status": "fechada",
+    "narracaoFechamento": "Téo retoma a vigia na Pedra Alta, de olho no horizonte e nos cardumes, sem saber do que se passa na Salga. Assim, segue vigiando o horizonte e os cardumes na Pedra Alta, ainda alheio a tudo que se passa na Salga."
+  },
+  {
+    "id": "D9.teo",
+    "eventoInicialId": "D9.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

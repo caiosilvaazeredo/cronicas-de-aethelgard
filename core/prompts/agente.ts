@@ -21,6 +21,42 @@ export interface EntradaPromptAgentes {
   condicao: EstadoTramasNoPrompt;
   /** usado só na condição 'informa' */
   tramasAbertas: TramaAbertaResumo[];
+  /** Estudo 3: acrescenta o grafo de mundo ao prompt (padrão: texto) */
+  representacao?: 'texto' | 'grafo';
+}
+
+/**
+ * Grafo de mundo como lista de arestas. Com `paraQuem`, só as arestas que
+ * esse personagem conhece (visivelPara), para o modo de informação separada.
+ */
+export function blocoGrafoMundo(mundo: ConfigMundo, agentesAtivos: string[], paraQuem?: string): string {
+  if (!mundo.grafo) throw new Error(`O mundo ${mundo.id} não tem grafo; a representação em grafo exige o campo "grafo".`);
+  const nomes = new Map<string, string>([
+    ...mundo.agentes.map((a) => [a.id, a.nome] as [string, string]),
+    ...mundo.locais.map((l) => [l.id, l.nome] as [string, string]),
+    ...mundo.faccoes.map((f) => [f.id, f.nome] as [string, string]),
+  ]);
+  const linhas: string[] = [];
+  const citados = new Set<string>();
+  const aresta = (de: string, rel: string, para: string, onde?: string) => {
+    linhas.push(`- ${de} --${rel}--> ${para}${onde ? ` (em ${onde})` : ''}`);
+    [de, para, onde].forEach((x) => x && citados.add(x));
+  };
+  mundo.agentes
+    .filter((a) => agentesAtivos.includes(a.id) && (!paraQuem || a.id === paraQuem))
+    .forEach((a) => {
+      aresta(a.id, 'começa em', a.localInicial);
+      if (a.faccao) aresta(a.id, 'membro de', a.faccao);
+    });
+  mundo.grafo.arestas
+    .filter((e) => agentesAtivos.includes(e.de) && agentesAtivos.includes(e.para))
+    .filter((e) => !paraQuem || (e.visivelPara ?? [e.de, e.para]).includes(paraQuem))
+    .forEach((e) => aresta(e.de, e.rel, e.para, e.onde));
+  const legenda = [...citados]
+    .filter((id) => nomes.has(id))
+    .map((id) => `${id} = ${nomes.get(id)}`)
+    .join('; ');
+  return `Grafo do mundo (quem se relaciona com quem e onde; as mesmas informações das descrições acima, em forma de rede):\n${linhas.join('\n')}\nLegenda: ${legenda}`;
 }
 
 export function sistemaAgentes(mundo: ConfigMundo, ligacoesTipadas = false, causasMaximas?: number): string {
@@ -110,16 +146,80 @@ export function usuarioAgentes(entrada: EntradaPromptAgentes): string {
     })
     .join('\n');
 
+  const grafo = entrada.representacao === 'grafo' ? `\n\n${blocoGrafoMundo(mundo, entrada.agentesAtivos)}` : '';
   return `${mundo.descricao ? `${mundo.descricao}\n\n` : ''}Locais:
 ${locais}
 
 Facções:
-${listaFaccoes}
+${listaFaccoes || 'nenhuma'}
 
 Personagens:
-${agentes}
+${agentes}${grafo}
 
 ${blocoEventos(entrada)}
 
 Dia ${entrada.dia}. Decida uma ação para cada personagem listado.`;
+}
+
+export interface EntradaPromptAgenteIndividual {
+  mundo: ConfigMundo;
+  agenteId: string;
+  agentesAtivos: string[];
+  personagem: EstadoPersonagem;
+  dia: number;
+  /** só os eventos que este personagem viu ou ouviu, dentro da janela */
+  eventosConhecidos: EventoCidade[];
+  /** só os relatos que este personagem ouviu ontem */
+  relatosOuvidos: Relato[];
+  representacao?: 'texto' | 'grafo';
+}
+
+/**
+ * Modo de informação separada (Estudo 3): o prompt de um personagem só
+ * contém o mundo, as premissas dele e o que ele próprio viu ou ouviu.
+ */
+export function usuarioAgenteIndividual(e: EntradaPromptAgenteIndividual): string {
+  const { mundo } = e;
+  const nomesLocais = new Map(mundo.locais.map((l) => [l.id, l.nome]));
+  const faccoes = new Map(mundo.faccoes.map((f) => [f.id, f]));
+  const a = mundo.agentes.find((x) => x.id === e.agenteId);
+  if (!a) throw new Error(`Agente ${e.agenteId} não existe em ${mundo.id}`);
+  const locais = mundo.locais.map((l) => `- ${l.id}: ${l.nome}. ${l.descricao}`).join('\n');
+  const listaFaccoes = mundo.faccoes.map((f) => `- ${f.id}: ${f.nome}. Interesse: ${f.interesse}`).join('\n');
+  const outros = mundo.agentes
+    .filter((x) => e.agentesAtivos.includes(x.id) && x.id !== a.id)
+    .map((x) => `${x.id} (${x.nome})`)
+    .join(', ');
+  const faccao = a.faccao ? faccoes.get(a.faccao)?.nome ?? a.faccao : 'nenhuma';
+  const ouviu = e.relatosOuvidos.map((r) => `"${r.versao}" (sobre ${r.eventoId})`);
+  const bloco = [
+    `- ${a.id}: ${a.nome}`,
+    `  facção: ${faccao}`,
+    `  está em: ${nomesLocais.get(e.personagem.local) ?? e.personagem.local}`,
+    `  quer: ${a.objetivo}`,
+    `  esconde: ${a.segredo ?? 'nada'}`,
+    `  acredita: ${a.crencas.join('; ') || 'nada em particular'}`,
+    ouviu.length > 0 ? `  ouviu contar: ${ouviu.join('; ')}` : null,
+  ]
+    .filter(Boolean)
+    .join('\n');
+  const eventos =
+    e.eventosConhecidos.length === 0
+      ? 'Eventos que este personagem viu ou ouviu: nenhum ainda.'
+      : `Eventos que este personagem viu ou ouviu:\n${e.eventosConhecidos.map((x) => linhaEvento(x, nomesLocais)).join('\n')}`;
+  const grafo = e.representacao === 'grafo' ? `\n\n${blocoGrafoMundo(mundo, e.agentesAtivos, a.id)}` : '';
+  return `${mundo.descricao ? `${mundo.descricao}\n\n` : ''}Locais:
+${locais}
+
+Facções:
+${listaFaccoes || 'nenhuma'}
+
+Outros habitantes: ${outros}
+
+Personagens:
+${bloco}${grafo}
+
+${eventos}
+
+Dia ${e.dia}. Decida uma ação para cada personagem listado.`;
 }

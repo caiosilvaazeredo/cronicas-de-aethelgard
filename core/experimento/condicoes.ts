@@ -12,6 +12,10 @@ import type { PerfilJogador } from '../mundo/tipos';
 import type { EstadoTramasNoPrompt } from '../prompts/agente';
 
 export type OpcaoJogador = 'nenhum' | PerfilJogador;
+/** compartilhada: uma chamada decide todos; separada: uma chamada por personagem, só com o que ele sabe */
+export type ModoInformacao = 'compartilhada' | 'separada';
+/** texto: premissas em prosa; grafo: prosa mais a lista de arestas do grafo de mundo */
+export type Representacao = 'texto' | 'grafo';
 
 export interface CondicaoSessao {
   id: string; // id da sessão (célula + repetição)
@@ -33,6 +37,10 @@ export interface CondicaoSessao {
   ligacoesTipadas?: boolean;
   /** pede no máximo N causas por ação */
   causasMaximas?: number;
+  /** Estudo 3; ausente = compartilhada */
+  informacao?: ModoInformacao;
+  /** Estudo 3; ausente = texto */
+  representacao?: Representacao;
 }
 
 export interface PrecoModelo {
@@ -53,6 +61,10 @@ export interface ConfigCampanha {
     incluirControle?: boolean;
     /** gera só as células de controle (para campanhas separadas do controle) */
     somenteControle?: boolean;
+    /** Estudo 3: modos de informação (ausente = só compartilhada, sem sufixo no id) */
+    informacao?: ModoInformacao[];
+    /** Estudo 3: representações do mundo (ausente = só texto, sem sufixo no id) */
+    representacao?: Representacao[];
   };
   /** jogador sintético e curador ficam fixos em todas as condições */
   modelosFixos: { jogador: RefModelo; curador: RefModelo };
@@ -123,8 +135,20 @@ export function expandirCampanha(c: ConfigCampanha): CondicaoSessao[] {
       for (const estadoTramas of c.dimensoes.somenteControle ? [] : c.dimensoes.estadoTramas) {
         for (const numAgentes of c.dimensoes.numAgentes) {
           for (const jogador of c.dimensoes.jogador) {
-            const celula = [slug(mundo), slug(`${modelo.provedor}-${modelo.modelo}`), estadoTramas, `${numAgentes}ag`, `jog-${jogador}`].join('_');
-            adicionar(celula, { mundo, numAgentes, estadoTramas, jogador, controle: false, modelos });
+            for (const informacao of c.dimensoes.informacao ?? [undefined]) {
+              for (const representacao of c.dimensoes.representacao ?? [undefined]) {
+                const celula = [
+                  slug(mundo), slug(`${modelo.provedor}-${modelo.modelo}`), estadoTramas, `${numAgentes}ag`, `jog-${jogador}`,
+                  ...(informacao ? [`info-${informacao}`] : []),
+                  ...(representacao ? [`rep-${representacao}`] : []),
+                ].join('_');
+                adicionar(celula, {
+                  mundo, numAgentes, estadoTramas, jogador, controle: false, modelos,
+                  ...(informacao ? { informacao } : {}),
+                  ...(representacao ? { representacao } : {}),
+                });
+              }
+            }
           }
         }
       }
@@ -158,7 +182,8 @@ export function estimarSessao(s: CondicaoSessao): {
   if (s.controle) {
     somar(s.modelos.agentes, d, 2500, 700);
   } else {
-    somar(s.modelos.agentes, d, 800 + 350 * s.numAgentes, 90 * s.numAgentes); // ações
+    if (s.informacao === 'separada') somar(s.modelos.agentes, d * s.numAgentes, 900, 120); // uma por personagem
+    else somar(s.modelos.agentes, d, 800 + 350 * s.numAgentes, 90 * s.numAgentes); // ações
     somar(s.modelos.agentes, d, 400 + 120 * s.numAgentes, 110 * s.numAgentes); // relatos
   }
   if (temJogador) somar(s.modelos.jogador, d, 1500, 150);

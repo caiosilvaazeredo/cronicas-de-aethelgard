@@ -1,0 +1,94 @@
+[
+ {
+  "id": "t3-sargaco-centralizada",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ]
+ },
+ {
+  "id": "t3-sargaco-modular",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3625,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ]
+ },
+ {
+  "id": "t3-sargaco-distribuida",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4507,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "casa-ervas",
+   "salga"
+  ]
+ },
+ {
+  "id": "t3-ferro-centralizada",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ]
+ },
+ {
+  "id": "t3-ferro-modular",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3625,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ]
+ },
+ {
+  "id": "t3-ferro-distribuida",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4507,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "botica",
+   "forja"
+  ]
+ }
+]

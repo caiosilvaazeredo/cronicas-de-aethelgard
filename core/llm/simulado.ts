@@ -171,7 +171,8 @@ export function transporteSimulado(opcoes: OpcoesSimulado = {}): Transporte {
       // resposta que parece JSON mas viola o esquema
       texto = JSON.stringify({ resposta: 'fora do esquema', tentativa });
     } else {
-      const gerador = GERADORES[tarefa];
+      // modo de informação separada: tarefa por personagem (acao-agente-<id>)
+      const gerador = GERADORES[tarefa] ?? (tarefa.startsWith('acao-agente-') ? gerarAcoesAgentes : undefined);
       texto = JSON.stringify(gerador ? gerador(rng, dados) : {});
     }
 

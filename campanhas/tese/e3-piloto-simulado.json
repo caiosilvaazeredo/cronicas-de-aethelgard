@@ -1,0 +1,64 @@
+{
+  "nome": "e3-piloto-simulado",
+  "descricao": "Teste do pipeline do Estudo 3 com o provedor simulado (sem custo).",
+  "dimensoes": {
+    "modelosAgentes": [
+      {
+        "provedor": "simulado",
+        "modelo": "simulado"
+      }
+    ],
+    "estadoTramas": [
+      "nao-informa"
+    ],
+    "numAgentes": [
+      6
+    ],
+    "jogador": [
+      "nenhum"
+    ],
+    "mundos": [
+      "t3-sargaco-centralizada",
+      "t3-sargaco-modular",
+      "t3-sargaco-distribuida",
+      "t3-ferro-centralizada",
+      "t3-ferro-modular",
+      "t3-ferro-distribuida"
+    ],
+    "informacao": [
+      "compartilhada",
+      "separada"
+    ],
+    "representacao": [
+      "texto",
+      "grafo"
+    ]
+  },
+  "modelosFixos": {
+    "jogador": {
+      "provedor": "simulado",
+      "modelo": "simulado"
+    },
+    "curador": {
+      "provedor": "simulado",
+      "modelo": "simulado"
+    }
+  },
+  "repeticoes": 2,
+  "dias": 12,
+  "temperatura": 0.7,
+  "sementeBase": 700,
+  "precos": {
+    "claude-cli/claude-sonnet-5": {
+      "entradaPorMTok": 3,
+      "saidaPorMTok": 15
+    },
+    "claude-cli/claude-haiku-4-5-20251001": {
+      "entradaPorMTok": 1,
+      "saidaPorMTok": 5
+    }
+  },
+  "concorrencia": 4,
+  "orcamentoUsd": 1,
+  "cache": false
+}

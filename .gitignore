@@ -34,3 +34,4 @@ saida/
 .cache-llm/
 analise/__pycache__/
 *.tmp-*/
+.cache-estudo2.json

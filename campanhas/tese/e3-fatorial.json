@@ -1,0 +1,64 @@
+{
+  "nome": "e3-fatorial",
+  "descricao": "Estudo 3 da tese (pré-registrado em experimentos/tese/estudo3/pre-registro.md): 3 topologias de mundo x 2 cenários x 2 modos de informação x 2 representações, claude-sonnet-5, sem jogador, sem estado das tramas no prompt, 12 dias, 3 repetições pareadas por semente.",
+  "dimensoes": {
+    "modelosAgentes": [
+      {
+        "provedor": "claude-cli",
+        "modelo": "claude-sonnet-5"
+      }
+    ],
+    "estadoTramas": [
+      "nao-informa"
+    ],
+    "numAgentes": [
+      6
+    ],
+    "jogador": [
+      "nenhum"
+    ],
+    "mundos": [
+      "t3-sargaco-centralizada",
+      "t3-sargaco-modular",
+      "t3-sargaco-distribuida",
+      "t3-ferro-centralizada",
+      "t3-ferro-modular",
+      "t3-ferro-distribuida"
+    ],
+    "informacao": [
+      "compartilhada",
+      "separada"
+    ],
+    "representacao": [
+      "texto",
+      "grafo"
+    ]
+  },
+  "modelosFixos": {
+    "jogador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "curador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    }
+  },
+  "repeticoes": 3,
+  "dias": 12,
+  "temperatura": 0.7,
+  "sementeBase": 700,
+  "precos": {
+    "claude-cli/claude-sonnet-5": {
+      "entradaPorMTok": 3,
+      "saidaPorMTok": 15
+    },
+    "claude-cli/claude-haiku-4-5-20251001": {
+      "entradaPorMTok": 1,
+      "saidaPorMTok": 5
+    }
+  },
+  "concorrencia": 4,
+  "orcamentoUsd": 200,
+  "cache": true
+}

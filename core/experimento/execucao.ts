@@ -63,6 +63,8 @@ export function configMotorDaCondicao(c: CondicaoSessao, mundo: ConfigMundo): Co
     maxTokens: MAX_TOKENS_PADRAO,
     ligacoesTipadas: c.ligacoesTipadas === true,
     ...(c.causasMaximas ? { causasMaximas: c.causasMaximas } : {}),
+    ...(c.informacao ? { informacao: c.informacao } : {}),
+    ...(c.representacao ? { representacao: c.representacao } : {}),
   };
 }
 

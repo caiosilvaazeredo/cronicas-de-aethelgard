@@ -23,7 +23,7 @@ import {
   type Causa,
 } from '../llm/esquemas';
 import type { ChamadaLLM, ProvedorLLM, RespostaLLM } from '../llm/provedor';
-import { sistemaAgentes, usuarioAgentes, type EstadoTramasNoPrompt } from '../prompts/agente';
+import { sistemaAgentes, usuarioAgenteIndividual, usuarioAgentes, type EstadoTramasNoPrompt } from '../prompts/agente';
 import { sistemaCurador, usuarioCurador } from '../prompts/curador';
 import { sistemaJogador, usuarioJogador } from '../prompts/jogador-sintetico';
 import { sistemaRelatos, usuarioRelatos, type PedidoRelato } from '../prompts/relatos';
@@ -56,6 +56,10 @@ export interface ConfigMotor {
   ligacoesTipadas?: boolean;
   /** pede no máximo N causas por ação; o excedente é cortado e contado */
   causasMaximas?: number;
+  /** Estudo 3: 'separada' faz uma chamada por personagem, só com o que ele sabe */
+  informacao?: 'compartilhada' | 'separada';
+  /** Estudo 3: 'grafo' acrescenta o grafo de mundo ao prompt */
+  representacao?: 'texto' | 'grafo';
 }
 
 // Folgados de propósito: em modelos com raciocínio (Gemini 3.x, Claude com
@@ -110,6 +114,8 @@ export interface EstatisticasDia {
   causasExcedentes?: number;
   agentesSemAcao: number;
   locaisInvalidos: number;
+  /** modo separado: causas citadas que o personagem não conhecia (descartadas) */
+  causasDesconhecidas?: number;
 }
 
 export type Registrador = (r: RegistroChamada) => void;
@@ -218,6 +224,7 @@ async function passoAgentes(
   registrar: Registrador,
   stats: EstatisticasDia
 ): Promise<EventoCidade[]> {
+  if (config.informacao === 'separada') return passoAgentesSeparados(estado, dia, config, provedor, registrar, stats);
   const recentes = eventosRecentes(estado.eventos, dia, config.janelaDias);
   const relatosRecentes = estado.relatos.filter((r) => r.dia === dia - 1);
   const tramasAbertas = config.estadoTramas === 'informa' ? resumoTramasAbertas(estado.eventos, estado.tramas) : [];
@@ -231,6 +238,7 @@ async function passoAgentes(
     relatosRecentes,
     condicao: config.estadoTramas,
     tramasAbertas,
+    ...(config.representacao ? { representacao: config.representacao } : {}),
   });
 
   const idsVisiveis = new Set(recentes.map((e) => e.id));
@@ -302,6 +310,94 @@ async function passoAgentes(
     });
   });
   stats.agentesSemAcao += config.agentesAtivos.filter((id) => !jaAgiram.has(id)).length;
+  return novos;
+}
+
+/**
+ * Modo de informação separada (Estudo 3): uma chamada por personagem, na
+ * ordem fixa dos agentes ativos, todas com o estado do início do dia (nenhum
+ * personagem vê a ação de outro no mesmo dia). Cada prompt só traz os eventos
+ * da janela que o personagem viu ou ouviu e os relatos que ele ouviu ontem;
+ * causas fora do que ele conhece são descartadas e contadas.
+ */
+async function passoAgentesSeparados(
+  estado: EstadoMundo,
+  dia: number,
+  config: ConfigMotor,
+  provedor: ProvedorLLM,
+  registrar: Registrador,
+  stats: EstatisticasDia
+): Promise<EventoCidade[]> {
+  const recentes = eventosRecentes(estado.eventos, dia, config.janelaDias);
+  const relatosOntem = estado.relatos.filter((r) => r.dia === dia - 1);
+  const novos: EventoCidade[] = [];
+  const locaisDoInicio = Object.fromEntries(config.agentesAtivos.map((id) => [id, estado.personagens[id].local]));
+  for (const id of config.agentesAtivos) {
+    const p = estado.personagens[id];
+    const conhece = new Set(p.conhece);
+    const conhecidos = recentes.filter((e) => conhece.has(e.id));
+    const usuario = usuarioAgenteIndividual({
+      mundo: config.mundo,
+      agenteId: id,
+      agentesAtivos: config.agentesAtivos,
+      personagem: { ...p, local: locaisDoInicio[id] },
+      dia,
+      eventosConhecidos: conhecidos,
+      relatosOuvidos: relatosOntem.filter((r) => r.paraId === id),
+      ...(config.representacao ? { representacao: config.representacao } : {}),
+    });
+    const resposta = await chamarERegistrar(
+      provedor,
+      {
+        sistema: sistemaAgentes(config.mundo, config.ligacoesTipadas, config.causasMaximas),
+        usuario,
+        esquema: config.ligacoesTipadas ? AcoesDoDiaTipadas : AcoesDoDia,
+        temperatura: config.temperatura,
+        semente: sementeDaChamada(config.semente, dia, `acao-agente-${id}`),
+        maxTokens: config.maxTokens.agentes,
+        meta: {
+          tarefa: `acao-agente-${id}`,
+          papel: 'agentes',
+          dia,
+          dadosSimulacao: {
+            agentes: [{ id, nome: config.mundo.agentes.find((a) => a.id === id)?.nome ?? id, local: locaisDoInicio[id] }],
+            locais: config.mundo.locais.map((l) => l.id),
+            eventosVisiveis: conhecidos.map((e) => e.id).sort(),
+            tipadas: config.ligacoesTipadas === true,
+            causasMaximas: config.causasMaximas ?? null,
+          },
+        },
+      },
+      'agentes',
+      registrar
+    );
+    const json = normalizarAcoes(resposta?.json as AcoesDoDia | AcoesDoDiaTipadas | undefined);
+    const a = json?.acoes.find((x) => x.agenteId === id) ?? (json?.acoes.length === 1 ? { ...json.acoes[0], agenteId: id } : undefined);
+    if (!a) {
+      stats.agentesSemAcao += 1;
+      continue;
+    }
+    stats.acoesDescartadas += (json?.acoes.length ?? 1) - 1;
+    if (localValido(config.mundo, a.local)) p.local = a.local;
+    else stats.locaisInvalidos += 1;
+    const validas = a.causadoPor.filter((c) => conhece.has(c));
+    stats.causasDesconhecidas = (stats.causasDesconhecidas ?? 0) + a.causadoPor.length - validas.length;
+    const ligacoes = a.ligacoes?.filter((l) => conhece.has(l.id));
+    novos.push({
+      id: `D${dia}.${id}`,
+      turno: dia,
+      dia,
+      conteudo: a.acao,
+      causadoPor: limitarCausas(validas, config, stats),
+      tensao: a.tensao,
+      tramaId: null,
+      ehKernel: false,
+      autorId: id,
+      local: p.local,
+      testemunhas: [],
+      ...(ligacoes ? { ligacoes } : {}),
+    });
+  }
   return novos;
 }
 

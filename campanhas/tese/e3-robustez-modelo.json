@@ -1,0 +1,62 @@
+{
+  "nome": "e3-robustez-modelo",
+  "descricao": "Estudo 3, braço de robustez: os 6 mundos com um segundo modelo (claude-haiku-4-5), só informação compartilhada e representação em texto, 3 repetições com as mesmas sementes do braço principal. Serve ao contraste mundo x modelo de H1.",
+  "dimensoes": {
+    "modelosAgentes": [
+      {
+        "provedor": "claude-cli",
+        "modelo": "claude-haiku-4-5-20251001"
+      }
+    ],
+    "estadoTramas": [
+      "nao-informa"
+    ],
+    "numAgentes": [
+      6
+    ],
+    "jogador": [
+      "nenhum"
+    ],
+    "mundos": [
+      "t3-sargaco-centralizada",
+      "t3-sargaco-modular",
+      "t3-sargaco-distribuida",
+      "t3-ferro-centralizada",
+      "t3-ferro-modular",
+      "t3-ferro-distribuida"
+    ],
+    "informacao": [
+      "compartilhada"
+    ],
+    "representacao": [
+      "texto"
+    ]
+  },
+  "modelosFixos": {
+    "jogador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "curador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    }
+  },
+  "repeticoes": 3,
+  "dias": 12,
+  "temperatura": 0.7,
+  "sementeBase": 700,
+  "precos": {
+    "claude-cli/claude-sonnet-5": {
+      "entradaPorMTok": 3,
+      "saidaPorMTok": 15
+    },
+    "claude-cli/claude-haiku-4-5-20251001": {
+      "entradaPorMTok": 1,
+      "saidaPorMTok": 5
+    }
+  },
+  "concorrencia": 4,
+  "orcamentoUsd": 30,
+  "cache": true
+}

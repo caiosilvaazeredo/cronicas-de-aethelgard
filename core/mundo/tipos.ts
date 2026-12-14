@@ -22,6 +22,19 @@ export interface ConfigAgente {
   segredo: string | null;
   localInicial: string;
   crencas: string[]; // o que ele acredita no início
+  /** papel social, usado só na geração dos mundos do Estudo 3 */
+  papel?: string;
+}
+
+/** Aresta do grafo de mundo desenhado (mundos gerados por topologia). */
+export interface ArestaMundo {
+  de: string;
+  rel: string;
+  para: string;
+  /** lugar em que a relação se ancora */
+  onde?: string;
+  /** quem sabe dessa relação (modo de informação separada) */
+  visivelPara?: string[];
 }
 
 export interface Faccao {
@@ -42,6 +55,10 @@ export interface ConfigMundo {
    * é o número de agentes; o valor, os ids. Sem variante, usa todos.
    */
   variantes?: Record<string, string[]>;
+  /** grafo de mundo explícito; obrigatório para a representação em grafo */
+  grafo?: { arestas: ArestaMundo[] };
+  /** métricas da topologia, registradas pelo gerador (não entram no prompt) */
+  topologia?: Record<string, unknown>;
 }
 
 export const ID_JOGADOR = 'jogador';

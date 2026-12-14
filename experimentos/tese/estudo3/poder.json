@@ -1,0 +1,57 @@
+{
+ "base": {
+  "n": 32,
+  "media": 6.65625,
+  "dp": 3.6948907618406643
+ },
+ "cenarios": [
+  {
+   "repeticoes": 2,
+   "sessoes": 48,
+   "deltaTopologiaDias": 1.0,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.535,
+   "poderInformacao": 0.655
+  },
+  {
+   "repeticoes": 2,
+   "sessoes": 48,
+   "deltaTopologiaDias": 1.5,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.745,
+   "poderInformacao": 0.65
+  },
+  {
+   "repeticoes": 3,
+   "sessoes": 72,
+   "deltaTopologiaDias": 1.0,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.66,
+   "poderInformacao": 0.845
+  },
+  {
+   "repeticoes": 3,
+   "sessoes": 72,
+   "deltaTopologiaDias": 1.5,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.915,
+   "poderInformacao": 0.765
+  },
+  {
+   "repeticoes": 4,
+   "sessoes": 96,
+   "deltaTopologiaDias": 1.0,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.765,
+   "poderInformacao": 0.935
+  },
+  {
+   "repeticoes": 4,
+   "sessoes": 96,
+   "deltaTopologiaDias": 1.5,
+   "deltaInformacaoDias": 2.0,
+   "poderTopologia": 0.9525,
+   "poderInformacao": 0.9
+  }
+ ]
+}

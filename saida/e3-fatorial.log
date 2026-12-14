@@ -1,0 +1,6 @@
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-fatorial.json --confirmar --saida saida
+
+Campanha e3-fatorial: 72 sessões (0 já concluídas, 72 pendentes).
+Estimativa para as pendentes: ~4248 chamadas de IA (sem contar novas tentativas), ~US$ 33.19.

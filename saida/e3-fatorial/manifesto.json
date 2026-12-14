@@ -1,0 +1,1527 @@
+{
+  "campanha": "e3-fatorial",
+  "config": {
+    "nome": "e3-fatorial",
+    "descricao": "Estudo 3 da tese (pré-registrado em experimentos/tese/estudo3/pre-registro.md): 3 topologias de mundo x 2 cenários x 2 modos de informação x 2 representações, claude-sonnet-5, sem jogador, sem estado das tramas no prompt, 12 dias, 3 repetições pareadas por semente.",
+    "dimensoes": {
+      "modelosAgentes": [
+        {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      ],
+      "estadoTramas": [
+        "nao-informa"
+      ],
+      "numAgentes": [
+        6
+      ],
+      "jogador": [
+        "nenhum"
+      ],
+      "mundos": [
+        "t3-sargaco-centralizada",
+        "t3-sargaco-modular",
+        "t3-sargaco-distribuida",
+        "t3-ferro-centralizada",
+        "t3-ferro-modular",
+        "t3-ferro-distribuida"
+      ],
+      "informacao": [
+        "compartilhada",
+        "separada"
+      ],
+      "representacao": [
+        "texto",
+        "grafo"
+      ]
+    },
+    "modelosFixos": {
+      "jogador": {
+        "provedor": "claude-cli",
+        "modelo": "claude-sonnet-5"
+      },
+      "curador": {
+        "provedor": "claude-cli",
+        "modelo": "claude-sonnet-5"
+      }
+    },
+    "repeticoes": 3,
+    "dias": 12,
+    "temperatura": 0.7,
+    "sementeBase": 700,
+    "precos": {
+      "claude-cli/claude-sonnet-5": {
+        "entradaPorMTok": 3,
+        "saidaPorMTok": 15
+      },
+      "claude-cli/claude-haiku-4-5-20251001": {
+        "entradaPorMTok": 1,
+        "saidaPorMTok": 5
+      }
+    },
+    "concorrencia": 4,
+    "orcamentoUsd": 200,
+    "cache": true
+  },
+  "criadoEm": "2026-12-14T21:12:29.603Z",
+  "execucoes": [
+    {
+      "data": "2026-12-14T21:12:29.603Z",
+      "git": {
+        "commit": "0b0e97853b7e497c0fa53cb8b9e9302923a70d62",
+        "modificado": false
+      },
+      "versoes": {
+        "node": "v22.23.5",
+        "zod": "4.6.5",
+        "@google/genai": "1.52.0",
+        "openai": "7.23.0",
+        "@anthropic-ai/sdk": "0.128.0"
+      }
+    }
+  ],
+  "sessoes": [
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-ferro-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 701,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 702,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    },
+    {
+      "id": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+      "celula": "t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+      "semente": 703,
+      "temperatura": 0.7,
+      "modelos": {
+        "agentes": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "jogador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        },
+        "curador": {
+          "provedor": "claude-cli",
+          "modelo": "claude-sonnet-5"
+        }
+      }
+    }
+  ],
+  "modelosEfetivos": {}
+}

@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><style>
-@font-face{font-family:AM;src:url(file:///home/user/cronicas-de-aethelgard/skullshift/public/fonts/anak-manja-pt.ttf)}
+@font-face{font-family:AM;src:url(../../public/fonts/anak-manja-pt.ttf)}
 html,body{margin:0;background:transparent;overflow:hidden}
 #root{position:relative;overflow:hidden}
 .bg{position:absolute;inset:0;background-size:cover;background-position:center 62%;image-rendering:pixelated}
@@ -8,7 +8,7 @@ html,body{margin:0;background:transparent;overflow:hidden}
 .logo span{color:#b98cff}
 .av{position:absolute;image-rendering:pixelated;filter:drop-shadow(0 .5vmin 0 #10223a)}
 </style></head><body><div id="root"></div><script>
-const A='file:///home/user/cronicas-de-aethelgard/skullshift/public/assets/chars/';
+const A='../../public/assets/chars/';
 const root=document.getElementById('root');
 // avatares: [arquivo, cx, cy, tamanho (fração da altura), rotação]
 const CAST=(cx,cy,s,spread)=>[['shark',-2.05,.12,.62,-10],['gnoll',-1.1,.02,.74,-6],['minotaur',1.1,.02,.74,6],['bat',2.05,.12,.62,10],['skull',0,0,1,0]].map(([n,dx,dy,k,r])=>[n,cx+dx*spread*s,cy+dy*s,s*k,r]);

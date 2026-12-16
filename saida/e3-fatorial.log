@@ -54,3 +54,7 @@ ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info
 ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02 (US$ 2.4479)
 ok t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03 (US$ 1.0922)
 ok t3-sargaco-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01 (US$ 1.1522)
+claude-cli: limite de uso atingido; aguardando 250 min até o reset
+claude-cli: limite de uso atingido; aguardando 250 min até o reset
+claude-cli: limite de uso atingido; aguardando 250 min até o reset
+claude-cli: limite de uso atingido; aguardando 249 min até o reset

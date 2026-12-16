@@ -196,4 +196,4 @@ são resultado.
 
 ## Emendas
 
-(nenhuma)
+Emenda 1, 2026-12-15, só de análise: o contador causasDesconhecidas não é exportado para resumo.json. O número de causas descartadas no modo separado será reconstruído de chamadas.jsonl (causas citadas na resposta bruta e ausentes do evento gravado). Nenhuma mudança no simulador durante a coleta.

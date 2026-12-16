@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.ines",
+    "eventoInicialId": "D1.ines",
+    "eventoFinalId": "D3.ines",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Inês mói raízes secas para preparar remédios, mas não consegue se concentrar: olha nervosa para a porta, temendo que alguém tenha percebido sua saída na noite do fogo. Essa inquietação a empurra para fora de casa, e ela segue até o Armazém Comunal, levando consigo um saquinho de ervas raras, na esperança de convencer Otávio a aceitá-lo como parte do pagamento atrasado. Como a negociação não se resolve de imediato, Inês permanece ali, insistindo repetidas vezes para que Otávio aceite de vez as ervas raras como quitação de parte da dívida."
+  }
+]

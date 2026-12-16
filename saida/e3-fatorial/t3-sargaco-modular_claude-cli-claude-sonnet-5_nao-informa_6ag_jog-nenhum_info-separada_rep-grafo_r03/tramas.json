@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D6.zuleica",
+    "turnosSemNovoEvento": 6,
+    "status": "fechada",
+    "narracaoFechamento": "Téo fica na Pedra Alta, os olhos fixos na enseada, vigiando se Zuleica prepara algum barco para fugir antes de pagar a dívida. Assim permanece, no mesmo posto, de olho na água, atento a qualquer sinal de que ela estivesse armando a fuga. Continua ali, no alto da pedra, vigiando a enseada em busca desses sinais, e enquanto observa, segue calado sobre o que sabe a respeito de Otávio. Depois desce um pouco da Pedra Alta até a enseada, fingindo apenas checar as redes, mas na verdade contando os barcos e reparando se algum dos de Zuleica fora preparado durante a noite. E é por saber, inquieta, que Téo anda assim de olho nos barcos à noite, que Zuleica desce até a Enseada para checar se o seu barco está como o deixou, fingindo, ela também, que apenas dava uma volta.</narracao>\n</invoke>\n"
+  }
+]

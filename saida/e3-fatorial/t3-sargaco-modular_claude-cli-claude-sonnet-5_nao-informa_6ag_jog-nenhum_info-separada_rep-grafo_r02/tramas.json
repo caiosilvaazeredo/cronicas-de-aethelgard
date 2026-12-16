@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D3.teo",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Bem cedo, Téo sobe à Pedra Alta: verifica as cordas e os sinais de vigia e fica de olho na enseada, desconfiado de que Zuleica tente fugir da dívida pelos barcos. Ele permanece ali desde cedo, fixando o olhar na enseada e nos barcos ancorados, atento a qualquer sinal de Zuleica tentando zarpar para escapar da dívida. Ao amanhecer, retorna à Pedra Alta, examina as cordas e os sinais de vigia mais uma vez, e mantém o olhar fixo na enseada, ainda desconfiado de que Zuleica tente zarpar para fugir da dívida."
+  }
+]

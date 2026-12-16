@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D4.teo",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Téo ficou de vigia na Pedra Alta, olhando atento para a enseada, desconfiado de que Zuleica tentaria escapar da ilha antes de pagar sua dívida. Assim permaneceu, vigiando a enseada com olhos semicerrados, certo de que ela tentaria zarpar escondida para fugir do que devia. Seguiu no mesmo posto, olhos fixos na enseada, já cansado de vigiar mas incapaz de largar a tarefa, convencido de que Zuleica tentaria zarpar escondida. E continuou ali, os olhos doloridos de tanto fitar a água, resistindo à vontade de descer para comer algo, certo de que ela tentaria zarpar escondida a qualquer momento.</narracao>\n</invoke>\n"
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D2.teo",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Téo fica na Pedra Alta vigiando o mar e a enseada, de olho em qualquer movimento suspeito de Zuleica que indique preparativos de fuga. Assim, permanece no mesmo posto, olhos fixos na enseada, tentando notar qualquer sinal de Zuleica preparando um barco às escondidas para fugir da dívida."
+  }
+]

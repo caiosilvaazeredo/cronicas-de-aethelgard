@@ -42,3 +42,9 @@ claude-cli: limite de uso atingido; aguardando 128 min até o reset
 Campanha e3-fatorial: 72 sessões (15 já concluídas, 57 pendentes).
 Estimativa para as pendentes: ~3453 chamadas de IA (sem contar novas tentativas), ~US$ 26.46.
 ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01 (US$ 0.0205)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02 (US$ 0.3024)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03 (US$ 0.3579)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02 (US$ 2.3620)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01 (US$ 2.3735)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01 (US$ 2.2230)
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03 (US$ 2.3192)

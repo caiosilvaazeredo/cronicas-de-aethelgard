@@ -1,0 +1,415 @@
+{
+ "sessoes": 44,
+ "acoplamento": {
+  "r2MedianoMatriz": 0.11027839074249529,
+  "r2MedianoGrafo": 0.580025324279755,
+  "r2AjMedianoMatriz": 0.04183826695345649,
+  "r2AjMedianoGrafo": 0.3575317100054429,
+  "pAjGrafoMaior": 8.805125276012404e-06,
+  "sessoesGrafoMelhor": 32
+ },
+ "primeiroDia": {
+  "rhoMedianoMatriz": 0.34409957609417585,
+  "rhoMedianoGrafo": 0.3666450754181098,
+  "pGrafoMaior": 0.7616553836338653,
+  "n": 44
+ },
+ "porSessao": [
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.23209898209898194,
+   "r2Grafo": 0.3535947014207883,
+   "r2AjMatriz": 0.17302967302967276,
+   "r2AjGrafo": 0.09503258198910358,
+   "rhoMatriz": 0.5958984977823318,
+   "rhoGrafo": 0.5928148029220971
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.31575374052059857,
+   "r2Grafo": 0.36630590730459733,
+   "r2AjMatriz": 0.26311941286833695,
+   "r2AjGrafo": 0.11282827022643627,
+   "rhoMatriz": 0.4800727205225198,
+   "rhoGrafo": 0.4503670844870902
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.02635183171629285,
+   "r2Grafo": 0.5037101618979736,
+   "r2AjMatriz": -0.04854418122860782,
+   "r2AjGrafo": 0.305194226657163,
+   "rhoMatriz": 0.3155552979170965,
+   "rhoGrafo": 0.36664212409213043
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-opus-5_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.16052913100724164,
+   "r2Grafo": 0.5778651572831095,
+   "r2AjMatriz": 0.09595444877702941,
+   "r2AjGrafo": 0.4090112201963534,
+   "rhoMatriz": 0.5291185282585796,
+   "rhoGrafo": 0.4138716206977874
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.04959744013212242,
+   "r2Grafo": 0.09996230208595158,
+   "r2AjMatriz": -0.02351044908848343,
+   "r2AjGrafo": -0.2600527770796677,
+   "rhoMatriz": 0.49607514453993723,
+   "rhoGrafo": 0.5226737264918981
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.27756668268653106,
+   "r2Grafo": 0.5936025889494276,
+   "r2AjMatriz": 0.22199488904703335,
+   "r2AjGrafo": 0.43104362452919864,
+   "rhoMatriz": 0.40121296172898085,
+   "rhoGrafo": 0.43716136816190293
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.09600593968930893,
+   "r2Grafo": 0.6101789190692501,
+   "r2AjMatriz": 0.026467935050024982,
+   "r2AjGrafo": 0.4542504866969501,
+   "rhoMatriz": 0.5334774730817734,
+   "rhoGrafo": 0.4739989728475202
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/porto-das-brumas_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.05687624972228378,
+   "r2Grafo": 0.6726452092771654,
+   "r2AjMatriz": -0.015671731068309658,
+   "r2AjGrafo": 0.5417032929880315,
+   "rhoMatriz": 0.3451913061117357,
+   "rhoGrafo": 0.32815313504828325
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.37267080745341596,
+   "r2Grafo": 0.4782608695652173,
+   "r2AjMatriz": 0.32441471571906344,
+   "r2AjGrafo": 0.1884057971014491,
+   "rhoMatriz": 0.7286792513358904,
+   "rhoGrafo": 0.6778615315508272
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.33648459383753515,
+   "r2Grafo": 0.6428571428571428,
+   "r2AjMatriz": 0.2854449472096532,
+   "r2AjGrafo": 0.4444444444444443,
+   "rhoMatriz": 0.4792946841770273,
+   "rhoGrafo": 0.5201804032417656
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.17572186511580468,
+   "r2Grafo": 0.5821854912764004,
+   "r2AjMatriz": 0.11231585474009731,
+   "r2AjGrafo": 0.3500663197632895,
+   "rhoMatriz": 0.5551288615175235,
+   "rhoGrafo": 0.3564272334176426
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-opus-5_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.07344124700239807,
+   "r2Grafo": 0.716726618705036,
+   "r2AjMatriz": 0.002167496771813271,
+   "r2AjGrafo": 0.5593525179856115,
+   "rhoMatriz": 0.4967030343096996,
+   "rhoGrafo": 0.5703748106994863
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.0019379844961237014,
+   "r2Grafo": 0.6842700258397932,
+   "r2AjMatriz": -0.0748360166964821,
+   "r2AjGrafo": 0.5088644846396784,
+   "rhoMatriz": 0.16683358375073046,
+   "rhoGrafo": 0.2462485954449512
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-sonnet-4-6_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.02936857562408235,
+   "r2Grafo": 0.8986784140969163,
+   "r2AjMatriz": -0.04529538009714207,
+   "r2AjGrafo": 0.8423886441507586,
+   "rhoMatriz": 0.33462576985356557,
+   "rhoGrafo": 0.2697839205782276
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.24643016510486382,
+   "r2Grafo": 0.3808567603748326,
+   "r2AjMatriz": 0.18846325472831482,
+   "r2AjGrafo": 0.036888293916406245,
+   "rhoMatriz": 0.2716334335501103,
+   "rhoGrafo": 0.37953025471077345
+  },
+  {
+   "sessao": "v1-cidade-viva-claude/vale-silente_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.0003138731952290197,
+   "r2Grafo": 0.6056967984934087,
+   "r2AjMatriz": -0.07658505963590723,
+   "r2AjGrafo": 0.3866394643230803,
+   "rhoMatriz": -0.047803681407652225,
+   "rhoGrafo": -0.12748031411938227
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/porto-das-brumas_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.11032739413886972,
+   "r2Grafo": 0.1773419891737782,
+   "r2AjMatriz": 0.04189103984185971,
+   "r2AjGrafo": -0.15172121515671044,
+   "rhoMatriz": 0.34300784607661605,
+   "rhoGrafo": 0.37745237763445205
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/porto-das-brumas_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.1337451076320938,
+   "r2Grafo": 0.3423354675402024,
+   "r2AjMatriz": 0.06711011591148563,
+   "r2AjGrafo": 0.07926965455628332,
+   "rhoMatriz": 0.2801960960055453,
+   "rhoGrafo": 0.21916679566801292
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.1065525383707202,
+   "r2Grafo": 0.538411785842616,
+   "r2AjMatriz": 0.03782581055308332,
+   "r2AjGrafo": 0.35377650017966233,
+   "rhoMatriz": 0.4965500849498578,
+   "rhoGrafo": 0.4404588544496003
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.23133751014610393,
+   "r2Grafo": 0.2959486166007905,
+   "r2AjMatriz": 0.17220962631118886,
+   "r2AjGrafo": 0.014328063241106692,
+   "rhoMatriz": 0.34840844280478694,
+   "rhoGrafo": 0.3966359678064149
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/vale-silente_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.314868804664723,
+   "r2Grafo": 0.698432944606414,
+   "r2AjMatriz": 0.2621664050235478,
+   "r2AjGrafo": 0.5308956916099774,
+   "rhoMatriz": 0.534403210704135,
+   "rhoGrafo": 0.579989903528947
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/vale-silente_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.040456431535269566,
+   "r2Grafo": 0.7402649218001915,
+   "r2AjMatriz": -0.03335461219278657,
+   "r2AjGrafo": 0.5959676561336313,
+   "rhoMatriz": 0.42009864776180234,
+   "rhoGrafo": 0.5551380894064801
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.1499330655957164,
+   "r2Grafo": 0.8773666092943201,
+   "r2AjMatriz": 0.08454330141077149,
+   "r2AjGrafo": 0.8092369477911646,
+   "rhoMatriz": 0.2453812259527944,
+   "rhoGrafo": 0.18870193045222255
+  },
+  {
+   "sessao": "v3-ligacoes-tipadas-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.001367989056087593,
+   "r2Grafo": 0.3456452348381214,
+   "r2AjMatriz": -0.07544985793959791,
+   "r2AjGrafo": -0.017885190251811345,
+   "rhoMatriz": -0.14666463872518848,
+   "rhoGrafo": -0.08186179292055404
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/porto-das-brumas_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.03256583131917101,
+   "r2Grafo": 0.8124201478957761,
+   "r2AjMatriz": -0.041852181656277354,
+   "r2AjGrafo": 0.7373882070540866,
+   "rhoMatriz": 0.12645738893141759,
+   "rhoGrafo": 0.048976736133625444
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/porto-das-brumas_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.12436839687643553,
+   "r2Grafo": 0.44498811687403894,
+   "r2AjMatriz": 0.0570121197130844,
+   "r2AjGrafo": 0.22298336362365456,
+   "rhoMatriz": 0.15733957967546858,
+   "rhoGrafo": 0.11781222387792387
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.06863376436041413,
+   "r2Grafo": 0.2742125150911744,
+   "r2AjMatriz": -0.0030097922272462885,
+   "r2AjGrafo": -0.01610247887235583,
+   "rhoMatriz": 0.12926112238824689,
+   "rhoGrafo": 0.12515654358043973
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.11812957365574317,
+   "r2Grafo": 0.17152851747845466,
+   "r2AjMatriz": 0.05029338701387731,
+   "r2AjGrafo": -0.15986007553016357,
+   "rhoMatriz": 0.12552411131335844,
+   "rhoGrafo": 0.19446111706564934
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/vale-silente_claude-cli-claude-haiku-4-5-20251001_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.7266454352441614,
+   "r2Grafo": 0.8586783439490446,
+   "r2AjMatriz": 0.7056181610321738,
+   "r2AjGrafo": 0.780166312809625,
+   "rhoMatriz": 0.8733337646093731,
+   "rhoGrafo": 0.8846437272257958
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/vale-silente_claude-cli-claude-opus-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.27017291066282445,
+   "r2Grafo": 0.8256484149855908,
+   "r2AjMatriz": 0.21403236532919556,
+   "r2AjGrafo": 0.728786423310919,
+   "rhoMatriz": 0.6833148556260079,
+   "rhoGrafo": 0.5331666770501562
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.0017882689556509845,
+   "r2Grafo": 0.25643776824034326,
+   "r2AjMatriz": -0.07499724881699121,
+   "r2AjGrafo": -0.15665236051502163,
+   "rhoMatriz": -0.03213457863665413,
+   "rhoGrafo": -0.043843843255667876
+  },
+  {
+   "sessao": "v4-causas-maximas-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.10057471264367812,
+   "r2Grafo": 0.5911330049261083,
+   "r2AjMatriz": 0.03138815207780721,
+   "r2AjGrafo": 0.36398467432950177,
+   "rhoMatriz": 0.2096556040897997,
+   "rhoGrafo": 0.1510265830181227
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.015422381130263063,
+   "r2Grafo": 0.507946110993812,
+   "r2AjMatriz": -0.060314358782793676,
+   "r2AjGrafo": 0.3111245553913369,
+   "rhoMatriz": 0.29568388343861807,
+   "rhoGrafo": 0.25113569217098747
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r02",
+   "r2Matriz": 0.19510337903026753,
+   "r2Grafo": 0.25602290342185585,
+   "r2AjMatriz": 0.13318825434028814,
+   "r2AjGrafo": -0.04156793520940183,
+   "rhoMatriz": 0.469422832603113,
+   "rhoGrafo": 0.5211791530603924
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r03",
+   "r2Matriz": 0.11022938734612087,
+   "r2Grafo": 0.42785934187215,
+   "r2AjMatriz": 0.041785494065053275,
+   "r2AjGrafo": 0.19900307862101008,
+   "rhoMatriz": 0.41205308236109606,
+   "rhoGrafo": 0.44046142430367646
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.17545681063122953,
+   "r2Grafo": 0.5925176946410515,
+   "r2AjMatriz": 0.11203041144901649,
+   "r2AjGrafo": 0.42952477249747223,
+   "rhoMatriz": 0.24990240093323152,
+   "rhoGrafo": 0.266163655172705
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r02",
+   "r2Matriz": 0.2071007696007694,
+   "r2Grafo": 0.7613209388571707,
+   "r2AjMatriz": 0.1461085211085209,
+   "r2AjGrafo": 0.6658493144000389,
+   "rhoMatriz": 0.2351416850702297,
+   "rhoGrafo": 0.21249662706443476
+  },
+  {
+   "sessao": "v5-replicacao-claude/porto-das-brumas_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r03",
+   "r2Matriz": 0.23338004729788908,
+   "r2Grafo": 0.42175045984058845,
+   "r2AjMatriz": 0.17440928170541903,
+   "r2AjGrafo": 0.19045064377682386,
+   "rhoMatriz": 0.45171558756554936,
+   "rhoGrafo": 0.47256256637696853
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.05340189873417711,
+   "r2Grafo": 0.5893987341772151,
+   "r2AjMatriz": -0.019413339824732256,
+   "r2AjGrafo": 0.3612869198312235,
+   "rhoMatriz": 0.19209468759882464,
+   "rhoGrafo": 0.16380659344718027
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r02",
+   "r2Matriz": 0.00042344173441744015,
+   "r2Grafo": 0.6664126016260163,
+   "r2AjMatriz": -0.07646706274755055,
+   "r2AjGrafo": 0.4810862691960254,
+   "rhoMatriz": 0.0,
+   "rhoGrafo": 0.017952810223725232
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-4-6_informa_6ag_jog-nenhum_r03",
+   "r2Matriz": 0.04337954110898656,
+   "r2Grafo": 0.7695088432122371,
+   "r2AjMatriz": -0.03020664803647599,
+   "r2AjGrafo": 0.6414582005523688,
+   "rhoMatriz": 0.2694139674831747,
+   "rhoGrafo": 0.11990694629620434
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r01",
+   "r2Matriz": 0.04203578252562101,
+   "r2Grafo": 0.183168316831683,
+   "r2AjMatriz": -0.03165377266471592,
+   "r2AjGrafo": -0.2706270627062708,
+   "rhoMatriz": 0.11093516308130723,
+   "rhoGrafo": 0.2044315149968074
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r02",
+   "r2Matriz": 0.05928614640048402,
+   "r2Grafo": 0.4702813067150635,
+   "r2AjMatriz": -0.013076457722555723,
+   "r2AjGrafo": 0.17599314377898767,
+   "rhoMatriz": 0.3994609316913388,
+   "rhoGrafo": 0.3666480267440892
+  },
+  {
+   "sessao": "v5-replicacao-claude/vale-silente_claude-cli-claude-sonnet-5_informa_6ag_jog-nenhum_r03",
+   "r2Matriz": 0.4632596908634782,
+   "r2Grafo": 0.8502367079388201,
+   "r2AjMatriz": 0.4219719747760534,
+   "r2AjGrafo": 0.7670348790159424,
+   "rhoMatriz": 0.699301048253057,
+   "rhoGrafo": 0.6381410608254562
+  }
+ ]
+}

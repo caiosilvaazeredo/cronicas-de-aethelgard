@@ -1,0 +1,581 @@
+{
+ "estimacao": {
+  "parametros": {
+   "c": 0.55,
+   "r": 0.1,
+   "g": 0.04,
+   "w": 0.2,
+   "busca": 0.5,
+   "fica": 0.603,
+   "k": 21.27,
+   "kPar": 4.77,
+   "s": [
+    0.897,
+    0.173,
+    0.06
+   ],
+   "lam": [
+    1.0,
+    0.112,
+    0.04
+   ]
+  },
+  "logVerossimilhanca": -3417.068504979805,
+  "taxasDeLigacao": {
+   "coabitam0_relacao0": {
+    "n": 3526,
+    "observado": 0.04367555303460011,
+    "modelo": 0.040000000000000036
+   },
+   "coabitam0_relacao1": {
+    "n": 2397,
+    "observado": 0.1284939507717981,
+    "modelo": 0.136
+   },
+   "coabitam1_relacao0": {
+    "n": 1404,
+    "observado": 0.5227920227920227,
+    "modelo": 0.5680000000000001
+   },
+   "coabitam1_relacao1": {
+    "n": 1373,
+    "observado": 0.6613255644573925,
+    "modelo": 0.6112
+   }
+  },
+  "mobilidade": {
+   "alvo": {
+    "emP": 0.655982905982906,
+    "coabitaComRelacao": 0.3641909814323607,
+    "coabitaSemRelacao": 0.2847870182555781
+   },
+   "modelo": {
+    "emP": 0.6598090277777776,
+    "coabitaComRelacao": 0.2347996794871795,
+    "coabitaSemRelacao": 0.15892769607843138
+   }
+  },
+  "validacaoEstudo1": {
+   "porto-das-brumas": {
+    "observado": {
+     "n": 16,
+     "mediana": 5.0,
+     "q1q3": [
+      4.75,
+      7.5
+     ],
+     "chegam": 0.8125
+    },
+    "modelo": {
+     "mediana": 4.0,
+     "q1q3": [
+      3.0,
+      5.0
+     ],
+     "chegam": 0.9125,
+     "fechamento": 0.02568922305764411,
+     "fusao": 0.7145989974937343
+    }
+   },
+   "vale-silente": {
+    "observado": {
+     "n": 16,
+     "mediana": 5.5,
+     "q1q3": [
+      4.75,
+      8.5
+     ],
+     "chegam": 0.8125
+    },
+    "modelo": {
+     "mediana": 4.0,
+     "q1q3": [
+      3.0,
+      5.0
+     ],
+     "chegam": 0.91375,
+     "fechamento": 0.02565930149679259,
+     "fusao": 0.6813970064148254
+    }
+   }
+  },
+  "nParesDia": 8700,
+  "nSessoes": 44
+ },
+ "mundos": {
+  "t3-sargaco-centralizada": {
+   "tipo": "centralizada",
+   "cenario": "sargaco",
+   "alvo": "salga",
+   "compartilhada": {
+    "diaUnicaMedia": 4.919333333333333,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.892,
+    "fechamento": 0.03144547759932375,
+    "fusao": 0.7041420118343196,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 4.448666666666667,
+     "dalva~ines": 4.324666666666666,
+     "dalva~otavio": 4.471333333333333,
+     "dalva~zuleica": 4.232666666666667,
+     "dalva~teo": 4.312,
+     "elias~ines": 4.452,
+     "elias~otavio": 7.144666666666667,
+     "elias~zuleica": 7.066,
+     "elias~teo": 6.956,
+     "ines~otavio": 7.082666666666666,
+     "ines~zuleica": 6.971333333333333,
+     "ines~teo": 7.028666666666667,
+     "otavio~zuleica": 4.433333333333334,
+     "otavio~teo": 7.072666666666667,
+     "zuleica~teo": 6.988
+    },
+    "excessoAlvo": 0.0003935246648640079,
+    "corte": {
+     "menorCorte": 0.7908544000000001,
+     "conjunto": [
+      5
+     ],
+     "cotaInferiorDias": 2.2644552524459622,
+     "lambda2Encontro": 0.9023947951212299
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.403333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     7.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.4726666666666667,
+    "fechamento": 0.1001276136252086,
+    "fusao": 0.6998134877785412,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 8.717333333333332,
+     "dalva~ines": 8.21,
+     "dalva~otavio": 7.886,
+     "dalva~zuleica": 7.974,
+     "dalva~teo": 8.149333333333333,
+     "elias~ines": 8.224,
+     "elias~otavio": 9.457333333333333,
+     "elias~zuleica": 9.488666666666667,
+     "elias~teo": 9.404666666666667,
+     "ines~otavio": 9.326666666666666,
+     "ines~zuleica": 9.328666666666667,
+     "ines~teo": 9.355333333333334,
+     "otavio~zuleica": 8.125333333333334,
+     "otavio~teo": 9.292,
+     "zuleica~teo": 9.244
+    },
+    "excessoAlvo": 0.08669059558183598,
+    "corte": {
+     "menorCorte": 0.5201166666666669,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 2.9226455602909596,
+     "lambda2Encontro": 0.5969545834724312
+    }
+   }
+  },
+  "t3-sargaco-distribuida": {
+   "tipo": "distribuida",
+   "cenario": "sargaco",
+   "alvo": null,
+   "compartilhada": {
+    "diaUnicaMedia": 4.608666666666666,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.9166666666666666,
+    "fechamento": 0.023984923762206612,
+    "fusao": 0.7120095939695049,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 4.510666666666666,
+     "dalva~ines": 7.252,
+     "dalva~otavio": 4.485333333333333,
+     "dalva~zuleica": 7.074666666666666,
+     "dalva~teo": 4.275333333333333,
+     "elias~ines": 4.348,
+     "elias~otavio": 7.446666666666666,
+     "elias~zuleica": 7.633333333333334,
+     "elias~teo": 7.292666666666666,
+     "ines~otavio": 4.504666666666667,
+     "ines~zuleica": 7.288666666666667,
+     "ines~teo": 7.4,
+     "otavio~zuleica": 4.308,
+     "otavio~teo": 7.3373333333333335,
+     "zuleica~teo": 4.367333333333334
+    },
+    "excessoAlvo": null,
+    "corte": {
+     "menorCorte": 0.8167184000000001,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 2.2244122331515976,
+     "lambda2Encontro": 0.7997104195871804
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.695333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     8.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.44733333333333336,
+    "fechamento": 0.1002426006792819,
+    "fusao": 0.6962639495390587,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 9.068666666666667,
+     "dalva~ines": 9.668666666666667,
+     "dalva~otavio": 9.136666666666667,
+     "dalva~zuleica": 9.442,
+     "dalva~teo": 8.322,
+     "elias~ines": 8.096,
+     "elias~otavio": 9.921333333333333,
+     "elias~zuleica": 10.570666666666666,
+     "elias~teo": 9.853333333333333,
+     "ines~otavio": 8.890666666666666,
+     "ines~zuleica": 9.648666666666667,
+     "ines~teo": 10.282666666666668,
+     "otavio~zuleica": 8.188,
+     "otavio~teo": 9.668666666666667,
+     "zuleica~teo": 8.684
+    },
+    "excessoAlvo": null,
+    "corte": {
+     "menorCorte": 0.4664166666666666,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 3.14400571734858,
+     "lambda2Encontro": 0.4912126223306901
+    }
+   }
+  },
+  "t3-sargaco-modular": {
+   "tipo": "modular",
+   "cenario": "sargaco",
+   "alvo": "pedra-alta",
+   "compartilhada": {
+    "diaUnicaMedia": 4.634666666666667,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.914,
+    "fechamento": 0.024833019352628875,
+    "fusao": 0.7114231889022092,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 4.368666666666667,
+     "dalva~ines": 4.552666666666667,
+     "dalva~otavio": 7.233333333333333,
+     "dalva~zuleica": 7.446666666666666,
+     "dalva~teo": 7.266,
+     "elias~ines": 4.440666666666667,
+     "elias~otavio": 7.3806666666666665,
+     "elias~zuleica": 7.624666666666666,
+     "elias~teo": 7.499333333333333,
+     "ines~otavio": 4.527333333333333,
+     "ines~zuleica": 7.262,
+     "ines~teo": 6.8806666666666665,
+     "otavio~zuleica": 4.388,
+     "otavio~teo": 4.4126666666666665,
+     "zuleica~teo": 4.218666666666667
+    },
+    "excessoAlvo": 0.014473348207657827,
+    "corte": {
+     "menorCorte": 0.8100816000000002,
+     "conjunto": [
+      0
+     ],
+     "cotaInferiorDias": 2.234443542477696,
+     "lambda2Encontro": 0.7147042045486502
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.653333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     8.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.458,
+    "fechamento": 0.1011846960574869,
+    "fusao": 0.6959603806564382,
+    "primeiroDiaEsperado": {
+     "dalva~elias": 8.282666666666668,
+     "dalva~ines": 8.683333333333334,
+     "dalva~otavio": 10.115333333333334,
+     "dalva~zuleica": 10.306666666666667,
+     "dalva~teo": 9.926666666666666,
+     "elias~ines": 8.380666666666666,
+     "elias~otavio": 10.002666666666666,
+     "elias~zuleica": 10.435333333333332,
+     "elias~teo": 10.117333333333333,
+     "ines~otavio": 9.224,
+     "ines~zuleica": 9.616,
+     "ines~teo": 9.376666666666667,
+     "otavio~zuleica": 8.276,
+     "otavio~teo": 8.229333333333333,
+     "zuleica~teo": 7.925333333333334
+    },
+    "excessoAlvo": 0.04017544138867668,
+    "corte": {
+     "menorCorte": 0.4603666666666667,
+     "conjunto": [
+      0
+     ],
+     "cotaInferiorDias": 3.17218159438129,
+     "lambda2Encontro": 0.4528514976118355
+    }
+   }
+  },
+  "t3-ferro-centralizada": {
+   "tipo": "centralizada",
+   "cenario": "ferro",
+   "alvo": "forja",
+   "compartilhada": {
+    "diaUnicaMedia": 4.919333333333333,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.892,
+    "fechamento": 0.03144547759932375,
+    "fusao": 0.7041420118343196,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 4.448666666666667,
+     "graca~jacira": 4.324666666666666,
+     "graca~leonel": 4.471333333333333,
+     "graca~mirian": 4.232666666666667,
+     "graca~caua": 4.312,
+     "heitor~jacira": 4.452,
+     "heitor~leonel": 7.144666666666667,
+     "heitor~mirian": 7.066,
+     "heitor~caua": 6.956,
+     "jacira~leonel": 7.082666666666666,
+     "jacira~mirian": 6.971333333333333,
+     "jacira~caua": 7.028666666666667,
+     "leonel~mirian": 4.433333333333334,
+     "leonel~caua": 7.072666666666667,
+     "mirian~caua": 6.988
+    },
+    "excessoAlvo": 0.0003935246648640079,
+    "corte": {
+     "menorCorte": 0.7908544000000001,
+     "conjunto": [
+      5
+     ],
+     "cotaInferiorDias": 2.2644552524459622,
+     "lambda2Encontro": 0.9023947951212299
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.403333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     7.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.4726666666666667,
+    "fechamento": 0.1001276136252086,
+    "fusao": 0.6998134877785412,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 8.717333333333332,
+     "graca~jacira": 8.21,
+     "graca~leonel": 7.886,
+     "graca~mirian": 7.974,
+     "graca~caua": 8.149333333333333,
+     "heitor~jacira": 8.224,
+     "heitor~leonel": 9.457333333333333,
+     "heitor~mirian": 9.488666666666667,
+     "heitor~caua": 9.404666666666667,
+     "jacira~leonel": 9.326666666666666,
+     "jacira~mirian": 9.328666666666667,
+     "jacira~caua": 9.355333333333334,
+     "leonel~mirian": 8.125333333333334,
+     "leonel~caua": 9.292,
+     "mirian~caua": 9.244
+    },
+    "excessoAlvo": 0.08669059558183598,
+    "corte": {
+     "menorCorte": 0.5201166666666669,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 2.9226455602909596,
+     "lambda2Encontro": 0.5969545834724312
+    }
+   }
+  },
+  "t3-ferro-distribuida": {
+   "tipo": "distribuida",
+   "cenario": "ferro",
+   "alvo": null,
+   "compartilhada": {
+    "diaUnicaMedia": 4.608666666666666,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.9166666666666666,
+    "fechamento": 0.023984923762206612,
+    "fusao": 0.7120095939695049,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 4.510666666666666,
+     "graca~jacira": 7.252,
+     "graca~leonel": 4.485333333333333,
+     "graca~mirian": 7.074666666666666,
+     "graca~caua": 4.275333333333333,
+     "heitor~jacira": 4.348,
+     "heitor~leonel": 7.446666666666666,
+     "heitor~mirian": 7.633333333333334,
+     "heitor~caua": 7.292666666666666,
+     "jacira~leonel": 4.504666666666667,
+     "jacira~mirian": 7.288666666666667,
+     "jacira~caua": 7.4,
+     "leonel~mirian": 4.308,
+     "leonel~caua": 7.3373333333333335,
+     "mirian~caua": 4.367333333333334
+    },
+    "excessoAlvo": null,
+    "corte": {
+     "menorCorte": 0.8167184000000001,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 2.2244122331515976,
+     "lambda2Encontro": 0.7997104195871804
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.695333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     8.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.44733333333333336,
+    "fechamento": 0.1002426006792819,
+    "fusao": 0.6962639495390587,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 9.068666666666667,
+     "graca~jacira": 9.668666666666667,
+     "graca~leonel": 9.136666666666667,
+     "graca~mirian": 9.442,
+     "graca~caua": 8.322,
+     "heitor~jacira": 8.096,
+     "heitor~leonel": 9.921333333333333,
+     "heitor~mirian": 10.570666666666666,
+     "heitor~caua": 9.853333333333333,
+     "jacira~leonel": 8.890666666666666,
+     "jacira~mirian": 9.648666666666667,
+     "jacira~caua": 10.282666666666668,
+     "leonel~mirian": 8.188,
+     "leonel~caua": 9.668666666666667,
+     "mirian~caua": 8.684
+    },
+    "excessoAlvo": null,
+    "corte": {
+     "menorCorte": 0.4664166666666666,
+     "conjunto": [
+      1
+     ],
+     "cotaInferiorDias": 3.14400571734858,
+     "lambda2Encontro": 0.4912126223306901
+    }
+   }
+  },
+  "t3-ferro-modular": {
+   "tipo": "modular",
+   "cenario": "ferro",
+   "alvo": "mirante",
+   "compartilhada": {
+    "diaUnicaMedia": 4.634666666666667,
+    "diaUnicaMediana": 4.0,
+    "diaUnicaQ1Q3": [
+     3.0,
+     5.0
+    ],
+    "probUnicaAte12": 0.914,
+    "fechamento": 0.024833019352628875,
+    "fusao": 0.7114231889022092,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 4.368666666666667,
+     "graca~jacira": 4.552666666666667,
+     "graca~leonel": 7.233333333333333,
+     "graca~mirian": 7.446666666666666,
+     "graca~caua": 7.266,
+     "heitor~jacira": 4.440666666666667,
+     "heitor~leonel": 7.3806666666666665,
+     "heitor~mirian": 7.624666666666666,
+     "heitor~caua": 7.499333333333333,
+     "jacira~leonel": 4.527333333333333,
+     "jacira~mirian": 7.262,
+     "jacira~caua": 6.8806666666666665,
+     "leonel~mirian": 4.388,
+     "leonel~caua": 4.4126666666666665,
+     "mirian~caua": 4.218666666666667
+    },
+    "excessoAlvo": 0.014473348207657827,
+    "corte": {
+     "menorCorte": 0.8100816000000002,
+     "conjunto": [
+      0
+     ],
+     "cotaInferiorDias": 2.234443542477696,
+     "lambda2Encontro": 0.7147042045486502
+    }
+   },
+   "separada": {
+    "diaUnicaMedia": 10.653333333333334,
+    "diaUnicaMediana": 13.0,
+    "diaUnicaQ1Q3": [
+     8.0,
+     13.0
+    ],
+    "probUnicaAte12": 0.458,
+    "fechamento": 0.1011846960574869,
+    "fusao": 0.6959603806564382,
+    "primeiroDiaEsperado": {
+     "graca~heitor": 8.282666666666668,
+     "graca~jacira": 8.683333333333334,
+     "graca~leonel": 10.115333333333334,
+     "graca~mirian": 10.306666666666667,
+     "graca~caua": 9.926666666666666,
+     "heitor~jacira": 8.380666666666666,
+     "heitor~leonel": 10.002666666666666,
+     "heitor~mirian": 10.435333333333332,
+     "heitor~caua": 10.117333333333333,
+     "jacira~leonel": 9.224,
+     "jacira~mirian": 9.616,
+     "jacira~caua": 9.376666666666667,
+     "leonel~mirian": 8.276,
+     "leonel~caua": 8.229333333333333,
+     "mirian~caua": 7.925333333333334
+    },
+    "excessoAlvo": 0.04017544138867668,
+    "corte": {
+     "menorCorte": 0.4603666666666667,
+     "conjunto": [
+      0
+     ],
+     "cotaInferiorDias": 3.17218159438129,
+     "lambda2Encontro": 0.4528514976118355
+    }
+   }
+  }
+ }
+}

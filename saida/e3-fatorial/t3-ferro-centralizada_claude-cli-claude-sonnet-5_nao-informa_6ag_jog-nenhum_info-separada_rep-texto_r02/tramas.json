@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.jacira",
+    "eventoInicialId": "D1.jacira",
+    "eventoFinalId": "D2.jacira",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Jacira organizava os frascos e pesava os pós da botica, de olho na porta, temendo que alguém comentasse sobre a noite na Forja Velha. Por isso, passou a arrumar os vidros atrás do balcão evitando puxar conversa com os clientes, receosa de que alguém mencionasse a noite na Forja Velha ou a dívida de Heitor."
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D4.caua",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Cauã permanecia no Mirante, observando a estrada e ajeitando as pedras soltas na beira do caminho, zelando para que nada lhe faltasse ali. Assim continuou, reforçando as pedras soltas da beira do caminho e observando quem subia e descia da serra, confiante de que Graça Bigorna cuidava dos seus interesses. Na sequência, seguiu no Mirante, empilhando as pedras soltas na beira do caminho e vigiando a estrada, certo de que Graça Bigorna continuava cuidando de seus interesses na vila. E assim permaneceu, empilhando as pedras soltas na beira do caminho e observando a estrada, ainda confiante de que Graça Bigorna cuidava de seus interesses na vila."
+  }
+]

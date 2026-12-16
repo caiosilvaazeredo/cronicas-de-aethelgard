@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D3.caua",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "No mirante de Vila do Ferro, Cauã inspeciona o local, ajeitando as pedras soltas da curva e observando a estrada vazia, à espera das carroças que ainda não sobem. Ele continua ali, reforçando as pedras da curva e observando a estrada, confiante de que Graça Bigorna cuidará dos seus interesses lá embaixo. Em seguida, segue no mirante, limpando a poeira das pedras empilhadas e perscrutando a estrada vazia, certo de que Graça Bigorna resolve tudo lá embaixo."
+  }
+]

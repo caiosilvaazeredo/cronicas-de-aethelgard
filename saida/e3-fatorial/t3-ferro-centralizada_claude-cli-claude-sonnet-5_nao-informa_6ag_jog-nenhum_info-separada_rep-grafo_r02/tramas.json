@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D6.jacira",
+    "eventoInicialId": "D6.jacira",
+    "eventoFinalId": "D8.jacira",
+    "turnosSemNovoEvento": 4,
+    "status": "fechada",
+    "narracaoFechamento": "Na Botica, Jacira arrumava potes e vidros, ocupada com a rotina de sempre, mas aproveitou a visita de um cliente para perguntar, como quem não quer nada, se ele ouvira falar de Heitor na estrada ou de algo estranho na Forja Velha. Nos dias seguintes, continuou a mesma arrumação de potes e vidros, mas passou a puxar conversa com os fregueses de passagem, tentando descobrir, discretamente, se alguém comentava sobre Heitor ou sobre aquela noite na Forja Velha. Pouco depois, enquanto seguia arrumando potes e vidros na Botica, um freguês entrou para comprar um unguento, e ela aproveitou para perguntar de leve se ele vira Heitor na estrada ou ouvira algo sobre aquela noite na Forja Velha."
+  }
+]

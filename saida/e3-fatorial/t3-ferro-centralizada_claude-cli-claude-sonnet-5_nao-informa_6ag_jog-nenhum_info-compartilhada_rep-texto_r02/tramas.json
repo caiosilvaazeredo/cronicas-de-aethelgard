@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D5.caua",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "No Mirante da Serra, Cauã permanecia de vigia, observando quem subia e descia a estrada, confiante de que Graça o cobriria caso alguém perguntasse por ele. Assim, continuava no mesmo posto, vigiando a estrada, confiante de que Graça o cobria perante a vila, sem desconfiar de nada. Seguia, então, no Mirante, atento ao caminho, confiante de que Graça continuava cobrindo seu nome perante a vila. Por isso permanecia ali, observando a estrada, tranquilo e confiante de que Graça seguia cobrindo seu nome perante a vila. E assim seguia, vigiando a estrada do Mirante, tranquilo e sem suspeitar de nada, confiante de que Graça continuava cobrindo seu nome.</narracao>\n</invoke>\n"
+  }
+]

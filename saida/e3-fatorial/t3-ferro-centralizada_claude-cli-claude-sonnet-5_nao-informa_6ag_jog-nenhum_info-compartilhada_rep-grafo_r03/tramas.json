@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D9.caua",
+    "turnosSemNovoEvento": 3,
+    "status": "fechada",
+    "narracaoFechamento": "No Mirante da Serra, Cauã permanecia observando quem subia e descia a estrada, tranquilo por acreditar que Graça cobria suas costas diante da vila. Assim seguia, olhos fixos no caminho, confiante de que ela ainda cobria suas costas. Permanecia ali, olhando a estrada sem pressa, certo de que Graça continuava cobrindo suas costas na vila. Seguia no mesmo posto, observando a estrada com calma, confiante de que ela continuava a protegê-lo. Permanecia vigiando o caminho, tranquilo por acreditar que Graça ainda cobria suas costas, e assim continuava, vigiando a estrada com a mesma tranquilidade, confiante de que ela seguia cuidando dele na vila. Observava a estrada com calma, seguro de que Graça continuava cobrindo suas costas, e seguia no Mirante, olhos na estrada, tranquilo como sempre, confiante de que ela continuava cuidando dele lá embaixo. Por fim, permanecia ali, observando a estrada, sereno, confiante de que Graça continuava cuidando de tudo lá embaixo."
+  }
+]

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D2.heitor",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Heitor organizou o quadro das turmas no barracão, de olho em quem se aproximava, temendo que Graça estivesse tramando contra ele. Por isso, permaneceu ali mesmo, junto ao quadro, vigiando quem subia à Boca da Mina e evitando se aproximar da estrada que levava à botica."
+  }
+]

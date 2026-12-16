@@ -101,3 +101,8 @@ ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-c
 ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01 (US$ 0.9359)
 ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03 (US$ 0.9891)
 ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r02 (US$ 1.1242)
+ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r03 (US$ 1.1574)
+claude-cli: limite de uso atingido; aguardando 253 min até o reset
+claude-cli: limite de uso atingido; aguardando 253 min até o reset
+claude-cli: limite de uso atingido; aguardando 253 min até o reset
+claude-cli: limite de uso atingido; aguardando 252 min até o reset

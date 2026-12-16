@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D7.teo",
+    "turnosSemNovoEvento": 5,
+    "status": "fechada",
+    "narracaoFechamento": "Téo inspeciona o rochedo, verifica as cordas e o abrigo de vigia, e escaneia o horizonte em busca de cardumes ou barcos. No dia seguinte, sobe à Pedra Alta ao amanhecer, confere as cordas e o abrigo de vigia e fica de olho no horizonte, esperando sinal de cardume ou barco. Mais uma vez sobe à Pedra Alta, revisa as cordas e o abrigo de vigia e perscruta o horizonte à espera de cardumes ou barcos, confiante de que Dalva cobre suas costas. Sobe à Pedra Alta outra vez, confere as cordas e o abrigo de vigia e varre o horizonte à procura de cardumes ou barcos, tranquilo por saber que Dalva cuida dele. Sobe à Pedra Alta como todo dia, confere as cordas e o abrigo de vigia e varre o horizonte à espera de cardumes ou barcos, tranquilo por confiar que Dalva cuida dele. Sobe mais uma vez à Pedra Alta, confere as cordas e o abrigo de vigia e varre o horizonte em busca de cardumes ou barcos, seguro de que Dalva continua cuidando dele. E sobe mais uma vez à Pedra Alta, confere as cordas e o abrigo de vigia e varre o horizonte em busca de cardumes ou barcos, confiante e tranquilo por acreditar que Dalva continua cuidando dele.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D11.teo",
+    "eventoInicialId": "D11.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

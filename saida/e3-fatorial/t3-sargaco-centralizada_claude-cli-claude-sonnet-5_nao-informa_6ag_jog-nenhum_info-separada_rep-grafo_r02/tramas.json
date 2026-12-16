@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D3.teo",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Téo vigia o mar do alto da Pedra Alta, atento aos cardumes e a qualquer barco no horizonte, confiante de que Dalva cuida dele à distância. Assim, Téo permanece na Pedra Alta, perscrutando o horizonte em busca de cardumes e barcos, tranquilo por acreditar que Dalva vigia por ele à distância. E segue, então, na Pedra Alta, de olho no horizonte à procura de cardumes e velas, confiante de que Dalva zela por ele de onde está."
+  },
+  {
+    "id": "D4.teo",
+    "eventoInicialId": "D4.teo",
+    "eventoFinalId": "D5.teo",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Téo continuava no alto da Pedra Alta, de olho nos cardumes e no horizonte, confiante de que Dalva cuidava dele à distância como sempre. Assim, permanecia ali vigiando o horizonte por cardumes e velas, mantendo a rotina tranquila por confiar que Dalva olhava por ele de longe."
+  }
+]

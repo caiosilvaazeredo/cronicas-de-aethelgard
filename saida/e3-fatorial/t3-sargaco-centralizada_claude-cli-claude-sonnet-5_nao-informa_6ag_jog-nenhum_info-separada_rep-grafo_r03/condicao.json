@@ -1,0 +1,39 @@
+{
+  "mundo": "t3-sargaco-centralizada",
+  "numAgentes": 6,
+  "estadoTramas": "nao-informa",
+  "jogador": "nenhum",
+  "controle": false,
+  "modelos": {
+    "agentes": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "jogador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "curador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    }
+  },
+  "informacao": "separada",
+  "representacao": "grafo",
+  "dias": 12,
+  "temperatura": 0.7,
+  "limiarEstabilidade": 3,
+  "janelaDias": 3,
+  "id": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03",
+  "celula": "t3-sargaco-centralizada_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo",
+  "repeticao": 3,
+  "semente": 703,
+  "agentesAtivos": [
+    "dalva",
+    "elias",
+    "ines",
+    "otavio",
+    "zuleica",
+    "teo"
+  ]
+}

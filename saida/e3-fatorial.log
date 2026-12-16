@@ -34,3 +34,11 @@ claude-cli: limite de uso atingido; aguardando 128 min até o reset
 claude-cli: limite de uso atingido; aguardando 128 min até o reset
 claude-cli: limite de uso atingido; aguardando 128 min até o reset
 claude-cli: limite de uso atingido; aguardando 128 min até o reset
+=== retomada Wed Dec 16 03:21:52 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-fatorial.json --confirmar --saida saida
+
+Campanha e3-fatorial: 72 sessões (15 já concluídas, 57 pendentes).
+Estimativa para as pendentes: ~3453 chamadas de IA (sem contar novas tentativas), ~US$ 26.46.
+ok t3-sargaco-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01 (US$ 0.0205)

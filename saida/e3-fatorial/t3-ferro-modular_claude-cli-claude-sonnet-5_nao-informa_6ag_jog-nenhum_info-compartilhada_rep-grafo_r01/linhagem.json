@@ -1,0 +1,196 @@
+{
+  "tramas": {
+    "D1.caua": {
+      "id": "D1.caua",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 4,
+      "absorvidaPor": "D1.leonel",
+      "fundidaPorEventos": [
+        "D4.caua",
+        "D4.leonel",
+        "D4.mirian"
+      ],
+      "absorveu": []
+    },
+    "D1.graca": {
+      "id": "D1.graca",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": null,
+      "absorvidaPor": null,
+      "fundidaPorEventos": [],
+      "absorveu": [
+        {
+          "id": "D1.jacira",
+          "dia": 6
+        }
+      ]
+    },
+    "D1.jacira": {
+      "id": "D1.jacira",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 6,
+      "absorvidaPor": "D1.graca",
+      "fundidaPorEventos": [
+        "D6.graca",
+        "D6.heitor",
+        "D6.jacira"
+      ],
+      "absorveu": []
+    },
+    "D1.leonel": {
+      "id": "D1.leonel",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": null,
+      "absorvidaPor": null,
+      "fundidaPorEventos": [],
+      "absorveu": [
+        {
+          "id": "D1.caua",
+          "dia": 4
+        }
+      ]
+    }
+  },
+  "dias": [
+    {
+      "dia": 1,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 0,
+      "nascidasAcum": 0,
+      "fundidasAcum": 0,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 2,
+      "nascidas": 4,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 4,
+      "nascidasAcum": 4,
+      "fundidasAcum": 0,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 3,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 4,
+      "nascidasAcum": 4,
+      "fundidasAcum": 0,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 4,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 4,
+      "fundidasAcum": 1,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 5,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 4,
+      "fundidasAcum": 1,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 6,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 7,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 8,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 9,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 10,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 11,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 12,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 4,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    }
+  ]
+}

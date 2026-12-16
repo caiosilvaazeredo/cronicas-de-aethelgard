@@ -251,3 +251,5 @@ separada:
   excesso é maior do que com informação compartilhada (Wilcoxon pareado).
 - **T4.** Há mais linhas fechadas com informação separada (Wilcoxon pareado). A
   magnitude prevista é relatada ao lado da observada.
+
+Errata da Emenda 2 (2026-12-16): o texto diz "registrada com 16 de 72 sessões coletadas", mas o commit da emenda (69d8489) foi feito com 18 de 72 sessões concluídas. O texto original fica como estava; esta linha corrige o número. Nenhum desfecho foi calculado até o commit.

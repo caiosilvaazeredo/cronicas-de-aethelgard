@@ -1,0 +1,42 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.jacira",
+    "eventoInicialId": "D1.jacira",
+    "eventoFinalId": "D2.jacira",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Jacira organizava os potes e pós da Botica, conferindo o estoque de ervas e ataduras para que nada faltasse, enquanto remoía em silêncio a suspeita sobre a noite na Forja Velha. Movida por essa inquietação, foi até a Forja Velha com a desculpa de buscar uma tesoura consertada, mas na verdade ficou atenta às conversas, tentando perceber se alguém comentava sobre a noite em que estivera lá."
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D3.caua",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Cauã varre as pedras do mirante e separa lenha e água para o dia, vigiando a estrada enquanto confia que Graça Bigorna cuidará dele lá embaixo. Assim, Cauã acorda cedo, reorganiza as pedras do mirante e observa a estrada vazia, confiante de que Graça Bigorna cuida de seus interesses lá embaixo enquanto ele vigia. E então Cauã repete a rotina do mirante, limpando as pedras e ajeitando a lenha, confiante de que Graça Bigorna cuida bem dos seus interesses lá na vila."
+  },
+  {
+    "id": "D3.jacira",
+    "eventoInicialId": "D3.jacira",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D4.caua",
+    "eventoInicialId": "D4.caua",
+    "eventoFinalId": "D5.caua",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Cauã repete sua rotina no mirante, ajeitando pedras e lenha, e observa a estrada vazia, seguro de que Graça Bigorna cuida bem de seus interesses lá embaixo. Cauã repete sua rotina no Mirante, arruma as pedras e a lenha, e observa a estrada vazia, seguro de que Graça Bigorna cuida bem de seus interesses lá na vila."
+  }
+]

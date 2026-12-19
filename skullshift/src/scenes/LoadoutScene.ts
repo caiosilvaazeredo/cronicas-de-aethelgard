@@ -56,7 +56,7 @@ export class LoadoutScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const HH = this.scale.height;
     this.help = this.add
-      .text(W / 2, P ? HH - 420 : 578, '', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: '#fff7dc', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
+      .text(W / 2, P ? HH - 420 : 570, '', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: '#fff7dc', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
       .setOrigin(0.5);
     this.testBtn = hotkey(this, pillButton(this, P ? W / 2 - 250 : 225, P ? HH - 270 : 662, '', () => this.toggleTest(), 400, 0xd8b8ff).setScale(P ? 1.1 : 0.75), 'T', PAD.Y);
     // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
@@ -69,8 +69,9 @@ export class LoadoutScene extends Phaser.Scene {
     label();
     hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 200, P ? HH - 120 : 662, 'LUTAR  ▶', () => this.go(), 240, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.START);
     hotkey(this, pillButton(this, P ? W / 2 - 280 : 520, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8), 'ESC', PAD.B);
+    // Linha de teclas acima da etiqueta ENTER do LUTAR (botão em escala 1: a etiqueta sobe até y 615).
     this.add
-      .text(W / 2, P ? HH - 500 : 612, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca', {
+      .text(W / 2, P ? HH - 500 : 602, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca', {
         fontFamily: BODY_FONT,
         fontSize: P ? '22px' : '14px',
         color: '#bfd0e0',

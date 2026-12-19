@@ -4,6 +4,8 @@ import { noTr } from '../i18n';
 import { BODY_FONT, DEPTH, FONT } from '../config';
 
 const INK = 0x1d1a2b;
+/** Altura (px de tela) da faixa do alto do HUD que o balão não cobre. */
+const HUD_TOP = 44;
 
 /**
  * Balão de fala em pixel art que segue alguém no mundo: borda escura, fundo creme,
@@ -53,6 +55,13 @@ export class SpeechBubble {
       const half = w / 2 + 12;
       const cx = Phaser.Math.Clamp(a.x, view.x + half, view.right - half);
       panel.x = Math.round(Phaser.Math.Clamp(cx - a.x, -w / 2 + 20, w / 2 - 20));
+      // Nem por cima da faixa do alto do HUD (bolinhas das áreas, contador): quando quem fala pula
+      // alto, o balão desce o que precisar e o rabicho some, porque já não aponta para ninguém.
+      // (Só quando a câmera começa no alto da tela; em retrato e tela dividida o HUD fica fora dela.)
+      const cam = scene.cameras.main;
+      const minTop = view.y + (cam.y === 0 ? HUD_TOP / cam.zoom : 0);
+      panel.y = Math.round(Math.max(0, minTop - (a.y + y0 - 15)));
+      tail.setVisible(panel.y === 0);
     };
     this.follow();
     scene.events.on('update', this.follow);

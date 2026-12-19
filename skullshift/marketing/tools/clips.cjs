@@ -28,10 +28,15 @@ C.parry = async (r) => {
   await game(r, 33); await r.skip(170);
   let log = [];
   await r.rec('parry', 420, async (i) => {
-    const st = await r.ev(() => { const s = window.__skullshift.scene.getScene('game'); const pl = s.players[0]; let d = 9999; for (const pr of s.projectiles) if (pr.owner !== pl && pr.owner?.team !== pl.team) { const dx = pr.sprite.x - pl.x; if (Math.abs(dx) < Math.abs(d)) d = dx; } let near = 9999; for (const e of s.enemies) if (e.f.alive) { const dx = e.f.x - pl.x; if (Math.abs(dx) < Math.abs(near)) near = dx; } return { d, near, x: pl.x, alive: pl.alive, n: s.projectiles.length }; });
+    const st = await r.ev(() => { const s = window.__skullshift.scene.getScene('game'); const pl = s.players[0]; let d = 9999, vx = 0; for (const pr of s.projectiles) if (pr.owner !== pl && pr.owner?.team !== pl.team) { const dx = pr.sprite.x - pl.x; if (Math.abs(dx) < Math.abs(d)) { d = dx; vx = pr.vx; } } let near = 9999; for (const e of s.enemies) if (e.f.alive) { const dx = e.f.x - pl.x; if (Math.abs(dx) < Math.abs(near)) near = dx; } return { d, vx, near, x: pl.x, alive: pl.alive, n: s.projectiles.length }; });
     if (i === 0) await r.p.keyboard.down('d');
-    if (Math.abs(st.near) < 380) await r.p.keyboard.up('d'); else if (i % 20 === 0) await r.p.keyboard.down('d');
-    if (Math.abs(st.d) < 62 && i > (r._pc ?? 0)) { await r.p.keyboard.up('d'); await r.tap(st.d > 0 ? 'a' : 'd', 14); r._pc = i + 40; log.push([i, Math.round(st.d)]); }
+    // Depois do contra ela fica onde está (antes andava até cair no vão da direita).
+    if (Math.abs(st.near) < 380 || r._pc) await r.p.keyboard.up('d'); else if (i % 20 === 0) await r.p.keyboard.down('d');
+    // Contra: toque novo de ATAQUE até 170 ms antes do golpe (Fighter.parries). Aperta quando o
+    // projétil que vem na direção da caveira está a menos de ~0,1 s dela.
+    const vem = st.vx !== 0 && Math.sign(st.vx) === -Math.sign(st.d);
+    const tempo = vem ? (Math.abs(st.d) - 30) / Math.abs(st.vx) : 9;
+    if (tempo < 0.1 && i > (r._pc ?? 0)) { await r.p.keyboard.up('d'); await r.tap('j', 3); r._pc = i + 30; log.push([i, Math.round(st.d)]); }
     await r.ev(() => window.__skullshift.scene.getScene('game').players[0].protect(0));
     if (i % 30 === 0) log.push(['st', i, Math.round(st.near), st.n, st.alive]);
   });

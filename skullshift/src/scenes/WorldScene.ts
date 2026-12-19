@@ -229,8 +229,10 @@ export class WorldScene extends Phaser.Scene {
     fix(hotkey(this, pillButton(this, 100, 36, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 170).setScale(0.75).setDepth(30), 'ESC', PAD.B));
     // Vila dos Ossos (tecla B, botão Y) e diário (tecla L, botão X).
     fix(hotkey(this, pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30), 'B', PAD.Y));
-    fix(hotkey(this, pillButton(this, MW - 170, 84, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
-    const ng = this.newGamePlusButton(MW - 170, 132, 0.75);
+    // Botões em escala 0,75: corpo de y-25 a y+29 e a etiqueta da tecla sobe até y-35. Com 68 px
+    // entre um e outro, a etiqueta de baixo não encosta no botão de cima.
+    fix(hotkey(this, pillButton(this, MW - 170, 104, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
+    const ng = this.newGamePlusButton(MW - 170, 172, 0.75);
     if (ng) fix(ng.setDepth(30));
   }
 

@@ -10,3 +10,6 @@ scripts/bots/log_*.txt
 scripts/bots/done*.txt
 marketing/trailer/*_1080p60.mp4
 public/icons/
+# Artes da Steam: sprites recortados (Tiny Swords) e capturas de trabalho
+marketing/tools/steam/spr/
+marketing/tools/steam/cap/

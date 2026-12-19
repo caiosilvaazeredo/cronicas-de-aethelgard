@@ -1853,7 +1853,7 @@ export const LEVEL_LAVATIDE: LevelDef = {
   intro: 'A lava sobe e desce como maré. Quando ela vier, fique no alto ou em cima do basalto!',
   winText: 'Você venceu a maré de lava!',
   sea: {
-    tide: { high: 80, hold: 4500, move: 2400 },
+    tide: { high: 80, hold: 4500, move: 2400, warn: 'A LAVA VAI SUBIR!' },
     crateTex: 'basalt',
     crates: [
       [1, 9, 2],

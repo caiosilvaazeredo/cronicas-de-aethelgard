@@ -16,9 +16,10 @@ type At = [screen: number, tile: number, h: number];
 export interface SeaDef {
   /**
    * Maré: até onde a água sobe (px acima do normal). Sem alavancas, sobe e desce sozinha:
-   * fica `hold` ms parada em cada ponto e leva `move` ms para subir ou descer.
+   * fica `hold` ms parada em cada ponto e leva `move` ms para subir ou descer. `warn` troca o aviso
+   * antes de subir (ex.: lava).
    */
-  tide?: { high: number; hold: number; move: number; startHigh?: boolean; manual?: boolean };
+  tide?: { high: number; hold: number; move: number; startHigh?: boolean; manual?: boolean; warn?: string };
   /** Alavancas: um golpe sobe ou baixa a maré (desliga o ciclo automático). */
   levers?: At[];
   /** Caixotes que boiam na superfície e sobem e descem com a maré (plataformas). */
@@ -211,7 +212,7 @@ export class SeaSystem {
       if (this.tidePhase === 'low') {
         if (!this.warned && since > td.hold - 1800) {
           this.warned = true;
-          this.host.popText(p.x, p.feet - 170, 'A MARÉ VAI SUBIR!', '#bfe9ff');
+          this.host.popText(p.x, p.feet - 170, td.warn ?? 'A MARÉ VAI SUBIR!', td.warn ? '#ffb070' : '#bfe9ff');
           sfx('select');
         }
         if (since > td.hold) this.go('rising', time);

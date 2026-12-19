@@ -1699,6 +1699,10 @@ export class GameScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.fx + 2)
       .setScale(0);
+    // Perto da borda (e com textos mais longos em outros idiomas), não deixa a frase sair da tela.
+    const view = this.cameras.main.worldView;
+    const half = t.width / 2 + 6;
+    if (view.width > half * 2) t.x = Phaser.Math.Clamp(x, view.x + half, view.right - half);
     this.tweens.add({ targets: t, scale: 1, duration: 260, ease: 'Back.easeOut' });
     this.tweens.add({ targets: t, y: y - 30, alpha: 0, delay: 650, duration: 450, onComplete: () => t.destroy() });
   }

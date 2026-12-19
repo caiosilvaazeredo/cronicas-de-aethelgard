@@ -1,0 +1,55 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+@font-face{font-family:AM;src:url(../../../public/fonts/anak-manja-pt.ttf)}
+@font-face{font-family:MS;src:url(../../../public/fonts/matcha-style.ttf)}
+html,body{margin:0;overflow:hidden;background:transparent}
+#root{position:absolute;inset:0;overflow:hidden}
+.bg{position:absolute;inset:0;background-repeat:no-repeat;image-rendering:pixelated}
+.lay{position:absolute;inset:0}
+.spr{position:absolute;image-rendering:pixelated;transform-origin:50% 100%}
+.av{position:absolute;border-radius:50%;overflow:hidden;box-sizing:border-box}
+.av img{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.logo{position:absolute;font-family:AM;color:#fff7dc;paint-order:stroke fill;line-height:.92;white-space:nowrap}
+.logo b{font-weight:normal;color:#b98cff}
+.txt{position:absolute;white-space:nowrap;paint-order:stroke fill}
+</style></head><body><div id="root"></div><script>
+// Monta uma arte a partir de uma descrição (ver gerar.cjs). Posições em pixels da arte final.
+const SPR = 'spr/', CAP = 'cap/';
+window.render = (o) => {
+  const W = o.w, H = o.h; document.body.style.width = W + 'px'; document.body.style.height = H + 'px';
+  let h = '';
+  if (o.bg) {
+    // bg: arquivo, zoom (1 = cobre a arte), foco x/y (0..1), desfoque, brilho
+    const b = o.bg; const blur = b.blur ? `blur(${b.blur}px)` : ''; const f = `${blur} brightness(${b.bright ?? 1}) saturate(${b.sat ?? 1.05})`;
+    h += `<div class="bg" style="background-image:url(${CAP}${b.src});background-size:cover;transform:scale(${b.zoom ?? 1});transform-origin:${(b.fx ?? .5) * 100}% ${(b.fy ?? .5) * 100}%;background-position:${(b.fx ?? .5) * 100}% ${(b.fy ?? .5) * 100}%;filter:${f};${b.blur ? 'inset:-' + b.blur * 3 + 'px;' : ''}${b.smooth ? 'image-rendering:auto;' : ''}"></div>`;
+  }
+  for (const l of o.lay ?? []) h += `<div class="lay" style="background:${l}"></div>`;
+  for (const a of o.av ?? []) h += `<div class="av" style="left:${a.x - a.d / 2}px;top:${a.y - a.d / 2}px;width:${a.d}px;height:${a.d}px;background:${a.c ?? '#2f6fd0'};border:${Math.round(a.d * .06)}px solid #10223a;box-shadow:0 ${Math.round(a.d * .06)}px 0 #10223a${a.glow ? ',0 0 ' + a.d * .4 + 'px ' + a.glow : ''}"><img src="${SPR}${a.s}_avatar.png" style="${a.flip ? 'transform:scaleX(-1)' : ''}"></div>`;
+  for (const s of o.spr ?? []) {
+    // sprite: nome, escala inteira k, x/y = centro da base
+    h += `<img class="spr" data-k="${s.k}" src="${SPR}${s.s}.png" style="left:${s.x}px;top:${s.y}px;opacity:${s.op ?? 1};filter:${s.glow ? `drop-shadow(0 0 ${s.k * 4}px ${s.glow}) ` : ''}drop-shadow(0 ${s.k * 2}px 0 rgba(16,34,58,.55))${s.dark ? ' brightness(0.15)' : ''}" data-flip="${s.flip ? 1 : 0}">`;
+  }
+  if (o.logo) {
+    const L = o.logo; const fs = L.size; const st = Math.max(6, Math.round(fs * .09));
+    const inner = L.stack ? `SKULL<br><b>SHIFT</b>` : `SKULL<b>SHIFT</b>`;
+    h += `<div class="logo" style="left:${L.x}px;top:${L.y}px;font-size:${fs}px;-webkit-text-stroke:${st}px #10223a;text-shadow:0 ${Math.round(fs * .07)}px 0 #10223a${L.glow ? ',0 0 ' + fs * .5 + 'px ' + L.glow : ''};text-align:${L.align ?? 'center'};transform:translate(-50%,0) rotate(${L.rot ?? 0}deg)">${inner}</div>`;
+  }
+  for (const t of o.txt ?? []) {
+    const st = Math.max(4, Math.round(t.size * .12));
+    h += `<div class="txt" style="left:${t.x}px;top:${t.y}px;font-family:${t.font ?? 'AM'};font-size:${t.size}px;color:${t.c ?? '#ffe066'};-webkit-text-stroke:${st}px #10223a;text-shadow:0 ${Math.round(t.size * .08)}px 0 #10223a;transform:translate(-50%,0)">${t.t}</div>`;
+  }
+  if (o.frame) h += `<div class="lay" style="box-shadow:inset 0 0 0 ${o.frame}px #10223a"></div>`;
+  root.innerHTML = h;
+  // tamanho dos sprites: escala inteira sobre o tamanho original (pixel nítido); base no ponto dado
+  return Promise.all([...root.querySelectorAll('img.spr')].map((im) => im.decode().then(() => {
+    const k = +im.dataset.k; const w = im.naturalWidth * k, hh = im.naturalHeight * k;
+    im.style.width = w + 'px'; im.style.height = hh + 'px';
+    im.style.left = (parseFloat(im.style.left) - w / 2) + 'px'; im.style.top = (parseFloat(im.style.top) - hh) + 'px';
+    if (im.dataset.flip === '1') im.style.transform = 'scaleX(-1)';
+  }))).then(() => document.fonts.ready).then(() => {
+    // a logo nunca passa da largura útil: diminui a fonte até caber
+    const lg = root.querySelector('.logo'); if (!lg) return;
+    const max = (o.logo.max ?? .9) * W; const w = lg.getBoundingClientRect().width;
+    if (w > max) { const fs = o.logo.size * max / w; lg.style.fontSize = fs + 'px'; lg.style.webkitTextStroke = Math.max(6, Math.round(fs * .09)) + 'px #10223a'; lg.style.textShadow = `0 ${Math.round(fs * .07)}px 0 #10223a`; }
+  });
+};
+</script></body></html>

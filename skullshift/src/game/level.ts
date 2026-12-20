@@ -9,6 +9,11 @@ import type { SeaDef } from './sea';
 import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
+import { HORIZON, backdropOf, type BackdropItem } from './backdrop';
+import { makeMineBrace } from './backdropart';
+import { makeShipArt } from './seaart';
+
+const INK_C = 0x1d1a2b;
 import { cullArea } from './cull';
 import { frameBottom, seat } from './foot';
 import { widenLadderFloats } from './secrets';
@@ -180,6 +185,8 @@ export interface HauntDef {
 export interface LevelDef {
   /** Identificador estável (capítulo da história, saves de presentes, mapa). */
   id: string;
+  /** Fundo editado no editor (nuvens e silhuetas de parallax). Sem ele, vale o padrão da fase. */
+  backdrop?: BackdropItem[];
   name: string;
   /** Frase de abertura (a narrativa da fase). */
   intro?: string;
@@ -3763,77 +3770,93 @@ export class Level {
   /**
    * Fundo próprio de cada área (silhuetas em parallax, feitas com sprites do jogo tingidos):
    * colinas e casas na Pradaria, fileiras de árvores no Bosque, árvores mortas e névoa na Lagoa,
-   * velas de navio na Maré, escoras de madeira e lanternas nas Minas, teias gigantes nas Teias.
+   * velas de navio na Maré, escoras de madeira e lampiões nas Minas, teias gigantes nas Teias.
+   * As peças vêm de `backdropOf` (padrão da fase ou o que o editor gravou em `def.backdrop`).
    */
   private areaBackdrop(): void {
     const s = this.scene;
-    const tiles = this.def.tiles;
-    const span = (f: number) => W + (this.width - W) * f + 200;
-    const rng = new Phaser.Math.RandomDataGenerator([`backdrop-${this.def.id}`]);
+    const items = backdropOf(this.def, this.width, W);
     const D = DEPTH.clouds + 0.3;
-    if (tiles === 'tiles_prairie') {
-      const g = s.add.graphics().setScrollFactor(0.15, 1).setDepth(D);
-      for (let x = -200; x < span(0.15); x += rng.between(220, 320)) {
-        const w = rng.between(320, 520);
-        g.fillStyle(0xd8e0a0, 0.3).fillEllipse(x, 480, w, rng.between(150, 220));
-      }
-      bakeGfx(g, -470, 360, span(0.15) + 740, 240);
-      for (let x = 120; x < span(0.3); x += rng.between(420, 620)) {
-        s.add.image(x, 452, `bld_yellow_house${1 + rng.between(0, 2)}`).setOrigin(0.5, 1).setScale(0.45).setTint(0x8a8a5a).setAlpha(0.6).setScrollFactor(0.3, 1).setDepth(D + 0.1);
-      }
-    } else if (tiles === 'tiles_forest') {
-      for (const [f, tint, sc, y, a] of [
-        [0.2, 0x2f5a4a, 0.7, 470, 0.55],
-        [0.4, 0x3f7a4a, 0.95, 490, 0.7],
-      ] as const) {
-        for (let x = -100; x < span(f); x += rng.between(70, 120)) {
-          s.add.sprite(x, y, treeKey()).setOrigin(0.5, 1).setScale(sc * rng.realInRange(0.85, 1.15)).setTint(tint).setAlpha(a).setScrollFactor(f, 1).setDepth(D + f).play({ key: treeKey(), startFrame: rng.between(0, 7) });
-        }
-      }
-    } else if (tiles === 'tiles_swamp') {
-      for (let x = -100; x < span(0.3); x += rng.between(160, 260)) {
-        s.add.image(x, 470, 'dead_tree').setOrigin(0.5, 1).setScale(rng.realInRange(0.5, 0.8)).setTint(0x3a5a4a).setAlpha(0.55).setScrollFactor(0.3, 1).setDepth(D);
-      }
-      for (let i = 0; i < 3; i++) {
-        const mist = s.add.rectangle(0, 380 + i * 34, W, 30, 0xd8f0e0, 0.12).setOrigin(0).setScrollFactor(0, 1).setDepth(D + 0.4);
-        s.tweens.add({ targets: mist, alpha: 0.04, duration: 2400 + i * 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      }
-    } else if (tiles === 'tiles_sand' || tiles === 'tiles_ship') {
-      // Velas de navios no horizonte.
-      const g = s.add.graphics().setScrollFactor(0.12, 1).setDepth(D);
-      for (let x = 160; x < span(0.12); x += rng.between(380, 600)) {
-        const h = rng.between(50, 80);
-        g.fillStyle(0x5a7a9a, 0.5).fillRect(x - 2, 470 - h, 4, h);
-        g.fillStyle(0xe8f0f8, 0.55).fillTriangle(x + 3, 470 - h, x + 3, 462, x + h * 0.6, 462);
-        g.fillStyle(0xd0dce8, 0.5).fillTriangle(x - 3, 470 - h + 10, x - 3, 462, x - h * 0.4, 462);
-        g.fillStyle(0x6a5a4a, 0.5).fillRect(x - h * 0.45, 462, h * 1.1, 8);
-      }
-      bakeGfx(g, 100, 380, span(0.12) + 200, 100);
-    } else if (tiles === 'tiles_mine') {
-      // Escoras de madeira da mina e lanternas penduradas. Todas iguais: o desenho de uma vira
-      // imagem e se repete (antes eram centenas de formas refeitas a cada quadro).
-      const key = '__mine_brace';
-      if (!s.textures.exists(key)) {
-        const g = s.make.graphics({}, false);
-        g.fillStyle(0x3a2a1a, 0.7).fillRect(10, 10, 16, 360);
-        g.fillStyle(0x3a2a1a, 0.7).fillRect(170, 10, 16, 360);
-        g.fillStyle(0x4a3420, 0.75).fillRect(0, 0, 196, 20);
-        g.fillStyle(0x1d1a2b, 0.8).fillRect(92, 20, 12, 18);
-        g.fillStyle(0xffc060, 0.8).fillRect(94, 23, 8, 12);
-        s.textures.addDynamicTexture(key, 196, 370)?.draw(g);
-        g.destroy();
-        s.events.once('shutdown', () => s.textures.remove(key));
-      }
-      for (let x = 60; x < span(0.5); x += 300) {
-        s.add.image(x - 10, 110, key).setOrigin(0).setScrollFactor(0.5, 1).setDepth(D);
-        const glow = s.add.image(x + 88, 160, 'aura').setTint(0xffb040).setScale(0.6).setAlpha(0.35).setScrollFactor(0.5, 1).setDepth(D + 0.05).setBlendMode(Phaser.BlendModes.ADD);
-        s.tweens.add({ targets: glow, alpha: 0.2, duration: 900 + (x % 400), yoyo: true, repeat: -1 });
-      }
-    } else if (this.def.theme === 'cave' && tiles === 'tiles_cave' && !this.def.undersea) {
-      for (let x = 100; x < span(0.35); x += rng.between(380, 560)) {
-        s.add.image(x, rng.between(60, 140), 'web_px').setScale(rng.realInRange(1.6, 2.4)).setTint(0x9fc6cc).setAlpha(0.12).setScrollFactor(0.35, 1).setDepth(D);
-      }
+    const high = this.def.theme === 'sky';
+    let cloudEnd = W;
+    const layers = new Map<string, BackdropItem[]>();
+    for (const it of items) {
+      const key = `${it.k}@${it.f}`;
+      if (!layers.has(key)) layers.set(key, []);
+      layers.get(key)!.push(it);
     }
+    for (const [key, list] of layers) {
+      const k = list[0].k;
+      const f = list[0].f;
+      const xs = list.map((i) => i.x);
+      const x0 = Math.min(...xs) - 400;
+      const x1 = Math.max(...xs) + 400;
+      if (k === 'cloud') {
+        for (const it of list) {
+          const img = s.add.image(it.x, it.y, `cloud_0${it.v ?? 1}`).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(DEPTH.clouds).setAlpha(high ? 0.9 : 1).setScale(it.s ?? 1);
+          if (this.def.ember) img.setTint(0xffb090);
+          // Vento: cada nuvem anda num ritmo (a posição gravada é a de saída).
+          this.clouds.push({ img, speed: 8 + (Math.abs(Math.round(it.x * 7 + it.y * 13)) % 15) });
+          cloudEnd = Math.max(cloudEnd, it.x + 400);
+        }
+      } else if (k === 'hill') {
+        const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D);
+        for (const it of list) g.fillStyle(0xd8e0a0, 0.3).fillEllipse(it.x, it.y - 20, it.s ?? 400, it.v ?? 180);
+        bakeGfx(g, x0 - 300, 360, x1 - x0 + 600, 240);
+      } else if (k === 'house') {
+        for (const it of list) s.add.image(it.x, it.y, `bld_yellow_house${it.v ?? 1}`).setOrigin(0.5, 1).setScale(it.s ?? 0.45).setTint(0x8a8a5a).setAlpha(0.6).setScrollFactor(f, 1).setDepth(D + 0.1);
+      } else if (k === 'tree' || k === 'dead_tree') {
+        // Silhuetas opacas (nada de nuvem aparecendo através) e plantadas numa margem distante,
+        // na linha do horizonte: antes ficavam semitransparentes e com o pé no ar.
+        const far = f < 0.3;
+        const tint = k === 'dead_tree' ? 0x7f9a8c : far ? 0xa8c6bc : 0x7fae86;
+        const bank = k === 'dead_tree' ? 0x5d7f6e : far ? 0x86aa9c : 0x5f9068;
+        const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D + f - 0.01);
+        g.fillStyle(bank, 1).fillRect(x0, HORIZON - 10, x1 - x0, 40);
+        for (let x = x0; x < x1; x += 46) g.fillEllipse(x + ((x * 7) % 23), HORIZON - 10, 90, 26);
+        bakeGfx(g, x0 - 50, HORIZON - 30, x1 - x0 + 100, 64);
+        for (const it of list) {
+          if (k === 'tree') s.add.sprite(it.x, it.y, treeKey()).setOrigin(0.5, 1).setScale(it.s ?? 0.8).setTint(tint).setScrollFactor(f, 1).setDepth(D + f).play({ key: treeKey(), startFrame: it.v ?? 0 });
+          else s.add.image(it.x, it.y, 'dead_tree').setOrigin(0.5, 1).setScale(it.s ?? 0.65).setTint(tint).setScrollFactor(f, 1).setDepth(D + f);
+        }
+        if (k === 'dead_tree') {
+          // Névoa da lagoa: faixas em degradê suave (antes eram retângulos duros, viravam listras).
+          for (let i = 0; i < 2; i++) {
+            const mist = s.add.graphics().setScrollFactor(0, 1).setDepth(D + 0.4);
+            const y = 400 + i * 50;
+            mist.fillGradientStyle(0xd8f0e0, 0xd8f0e0, 0xd8f0e0, 0xd8f0e0, 0, 0, 0.16, 0.16).fillRect(0, y, W, 24);
+            mist.fillGradientStyle(0xd8f0e0, 0xd8f0e0, 0xd8f0e0, 0xd8f0e0, 0.16, 0.16, 0, 0).fillRect(0, y + 24, W, 24);
+            s.tweens.add({ targets: mist, alpha: 0.45, duration: 2600 + i * 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+          }
+        }
+      } else if (k === 'sail') {
+        // Velas de navios no horizonte.
+        const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D);
+        for (const it of list) {
+          const h = it.v ?? 60;
+          const y = it.y;
+          g.fillStyle(0x5a7a9a, 0.5).fillRect(it.x - 2, y - h, 4, h);
+          g.fillStyle(0xe8f0f8, 0.55).fillTriangle(it.x + 3, y - h, it.x + 3, y - 8, it.x + h * 0.6, y - 8);
+          g.fillStyle(0xd0dce8, 0.5).fillTriangle(it.x - 3, y - h + 10, it.x - 3, y - 8, it.x - h * 0.4, y - 8);
+          g.fillStyle(0x6a5a4a, 0.5).fillRect(it.x - h * 0.45, y - 8, h * 1.1, 8);
+        }
+        bakeGfx(g, x0, 360, x1 - x0, 140);
+      } else if (k === 'brace') {
+        makeMineBrace(s);
+        for (const it of list) {
+          // Escora de mina (pixel art, mesma tinta do resto) e um lampião pendurado na viga.
+          s.add.image(it.x, it.y, 'mine_brace').setOrigin(0.5, 1).setScrollFactor(f, 1).setDepth(D).setTint(0x9a8a7c);
+          const ly = it.y - 372 + 30;
+          s.add.image(it.x, ly, 'mine_lamp').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(D + 0.06);
+          const glow = s.add.image(it.x, ly + 40, 'aura').setTint(0xffb040).setScale(0.7).setAlpha(0.4).setScrollFactor(f, 1).setDepth(D + 0.05).setBlendMode(Phaser.BlendModes.ADD);
+          s.tweens.add({ targets: glow, alpha: 0.22, duration: 900 + (Math.round(it.x) % 400), yoyo: true, repeat: -1 });
+        }
+      } else if (k === 'web') {
+        for (const it of list) s.add.image(it.x, it.y, 'web_px').setScale(it.s ?? 2).setTint(0x9fc6cc).setAlpha(0.12).setScrollFactor(f, 1).setDepth(D);
+      }
+      void key;
+    }
+    this.cloudSpan = cloudEnd;
   }
 
   /** Casarão por dentro: parede, janelas com lua, relâmpagos de vez em quando e poeira no ar. */
@@ -3965,21 +3988,7 @@ export class Level {
         .setDepth(DEPTH.clouds + 0.2);
     }
 
-    const rng = new Phaser.Math.RandomDataGenerator(['skullshift-clouds']);
-    const span = W + (this.width - W) * 0.25 + 600;
-    this.cloudSpan = span + 400;
-    const step = high ? [220, 320] : [330, 460];
-    for (let x = -200, i = 0; x < span; x += rng.between(step[0], step[1]), i++) {
-      const img = s.add
-        .image(x, rng.between(high ? 30 : 70, high ? 330 : 190), `cloud_0${(i % 8) + 1}`)
-        .setOrigin(0, 0)
-        .setScrollFactor(0.25, 1)
-        .setDepth(DEPTH.clouds)
-        .setAlpha(high ? 0.9 : 1)
-        .setScale(high ? rng.realInRange(0.6, 1.1) : 1);
-      if (ember) img.setTint(0xffb090);
-      this.clouds.push({ img, speed: rng.realInRange(8, 22) });
-    }
+    // Nuvens: vêm do fundo da fase (areaBackdrop), para o editor poder mexer nelas.
 
     if (high) this.sanctuary();
 
@@ -4255,6 +4264,13 @@ export class Level {
           this.reg(start + i, foam);
         }
       }
+      if (key === 'tiles_ship') {
+        // Navio: convés de tábuas e costado em fiadas (antes era o tileset de grama recolorido,
+        // com tufos de capim, e parecia um barranco).
+        this.shipSegment(start, n, h);
+        this.addSolid(start, n, h);
+        continue;
+      }
       for (let i = 0; i < n; i++) {
         const col = n === 1 ? 8 : i === 0 ? 5 : i === n - 1 ? 7 : 6;
         const x = (start + i) * TILE;
@@ -4293,6 +4309,11 @@ export class Level {
       if (this.theme === 'sky') this.enchantedCloud(start, n, top, top + 30);
       else if (this.theme === 'haunted') {
         for (let i = 0; i < n; i++) s.add.image((start + i) * TILE, top - 2, 'hplank').setOrigin(0).setDepth(DEPTH.terrain);
+      } else if (key === 'tiles_ship') {
+        // Verga / tábua do navio (antes um torrão de terra com grama no ar).
+        makeShipArt(s);
+        s.add.tileSprite(start * TILE, top - 8, n * TILE, 16, 'ship_beam').setOrigin(0).setDepth(DEPTH.terrain);
+        s.add.graphics().setDepth(DEPTH.terrain).fillStyle(INK_C, 1).fillRect(start * TILE - 2, top - 10, n * TILE + 4, 2).fillRect(start * TILE - 2, top + 8, n * TILE + 4, 2).fillRect(start * TILE - 2, top - 10, 2, 20).fillRect((start + n) * TILE, top - 10, 2, 20);
       } else {
         for (let i = 0; i < n; i++) {
           const col = n === 1 ? 3 : i === 0 ? 0 : i === n - 1 ? 2 : 1;
@@ -4575,10 +4596,40 @@ export class Level {
    * jogável, só onde há construção (um pouco mais largo que ela) e nunca além das pontas do
    * trecho de chão (não fica pendurado sobre buracos). O chão da frente cobre a parte de baixo.
    */
+  /** Trecho de chão do navio: convés, costado com faixa e escotilhas, até logo abaixo da água. */
+  private shipSegment(start: number, n: number, h: number): void {
+    const s = this.scene;
+    makeShipArt(s);
+    const x0 = start * TILE;
+    const w = n * TILE;
+    const top = topOf(h);
+    const bottom = WATER_Y + 56;
+    s.add.tileSprite(x0, top + 10, w, bottom - top - 10, 'ship_hull').setOrigin(0).setDepth(DEPTH.terrain);
+    const g = s.add.graphics().setDepth(DEPTH.terrain + 0.01);
+    // Quilha escurecendo dentro d'água.
+    g.fillStyle(0x2a160a, 0.45).fillRect(x0, bottom - 22, w, 22);
+    if (bottom - top > 80) {
+      g.fillStyle(0xb02a2a, 1).fillRect(x0, top + 22, w, 8);
+      g.fillStyle(0xd8a530, 1).fillRect(x0, top + 30, w, 3);
+    }
+    g.fillStyle(INK_C, 1).fillRect(x0 - 3, top - 6, 3, bottom - top + 6).fillRect(x0 + w, top - 6, 3, bottom - top + 6).fillRect(x0 - 3, top + 10, w + 6, 2);
+    s.add.tileSprite(x0, top - 6, w, 16, 'ship_deck').setOrigin(0).setDepth(DEPTH.terrain + 0.02);
+    g.fillRect(x0 - 3, top - 8, w + 6, 2);
+    for (let x = x0 + 56; x < x0 + w - 28; x += 160) {
+      if (top + 62 < WATER_Y - 8) s.add.image(x, top + 56, 'ship_port').setDepth(DEPTH.terrain + 0.02);
+    }
+  }
+
+  /** A fase desenha o patamar de fundo atrás dos prédios? (céu e casarão não têm.) */
+  private hasBackLayer(): boolean {
+    const key = this.def.tiles;
+    return !!key && this.def.theme !== 'sky' && this.def.theme !== 'haunted' && this.scene.textures.exists(key);
+  }
+
   private backLayer(span: [number, number] | null, x: number, w: number, ground: number, floor = ground): void {
     const s = this.scene;
     const key = this.def.tiles;
-    if (!key || this.def.theme === 'sky' || this.def.theme === 'haunted' || !s.textures.exists(key)) return;
+    if (!key || !this.hasBackLayer()) return;
     let x0 = x - w / 2 - 36;
     let x1 = x + w / 2 + 36;
     if (span) {
@@ -4614,7 +4665,7 @@ export class Level {
     const cx = doorX - ((sp.door[0] + sp.door[2]) / 2 - texW / 2) * sc;
     // Em cima da camada de fundo; bate e entra pelo chão da frente.
     this.backLayer(this.groundSpan(doorX, ground), cx, w, ground);
-    const d = drawHouse(this.scene, key, 'house1', cx, backFoot(ground), { doorAt: doorX, tint, scale: sc, depth: DEPTH.terrain - 0.2 });
+    const d = drawHouse(this.scene, key, 'house1', cx, this.hasBackLayer() ? backFoot(ground) : ground + 6, { doorAt: doorX, tint, scale: sc, depth: DEPTH.terrain - 0.2 });
     d.ground = ground;
     return d;
   }
@@ -4738,7 +4789,9 @@ export class Level {
         // Estilo LittleBigPlanet: o prédio fica em cima da camada de fundo (só embaixo dele).
         this.backLayer(span, x, w, ground, ground + lift);
         this.blds.push([x - w / 2, x + w / 2]);
-        const top = backFoot(ground);
+        // Sem camada de fundo (céu, casarão): o prédio assenta no próprio chão, senão flutuava
+        // BACK_DY acima da nuvem.
+        const top = this.hasBackLayer() ? backFoot(ground) : ground + 6;
         if (spec) {
           const door = drawHouse(s, key, name, x, top, { scale: sc, tint, depth: DEPTH.terrain - 0.2 });
           // Bate e entra pelo chão da frente. Encolhida demais (trecho estreito) ou suspensa pela

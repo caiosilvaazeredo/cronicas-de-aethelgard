@@ -602,6 +602,9 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.net) this.startNet();
     this.time.delayedCall(0, () => this.ui?.banner(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`, 1600, def.intro));
+    // Falas da fase só depois que o título e a frase de abertura saem (some em ~3,6 s): antes o
+    // balão aparecia por baixo da frase.
+    if (def.intro) this.beatBusyUntil = this.time.now + 3800;
 
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)

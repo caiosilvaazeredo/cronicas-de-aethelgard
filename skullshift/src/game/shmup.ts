@@ -594,10 +594,16 @@ export class ShmupSystem {
   /** Dica no começo da fase. */
   hint(): void {
     const s = this.host.scene;
+    // Espera o título e a frase de abertura saírem da tela (antes ficava por cima deles).
+    s.time.delayedCall(3700, () => this.showHint());
+  }
+
+  private showHint(): void {
+    const s = this.host.scene;
     const t = s.add
       .text(
         this.camX,
-        this.host.top + 40,
+        this.host.top + 70,
         this.mount.screech
           ? '↑ ↓ ← →  voar  ·  segure ATACAR (TIRO) para atirar  ·  PEGAR / DEFENDER (GRITO): grito sônico'
           : '↑ ↓ ← →  voar  ·  segure ATACAR (ou TIRO) para atirar', { fontFamily: FONT, fontSize: '22px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: this.host.halfView() * 2 - 60 } })

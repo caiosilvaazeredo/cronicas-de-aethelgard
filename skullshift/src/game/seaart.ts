@@ -123,3 +123,88 @@ export function makeSeaArt(scene: Phaser.Scene): void {
   plank.outline(INK);
   plank.toTexture(scene, 'plank', 3);
 }
+
+/**
+ * Navio em pixel art (mesmo contorno e luz do Tiny Swords): tábuas do convés, costado em fiadas,
+ * verga/cesto, vela enfunada com caveira e bandeira. Usado pela fase do convés e pelos mastros.
+ */
+export function makeShipArt(scene: Phaser.Scene): void {
+  if (scene.textures.exists('ship_sail')) return;
+  // Convés: tábuas claras com juntas e pregos (64x16 na tela).
+  const d = new Px(32, 8);
+  d.rect(0, 0, 32, 8, 0xc08a4a);
+  d.rect(0, 0, 32, 1, 0xdcae6c);
+  d.rect(0, 6, 32, 2, 0x8a5a2a);
+  for (const x of [9, 21]) d.rect(x, 1, 1, 5, 0x7a4a22);
+  for (const x of [3, 15, 27]) d.set(x, 3, 0x4a3a2a);
+  d.toTexture(scene, 'ship_deck', 2);
+  // Costado: fiadas de tábua com emendas desencontradas (64x32 na tela, repete).
+  const h = new Px(32, 16);
+  for (let r = 0; r < 4; r++) {
+    const y = r * 4;
+    h.rect(0, y, 32, 4, r % 2 ? 0x7a4a22 : 0x8a5a2a);
+    h.rect(0, y, 32, 1, r % 2 ? 0x8a5a2a : 0xa0703a);
+    h.rect(0, y + 3, 32, 1, 0x4a2a14);
+    const j = (r * 11) % 32;
+    h.rect(j, y, 1, 3, 0x4a2a14);
+  }
+  h.toTexture(scene, 'ship_hull', 2);
+  // Verga / plataforma de madeira (64x16): tronco roliço com amarras de corda.
+  const b = new Px(32, 8);
+  b.rect(0, 1, 32, 6, 0x8a5a2a);
+  b.rect(0, 1, 32, 2, 0xa0703a);
+  b.rect(0, 6, 32, 1, 0x5a3416);
+  for (const x of [5, 26]) b.rect(x, 0, 2, 8, 0xd8c08a);
+  b.toTexture(scene, 'ship_beam', 2);
+  // Escotilha redonda (vidro azul com aro de latão).
+  const p = new Px(12, 12);
+  p.disc(6, 6, 5, 0xd8a530);
+  p.disc(6, 6, 3, 0x2a5a8a);
+  p.set(5, 4, 0x9fd8ff);
+  p.outline(INK);
+  p.toTexture(scene, 'ship_port', 2);
+  // Vela enfunada: mais larga no meio, barra de baixo curva, sombra nos lados e costuras.
+  const SW = 72;
+  const SH = 84;
+  const v = new Px(SW + 2, SH + 2);
+  const cx = SW / 2;
+  for (let y = 0; y < SH; y++) {
+    const half = Math.round(32 + 4 * Math.sin((Math.PI * y) / SH));
+    for (let dx = -half; dx < half; dx++) {
+      const x = cx + dx;
+      const bottom = SH - 2 - Math.round(7 * (1 - (dx / half) ** 2));
+      if (y > bottom) continue;
+      let c = 0xf4ead0;
+      if (dx < -half + 6) c = 0xe2d4b0;
+      if (dx > half - 8) c = 0xd2c29a;
+      if (y % 14 === 13) c = 0xdccfaa;
+      if (dx === -12 || dx === 12) c = 0xe6d8b6;
+      v.set(x + 1, y + 1, c);
+    }
+  }
+  // Caveira no meio da vela.
+  const my = Math.round(SH * 0.46);
+  v.disc(cx + 1, my, 10, 0x2a2a3a);
+  v.disc(cx + 1, my - 1, 6, 0xf4ead0);
+  v.rect(cx - 2, my + 4, 7, 3, 0xf4ead0);
+  v.rect(cx - 2, my - 2, 2, 2, 0x2a2a3a);
+  v.rect(cx + 3, my - 2, 2, 2, 0x2a2a3a);
+  v.outline(INK);
+  v.toTexture(scene, 'ship_sail', 3);
+  // Cesto de gávea.
+  const n = new Px(26, 12);
+  n.rect(0, 0, 26, 3, 0xa0703a);
+  n.rect(1, 3, 24, 9, 0x8a5a2a);
+  for (const x of [4, 9, 14, 19]) n.rect(x, 3, 1, 9, 0x5a3416);
+  n.outline(INK);
+  n.toTexture(scene, 'ship_nest', 2);
+  // Bandeira pirata.
+  const f = new Px(16, 11);
+  f.rect(0, 0, 16, 11, 0x1d1a2b);
+  f.rect(15, 0, 1, 11, 0x2a2a3a);
+  f.disc(8, 4, 3, 0xf4ead0);
+  f.rect(6, 7, 5, 2, 0xf4ead0);
+  f.set(7, 4, 0x1d1a2b);
+  f.set(9, 4, 0x1d1a2b);
+  f.toTexture(scene, 'ship_flag', 3);
+}

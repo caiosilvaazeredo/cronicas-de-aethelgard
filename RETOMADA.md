@@ -38,7 +38,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
      mastro descendo até a água quando não há chão; casco `ship_hull` até WATER_Y+56 com quilha escura);
      chamar `makeShipArt` no SeaSystem. Conferir com
      `node scripts/validar/capturar.cjs --fases deck,masts`.
-2. [ ] **Voo (shmup)**: melhorar animação da bola de fogo e da bola de mel, corrigir hitbox do projétil, e dar mais
+2. [~] **Voo (shmup)**: (arte e hitbox FEITOS; falta só mais tempo de voo no trailer 1, item 11) melhorar animação da bola de fogo e da bola de mel, corrigir hitbox do projétil, e dar mais
    segundos de voo no trailer 1.
 3. [ ] **Empório**: ovelha e casa flutuam; redesenhar a loja no estilo Cuphead (balcão, vendedor, cenário fechado).
    O vendedor passa a ser o **ladrão** (mercador estilo Resident Evil 4).

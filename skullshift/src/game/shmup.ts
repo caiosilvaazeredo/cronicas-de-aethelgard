@@ -57,6 +57,46 @@ export function makeFlightArt(scene: Phaser.Scene): void {
   st.rect(9, 1, 3, 3, 0xd8e0e8);
   st.outline(ink);
   st.toTexture(scene, 'stinger', 2);
+  // Tiros inimigos em pixel art, 2 quadros cada (a cauda tremula), no lugar da faísca genérica.
+  // Bola de fogo: cometa com a cabeça à direita (gira na direção do voo).
+  for (let f = 0; f < 2; f++) {
+    const fb = new Px(16, 10);
+    const tail = f ? [3, 4, 3, 2, 2, 1] : [4, 3, 4, 3, 1, 2];
+    tail.forEach((h, i) => fb.rect(i, 5 - h / 2, 1, h, i < 3 ? 0xc0301a : 0xff5a1a));
+    fb.disc(10, 5, 4, 0xff5a1a);
+    fb.disc(11, 5, 3, 0xffa030);
+    fb.disc(11, 5, 1, 0xfff2a0);
+    fb.set(12, 4, 0xffffff);
+    fb.set(f ? 7 : 6, f ? 2 : 7, 0xffa030);
+    fb.outline(ink);
+    fb.toTexture(scene, `fireball${f}`, 3);
+    // Bola de mel: gota âmbar com fio de mel escorrendo atrás (cabeça à direita, gira no voo).
+    const hb = new Px(16, 10);
+    const thread = f ? [1, 2, 1, 2, 2, 3] : [2, 1, 2, 1, 3, 2];
+    thread.forEach((h, i) => hb.rect(i, 5 - Math.floor(h / 2) + (i % 2 ? f : 1 - f), 1, h, i < 3 ? 0xc06a08 : 0xe08a10));
+    hb.disc(10, 5, 4, 0xc06a08);
+    hb.disc(10, 5, 3, 0xffb428);
+    hb.disc(11, 4, 1, 0xffe27a);
+    hb.set(12, 3, 0xffffff);
+    hb.set(8, 8, 0xe08a10);
+    hb.set(f ? 6 : 7, 9, 0xe08a10);
+    hb.outline(ink);
+    hb.toTexture(scene, `honey${f}`, 3);
+    // Orbe de sangue do morcego: esfera rubra com anel pulsando.
+    const ob = new Px(11, 11);
+    ob.disc(5, 5, f ? 5 : 4, 0x7a1020);
+    ob.disc(5, 5, 3, 0xff4a5a);
+    ob.disc(4, 4, 1, 0xffc0c8);
+    ob.outline(ink);
+    ob.toTexture(scene, `bloodorb${f}`, 3);
+  }
+}
+
+/** Qual arte de tiro cada cor de inimigo usa. */
+function shotKind(color: number): 'fireball' | 'honey' | 'bloodorb' {
+  if (color === 0xffd36b) return 'honey';
+  if (color === 0xff4a5a || color === 0xff6a7a) return 'bloodorb';
+  return 'fireball';
 }
 
 /** Poderes de cada montaria. */
@@ -99,6 +139,8 @@ interface Foe {
 
 interface Shot {
   obj: Phaser.GameObjects.Image | Phaser.GameObjects.Sprite;
+  /** Arte animada (2 quadros) dos tiros inimigos. */
+  anim?: string;
   vx: number;
   vy: number;
   r: number;
@@ -271,8 +313,7 @@ export class ShmupSystem {
           f.shootAt = time + (this.hard ? 950 : 1300);
           const a = Phaser.Math.Angle.Between(f.sprite.x, f.sprite.y, this.x, this.y);
           for (const da of this.hard ? [-0.22, 0, 0.22] : [0]) {
-            const o = s.add.image(f.sprite.x - 30, f.sprite.y, 'spark').setTint(this.enemy === 'bee' ? 0xffd36b : 0xff6a7a).setScale(0.9).setDepth(DEPTH.projectiles);
-            this.shots.push({ obj: o, vx: Math.cos(a + da) * 360, vy: Math.sin(a + da) * 360, r: 12, enemy: true });
+            this.enemyShot(f.sprite.x - 30, f.sprite.y, a + da, 360, shotKind(this.enemy === 'bee' ? 0xffd36b : 0xff6a7a));
           }
         }
       }
@@ -280,9 +321,11 @@ export class ShmupSystem {
     }
 
     // Tiros.
+    const frame = Math.floor(time / 90) % 2;
     for (const sh of this.shots) {
       sh.obj.x += sh.vx * dt;
       sh.obj.y += sh.vy * dt;
+      if (sh.anim) sh.obj.setTexture(`${sh.anim}${frame}`);
       if (sh.obj.x > this.right + 80 || sh.obj.x < this.left - 80 || sh.obj.y < -100 || sh.obj.y > 900) sh.r = -1;
       if (sh.r < 0) continue;
       if (!sh.enemy) {
@@ -372,8 +415,7 @@ export class ShmupSystem {
       const pool = stagePool(b.def.patterns, stage);
       const k = pool[b.k++ % pool.length];
       const shoot = (a: number, speed: number) => {
-        const o = s.add.image(b.sprite.x - 80, b.sprite.y, 'spark').setTint(b.def.shot).setScale(1.1).setDepth(DEPTH.projectiles);
-        this.shots.push({ obj: o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 14, enemy: true });
+        this.enemyShot(b.sprite.x - 80, b.sprite.y, a, speed, shotKind(b.def.shot));
       };
       if (k === 0) for (let i = -3; i <= 3; i++) shoot(Math.PI + i * 0.18, 360);
       else if (k === 1) {
@@ -450,6 +492,16 @@ export class ShmupSystem {
       this.done = true;
       s.time.delayedCall(1700, () => this.host.win());
     });
+  }
+
+  /** Tiro inimigo com arte própria. O raio de acerto é o miolo visível do desenho (justo). */
+  private enemyShot(x: number, y: number, a: number, speed: number, kind: 'fireball' | 'honey' | 'bloodorb'): void {
+    const s = this.host.scene;
+    makeFlightArt(s);
+    const o = s.add.image(x, y, `${kind}0`).setDepth(DEPTH.projectiles);
+    if (kind !== 'bloodorb') o.setRotation(a);
+    else s.tweens.add({ targets: o, angle: { from: -12, to: 12 }, duration: 260, yoyo: true, repeat: -1 });
+    this.shots.push({ obj: o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: kind === 'fireball' ? 10 : 9, enemy: true, anim: kind });
   }
 
   private fire(): void {
@@ -547,7 +599,8 @@ export class ShmupSystem {
   /** Algo encostou no jogador? (com o tempo de invencibilidade depois de renascer). */
   private hits(x: number, y: number, r: number, time: number): boolean {
     if (!this.alive || time < this.invulnUntil || this.done) return false;
-    if (Phaser.Math.Distance.Between(x, y, this.x, this.y - 20) > r + 26) return false;
+    // Corpo do cavaleiro + montaria (miolo), não a caixa inteira do desenho.
+    if (Phaser.Math.Distance.Between(x, y, this.x, this.y - 14) > r + 16) return false;
     if (this.shieldUp) {
       // O escudo do morcego segura um golpe e volta depois de um tempo.
       this.shieldUp = false;

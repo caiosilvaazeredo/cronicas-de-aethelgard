@@ -74,6 +74,8 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 
 - [x] Barreira das fases "limpe a área": coluna de tochas trocada por portão de paliçada (makeLockGate em backdropart.ts), pedido do usuário.
+- [x] Editor no estilo PhotoCraft (pedido do usuario, repo storytold/photocraft): menus, barra de opcoes, ferramentas na vertical, aba do documento, paineis Propriedades e Camadas, barra de status.
+- [~] Antes de regravar os trailers: rodar a validacao multiagente (skill validar-fases) nas 30 fases dos trailers (lista em clips.cjs/clips2.cjs + treasury) e corrigir os achados bloqueantes. Relatorio em skullshift/validacao/RELATORIO.md (fora do git).
 - [x] Bandeira pirata dos mastros presa num mastaréu; plataformas flutuantes viraram tablados de madeira com esteios (woodFloat em level.ts, makeFloatPlank em backdropart.ts). Regra: nunca desenhar chão de terra flutuando.
 
 ## Continuação automática

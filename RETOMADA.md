@@ -50,7 +50,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
    pântano (lilypads) e torres do cloudcastle não flutuam mais (feito: `backdrop.ts` + `areaBackdrop` em level.ts).
    Falta: castelos do santuário translúcidos, velas do horizonte chapadas, vitórias-régias ~20px acima da água,
    nuvem do cloudcastle com triângulos que parecem espinhos. Recapturar para confirmar.
-6. [ ] **Criaturas pouco usadas**: tartaruga, cobra, urso, peixe-bomba e ladrão quase não aparecem (1 vez por fase).
+6. [x] **Criaturas pouco usadas** (MORE_BEASTS em level.ts, ~60 aparições; ilhotas de 2 tiles aceitas): tartaruga, cobra, urso, peixe-bomba e ladrão quase não aparecem (1 vez por fase).
    Inserir mais (NEW_BEASTS / placeBeasts em level.ts ~3170). A tartaruga do lilypads nunca nasce (placeBeasts exige
    segmento de 3+ tiles).
 7. [ ] **Ladrão-mercador como boss**: em algum momento do jogo o jogador precisa derrotar o mercador; boss difícil,

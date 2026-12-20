@@ -3238,6 +3238,53 @@ const NEW_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
   wingguard: [[2, 'bear_polar']],
 };
 
+/**
+ * Mais presença para tartaruga, cobra, urso, peixe-bomba e ladrão: em vez de um por mundo, eles
+ * viram fauna fixa de cada região (somam-se aos de NEW_BEASTS).
+ */
+const MORE_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
+  // Maré: peixes-bomba e tartarugas marinhas pela costa toda.
+  shore: [[3, 'turtle_sea']],
+  crabs: [[3, 'bombfish']],
+  hightide: [[2, 'bombfish'], [4, 'turtle_sea']],
+  wreck: [[4, 'bombfish_puffer']],
+  deck: [[4, 'bombfish_puffer']],
+  floodgates: [[1, 'bombfish']],
+  masts: [[4, 'turtle_sea']],
+  // Pradaria: ursos na beira dos campos.
+  road: [[3, 'bear']],
+  boneyard: [[1, 'bear']],
+  farm: [[4, 'bear']],
+  caravan: [[3, 'bear_black']],
+  // Lagoa: cobras e tartarugas são a fauna do pântano.
+  swampedge: [[4, 'turtle']],
+  lilypads: [[1, 'snake']],
+  swamptide: [[2, 'turtle'], [4, 'snake']],
+  poisonmarsh: [[4, 'turtle']],
+  fisherman: [[1, 'snake']],
+  deeplagoon: [[1, 'turtle']],
+  mangrove: [[2, 'snake']],
+  // Caverna: cobras nas frestas, ladrões rondando os ovos.
+  cave: [[2, 'snake']],
+  webbridge: [[2, 'thief']],
+  darkcave: [[2, 'bear_black']],
+  eggs: [[2, 'snake']],
+  // Bosque: ursos.
+  woods: [[3, 'bear']],
+  treetops: [[2, 'bear']],
+  moss: [[2, 'bear_black']],
+  // Minas: o bando de ladrões do Mercador.
+  mineentry: [[4, 'thief_shadow']],
+  cavein: [[1, 'thief']],
+  darkmine: [[1, 'thief']],
+  dynamite: [[2, 'thief']],
+  flooded: [[2, 'turtle'], [3, 'bombfish']],
+  bluefire: [[2, 'thief_shadow']],
+  // Céu de Brasa e Asas.
+  winds: [[2, 'thief_shadow']],
+  wingkey: [[2, 'bear_polar']],
+};
+
 /** Construções do Enemy Pack como decoração, cada uma no seu mundo: [cenário, tipo]. */
 const NEW_DECO: Record<string, Array<[screen: number, kind: DecoKind]>> = {
   // Maré: cabanas de pescador e torres de vigia dos tubarões piratas.
@@ -3291,7 +3338,9 @@ function placeDeco(levels: LevelDef[]): void {
 
 /** Põe o bicho no meio de um chão do cenário (o mais largo livre), longe de outros inimigos. */
 function placeBeasts(levels: LevelDef[]): void {
-  for (const [id, list] of Object.entries(NEW_BEASTS)) {
+  const all: Record<string, Array<[number, EnemyId]>> = {};
+  for (const t of [NEW_BEASTS, MORE_BEASTS]) for (const [id, list] of Object.entries(t)) all[id] = [...(all[id] ?? []), ...list];
+  for (const [id, list] of Object.entries(all)) {
     const l = levels.find((x) => x.id === id);
     if (!l || l.shmup || l.chase || l.undersea || l.boss || l.finale || l.mausoleum) continue;
     for (const [si, who] of list) {
@@ -3302,8 +3351,9 @@ function placeBeasts(levels: LevelDef[]): void {
       let best = -1;
       let bestScore = -1;
       for (const [a, n] of sc.segments) {
-        if (n < 3) continue;
-        for (let t = a + 1; t <= a + n - 2; t++) {
+        if (n < 2) continue;
+        // Chão de 2 tiles (ilhotas da lagoa) só serve se não houver coisa melhor.
+        for (let t = n === 2 ? a : a + 1; t <= (n === 2 ? a + 1 : a + n - 2); t++) {
           if (!free(t)) continue;
           // Prefere o meio de chãos largos.
           const score = n * 10 - Math.abs(t - (a + n / 2));

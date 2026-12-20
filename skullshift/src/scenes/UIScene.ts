@@ -178,7 +178,7 @@ export class UIScene extends Phaser.Scene {
     if (sub) {
       // Frase de abertura (a narrativa da fase), embaixo do nome.
       const st = noTr(this.add
-        .text(W / 2, this.worldMidY - (VIEW.portrait ? 150 : 176), '', {
+        .text(W / 2, this.worldMidY - (VIEW.portrait ? 175 : 192), '', {
           fontFamily: BODY_FONT,
           // Em pé a tela é estreita e o texto fica minúsculo: letra maior.
           fontSize: VIEW.portrait ? '40px' : '24px',
@@ -189,7 +189,8 @@ export class UIScene extends Phaser.Scene {
           wordWrap: { width: VIEW.portrait ? W - 120 : 1000 },
         })
         ).setText(say(sub))
-        .setOrigin(0.5)
+        // Ancorada pelo topo: frases de duas linhas crescem para baixo, nunca por cima do título.
+        .setOrigin(0.5, 0)
         .setDepth(DEPTH.hud);
       this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 600, onComplete: () => st.destroy() });
     }

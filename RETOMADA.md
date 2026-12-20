@@ -42,7 +42,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
    segundos de voo no trailer 1.
 3. [ ] **Empório**: ovelha e casa flutuam; redesenhar a loja no estilo Cuphead (balcão, vendedor, cenário fechado).
    O vendedor passa a ser o **ladrão** (mercador estilo Resident Evil 4).
-4. [~] **Sobreposição de texto**: balão de fala sobre a intro da fase (feito: `beatBusyUntil` em GameScene após o
+4. [x] **Sobreposição de texto**: balão de fala sobre a intro da fase (feito: `beatBusyUntil` em GameScene após o
    banner; dica do shmup atrasada). Falta: intro em 2 linhas crescendo por cima do título (`UIScene.bannerFace`),
    frase do Xamã no resgate cortada na borda (`REVIVE_LINES`, GameScene ~2117), aviso de maré/lava no mesmo lugar
    do balão de Ossian.

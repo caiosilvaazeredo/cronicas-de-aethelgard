@@ -213,7 +213,8 @@ export class SeaSystem {
       if (this.tidePhase === 'low') {
         if (!this.warned && since > td.hold - 1800) {
           this.warned = true;
-          this.host.popText(p.x, p.feet - 170, td.warn ?? 'A MARÉ VAI SUBIR!', td.warn ? '#ffb070' : '#bfe9ff');
+          // Aviso fixo no alto da tela, longe do balão de fala que fica sobre o herói.
+          this.host.popText(this.host.scene.cameras.main.worldView.centerX, this.host.scene.cameras.main.worldView.y + 112, td.warn ?? 'A MARÉ VAI SUBIR!', td.warn ? '#ffb070' : '#bfe9ff');
           sfx('select');
         }
         if (since > td.hold) this.go('rising', time);

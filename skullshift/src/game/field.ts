@@ -214,7 +214,8 @@ export class FieldSystem {
     if (st) {
       if (!this.warned && time > this.nextStampede - 1800) {
         this.warned = true;
-        this.host.popText(p.x, p.feet - 170, 'ESTOURO DA MANADA! SUBA!', '#ffe066');
+        // Aviso fixo no alto da tela, longe do balão de fala que fica sobre o herói.
+        this.host.popText(this.host.scene.cameras.main.worldView.centerX, this.host.scene.cameras.main.worldView.y + 112, 'ESTOURO DA MANADA! SUBA!', '#ffe066');
         sfx('boss');
         cam.shake(1600, 0.002);
       }

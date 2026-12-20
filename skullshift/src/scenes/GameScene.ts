@@ -2119,10 +2119,15 @@ export class GameScene extends Phaser.Scene {
         if (this.mode === 'story') {
           const line = Phaser.Utils.Array.GetRandom(REVIVE_LINES);
           const t = this.add
-            .text(x, hoverY - 96, `"${line}"`, { fontFamily: BODY_FONT, fontSize: '18px', color: '#e2d2ff', stroke: '#1d1a2b', strokeThickness: 5 })
+            .text(x, hoverY - 96, `"${line}"`, { fontFamily: BODY_FONT, fontSize: '18px', color: '#e2d2ff', stroke: '#1d1a2b', strokeThickness: 5, align: 'center', wordWrap: { width: 460 } })
             .setOrigin(0.5)
             .setDepth(DEPTH.fx + 1)
             .setAlpha(0);
+          // Sempre inteira dentro da tela (o Xamã pode chegar rente à borda), abaixo do HUD de cima.
+          const view = this.cameras.main.worldView;
+          const half = t.width / 2 + 16;
+          t.x = Phaser.Math.Clamp(t.x, view.x + half, view.right - half);
+          t.y = Math.max(t.y, view.y + 70 + t.height / 2);
           this.tweens.add({ targets: t, alpha: 1, y: t.y - 8, duration: 300 });
           this.tweens.add({ targets: t, alpha: 0, delay: 1500, duration: 400, onComplete: () => t.destroy() });
         }

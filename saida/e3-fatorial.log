@@ -134,3 +134,14 @@ claude-cli: limite de uso atingido; aguardando 30 min até o reset
 claude-cli: limite de uso atingido; aguardando 30 min até o reset
 claude-cli: limite de uso atingido; aguardando 30 min até o reset
 === retomada automática Sun Dec 20 02:40:58 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-fatorial.json --confirmar --saida saida
+
+Campanha e3-fatorial: 72 sessões (54 já concluídas, 18 pendentes).
+Estimativa para as pendentes: ~1242 chamadas de IA (sem contar novas tentativas), ~US$ 8.66.
+claude-cli: limite de uso atingido; aguardando 320 min até o reset
+claude-cli: limite de uso atingido; aguardando 320 min até o reset
+claude-cli: limite de uso atingido; aguardando 320 min até o reset
+claude-cli: limite de uso atingido; aguardando 320 min até o reset
+=== retomada automática Sun Dec 20 22:55:22 UTC 2026

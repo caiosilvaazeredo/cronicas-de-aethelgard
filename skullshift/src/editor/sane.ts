@@ -129,6 +129,15 @@ export function saneEditable(ed: unknown): Editable | null {
     const a = screen(ed.arena);
     if (a) out.arena = a;
   }
+  if (Array.isArray(ed.backdrop) && ed.backdrop.length <= 400) {
+    // Fundo: só tipos conhecidos e números finitos (fator de parallax entre 0,05 e 1).
+    const KINDS = ['cloud', 'hill', 'house', 'tree', 'dead_tree', 'sail', 'brace', 'web'];
+    const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+    const bd = ed.backdrop
+      .filter((it): it is Record<string, unknown> => isObj(it) && KINDS.includes(it.k as string) && num(it.x) && num(it.y) && num(it.f) && (it.f as number) >= 0.05 && (it.f as number) <= 1)
+      .map((it) => ({ k: it.k, x: it.x, y: it.y, f: it.f, ...(num(it.s) ? { s: it.s } : {}), ...(num(it.v) ? { v: it.v } : {}) }));
+    out.backdrop = bd;
+  }
   if (isObj(ed.props)) {
     const props: Record<string, unknown> = {};
     for (const [k, t] of Object.entries(PROP_TYPES)) if (typeof ed.props[k] === t) props[k] = ed.props[k];

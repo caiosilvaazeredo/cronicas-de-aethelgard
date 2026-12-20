@@ -57,7 +57,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
    mas do tamanho do Ossian.
 8. [x] **Sistema multiagentes de validação** (7 agentes: cenário, personagens, interface, narrativa, level design,
    direção de arte, coordenador). Rodado em 12 fases. Ver plano de correção no RELATORIO.
-9. [ ] **Editor de fases em camadas, WYSIWYG** (`src/editor/editor.ts`): camada "Fundo" com os itens de
+9. [x] **Editor de fases em camadas, WYSIWYG** (FEITO: camadas com olho e cadeado, camada Fundo arrastavel gravada em def.backdrop, botao Previa do jogo (P) que fotografa cada cenario no jogo real) (`src/editor/editor.ts`): camada "Fundo" com os itens de
    `backdropOf` arrastáveis (`worldXOf`/`screenXOf` de backdrop.ts), salvando em `def.backdrop`; prévia com
    imagem real do jogo por tela por baixo da camada de edição.
 10. [x] **Steamworks** (FEITO: ponte nativa C++ com SDK 1.65 em desktop/native, compilada e testada no Linux sem cliente Steam; Steam Cloud no preload; Rich Presence; steamworks.js como reserva. Falta só compilar no Windows/macOS, o que exige Build Tools/Xcode no computador do usuário): integrar o SDK. Plano: casca Electron + `steamworks.js` (traz as bibliotecas

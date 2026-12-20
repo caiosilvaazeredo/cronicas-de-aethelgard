@@ -10,6 +10,7 @@
  * As mudanças ficam salvas neste navegador na hora e o jogo passa a usar a fase editada.
  */
 import { LEVELS } from '../game/level';
+import { BACKDROP_LAYERS, BACKDROP_NAME, backdropOf, type BackdropItem, type BackdropKind } from '../game/backdrop';
 import { CHARS, ITEM_TEXTURE, type ItemId } from '../game/characters';
 import { VARIANTS } from '../game/variants';
 import { setFreePlay } from '../game/progress';
@@ -153,6 +154,17 @@ const CSS = `
 .ed-prob{display:block;width:100%;text-align:left;margin:3px 0;padding:6px 8px;border-radius:6px;border:1px solid #33405a;background:#1f2838;cursor:pointer;font-size:12px}
 .ed-prob:hover{border-color:#6c8cc0}
 .ed-prob.erro{border-left:4px solid #ff5a5a}.ed-prob.aviso{border-left:4px solid #ffb84a}.ed-prob.dica{border-left:4px solid #6cb0ff}
+.ed-shot{position:absolute;pointer-events:none;image-rendering:pixelated}
+.ed-bd{position:absolute;border:2px dashed rgba(255,230,140,.75);border-radius:6px;background:rgba(255,230,140,.08);cursor:grab;touch-action:none;display:flex;align-items:flex-start;justify-content:center}
+.ed-bd:hover .lb,.ed-bd.sel .lb{display:block}
+.ed-bd:hover{border-color:#ffe066}
+.ed-bd.sel{border-color:#ffe066;border-style:solid;background:rgba(255,224,102,.18);box-shadow:0 0 0 2px rgba(0,0,0,.5)}
+.ed-bd img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.55;pointer-events:none;image-rendering:pixelated}
+.ed-bd .lb{display:none;position:relative;margin-top:-18px;font-size:10px;white-space:nowrap;background:rgba(0,0,0,.65);color:#ffe9a8;padding:0 4px;border-radius:3px;pointer-events:none}
+.ed-layers .row{display:flex;align-items:center;gap:4px}
+.ed-layers .lk{cursor:pointer;font-size:12px;opacity:.45;background:none;border:0;padding:0 2px;color:#fff}
+.ed-layers .lk.on{opacity:1}
+.ed-layers input[type=range]{width:100%}
 .ed-layers label{display:flex;gap:6px;align-items:center;font-size:12px;color:#d6dfeb;margin:3px 0;cursor:pointer}
 .ed-hint{color:#8fa2bc;font-size:12px}
 .ed-hint kbd{background:#2a3546;border:1px solid #3a4860;border-radius:4px;padding:0 4px;font:11px monospace;color:#e8eef6}
@@ -191,6 +203,9 @@ const CSS = `
 // ------------------------------------------------------------------
 
 const H_TOP = 10;
+/** Largura da tela do jogo e altura do chão (px do jogo), para casar o editor com a câmera. */
+const SCREEN_PX = 1280;
+const FLOOR_PX = 472;
 const H_BOT = -3;
 const LAST = 'skullshift.editor.last';
 const CLIP = 'skullshift.editor.clip';
@@ -254,6 +269,17 @@ class Editor {
   private edits = loadEdits();
   private filter = '';
   private hidden = new Set<string>();
+  /** Camadas travadas: aparecem, mas não dá para clicar nem arrastar. */
+  private locked = new Set<string>();
+  /** Peça do fundo selecionada (índice em `def.backdrop`). */
+  private bdSel: number | null = null;
+  /** Fotos do jogo de verdade, uma por cenário (prévia), da fase `shotsOf`. */
+  private shots: string[] = [];
+  private shotsOf = '';
+  private shotsStale = false;
+  private shotAlpha = 0.75;
+  private capturing = false;
+  private shotBtn?: HTMLButtonElement;
   private closed = false;
   private tool: Tool = 'move';
   private paintH = 0;
@@ -373,6 +399,7 @@ class Editor {
     this.sep(top, 'ed-sp');
     this.btn(top, '▶ Testar daqui', () => this.test(true), 'go', 'Começa no cenário que está na tela (T)');
     this.btn(top, '⏮ Testar do início', () => this.test(false), 'go', 'Começa do início da história (Shift+T)');
+    this.shotBtn = this.btn(top, '📷 Prévia do jogo', () => void this.capturePreview(), '', 'Fotografa cada cenário no jogo de verdade e mostra por baixo do editor (P)');
     this.btn(top, '🔗 Código', () => void this.shareCode(), '', 'Código desta fase para mandar para alguém');
     this.btn(top, '⇪ GitHub', () => this.githubDialog(), 'go', 'Envia as fases editadas para o jogo (GitHub)');
     this.btn(top, '⇩ Exportar', () => this.exportAll(), '', 'Baixa um arquivo com todas as fases editadas');
@@ -515,6 +542,7 @@ class Editor {
     }
     this.els = listElements(this.def as any);
     this.sel.clear();
+    this.bdSel = null;
     this.undo = [];
     this.redo = [];
     this.fillLevels();
@@ -655,7 +683,13 @@ class Editor {
     p.appendChild(h);
     const lay = document.createElement('div');
     lay.className = 'ed-layers';
-    for (const [k, n] of [['terrain', 'Terreno'], ['enemy', 'Inimigos'], ['story', 'Itens (história)'], ['versus', 'Itens (versus)'], ['deco', 'Enfeites'], ['other', 'Outros']] as const) {
+    const LAYERS = [
+      ['preview', 'Prévia do jogo'], ['backdrop', 'Fundo (parallax)'], ['terrain', 'Terreno'], ['enemy', 'Inimigos'],
+      ['story', 'Itens (história)'], ['versus', 'Itens (versus)'], ['deco', 'Enfeites'], ['other', 'Outros'],
+    ] as const;
+    for (const [k, n] of LAYERS) {
+      const row = document.createElement('div');
+      row.className = 'row';
       const l = document.createElement('label');
       const c = document.createElement('input');
       c.type = 'checkbox';
@@ -663,11 +697,68 @@ class Editor {
       c.addEventListener('change', () => {
         if (c.checked) this.hidden.delete(k);
         else this.hidden.add(k);
+        if (k === 'backdrop' && !c.checked) this.bdSel = null;
         this.render();
       });
       l.append(c, document.createTextNode(n));
-      lay.appendChild(l);
+      row.appendChild(l);
+      if (k !== 'preview') {
+        const lk = document.createElement('button');
+        lk.className = `lk${this.locked.has(k) ? ' on' : ''}`;
+        lk.textContent = '🔒';
+        lk.title = 'Travar a camada (aparece, mas não dá para mexer)';
+        lk.addEventListener('click', () => {
+          if (this.locked.has(k)) this.locked.delete(k);
+          else this.locked.add(k);
+          lk.classList.toggle('on', this.locked.has(k));
+          for (const id of [...this.sel]) {
+            const e = this.els.find((x) => x.id === id);
+            if (e && this.locked.has(this.layerOf(e.kind))) this.sel.delete(id);
+          }
+          if (k === 'backdrop' && this.locked.has(k)) this.bdSel = null;
+          this.render();
+          this.renderProps();
+        });
+        row.appendChild(lk);
+      }
+      lay.appendChild(row);
     }
+    const op = document.createElement('label');
+    op.title = 'Transparência da prévia do jogo';
+    const rg = document.createElement('input');
+    rg.type = 'range';
+    rg.min = '0.15';
+    rg.max = '1';
+    rg.step = '0.05';
+    rg.value = String(this.shotAlpha);
+    rg.addEventListener('input', () => {
+      this.shotAlpha = Number(rg.value);
+      this.world.querySelectorAll<HTMLElement>('.ed-shot').forEach((im) => (im.style.opacity = rg.value));
+    });
+    op.append(document.createTextNode('Prévia'), rg);
+    lay.appendChild(op);
+    const bdTools = document.createElement('div');
+    bdTools.className = 'row';
+    bdTools.style.flexWrap = 'wrap';
+    const add = document.createElement('select');
+    add.title = 'Acrescentar uma peça ao fundo, no meio da tela';
+    const o0 = document.createElement('option');
+    o0.textContent = '＋ Peça de fundo…';
+    o0.value = '';
+    add.appendChild(o0);
+    for (const [kk, nm] of Object.entries(BACKDROP_NAME)) {
+      const o = document.createElement('option');
+      o.value = kk;
+      o.textContent = nm;
+      add.appendChild(o);
+    }
+    add.addEventListener('change', () => {
+      if (add.value) this.addBackdrop(add.value as BackdropKind);
+      add.value = '';
+    });
+    bdTools.appendChild(add);
+    this.btn(bdTools, '⟲ Fundo padrão', () => this.resetBackdrop(), 'sm', 'Volta o fundo desta fase ao original');
+    lay.appendChild(bdTools);
     p.appendChild(lay);
   }
 
@@ -727,6 +818,21 @@ class Editor {
     if (def.swamp) water.style.background = 'linear-gradient(rgba(70,110,50,.45),rgba(30,60,30,.65))';
     if (th === 'volcano') water.style.background = 'linear-gradient(rgba(255,120,40,.55),rgba(160,30,10,.7))';
     w.appendChild(water);
+    if (!this.hidden.has('preview') && this.shotsOf === def.id) {
+      // Foto do jogo de verdade em cada cenário (mesmo enquadramento da câmera).
+      this.shots.forEach((src, k) => {
+        const im = document.createElement('img');
+        im.className = 'ed-shot';
+        im.src = src;
+        im.draggable = false;
+        im.style.left = `${k * SCREEN_TILES * tp}px`;
+        im.style.top = `${this.yOf(0) - FLOOR_PX * this.zoom}px`;
+        im.style.width = `${SCREEN_PX * this.zoom}px`;
+        im.style.height = `${(SCREEN_PX * 9 / 16) * this.zoom}px`;
+        im.style.opacity = String(this.shotAlpha);
+        w.appendChild(im);
+      });
+    }
     const grid = document.createElement('div');
     grid.className = 'ed-gridlines';
     grid.style.backgroundImage = 'linear-gradient(90deg,#fff 1px,transparent 1px),linear-gradient(#fff 1px,transparent 1px)';
@@ -762,10 +868,23 @@ class Editor {
       d.appendChild(hd);
       w.appendChild(d);
     }
+    if (!this.hidden.has('backdrop')) this.backdropItems().forEach((it, i) => w.appendChild(this.bdNode(it, i, n)));
     const [gc, dc] = GROUND[def.tiles] ?? GROUND.tilemap;
     for (const e of this.els) {
-      if (this.hidden.has(this.layerOf(e.kind))) continue;
-      w.appendChild(this.elNode(e, gc, dc));
+      const layer = this.layerOf(e.kind);
+      if (this.hidden.has(layer)) continue;
+      const node = this.elNode(e, gc, dc);
+      if (this.locked.has(layer)) {
+        node.style.pointerEvents = 'none';
+        node.style.opacity = '0.6';
+        node.querySelectorAll<HTMLElement>('*').forEach((c) => (c.style.pointerEvents = 'none'));
+      }
+      w.appendChild(node);
+    }
+    if (this.shotBtn) {
+      const has = this.shotsOf === def.id && this.shots.length > 0;
+      this.shotBtn.textContent = this.capturing ? '📷 Fotografando…' : has && this.shotsStale ? '📷 Prévia (atualizar)' : '📷 Prévia do jogo';
+      this.shotBtn.classList.toggle('bad', has && this.shotsStale);
     }
     this.drawMini();
     this.updateStatus();
@@ -991,6 +1110,10 @@ class Editor {
   private onElDown(ev: PointerEvent, e: El): void {
     if ((ev.target as HTMLElement).classList.contains('ed-hd')) return;
     if (this.tool !== 'move' || this.spaceDown || ev.button === 1) return; // o mapa cuida
+    if (this.bdSel !== null) {
+      this.bdSel = null;
+      this.world.querySelectorAll('.ed-bd.sel').forEach((x) => x.classList.remove('sel'));
+    }
     this.startDrag(ev, e, 'move');
   }
 
@@ -1017,6 +1140,10 @@ class Editor {
     if (this.drag) return;
     const t = ev.target as HTMLElement;
     if (t.closest('.hd')) return; // botões dos cenários
+    if (this.bdSel !== null && !t.closest('.ed-bd')) {
+      this.bdSel = null;
+      this.world.querySelectorAll('.ed-bd.sel').forEach((x) => x.classList.remove('sel'));
+    }
     const p = this.at(ev);
     if (this.tool === 'pan' || this.spaceDown || ev.button === 1) {
       ev.preventDefault();
@@ -1226,7 +1353,7 @@ class Editor {
         const p = this.at(ev);
         for (const id of inRect(this.els, dr.g0, p.g, dr.h0, p.h)) {
           const e = this.els.find((x) => x.id === id)!;
-          if (e.kind !== 'seg' && !this.hidden.has(this.layerOf(e.kind))) this.sel.add(id);
+          if (e.kind !== 'seg' && !this.hidden.has(this.layerOf(e.kind)) && !this.locked.has(this.layerOf(e.kind))) this.sel.add(id);
         }
         this.refreshSel();
         if (this.sel.size) this.flash(`${this.sel.size} selecionado(s). Arraste um para mover todos.`);
@@ -1322,7 +1449,12 @@ class Editor {
     }
     if (k === 'Delete' || k === 'Backspace') {
       ev.preventDefault();
-      this.remove();
+      if (this.bdSel !== null && !this.sel.size) this.removeBackdrop(this.bdSel);
+      else this.remove();
+      return;
+    }
+    if ((k === 'p' || k === 'P') && !ev.ctrlKey && !ev.metaKey) {
+      void this.capturePreview();
       return;
     }
     const dx = k === 'ArrowLeft' ? -1 : k === 'ArrowRight' ? 1 : 0;
@@ -1376,6 +1508,7 @@ class Editor {
   }
 
   private save(): void {
+    if (this.shotsOf === this.def.id) this.shotsStale = true;
     const ed = editableOf(writeElements(this.def as any, this.els));
     applyEditable(this.def as any, ed);
     this.edits[this.def.id] = ed;
@@ -1466,7 +1599,7 @@ class Editor {
   }
 
   private selectAll(): void {
-    this.sel = new Set(this.els.filter((e) => !this.hidden.has(this.layerOf(e.kind)) && e.kind !== 'seg').map((e) => e.id));
+    this.sel = new Set(this.els.filter((e) => !this.hidden.has(this.layerOf(e.kind)) && !this.locked.has(this.layerOf(e.kind)) && e.kind !== 'seg').map((e) => e.id));
     this.refreshSel();
   }
   private selectNone(): void {
@@ -1548,6 +1681,7 @@ class Editor {
         ['Ctrl+Z · Ctrl+Y', 'Desfazer · refazer'],
         ['Ctrl+roda · + · − · 0', 'Zoom · caber a altura'],
         ['T · Shift+T', 'Testar daqui · testar do início'],
+        ['P', 'Prévia do jogo: foto de cada cenário por baixo do editor'],
         ['F2 (no teste)', 'Voltar ao editor'],
         ['PageUp · PageDown', 'Fase anterior · próxima'],
         ['F · ?', 'Procurar na paleta · esta ajuda'],
@@ -1843,6 +1977,307 @@ class Editor {
     showBack(this.game);
   }
 
+  // ---------- fundo (parallax) e prévia do jogo ----------
+
+  private levelPx(): number {
+    return screenCount(this.def as any) * SCREEN_PX;
+  }
+
+  /** Peças do fundo que valem agora (as editadas ou as padrão da fase). */
+  private backdropItems(): BackdropItem[] {
+    return backdropOf(this.def as any, this.levelPx(), SCREEN_PX);
+  }
+
+  /** Muda o fundo: a lista passa a ser da fase (def.backdrop) e é gravada. */
+  private editBackdrop(fn: (list: BackdropItem[]) => void): void {
+    const list = this.backdropItems().map((it) => ({ ...it }));
+    fn(list);
+    (this.def as any).backdrop = list;
+    this.save();
+    this.render();
+    this.renderProps();
+  }
+
+  /**
+   * Cenário em que a peça "mora" (onde fica mais perto do meio da tela) e a posição dela no
+   * editor: x/y na tela do jogo quando a câmera está nesse cenário, somados ao começo dele.
+   */
+  private bdPlace(it: BackdropItem, n: number): { scr: number; ex: number; ey: number } {
+    const f = it.f;
+    const scr = f > 0 ? Math.max(0, Math.min(n - 1, Math.round((it.x - SCREEN_PX / 2) / (SCREEN_PX * f)))) : 0;
+    const sx = it.x - scr * SCREEN_PX * f;
+    const sy = it.k === 'sail' ? FLOOR_PX + 32 : it.y;
+    return { scr, ex: scr * SCREEN_PX + sx, ey: sy };
+  }
+
+  /** Tamanho aproximado do desenho (px do jogo) e onde fica a âncora (canto ou pé). */
+  private bdBox(it: BackdropItem): { w: number; h: number; ax: number; ay: number; img: string | null } {
+    const tm = this.game.textures;
+    const size = (key: string, sc: number): [number, number] => {
+      if (!tm.exists(key)) return [120 * sc, 120 * sc];
+      const fr = tm.getFrame(key);
+      return [fr.width * sc, fr.height * sc];
+    };
+    switch (it.k) {
+      case 'cloud': {
+        const [w, h] = size(`cloud_0${it.v ?? 1}`, it.s ?? 1);
+        return { w, h, ax: 0, ay: 0, img: this.tex([`cloud_0${it.v ?? 1}`]) };
+      }
+      case 'hill':
+        return { w: it.s ?? 400, h: (it.v ?? 180) / 2 + 20, ax: 0.5, ay: 1, img: null };
+      case 'house': {
+        const [w, h] = size(`bld_yellow_house${it.v ?? 1}`, it.s ?? 0.45);
+        return { w, h, ax: 0.5, ay: 1, img: this.tex([`bld_yellow_house${it.v ?? 1}`]) };
+      }
+      case 'tree': {
+        const [w, h] = size('tree1', it.s ?? 0.8);
+        return { w, h, ax: 0.5, ay: 1, img: this.tex(['tree1', 'tree'], 0) };
+      }
+      case 'dead_tree': {
+        const [w, h] = size('dead_tree', it.s ?? 0.65);
+        return { w, h, ax: 0.5, ay: 1, img: this.tex(['dead_tree']) };
+      }
+      case 'sail': {
+        const h = it.v ?? 60;
+        return { w: h * 1.25, h: h + 14, ax: 0.5, ay: 1, img: null };
+      }
+      case 'brace': {
+        const [w, h] = size('mine_brace', 1);
+        return { w, h, ax: 0.5, ay: 1, img: this.tex(['mine_brace']) };
+      }
+      default: {
+        const [w, h] = size('web_px', it.s ?? 1);
+        return { w, h, ax: 0.5, ay: 1, img: this.tex(['web_px']) };
+      }
+    }
+  }
+
+  private bdNode(it: BackdropItem, i: number, n: number): HTMLElement {
+    const z = this.zoom;
+    const { ex, ey } = this.bdPlace(it, n);
+    const b = this.bdBox(it);
+    const d = document.createElement('div');
+    d.className = `ed-bd${this.bdSel === i ? ' sel' : ''}`;
+    const left = (ex - b.w * b.ax) * z;
+    const top = this.yOf(0) + (ey - FLOOR_PX - b.h * b.ay) * z;
+    d.style.left = `${left}px`;
+    d.style.top = `${top}px`;
+    d.style.width = `${Math.max(14, b.w * z)}px`;
+    d.style.height = `${Math.max(14, b.h * z)}px`;
+    d.title = `${BACKDROP_NAME[it.k]} · parallax ${Math.round(it.f * 100)}% (arraste; Delete apaga)`;
+    if (b.img && !(this.shotsOf === (this.def as any).id && !this.hidden.has('preview'))) {
+      const im = document.createElement('img');
+      im.src = b.img;
+      im.draggable = false;
+      d.appendChild(im);
+    }
+    const lb = document.createElement('span');
+    lb.className = 'lb';
+    lb.textContent = `${BACKDROP_NAME[it.k]} · ${Math.round(it.f * 100)}%`;
+    d.appendChild(lb);
+    if (this.locked.has('backdrop')) {
+      d.style.pointerEvents = 'none';
+      return d;
+    }
+    d.addEventListener('pointerdown', (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      this.sel.clear();
+      this.bdSel = i;
+      this.world.querySelectorAll('.ed-pt.sel,.ed-el.sel,.sel').forEach((x) => x !== d && x.classList.remove('sel'));
+      d.classList.add('sel');
+      this.renderProps();
+      const x0 = ev.clientX;
+      const y0 = ev.clientY;
+      let moved = false;
+      d.setPointerCapture(ev.pointerId);
+      const move = (e: PointerEvent) => {
+        const dx = e.clientX - x0;
+        const dy = it.k === 'sail' ? 0 : e.clientY - y0;
+        if (Math.abs(dx) + Math.abs(dy) > 3) moved = true;
+        d.style.left = `${left + dx}px`;
+        d.style.top = `${top + dy}px`;
+      };
+      const up = (e: PointerEvent) => {
+        d.removeEventListener('pointermove', move);
+        d.removeEventListener('pointerup', up);
+        d.removeEventListener('pointercancel', up);
+        if (!moved) return;
+        const nx = ex + (e.clientX - x0) / z;
+        const ny = ey + (it.k === 'sail' ? 0 : (e.clientY - y0) / z);
+        this.editBackdrop((list) => {
+          const cur = list[i];
+          if (!cur) return;
+          // Volta para coordenadas de tela do jogo, no cenário onde a peça caiu.
+          const scr = Math.max(0, Math.min(n - 1, Math.floor(nx / SCREEN_PX)));
+          cur.x = Math.round(nx - scr * SCREEN_PX + scr * SCREEN_PX * cur.f);
+          if (cur.k !== 'sail') cur.y = Math.round(ny);
+        });
+      };
+      d.addEventListener('pointermove', move);
+      d.addEventListener('pointerup', up);
+      d.addEventListener('pointercancel', up);
+    });
+    return d;
+  }
+
+  private renderBackdropProps(i: number): void {
+    const p = this.props;
+    p.classList.add('open');
+    const it = this.backdropItems()[i];
+    const h = document.createElement('h3');
+    h.textContent = `Fundo: ${BACKDROP_NAME[it.k]}`;
+    p.appendChild(h);
+    const f = this.form(p);
+    const set = (fn: (x: BackdropItem) => void) => this.editBackdrop((list) => list[i] && fn(list[i]));
+    f.sel('Peça', it.k, Object.entries(BACKDROP_NAME).map(([k, n]) => [k, n]), (v) => set((x) => {
+      x.k = v as BackdropKind;
+      if (!BACKDROP_LAYERS[x.k].includes(x.f)) x.f = BACKDROP_LAYERS[x.k][0];
+      delete x.s;
+      delete x.v;
+    }));
+    const fs = [...new Set([...BACKDROP_LAYERS[it.k], 0.1, 0.2, 0.3, 0.4, 0.5, 0.7, it.f])].sort((a, b) => a - b);
+    f.sel('Profundidade (parallax)', String(it.f), fs.map((v) => [String(v), `${Math.round(v * 100)}% ${v <= 0.15 ? '(bem longe)' : v >= 0.5 ? '(perto)' : ''}`]), (v) => set((x) => {
+      // Mantém a peça no mesmo lugar da tela do cenário onde ela está.
+      const n = screenCount(this.def as any);
+      const { scr } = this.bdPlace(x, n);
+      const sx = x.x - scr * SCREEN_PX * x.f;
+      x.f = Number(v);
+      x.x = Math.round(sx + scr * SCREEN_PX * x.f);
+    }));
+    const sc = it.k === 'hill' ? it.s ?? 400 : Math.round((it.s ?? 1) * 100);
+    f.num(it.k === 'hill' ? 'Largura' : 'Tamanho (%)', sc, it.k === 'hill' ? 100 : 10, it.k === 'hill' ? 1200 : 400, (v) => set((x) => (x.s = x.k === 'hill' ? v : v / 100)));
+    if (it.k === 'cloud') f.num('Desenho (1–8)', it.v ?? 1, 1, 8, (v) => set((x) => (x.v = v)));
+    if (it.k === 'house') f.num('Desenho (1–3)', it.v ?? 1, 1, 3, (v) => set((x) => (x.v = v)));
+    if (it.k === 'sail') f.num('Altura do navio', it.v ?? 60, 30, 140, (v) => set((x) => (x.v = v)));
+    const acts = document.createElement('div');
+    acts.className = 'ed-acts';
+    this.btn(acts, '⧉ Duplicar', () => this.editBackdrop((list) => {
+      list.push({ ...list[i], x: list[i].x + 120 });
+      this.bdSel = list.length - 1;
+    }), '', 'Cópia ao lado');
+    this.btn(acts, '🗑 Apagar', () => this.removeBackdrop(i), 'warn', 'Delete');
+    p.appendChild(acts);
+    const tip = document.createElement('p');
+    tip.style.cssText = 'font-size:11px;color:#9fb0c8;margin:8px 0 0';
+    tip.textContent = 'Peças com parallax menor ficam mais longe e andam mais devagar que o chão. Use 📷 Prévia do jogo para ver o resultado exato.';
+    p.appendChild(tip);
+  }
+
+  private removeBackdrop(i: number): void {
+    this.bdSel = null;
+    this.editBackdrop((list) => list.splice(i, 1));
+    this.flash('Peça do fundo apagada.');
+  }
+
+  private addBackdrop(k: BackdropKind): void {
+    if (this.locked.has('backdrop')) return this.flash('A camada Fundo está travada.');
+    this.hidden.delete('backdrop');
+    const n = screenCount(this.def as any);
+    const f = BACKDROP_LAYERS[k][0];
+    const cx = (this.map.scrollLeft + this.map.clientWidth / 2) / this.zoom;
+    const scr = Math.max(0, Math.min(n - 1, Math.floor(cx / SCREEN_PX)));
+    const it: BackdropItem = { k, x: Math.round(cx - scr * SCREEN_PX + scr * SCREEN_PX * f), y: k === 'cloud' ? 120 : 500, f };
+    if (k === 'cloud') it.v = 1;
+    this.editBackdrop((list) => {
+      list.push(it);
+      this.bdSel = list.length - 1;
+    });
+    this.buildPaletteLayers();
+  }
+
+  private resetBackdrop(): void {
+    if (!(this.def as any).backdrop) return this.flash('O fundo já é o original.');
+    delete (this.def as any).backdrop;
+    this.bdSel = null;
+    this.save();
+    this.render();
+    this.renderProps();
+    this.flash('Fundo voltou ao original.');
+  }
+
+  /** Só para atualizar as caixinhas de camada depois de mostrar o fundo de novo. */
+  private buildPaletteLayers(): void {
+    this.world.ownerDocument.querySelectorAll<HTMLInputElement>('.ed-layers input[type=checkbox]').forEach((c) => {
+      const t = c.parentElement?.textContent ?? '';
+      if (t.startsWith('Fundo')) c.checked = !this.hidden.has('backdrop');
+    });
+  }
+
+  /**
+   * Prévia exata: abre a fase no jogo por trás do editor, fotografa cada cenário com a câmera
+   * do jogo (sem o herói e sem a interface) e fecha. As fotos ficam por baixo dos elementos.
+   */
+  private async capturePreview(): Promise<void> {
+    if (this.capturing) return;
+    const g = this.game;
+    if (g.scale.height !== SCREEN_PX * 9 / 16 || g.scale.width !== SCREEN_PX) return this.flash('A prévia só funciona com a tela deitada (paisagem).');
+    if (this.paused.includes('game')) return this.flash('Feche a partida em andamento para gerar a prévia.');
+    this.capturing = true;
+    this.render();
+    this.flash('Fotografando os cenários no jogo…');
+    const frames = (k: number) => new Promise<void>((res) => {
+      const step = (left: number) => (left <= 0 ? res() : requestAnimationFrame(() => step(left - 1)));
+      step(k);
+    });
+    const snd = g.sound as Phaser.Sound.BaseSoundManager | null;
+    const mute = snd?.mute ?? false;
+    if (snd) snd.mute = true;
+    const def = this.def as any;
+    const shots: string[] = [];
+    try {
+      const from = g.scene.getScene(this.paused[0] ?? 'menu');
+      g.scene.start('loading', { next: 'game', data: { mode: 'story', devices: soloDevices(from), level: this.idx } });
+      let sc: any = null;
+      for (let t = 0; t < 300; t++) {
+        await frames(1);
+        const s: any = g.scene.getScene('game');
+        if (s && g.scene.isActive('game') && s.level && s.players?.length) {
+          sc = s;
+          break;
+        }
+      }
+      if (!sc) throw new Error('a fase não abriu');
+      // Deixa a cena desenhar alguns quadros e tira o escurecido de entrada da câmera.
+      await frames(4);
+      g.scene.pause('game');
+      sc.cameras.main.resetFX();
+      sc.cameras.main.setAlpha(1);
+      const ui: any = g.scene.getScene('ui');
+      if (ui) {
+        g.scene.pause('ui');
+        ui.scene.setVisible(false);
+      }
+      for (const pl of sc.players ?? []) {
+        pl.sprite?.setVisible(false);
+        pl.shield?.setVisible(false);
+      }
+      // Tudo o que é interface dentro da cena (balões, títulos, marcadores) fica de fora.
+      for (const o of sc.children.list as any[]) if (o.depth >= 20 && o.setVisible) o.setVisible(false);
+      const count = Math.min(sc.level.screenCount ?? def.screens.length, screenCount(def));
+      for (let k = 0; k < count; k++) {
+        sc.cameras.main.centerOn(k * SCREEN_PX + SCREEN_PX / 2, SCREEN_PX * 9 / 32);
+        await frames(3);
+        const src = await new Promise<string>((res) => g.renderer.snapshot((img: any) => res(img?.src ?? ''), 'image/jpeg', 0.85));
+        shots.push(src);
+      }
+    } catch (err) {
+      this.flash(`Não deu para gerar a prévia: ${(err as Error).message}`);
+    } finally {
+      for (const k of ['game', 'ui', 'loading']) if (g.scene.isActive(k) || g.scene.isPaused(k)) g.scene.stop(k);
+      if (snd) snd.mute = mute;
+      this.capturing = false;
+    }
+    if (shots.length) {
+      this.shots = shots;
+      this.shotsOf = def.id;
+      this.shotsStale = false;
+      this.hidden.delete('preview');
+      this.flash('Prévia pronta: é o jogo de verdade por baixo. Ajuste a transparência em Camadas.');
+    }
+    this.render();
+  }
+
   // ---------- propriedades ----------
 
   private renderProps(): void {
@@ -1850,6 +2285,7 @@ class Editor {
     p.innerHTML = '';
     p.classList.toggle('open', this.sel.size > 0);
     if (this.sel.size > 1) return this.renderMulti();
+    if (!this.sel.size && this.bdSel !== null && this.backdropItems()[this.bdSel]) return this.renderBackdropProps(this.bdSel);
     const e = this.els.find((x) => this.sel.has(x.id));
     if (!e) return this.renderLevel();
     const h = document.createElement('h3');

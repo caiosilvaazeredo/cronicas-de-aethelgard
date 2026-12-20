@@ -42,6 +42,8 @@ export interface Editable {
   puzzle?: Record<string, unknown>;
   haunt?: Record<string, unknown>;
   arena?: AnyScreen;
+  /** Fundo da fase (nuvens, colinas, árvores...) posicionado à mão no editor. */
+  backdrop?: Array<{ k: string; x: number; y: number; f: number; s?: number; v?: number }>;
   /** Propriedades da fase (nome, frase de abertura, tema, tiles, vitória, regras). */
   props?: LevelProps;
 }
@@ -404,6 +406,7 @@ export function editableOf(def: AnyDef): Editable {
   if (def.puzzle) e.puzzle = clone(def.puzzle);
   if (def.haunt) e.haunt = clone(def.haunt);
   if (def.boss?.arena) e.arena = clone(def.boss.arena);
+  if (def.backdrop) e.backdrop = clone(def.backdrop);
   const props: LevelProps = {};
   for (const k of PROP_KEYS) if (def[k] !== undefined) (props as any)[k] = def[k];
   e.props = props;
@@ -418,6 +421,8 @@ export function applyEditable(def: AnyDef, e: Editable): void {
     else delete def[k];
   }
   if (def.boss && e.arena) def.boss = { ...def.boss, arena: clone(e.arena) };
+  if (e.backdrop) def.backdrop = clone(e.backdrop);
+  else delete def.backdrop;
   // Propriedades: só as que vieram (edições antigas, sem `props`, não mexem nelas).
   if (e.props) {
     for (const k of PROP_KEYS) {

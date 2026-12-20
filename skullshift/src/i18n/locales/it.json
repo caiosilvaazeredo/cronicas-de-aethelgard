@@ -2627,5 +2627,9 @@
 "✎ EDITOR": "✎ EDITOR",
 "EDITOR DE FASES": "EDITOR DI LIVELLI",
 "Alta resolução": "Alta risoluzione",
-"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Disegna il gioco alla risoluzione del monitor: testi e bordi nitidi. Disattiva se rallenta."
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Disegna il gioco alla risoluzione del monitor: testi e bordi nitidi. Disattiva se rallenta.",
+"Ehehe... Bem-vindo, forasteiro. O que vai levar?": "Ehehe... Benvenuto, straniero. Cosa prendi?",
+"Esse já é seu, forasteiro.": "Questo è già tuo, straniero.",
+"Ehehe... Negócio fechado, forasteiro!": "Ehehe... Affare fatto, straniero!",
+"Sem ouro, sem negócio. Faltam {0}.": "Niente oro, niente affari. Te ne mancano {0}."
 }

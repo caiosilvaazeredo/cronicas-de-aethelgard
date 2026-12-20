@@ -2627,5 +2627,9 @@
 "✎ EDITOR": "✎ EDITOR",
 "EDITOR DE FASES": "LEVEL-EDITOR",
 "Alta resolução": "Hohe Auflösung",
-"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Zeichnet das Spiel in der Auflösung des Monitors: scharfe Texte und Kanten. Ausschalten, wenn es ruckelt."
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Zeichnet das Spiel in der Auflösung des Monitors: scharfe Texte und Kanten. Ausschalten, wenn es ruckelt.",
+"Ehehe... Bem-vindo, forasteiro. O que vai levar?": "Hehe... Willkommen, Fremder. Was darf es sein?",
+"Esse já é seu, forasteiro.": "Das gehört dir schon, Fremder.",
+"Ehehe... Negócio fechado, forasteiro!": "Hehe... Abgemacht, Fremder!",
+"Sem ouro, sem negócio. Faltam {0}.": "Kein Gold, kein Geschäft. Dir fehlen {0}."
 }

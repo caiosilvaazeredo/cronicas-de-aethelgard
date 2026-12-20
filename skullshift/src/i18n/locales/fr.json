@@ -2627,5 +2627,9 @@
 "✎ EDITOR": "✎ ÉDITEUR",
 "EDITOR DE FASES": "ÉDITEUR DE NIVEAUX",
 "Alta resolução": "Haute résolution",
-"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Affiche le jeu à la résolution de l'écran : textes et contours nets. Désactivez si le jeu ralentit."
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Affiche le jeu à la résolution de l'écran : textes et contours nets. Désactivez si le jeu ralentit.",
+"Ehehe... Bem-vindo, forasteiro. O que vai levar?": "Héhé... Bienvenue, étranger. Qu'est-ce que ce sera ?",
+"Esse já é seu, forasteiro.": "Celui-là est déjà à toi, étranger.",
+"Ehehe... Negócio fechado, forasteiro!": "Héhé... Marché conclu, étranger !",
+"Sem ouro, sem negócio. Faltam {0}.": "Pas d'or, pas d'affaire. Il te manque {0}."
 }

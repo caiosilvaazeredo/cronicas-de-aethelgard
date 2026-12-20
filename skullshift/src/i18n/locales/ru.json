@@ -2627,5 +2627,9 @@
 "✎ EDITOR": "✎ РЕДАКТОР",
 "EDITOR DE FASES": "РЕДАКТОР УРОВНЕЙ",
 "Alta resolução": "Высокое разрешение",
-"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Рисует игру в разрешении монитора: чёткий текст и контуры. Выключите, если игра тормозит."
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Рисует игру в разрешении монитора: чёткий текст и контуры. Выключите, если игра тормозит.",
+"Ehehe... Bem-vindo, forasteiro. O que vai levar?": "Хе-хе... Добро пожаловать, чужеземец. Что берёшь?",
+"Esse já é seu, forasteiro.": "Это уже твоё, чужеземец.",
+"Ehehe... Negócio fechado, forasteiro!": "Хе-хе... По рукам, чужеземец!",
+"Sem ouro, sem negócio. Faltam {0}.": "Нет золота — нет сделки. Не хватает {0}."
 }

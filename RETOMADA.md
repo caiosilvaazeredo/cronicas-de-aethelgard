@@ -40,7 +40,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
      `node scripts/validar/capturar.cjs --fases deck,masts`.
 2. [~] **Voo (shmup)**: (arte e hitbox FEITOS; falta só mais tempo de voo no trailer 1, item 11) melhorar animação da bola de fogo e da bola de mel, corrigir hitbox do projétil, e dar mais
    segundos de voo no trailer 1.
-3. [ ] **Empório**: ovelha e casa flutuam; redesenhar a loja no estilo Cuphead (balcão, vendedor, cenário fechado).
+3. [x] **Empório** (interior em pixel art em src/ui/shopart.ts; Mercador = ladrão atrás do balcão, escreve na lousa; ovelha dorme no balcão): ovelha e casa flutuam; redesenhar a loja no estilo Cuphead (balcão, vendedor, cenário fechado).
    O vendedor passa a ser o **ladrão** (mercador estilo Resident Evil 4).
 4. [x] **Sobreposição de texto**: balão de fala sobre a intro da fase (feito: `beatBusyUntil` em GameScene após o
    banner; dica do shmup atrasada). Falta: intro em 2 linhas crescendo por cima do título (`UIScene.bannerFace`),

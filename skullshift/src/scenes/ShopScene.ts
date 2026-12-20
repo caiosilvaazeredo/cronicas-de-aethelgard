@@ -8,12 +8,15 @@ import { UPGRADES, buyUpgrade, hasUpgrade } from '../game/upgrades';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { announceAchievements } from '../game/achievements';
-import { loadBld } from '../game/bld';
+import { finishBeasts, queueBeasts } from '../game/lazytex';
+import { makeShopArt } from '../ui/shopart';
 
 /**
- * Empório da Orelha-Preta: a loja de aprimoramentos (no espírito do Empório do Cuphead).
- * A dona é uma ovelha que não fala: responde por uma placa de madeira. Compra-se com o ouro
- * juntado nas fases. ←/→ escolhe, Enter/A compra, Esc/B volta ao mapa do mundo.
+ * Empório da Orelha-Preta: a loja de aprimoramentos (no espírito do Empório do Cuphead), um
+ * interior de madeira com balcão, prateleiras e lampião. Atrás do balcão, o Mercador: o ladrão
+ * encapuzado de olhos acesos (à moda do mercador de Resident Evil 4). Ele não fala: escreve a giz
+ * numa lousa. A Orelha-Preta, a ovelha que dá nome à loja, dorme em cima do balcão.
+ * ←/→ escolhe, Enter/A compra, Esc/B volta ao mapa do mundo.
  */
 export class ShopScene extends Phaser.Scene {
   lastData: { devices?: DeviceId[]; area?: string; from?: string } = {};
@@ -24,6 +27,8 @@ export class ShopScene extends Phaser.Scene {
   private nameText!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
   private sheep!: Phaser.GameObjects.Sprite;
+  private ear!: Phaser.GameObjects.Ellipse;
+  private merchant!: Phaser.GameObjects.Sprite;
   private signBox?: { x: number; y: number; w: number; h: number; feet: number };
   /** Segredo: parado um tempo no Empório, a ovelha dá uma mordida na placa. */
   private idleAt = 0;
@@ -47,7 +52,7 @@ export class ShopScene extends Phaser.Scene {
 
   /** Construções desta tela (baixadas só quando ela abre). */
   preload(): void {
-    loadBld(this, ['bld_yellow_house2']);
+    queueBeasts(this, ['thief']);
   }
 
   create(): void {
@@ -55,31 +60,8 @@ export class ShopScene extends Phaser.Scene {
     const HH = this.scale.height;
     if (VIEW.portrait) return this.createPortrait(HH);
     const oy = Math.max(0, (HH - H) / 2);
-    // Fim de tarde na pradaria: céu, colina, a loja e a dona.
-    this.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(W, HH);
-    this.add.rectangle(0, 0, W, HH, 0xffc98a, 0.18).setOrigin(0);
-    this.add.image(120, oy + 60, 'cloud_02').setOrigin(0).setScale(0.8);
-    this.add.image(820, oy + 30, 'cloud_04').setOrigin(0).setScale(0.7);
     const gy = oy + 250;
-    for (let i = 0; i < 20; i++) {
-      const col = i === 0 ? 5 : i === 19 ? 7 : 6;
-      this.add.image(i * 64, gy, 'tilemap', 27 + col).setOrigin(0);
-    }
-    this.add.rectangle(0, gy + 60, W, HH - gy - 60, 0x18304a).setOrigin(0);
-    const feet = gy + 40;
-    this.add.ellipse(250, feet, 300, 30, 0x10223a, 0.25);
-    this.add.image(250, feet, 'bld_yellow_house2').setOrigin(0.5, 178 / 192).setScale(1.7);
-    if (this.textures.exists('res_tree')) this.add.sprite(70, feet, 'res_tree').setOrigin(0.5, 0.9).play('res_tree');
-    // Letreiro da loja.
-    this.board(250, gy - 210, 330, 54, 'EMPÓRIO DA ORELHA-PRETA', 20);
-    // A dona: uma ovelha (a de orelha preta) e a sua placa.
-    this.add.ellipse(470, feet, 80, 16, 0x10223a, 0.25);
-    this.sheep = this.add.sprite(470, feet - 36, 'sheep_idle').play('sheep_idle').setFlipX(true);
-    this.add.ellipse(455, feet - 46, 12, 8, 0x1d1a2b).setAngle(-20); // a orelha preta
-    this.add.rectangle(700, feet - 20, 10, 70, 0x6b4423).setStrokeStyle(2, 0x10223a);
-    this.board(700, feet - 84, 420, 76, '', 18);
-    this.signBox = { x: 700, y: feet - 84, w: 420, h: 76, feet };
-    this.signText = this.add.text(700, feet - 84, '', { fontFamily: BODY_FONT, fontSize: '19px', color: '#3a2412', align: 'center', wordWrap: { width: 390 } }).setOrigin(0.5);
+    this.interior(HH, oy, gy, 1);
     // Ouro.
     this.add.image(W - 400, oy + 44, 'gold').setScale(1.6);
     this.coinText = this.add.text(W - 368, oy + 44, '', { fontFamily: FONT, fontSize: '34px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 8 }).setOrigin(0, 0.5);
@@ -89,11 +71,68 @@ export class ShopScene extends Phaser.Scene {
     // Cartões cabem na largura, quantos forem os aprimoramentos.
     const cw = Math.min(190, Math.floor((W - 40) / UPGRADES.length) - 12);
     const x0 = W / 2 - ((UPGRADES.length - 1) * (cw + 12)) / 2;
-    const cy = gy + 190;
+    const cy = gy + 218;
     this.cardScale = 1;
     UPGRADES.forEach((u, i) => this.card(i, x0 + i * (cw + 12), cy, cw));
-    this.descPanel(gy + 190 + 150);
+    this.descPanel(gy + 352);
     this.finishCreate();
+  }
+
+  /**
+   * O interior da loja: parede de tábuas, janela para a noite, prateleiras, lampião com luz quente,
+   * balcão com o Mercador atrás, a lousa dele e a ovelha dormindo no tampo. `gy` = tampo do balcão.
+   */
+  private interior(HH: number, top: number, gy: number, S: number): void {
+    makeShopArt(this);
+    finishBeasts(['thief']);
+    this.add.tileSprite(0, 0, W, HH, 'shop_wall').setOrigin(0);
+    // Rodapé e assoalho (da base do balcão para baixo, onde ficam os cartões).
+    const floorY = gy + 132 * S;
+    this.add.tileSprite(0, floorY, W, HH - floorY, 'shop_floor').setOrigin(0);
+    this.add.rectangle(0, floorY, W, 6, 0x2a1a0e).setOrigin(0);
+    this.add.rectangle(0, floorY + 6, W, HH - floorY, 0x10223a, 0.35).setOrigin(0);
+    // Janela, prateleiras e o letreiro pendurado por cordas.
+    this.add.image(150 * S, top + 40 * S, 'shop_window').setOrigin(0.5, 0).setScale(S);
+    this.add.image(W / 2 - 300 * S, gy - 120 * S, 'shop_shelf').setOrigin(0.5, 1).setScale(S);
+    const bw = 330 * S;
+    const by = top + 30 * S;
+    this.add.rectangle(W / 2 - bw / 2 + 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
+    this.add.rectangle(W / 2 + bw / 2 - 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
+    this.board(W / 2, by, bw, 54 * S, 'EMPÓRIO DA ORELHA-PRETA', Math.round(20 * S));
+    // Lampião e sua luz (aditiva, piscando de leve).
+    const lx = W / 2 - 190 * S;
+    const ly = top + 70 * S;
+    this.add.rectangle(lx, 0, 2, ly, 0x2a2a3a).setOrigin(0.5, 0);
+    const glow = this.add.image(lx, ly + 36 * S, 'aura').setTint(0xffb050).setScale(5 * S).setAlpha(0.35).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: glow, alpha: 0.26, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.add.image(lx, ly, 'shop_lamp').setOrigin(0.5, 0).setScale(S);
+    // O Mercador atrás do balcão (pés escondidos pelo tampo).
+    const mx = W / 2 + 40 * S;
+    this.merchant = this.add.sprite(mx, gy + 30 * S, 'thief_idle').setOrigin(0.5, 128 / 192).setScale(2.2 * S).setFlipX(true);
+    if (this.anims.exists('thief_idle')) this.merchant.play('thief_idle');
+    // Olhos acesos debaixo do capuz.
+    const eyes = this.add.image(mx - 4 * S, gy + 30 * S - 22 * 2.2 * S, 'aura').setTint(0xffe27a).setScale(0.5 * S, 0.25 * S).setAlpha(0.5).setBlendMode(Phaser.BlendModes.ADD);
+    this.tweens.add({ targets: eyes, alpha: 0.2, duration: 1400, yoyo: true, repeat: -1 });
+    // Balcão (duas peças lado a lado, sem esticar o pixel art).
+    const cw = 480 * S;
+    this.add.image(W / 2, gy, 'shop_counter').setOrigin(1, 0).setScale(S);
+    this.add.image(W / 2, gy, 'shop_counter').setOrigin(0, 0).setScale(S);
+    this.add.rectangle(W / 2 - cw, gy + 132 * S, cw * 2, 10, 0x10223a, 0.3).setOrigin(0, 0);
+    // Ouro em cima do balcão.
+    for (let k = 0; k < 3; k++) this.add.image(W / 2 - 110 * S + k * 16 * S, gy + 34 * S, 'gold').setOrigin(0.5, 0.85).setScale(1.1 * S);
+    // Lousa do Mercador, em pé no balcão.
+    const bx = W / 2 + 300 * S;
+    const bh = 160 * S;
+    this.add.image(bx, gy + 6, 'shop_board').setOrigin(0.5, 1).setScale(S);
+    this.signBox = { x: bx, y: gy + 6 - bh / 2 - 6 * S, w: 240 * S, h: bh, feet: gy };
+    this.signText = this.add
+      .text(bx, gy + 6 - bh / 2 - 8 * S, '', { fontFamily: BODY_FONT, fontSize: `${Math.round(17 * S)}px`, color: '#f0f0e0', align: 'center', wordWrap: { width: 200 * S } })
+      .setOrigin(0.5);
+    // A Orelha-Preta dorme no tampo do balcão.
+    this.sheep = this.add.sprite(W / 2 - 330 * S, gy + 4 - 14 * S, 'sheep_idle').setScale(1.5 * S).play('sheep_idle').setFlipX(true);
+    this.ear = this.add.ellipse(this.sheep.x - 22 * S, this.sheep.y - 15 * S, 18 * S, 12 * S, 0x1d1a2b).setAngle(-20);
+    const z = this.add.text(this.sheep.x + 10 * S, this.sheep.y - 40 * S, 'z', { fontFamily: FONT, fontSize: `${Math.round(18 * S)}px`, color: '#fff7dc' }).setOrigin(0.5);
+    this.tweens.add({ targets: z, y: z.y - 26 * S, alpha: { from: 1, to: 0 }, duration: 1600, repeat: -1 });
   }
 
   /** Cartão de um aprimoramento na prateleira. */
@@ -132,30 +171,11 @@ export class ShopScene extends Phaser.Scene {
    */
   private createPortrait(HH: number): void {
     const tp = PORTRAIT.topPad;
-    this.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(W, HH);
-    this.add.rectangle(0, 0, W, HH, 0xffc98a, 0.18).setOrigin(0);
-    this.add.image(60, tp + 200, 'cloud_02').setOrigin(0).setScale(1.1);
-    this.add.image(760, tp + 160, 'cloud_04').setOrigin(0).setScale(1);
     // Sobra de altura: espalha um pouco entre a cena e a prateleira.
     const extra = Math.max(0, HH - tp - 2050);
     const gy = tp + 620 + extra * 0.25;
-    for (let i = 0; i < 20; i++) {
-      const col = i === 0 ? 5 : i === 19 ? 7 : 6;
-      this.add.image(i * 64, gy, 'tilemap', 27 + col).setOrigin(0);
-    }
-    this.add.rectangle(0, gy + 60, W, HH - gy - 60, 0x18304a).setOrigin(0);
-    const feet = gy + 40;
-    this.add.ellipse(300, feet, 420, 40, 0x10223a, 0.25);
-    this.add.image(300, feet, 'bld_yellow_house2').setOrigin(0.5, 178 / 192).setScale(2.3);
-    if (this.textures.exists('res_tree')) this.add.sprite(70, feet, 'res_tree').setOrigin(0.5, 0.9).setScale(1.3).play('res_tree');
-    this.board(W / 2, tp + 210, 760, 90, 'EMPÓRIO DA ORELHA-PRETA', 40);
-    this.add.ellipse(640, feet, 120, 22, 0x10223a, 0.25);
-    this.sheep = this.add.sprite(640, feet - 54, 'sheep_idle').setScale(1.5).play('sheep_idle').setFlipX(true);
-    this.add.ellipse(618, feet - 69, 18, 12, 0x1d1a2b).setAngle(-20);
-    this.add.rectangle(960, feet - 40, 14, 110, 0x6b4423).setStrokeStyle(3, 0x10223a);
-    this.board(960, feet - 170, 520, 150, '', 30);
-    this.signBox = { x: 960, y: feet - 170, w: 520, h: 150, feet };
-    this.signText = this.add.text(960, feet - 170, '', { fontFamily: BODY_FONT, fontSize: '32px', color: '#3a2412', align: 'center', wordWrap: { width: 480 } }).setOrigin(0.5);
+    const S = 1.45;
+    this.interior(HH, tp + 120, gy, 1.45);
     // Ouro e voltar, no alto.
     this.add.image(W - 330, tp + 80, 'gold').setScale(2.4);
     this.coinText = this.add.text(W - 290, tp + 80, '', { fontFamily: FONT, fontSize: '60px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0, 0.5);
@@ -166,7 +186,7 @@ export class ShopScene extends Phaser.Scene {
     const cw = 180;
     const step = cw * this.cardScale + 16;
     const rowH = 170 * this.cardScale + 40;
-    const top = gy + 120 + (170 * this.cardScale) / 2;
+    const top = gy + 132 * S + 60 + (170 * this.cardScale) / 2;
     UPGRADES.forEach((_, i) => {
       const r = Math.floor(i / cols);
       const inRow = Math.min(cols, UPGRADES.length - r * cols);
@@ -195,7 +215,7 @@ export class ShopScene extends Phaser.Scene {
     this.idleAt = -1;
     kb.on('keydown', () => (this.idleAt = this.time.now));
     this.input.on('pointerdown', () => (this.idleAt = this.time.now));
-    this.say('Béé. (Aceito ouro. Não aceito conversa.)');
+    this.say('Ehehe... Bem-vindo, forasteiro. O que vai levar?');
     this.select(this.sel);
     this.cameras.main.fadeIn(250, 14, 26, 43);
   }
@@ -209,7 +229,8 @@ export class ShopScene extends Phaser.Scene {
 
   private say(text: string): void {
     this.signText.setText(text);
-    this.tweens.add({ targets: this.sheep, y: this.sheep.y - 10, duration: 120, yoyo: true });
+    // O Mercador se inclina para escrever na lousa.
+    this.tweens.add({ targets: this.merchant, angle: { from: 0, to: 6 }, duration: 140, yoyo: true });
   }
 
   private select(i: number): void {
@@ -231,18 +252,19 @@ export class ShopScene extends Phaser.Scene {
   private buy(): void {
     const u = UPGRADES[this.sel];
     if (hasUpgrade(u.id)) {
-      this.say('Béé. (Esse já é seu.)');
+      this.say('Esse já é seu, forasteiro.');
       sfx('select');
     } else if (buyUpgrade(u.id)) {
       sfx('pick');
-      this.say(u.sign);
+      this.say('Ehehe... Negócio fechado, forasteiro!');
+      this.tweens.add({ targets: this.sheep, y: this.sheep.y - 10, duration: 120, yoyo: true });
       announceAchievements(this);
       this.cameras.main.flash(120, 255, 240, 180);
       const c = this.cards[this.sel].box;
       this.tweens.add({ targets: c, angle: { from: -6, to: 0 }, duration: 300, ease: 'Back.easeOut' });
     } else {
       sfx('hit');
-      this.say(`Béé. (Faltam ${u.price - getCoins()} de ouro.)`);
+      this.say(`Sem ouro, sem negócio. Faltam ${u.price - getCoins()}.`);
       this.cameras.main.shake(100, 0.004);
     }
     this.select(this.sel);
@@ -277,7 +299,7 @@ export class ShopScene extends Phaser.Scene {
             this.tweens.add({ targets: sheep, angle: { from: 0, to: -12 }, duration: 110, yoyo: true });
             // Marca de mordida (meia-lua do céu) e farelos de madeira caindo.
             const r = (P ? 26 : 16) - i * 3;
-            bite.fillStyle(0x7fcbd8, 1).fillCircle(cx + i * r * 0.9, cy - i * r * 0.5, r);
+            bite.fillStyle(0x5a3a22, 1).fillCircle(cx + i * r * 0.9, cy - i * r * 0.5, r);
             this.add.particles(cx + i * r, cy, 'spark', { speed: { min: 40, max: 120 }, angle: { min: 60, max: 120 }, gravityY: 400, lifespan: 600, scale: { start: 0.25, end: 0.1 }, tint: 0xc89858, emitting: false }).setDepth(6).explode(6);
           });
         });
@@ -291,6 +313,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   update(): void {
+    this.ear?.setPosition(this.sheep.x + (this.sheep.flipX ? -15 : 15) * (this.sheep.scaleX), this.sheep.y - 10 * this.sheep.scaleY);
     if (this.idleAt < 0) this.idleAt = this.time.now;
     if (!this.bitten && this.time.now - this.idleAt > 25000) this.biteSign();
     const pad = this.input.gamepad?.gamepads.find((p) => p && p.connected);

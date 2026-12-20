@@ -2627,5 +2627,9 @@
 "✎ EDITOR": "✎ EDYTOR",
 "EDITOR DE FASES": "EDYTOR POZIOMÓW",
 "Alta resolução": "Wysoka rozdzielczość",
-"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Rysuje grę w rozdzielczości monitora: ostre napisy i krawędzie. Wyłącz, jeśli gra zwalnia."
+"Desenha o jogo na resolução do monitor: textos e bordas nítidos. Desligue se ficar lento.": "Rysuje grę w rozdzielczości monitora: ostre napisy i krawędzie. Wyłącz, jeśli gra zwalnia.",
+"Ehehe... Bem-vindo, forasteiro. O que vai levar?": "Hehe... Witaj, nieznajomy. Co bierzesz?",
+"Esse já é seu, forasteiro.": "To już twoje, nieznajomy.",
+"Ehehe... Negócio fechado, forasteiro!": "Hehe... Umowa stoi, nieznajomy!",
+"Sem ouro, sem negócio. Faltam {0}.": "Bez złota nie ma interesu. Brakuje ci {0}."
 }

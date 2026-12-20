@@ -74,6 +74,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 
 - [x] Barreira das fases "limpe a área": coluna de tochas trocada por portão de paliçada (makeLockGate em backdropart.ts), pedido do usuário.
+- [x] Bandeira pirata dos mastros presa num mastaréu; plataformas flutuantes viraram tablados de madeira com esteios (woodFloat em level.ts, makeFloatPlank em backdropart.ts). Regra: nunca desenhar chão de terra flutuando.
 
 ## Continuação automática
 

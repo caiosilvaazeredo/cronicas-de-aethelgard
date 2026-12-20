@@ -436,7 +436,13 @@ export class SeaSystem {
     }
     // Cesto de gávea e bandeira.
     s.add.image(x, top + 14, 'ship_nest').setOrigin(0.5, 0.5).setDepth(d + 0.03);
-    const flag = s.add.image(x + 6, top - 2, 'ship_flag').setOrigin(0, 0.5).setDepth(d + 0.03);
+    // Mastaréu fino acima do cesto, com a bandeira presa na ponta (antes ela boiava ao lado).
+    const pt = Math.max(40, top - 36);
+    const pole = s.add.graphics().setDepth(d + 0.025);
+    pole.fillStyle(INK, 1).fillRect(x - 4, pt - 4, 8, top - pt + 8);
+    pole.fillStyle(0x8a5a2a, 1).fillRect(x - 2, pt - 2, 4, top - pt + 6);
+    pole.fillStyle(0xe0b040, 1).fillCircle(x, pt - 4, 4);
+    const flag = s.add.image(x + 3, pt, 'ship_flag').setOrigin(0, 0).setDepth(d + 0.03);
     s.tweens.add({ targets: flag, scaleX: 0.85, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 

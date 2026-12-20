@@ -129,3 +129,43 @@ export function makeLockGate(scene: Phaser.Scene): void {
   p.outline(INK);
   p.toTexture(scene, 'lock_gate', 3);
 }
+
+/**
+ * Tablado de madeira das plataformas flutuantes (no lugar do torrão de terra com grama no ar):
+ * peças de 64x20 (ponta esquerda, meio, ponta direita e peça única) e o esteio que desce até o chão.
+ */
+export function makeFloatPlank(scene: Phaser.Scene): void {
+  if (scene.textures.exists('fplank_1')) return;
+  const piece = (key: string, left: boolean, right: boolean) => {
+    const p = new Px(32, 12);
+    const x0 = left ? 1 : 0;
+    const x1 = right ? 31 : 32;
+    const w = x1 - x0;
+    p.rect(x0, 1, w, 9, 0x9a6432);
+    p.rect(x0, 1, w, 2, 0xd09a58);
+    p.rect(x0, 3, w, 1, 0xb88044);
+    p.rect(x0, 8, w, 2, 0x6a4020);
+    // Juntas entre as tábuas e pregos.
+    for (const sx of [10, 21]) if (sx > x0 && sx < x1) p.rect(sx, 2, 1, 7, 0x4a2a14);
+    for (const sx of [4, 15, 26]) if (sx > x0 && sx < x1 - 1) {
+      p.set(sx, 5, 0x3a3040);
+      p.set(sx, 6, 0x9a92a8);
+    }
+    // Viga de apoio por baixo (mais curta nas pontas).
+    const b0 = left ? 4 : 0;
+    p.rect(b0, 10, (right ? 28 : 32) - b0, 1, 0x4a2a14);
+    p.outline(INK);
+    p.toTexture(scene, key, 2);
+  };
+  piece('fplank_0', true, false);
+  piece('fplank_1', false, false);
+  piece('fplank_2', false, true);
+  piece('fplank_3', true, true);
+  // Esteio (repetido na vertical).
+  const s = new Px(6, 8);
+  s.rect(0, 0, 6, 8, INK);
+  s.rect(1, 0, 4, 8, 0x7a4c24);
+  s.rect(1, 0, 1, 8, 0xa0703a);
+  s.rect(1, 7, 4, 1, 0x5a3416);
+  s.toTexture(scene, 'fplank_post', 2);
+}

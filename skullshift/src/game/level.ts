@@ -10,7 +10,10 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 import { HORIZON, backdropOf, type BackdropItem } from './backdrop';
-import { makeMineBrace, makeSanctuary } from './backdropart';
+import { makeFloatPlank, makeMineBrace, makeSanctuary } from './backdropart';
+
+/** Altura do desenho do tablado flutuante (textura fplank_*). */
+const FPLANK_H = 24;
 import { makeShipArt } from './seaart';
 
 const INK_C = 0x1d1a2b;
@@ -3641,7 +3644,51 @@ export class Level {
     if (this.theme === 'haunted') return top - 2 + frameBottom(this.scene.textures.getFrame('hplank')) + 1;
     const fl = this.floats.find(([a, n, h]) => topOf(h ?? 0) === top && x >= a * TILE && x < (a + n) * TILE);
     if (!fl) return top;
-    return top - 40 + frameBottom(this.scene.textures.getFrame(this.def.tiles, 3 * 9 + 1)) + 1;
+    return top + FPLANK_H - 2;
+  }
+
+  /**
+   * Tablado de madeira de uma plataforma flutuante, com esteios descendo até o chão (ou até
+   * sumirem na água/no abismo), atrás do terreno. Devolve as peças do desenho.
+   */
+  private woodFloat(start: number, n: number, top: number): Phaser.GameObjects.Image[] {
+    const s = this.scene;
+    makeFloatPlank(s);
+    const tint = this.rockTint;
+    const out: Phaser.GameObjects.Image[] = [];
+    for (let i = 0; i < n; i++) {
+      const col = n === 1 ? 3 : i === 0 ? 0 : i === n - 1 ? 2 : 1;
+      out.push(s.add.image((start + i) * TILE, top - 2, `fplank_${col}`).setOrigin(0).setDepth(DEPTH.terrain).setTint(tint));
+    }
+    // Esteios: nas pontas (e no meio se for comprido), só onde há chão abaixo ou vão aberto.
+    const xs = n === 1 ? [start * TILE + TILE / 2] : [start * TILE + 14, (start + n) * TILE - 14];
+    if (n >= 4) xs.push((start + n / 2) * TILE);
+    const y0 = top + FPLANK_H - 4;
+    const feet: Array<[number, number]> = [];
+    for (const x of xs) {
+      const g = this.groundY(x);
+      if (g != null && g < y0 + 24) continue; // chão alto demais logo embaixo: não precisa de esteio
+      const y1 = g ?? WATER_Y + 40;
+      feet.push([x, y1]);
+      // Sem chão embaixo, o esteio afunda atrás da água (fica sob ela).
+      const dep = g == null ? DEPTH.water - 0.05 : DEPTH.terrain - 0.5;
+      out.push(s.add.tileSprite(x, y0, 12, y1 - y0 + 6, 'fplank_post').setOrigin(0.5, 0).setDepth(dep).setTint(tint) as unknown as Phaser.GameObjects.Image);
+    }
+    // Mão-francesa em X entre dois esteios próximos, para parecer andaime de verdade.
+    if (feet.length >= 2 && n <= 3) {
+      const [[xa, ya], [xb, yb]] = feet;
+      const yb0 = y0 + 10;
+      const yb1 = Math.min(ya, yb, y0 + 150) - 6;
+      if (yb1 - yb0 > 30) {
+        const g = s.add.graphics().setDepth(DEPTH.water - 0.1);
+        for (const [ax, ay, bx, by] of [[xa, yb0, xb, yb1], [xb, yb0, xa, yb1]]) {
+          g.lineStyle(6, INK_C, 1).lineBetween(ax, ay, bx, by);
+          g.lineStyle(3, 0x7a4c24, 1).lineBetween(ax, ay, bx, by);
+        }
+        out.push(g as unknown as Phaser.GameObjects.Image);
+      }
+    }
+    return out;
   }
 
   /**
@@ -3655,12 +3702,7 @@ export class Level {
     if (this.theme === 'sky') this.enchantedCloud(start, n, top, top + 30);
     else if (this.theme === 'haunted') {
       for (let i = 0; i < n; i++) out.push(s.add.image((start + i) * TILE, top - 2, 'hplank').setOrigin(0).setDepth(DEPTH.terrain));
-    } else {
-      for (let i = 0; i < n; i++) {
-        const col = n === 1 ? 3 : i === 0 ? 0 : i === n - 1 ? 2 : 1;
-        out.push(s.add.image((start + i) * TILE, top - 40, this.def.tiles, 3 * 9 + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
-      }
-    }
+    } else out.push(...this.woodFloat(start, n, top));
     this.floats.push([start, n, h]);
     this.addFloatZone(start, n, h);
     return out;
@@ -4376,10 +4418,8 @@ export class Level {
         s.add.tileSprite(start * TILE, top - 8, n * TILE, 16, 'ship_beam').setOrigin(0).setDepth(DEPTH.terrain);
         s.add.graphics().setDepth(DEPTH.terrain).fillStyle(INK_C, 1).fillRect(start * TILE - 2, top - 10, n * TILE + 4, 2).fillRect(start * TILE - 2, top + 8, n * TILE + 4, 2).fillRect(start * TILE - 2, top - 10, 2, 20).fillRect((start + n) * TILE, top - 10, 2, 20);
       } else {
-        for (let i = 0; i < n; i++) {
-          const col = n === 1 ? 3 : i === 0 ? 0 : i === n - 1 ? 2 : 1;
-          this.reg(start + i, s.add.image((start + i) * TILE, top - 40, key, 3 * COLS + col).setOrigin(0).setDepth(DEPTH.terrain).setTint(this.rockTint));
-        }
+        // Tablado de madeira com esteios até o chão (nada de torrão de terra flutuando).
+        for (const o of this.woodFloat(start, n, top)) this.reg(Math.min(start + n - 1, Math.max(start, Math.floor(o.x / TILE))), o);
       }
       this.addFloatZone(start, n, h);
     }

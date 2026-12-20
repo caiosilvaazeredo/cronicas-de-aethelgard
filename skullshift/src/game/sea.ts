@@ -117,7 +117,8 @@ export class SeaSystem {
     for (const [sc, t, n, h] of def.planks ?? []) {
       const x = X(sc, t) - TILE / 2 + (n * TILE) / 2;
       const w = n * TILE;
-      const top = topOf(h);
+      // Vitória-régia no nível da água boia NA água (não 30px acima dela).
+      const top = def.plankTex === 'lily' && h === 0 ? WATER_Y - 10 : topOf(h);
       const zone = this.ledge(x, top, w);
       const imgs: Phaser.GameObjects.Image[] = [];
       for (let k = 0; k < n; k++) imgs.push(s.add.image(x - w / 2 + k * TILE, top - 2, def.plankTex ?? 'plank').setOrigin(0, 0).setDepth(DEPTH.terrain + 0.4));

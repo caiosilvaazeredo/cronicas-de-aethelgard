@@ -50,3 +50,50 @@ export function makeMineBrace(scene: Phaser.Scene): void {
   l.outline(INK);
   l.toTexture(scene, 'mine_lamp', 3);
 }
+
+/** Santuário flutuante do Xamã ao fundo: ilha de pedra com torres e cúpula, em pixel art. */
+export function makeSanctuary(scene: Phaser.Scene): void {
+  if (scene.textures.exists('sanctuary_isle')) return;
+  const p = new Px(64, 60);
+  const STONE = 0x8f7fc4;
+  const STONE_D = 0x6a5aa0;
+  const STONE_L = 0xb4a6e6;
+  const ROOF = 0x5a3c8a;
+  const GLOW = 0xffd9ff;
+  // Rocha da ilha: base larga afinando para baixo, com pedras penduradas.
+  for (let y = 34; y < 56; y++) {
+    const half = Math.round(28 * (1 - (y - 34) / 24) ** 0.8);
+    p.rect(32 - half, y, half * 2, 1, y < 37 ? STONE_L : y > 46 ? STONE_D : STONE);
+  }
+  p.rect(16, 52, 3, 4, STONE_D);
+  p.rect(44, 50, 3, 5, STONE_D);
+  p.rect(30, 56, 4, 3, STONE_D);
+  // Grama lilás no topo.
+  p.rect(5, 33, 54, 2, 0x9ad08a);
+  p.rect(5, 35, 54, 1, 0x6a9a6a);
+  // Muralha.
+  p.rect(12, 26, 40, 7, STONE);
+  for (let x = 12; x < 52; x += 4) p.rect(x, 24, 2, 2, STONE);
+  p.rect(12, 26, 40, 1, STONE_L);
+  p.rect(29, 28, 6, 5, 0x2a1f4a);
+  // Torres com telhado cônico.
+  const tower = (x: number, top: number, w: number) => {
+    p.rect(x, top, w, 26 - top + 7, STONE);
+    p.rect(x, top, 1, 26 - top + 7, STONE_L);
+    p.rect(x + w - 1, top, 1, 26 - top + 7, STONE_D);
+    for (let k = 0; k < 7; k++) p.rect(x - 1 + Math.floor(k / 2), top - 1 - k, w + 2 - Math.floor(k / 2) * 2, 1, ROOF);
+    p.set(x + Math.floor(w / 2), top + 4, GLOW);
+    p.set(x + Math.floor(w / 2), top + 5, GLOW);
+  };
+  tower(14, 10, 6);
+  tower(44, 13, 6);
+  // Cúpula central.
+  p.disc(32, 18, 7, STONE);
+  p.rect(25, 18, 15, 8, STONE);
+  p.disc(30, 15, 2, STONE_L);
+  p.rect(31, 8, 2, 4, ROOF);
+  p.set(32, 7, GLOW);
+  p.rect(30, 20, 4, 4, GLOW);
+  p.outline(INK);
+  p.toTexture(scene, 'sanctuary_isle', 3);
+}

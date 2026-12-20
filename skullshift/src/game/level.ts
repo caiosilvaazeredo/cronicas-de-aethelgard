@@ -10,7 +10,7 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 import { HORIZON, backdropOf, type BackdropItem } from './backdrop';
-import { makeMineBrace } from './backdropart';
+import { makeMineBrace, makeSanctuary } from './backdropart';
 import { makeShipArt } from './seaart';
 
 const INK_C = 0x1d1a2b;
@@ -4034,22 +4034,18 @@ export class Level {
     }
   }
 
-  /** Ao longe: o santuário flutuante do Xamã (silhuetas lilás em parallax). */
+  /** Ao longe: o santuário flutuante do Xamã (ilhas em pixel art, tingidas pela distância, em parallax). */
   private sanctuary(): void {
-    const g = this.scene.add.graphics().setScrollFactor(0.15, 1).setDepth(DEPTH.sky + 0.5);
+    const s = this.scene;
+    makeSanctuary(s);
     const rng = new Phaser.Math.RandomDataGenerator(['sanctuary']);
     for (let x = 80; x < W + this.width * 0.15; x += rng.between(380, 560)) {
-      const y = rng.between(150, 260);
-      const w = rng.between(120, 200);
-      g.fillStyle(0xb9a6ee, 0.45);
-      g.fillEllipse(x, y, w, 34);
-      g.fillTriangle(x - w / 2 + 10, y, x + w / 2 - 10, y, x + rng.between(-10, 10), y + rng.between(60, 90));
-      // Torres e cúpula.
-      g.fillRect(x - 26, y - 70, 16, 70).fillRect(x + 10, y - 54, 16, 54);
-      g.fillTriangle(x - 30, y - 70, x - 6, y - 70, x - 18, y - 96);
-      g.fillTriangle(x + 6, y - 54, x + 30, y - 54, x + 18, y - 78);
-      g.fillCircle(x - 2, y - 30, 22);
-      g.fillStyle(0xf2c6ff, 0.5).fillCircle(x - 18, y - 60, 4).fillCircle(x + 18, y - 44, 4);
+      const y = rng.between(150, 250);
+      const sc = rng.realInRange(0.55, 0.85);
+      const img = s.add.image(x, y, 'sanctuary_isle').setScale(sc).setScrollFactor(0.15, 1).setDepth(DEPTH.sky + 0.5);
+      // Mais longe = mais claro (névoa), mas opaco: sem recorte translúcido.
+      img.setTint(sc < 0.7 ? 0xd8cff2 : 0xece6ff).setFlipX(rng.frac() < 0.5);
+      s.tweens.add({ targets: img, y: y - 6, duration: rng.between(2600, 3600), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
 
@@ -4526,10 +4522,11 @@ export class Level {
     // Runas do Xamã no meio da nuvem, pulsando.
     const runes = s.add.graphics().setDepth(DEPTH.terrain + 0.1);
     const ry = top + Math.min(hgt * 0.45, 40);
-    for (let x = x0 + 28; x <= x0 + w - 24; x += 48) {
-      runes.lineStyle(2.5, c(0xa86bff), 1);
-      runes.strokeTriangle(x - 7, ry + 6, x + 7, ry + 6, x, ry - 8);
-      runes.fillStyle(c(0xe3c8ff), 1).fillCircle(x, ry + 1, 2.5);
+    // Runas redondas e espaçadas (anel com ponto): triângulos de ponta para cima liam como espinhos.
+    for (let x = x0 + 48; x <= x0 + w - 40; x += 96) {
+      runes.lineStyle(2, c(0xa86bff), 0.8).strokeCircle(x, ry + 2, 6);
+      runes.fillStyle(c(0xe3c8ff), 1).fillCircle(x, ry + 2, 2);
+      runes.lineStyle(2, c(0xa86bff), 0.6).lineBetween(x - 12, ry + 2, x - 8, ry + 2).lineBetween(x + 8, ry + 2, x + 12, ry + 2);
     }
     cullArea(runes, x0, ry - 14, w, 28);
     s.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 900 + start * 13, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });

@@ -46,7 +46,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
    banner; dica do shmup atrasada). Falta: intro em 2 linhas crescendo por cima do título (`UIScene.bannerFace`),
    frase do Xamã no resgate cortada na borda (`REVIVE_LINES`, GameScene ~2117), aviso de maré/lava no mesmo lugar
    do balão de Ossian.
-5. [~] **Fundos**: minas (cavein) refeitas no estilo do jogo com poste de luz (feito: `backdropart.ts`), árvores do
+5. [x] **Fundos**: minas (cavein) refeitas no estilo do jogo com poste de luz (feito: `backdropart.ts`), árvores do
    pântano (lilypads) e torres do cloudcastle não flutuam mais (feito: `backdrop.ts` + `areaBackdrop` em level.ts).
    Falta: castelos do santuário translúcidos, velas do horizonte chapadas, vitórias-régias ~20px acima da água,
    nuvem do cloudcastle com triângulos que parecem espinhos. Recapturar para confirmar.

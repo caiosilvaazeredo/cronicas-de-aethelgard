@@ -54,14 +54,27 @@ export function makeFieldArt(scene: Phaser.Scene): void {
   cp.outline(INK);
   cp.toTexture(scene, 'cloud_plank', 3);
   // Vitória-régia (afunda ao pisar, na lagoa).
-  const lily = new Px(21, 6);
-  for (let x = 0; x < 21; x++) {
-    const h = x < 3 || x > 17 ? 2 : 4;
-    lily.rect(x, 5 - h, 1, h, x === 10 ? 0x2a5a2a : 0x5aa83a);
-  }
-  lily.rect(3, 1, 15, 1, 0x8ad86a);
-  lily.set(15, 2, 0xff9ac0);
-  lily.set(16, 2, 0xffd0e0);
+  // Folha redonda vista de lado (elipse com o corte em V), não uma tábua verde.
+  const lily = new Px(21, 7);
+  const rows: Array<[number, number, number]> = [
+    [5, 15, 0x8ad86a],
+    [2, 18, 0x6cc04a],
+    [1, 19, 0x5aa83a],
+    [0, 20, 0x5aa83a],
+    [1, 19, 0x4a9030],
+    [3, 17, 0x2f6a2a],
+    [6, 14, 0x24502a],
+  ];
+  rows.forEach(([x0, x1, c], y) => lily.rect(x0, y, x1 - x0 + 1, 1, c));
+  // Corte em V e nervuras.
+  lily.rect(9, 0, 3, 1, -1);
+  lily.set(10, 1, 0x2a5a2a);
+  lily.rect(4, 2, 3, 1, 0x7ccc5a);
+  lily.rect(14, 2, 3, 1, 0x7ccc5a);
+  // Florzinha.
+  lily.set(15, 1, 0xff9ac0);
+  lily.set(16, 1, 0xffd0e0);
+  lily.set(15, 0, 0xffd0e0);
   lily.outline(INK);
   lily.toTexture(scene, 'lily', 3);
 }

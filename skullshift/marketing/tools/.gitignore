@@ -1,0 +1,9 @@
+# Pastas de trabalho dos trailers (grandes ou com material licenciado): nunca vao para o git.
+cards/
+clips*/
+out/
+prev/
+seg*/
+music*.wav
+music*.webm
+t2/frases/

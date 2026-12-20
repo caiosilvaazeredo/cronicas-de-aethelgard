@@ -1,3 +1,4 @@
+import { steamPresence } from '../game/platform';
 import { prepareVillageGame, takeVillageResult, type VillageGame } from '../game/villagegames';
 import { seat } from '../game/foot';
 import { soloDevices } from '../game/controls';
@@ -158,6 +159,7 @@ export class VillageScene extends Phaser.Scene {
   }
 
   create(): void {
+    steamPresence(tr('Na Vila dos Ossos'));
     // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
     releaseLevelArt();
     releaseBld(this, this.bldKeys());

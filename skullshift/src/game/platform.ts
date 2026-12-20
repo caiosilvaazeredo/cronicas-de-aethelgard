@@ -13,6 +13,10 @@ export interface DesktopBridge {
   setResolution?: (w: number, h: number) => void;
   /** Fecha o jogo. */
   quit?: () => void;
+  /** Rich Presence: o que o jogador está fazendo (aparece para os amigos na Steam). */
+  setPresence?: (text: string) => void;
+  /** Sobe o save para a Steam Cloud agora (ex.: depois de vencer uma fase). */
+  saveNow?: () => void;
 }
 
 export function desktop(): DesktopBridge | null {
@@ -55,4 +59,22 @@ export function applyResolution(i: number): void {
 
 export function quitGame(): void {
   desktop()?.quit?.();
+}
+
+/** Rich Presence na Steam ("Minas dos Goblins 9 — Tesouro dos Goblins"). Sem Steam, nada. */
+export function steamPresence(text: string): void {
+  try {
+    desktop()?.setPresence?.(text);
+  } catch {
+    /* Steam fechada */
+  }
+}
+
+/** Manda o save para a Steam Cloud já (o preload também manda sozinho a cada 20 s e ao fechar). */
+export function steamSaveNow(): void {
+  try {
+    desktop()?.saveNow?.();
+  } catch {
+    /* sem Steam */
+  }
 }

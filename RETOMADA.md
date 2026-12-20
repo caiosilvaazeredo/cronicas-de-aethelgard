@@ -60,7 +60,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 9. [ ] **Editor de fases em camadas, WYSIWYG** (`src/editor/editor.ts`): camada "Fundo" com os itens de
    `backdropOf` arrastáveis (`worldXOf`/`screenXOf` de backdrop.ts), salvando em `def.backdrop`; prévia com
    imagem real do jogo por tela por baixo da camada de edição.
-10. [ ] **Steamworks**: integrar o SDK. Plano: casca Electron + `steamworks.js` (traz as bibliotecas
+10. [x] **Steamworks** (FEITO: ponte nativa C++ com SDK 1.65 em desktop/native, compilada e testada no Linux sem cliente Steam; Steam Cloud no preload; Rich Presence; steamworks.js como reserva. Falta só compilar no Windows/macOS, o que exige Build Tools/Xcode no computador do usuário): integrar o SDK. Plano: casca Electron + `steamworks.js` (traz as bibliotecas
     redistribuíveis; perguntar ao usuário antes de instalar), App ID 480 para teste e configurável, conquistas de
     `src/game/achievements.ts`, Steam Cloud para saves, overlay, rich presence. O zip do SDK enviado pelo usuário
     (`steamworks_sdk_165.zip`) **não está no repositório**; se precisar dele, peça ao usuário para reenviar.

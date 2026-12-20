@@ -6,7 +6,7 @@ import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
 import { hotkey, PAD } from '../ui/hotkey';
 import { pillButton } from '../ui/devices';
-import { isDesktop, quitGame } from '../game/platform';
+import { isDesktop, quitGame, steamPresence } from '../game/platform';
 import { canInstall, install, iosHint, onInstallChange, registerOffline } from '../game/pwa';
 import { prefetchGame } from '../game/gamechunk';
 import { CHARS } from '../game/characters';
@@ -65,6 +65,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   create(): void {
+    steamPresence(tr('No menu inicial'));
     // Abriu pelo link de convite de um amigo (?sala=CÓDIGO): vai direto entrar na sala.
     const code = takeInvite();
     if (code) {

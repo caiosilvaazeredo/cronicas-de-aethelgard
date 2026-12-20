@@ -92,6 +92,7 @@ import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
 import { MerchantBoss } from '../game/merchantboss';
+import { steamPresence, steamSaveNow } from '../game/platform';
 import { makeLockGate } from '../game/backdropart';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
@@ -604,6 +605,8 @@ export class GameScene extends Phaser.Scene {
     }
     if (this.net) this.startNet();
     this.time.delayedCall(0, () => this.ui?.banner(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`, 1600, def.intro));
+    // Steam: os amigos veem em que fase o jogador está.
+    steamPresence(tr(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`));
     // Falas da fase só depois que o título e a frase de abertura saem (some em ~3,6 s): antes o
     // balão aparecia por baixo da frase.
     if (def.intro) this.beatBusyUntil = this.time.now + 3800;
@@ -3651,6 +3654,8 @@ export class GameScene extends Phaser.Scene {
 
   /** Vitória no modo história (fim do mapa, porta de saída ou chefe derrotado). */
   private storyWin(sub: string, quiet = false): void {
+    // O progresso novo sobe para a Steam Cloud na hora (sem esperar os 20 s do preload).
+    this.time.delayedCall(500, () => steamSaveNow());
     if (LEVELS[this.levelIndex].dungeon) return this.dungeonRoomWin();
     if (LEVELS[this.levelIndex].village) {
       if (this.ended) return;

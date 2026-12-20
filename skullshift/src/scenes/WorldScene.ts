@@ -1,3 +1,4 @@
+import { steamPresence } from '../game/platform';
 import { sfx } from '../game/settings';
 import { seat } from '../game/foot';
 import Phaser from 'phaser';
@@ -107,6 +108,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
+    steamPresence(tr('No mapa do mundo'));
     // Tela de navegação: solta o que era só das fases e as construções que esta tela não usa.
     releaseLevelArt();
     releaseBld(this, this.bldKeys());

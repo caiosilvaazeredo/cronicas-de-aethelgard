@@ -21,14 +21,59 @@ function appId() {
   return 480;
 }
 
-let steam = null;
-try {
-  const sw = require('steamworks.js');
-  steam = sw.init(appId());
-  sw.electronEnableSteamOverlay();
-} catch (e) {
-  console.warn('Steam indisponível, o jogo roda sem ela:', e && e.message);
+/** Overlay da Steam no Electron (o mesmo truque do steamworks.js): GPU no processo e repintura contínua. */
+function enableOverlay() {
+  app.commandLine.appendSwitch('in-process-gpu');
+  app.commandLine.appendSwitch('disable-direct-composition');
+  const repaint = (bw) => {
+    const t = setInterval(() => {
+      if (bw.isDestroyed()) clearInterval(t);
+      else if (!bw.webContents.isPainting()) bw.webContents.invalidate();
+    }, 1000 / 60);
+  };
+  app.on('browser-window-created', (_e, bw) => repaint(bw));
 }
+
+/**
+ * Liga a Steam e devolve uma interface única. Prefere a ponte nativa compilada com o Steamworks SDK
+ * (native/build.cjs, SDK 1.65); sem ela, usa o steamworks.js (que traz um SDK mais antigo).
+ */
+function loadSteam(id) {
+  try {
+    const n = require('./native/build/Release/skullsteam.node');
+    n.init(id);
+    setInterval(() => n.runCallbacks(), 1000 / 30);
+    app.on('will-quit', () => n.shutdown());
+    enableOverlay();
+    return {
+      kind: 'Steamworks SDK (ponte nativa)',
+      name: () => n.personaName(),
+      achieve: (api) => n.isAchieved(api) || n.activateAchievement(api),
+      cloud: { enabled: () => n.cloudEnabled(), exists: (f) => n.cloudExists(f), read: (f) => n.cloudRead(f), write: (f, t) => n.cloudWrite(f, t) },
+      presence: (k, v) => n.setRichPresence(k, v),
+    };
+  } catch (e) {
+    if (!/Cannot find module/.test(String(e && e.message))) console.warn('Ponte nativa da Steam falhou:', e && e.message);
+  }
+  try {
+    const sw = require('steamworks.js');
+    const c = sw.init(id);
+    sw.electronEnableSteamOverlay();
+    return {
+      kind: 'steamworks.js',
+      name: () => c.localplayer.getName(),
+      achieve: (api) => c.achievement.isActivated(api) || c.achievement.activate(api),
+      cloud: { enabled: () => c.cloud.isEnabledForAccount() && c.cloud.isEnabledForApp(), exists: (f) => c.cloud.fileExists(f), read: (f) => c.cloud.readFile(f), write: (f, t) => c.cloud.writeFile(f, t) },
+      presence: (k, v) => c.localplayer.setRichPresence(k, v),
+    };
+  } catch (e) {
+    console.warn('Steam indisponível, o jogo roda sem ela:', e && e.message);
+  }
+  return null;
+}
+
+const steam = loadSteam(appId());
+if (steam) console.log('Steam ligada via', steam.kind);
 
 let win;
 function createWindow() {
@@ -54,16 +99,51 @@ function createWindow() {
 
 ipcMain.on('steam:name', (e) => {
   try {
-    e.returnValue = steam ? steam.localplayer.getName() : '';
+    e.returnValue = steam ? steam.name() : '';
   } catch {
     e.returnValue = '';
   }
 });
 ipcMain.on('steam:achievement', (_e, api) => {
   try {
-    if (steam && !steam.achievement.isActivated(api)) steam.achievement.activate(api);
+    if (steam) steam.achieve(api);
   } catch (err) {
     console.warn('Conquista não enviada:', api, err && err.message);
+  }
+});
+// Steam Cloud: o save inteiro (as chaves skullshift.* do navegador) num arquivo só. A Steam
+// sincroniza o arquivo entre computadores; o preload decide qual lado é o mais novo.
+const CLOUD_FILE = 'skullshift_save.json';
+ipcMain.on('steam:cloudLoad', (e) => {
+  try {
+    e.returnValue = steam && steam.cloud.enabled() && steam.cloud.exists(CLOUD_FILE) ? steam.cloud.read(CLOUD_FILE) : '';
+  } catch {
+    e.returnValue = '';
+  }
+});
+function cloudSave(text) {
+  try {
+    if (steam && typeof text === 'string' && text.length < 4_000_000 && steam.cloud.enabled()) steam.cloud.write(CLOUD_FILE, text);
+  } catch (err) {
+    console.warn('Save não foi para a nuvem:', err && err.message);
+  }
+}
+ipcMain.on('steam:cloudSave', (_e, text) => cloudSave(text));
+// Última gravação ao fechar (síncrona: a janela espera a Steam receber o arquivo).
+ipcMain.on('steam:cloudSaveSync', (e, text) => {
+  cloudSave(text);
+  e.returnValue = true;
+});
+// Rich Presence: "Minas dos Goblins 9 — Tesouro dos Goblins" na lista de amigos. O texto entra
+// no token #Status (ver steam_richpresence.vdf, que vai para o painel do Steamworks).
+ipcMain.on('steam:presence', (_e, text) => {
+  try {
+    if (!steam) return;
+    const t = String(text ?? '').slice(0, 250);
+    steam.presence('status', t || null);
+    steam.presence('steam_display', t ? '#Status' : null);
+  } catch {
+    /* sem Steam */
   }
 });
 ipcMain.on('window:resolution', (_e, w, h) => {

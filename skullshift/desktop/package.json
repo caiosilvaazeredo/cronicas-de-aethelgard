@@ -8,7 +8,8 @@
     "copy": "node copy-game.cjs",
     "start": "npm run copy && electron .",
     "dist": "npm run copy && electron-builder --win --linux",
-    "dist:mac": "npm run copy && electron-builder --mac"
+    "dist:mac": "npm run copy && electron-builder --mac",
+    "native": "node native/build.cjs"
   },
   "dependencies": {
     "steamworks.js": "^0.4.0"
@@ -23,13 +24,16 @@
     "files": [
       "main.cjs",
       "preload.cjs",
-      "game/**/*"
+      "game/**/*",
+      "native/build/Release/*.node",
+      "native/build/Release/*steam_api*"
     ],
     "extraFiles": [
       "steam_appid.txt"
     ],
     "asarUnpack": [
-      "node_modules/steamworks.js/dist/**"
+      "node_modules/steamworks.js/dist/**",
+      "native/build/Release/**"
     ],
     "win": {
       "target": "dir"

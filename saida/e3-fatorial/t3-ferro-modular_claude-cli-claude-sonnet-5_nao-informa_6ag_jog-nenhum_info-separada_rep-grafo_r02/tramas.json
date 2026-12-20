@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D2.caua",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "No Mirante da Serra, Cauã fingia arrumar as pedras do caminho, mas sua verdadeira tarefa era vigiar a estrada, de olho em Mirian Selo, temendo que ela tentasse fugir da dívida descendo a serra. Assim, permaneceu no mesmo lugar, mantendo a farsa do conserto, enquanto seus olhos continuavam fixos na estrada abaixo, à espera de ver Mirian Selo tentando descer escondida.</narracao>\n</invoke>\n"
+  }
+]

@@ -29,7 +29,7 @@ Atualize a seção "Estado" a cada tarefa terminada, faça commit e push.
 
 Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 
-1. [~] **Navio (fase deck/masts, nível 27 `t_mare`)**: refazer o fundo estranho e tirar a "torre bicolor com madeira
+1. [x] **Navio (fase deck/masts, nível 27 `t_mare`)**: refazer o fundo estranho e tirar a "torre bicolor com madeira
    em cima" (vela listrada chapada no mastro).
    - Feito: texturas `makeShipArt` em `src/game/seaart.ts` (ship_deck, ship_hull, ship_beam, ship_port, ship_sail,
      ship_nest, ship_flag); `shipSegment` em `level.ts` para terreno `tiles_ship`.

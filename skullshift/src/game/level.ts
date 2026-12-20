@@ -3830,17 +3830,26 @@ export class Level {
           }
         }
       } else if (k === 'sail') {
-        // Velas de navios no horizonte.
-        const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D);
+        // Navios distantes no horizonte: mesma arte do navio jogável, pequena e tingida pela névoa
+        // (opaca, para não parecer recorte de papel), com o casco assentado na linha d'água.
+        makeShipArt(s);
+        const HAZE = 0x9cbfd2;
         for (const it of list) {
           const h = it.v ?? 60;
-          const y = it.y;
-          g.fillStyle(0x5a7a9a, 0.5).fillRect(it.x - 2, y - h, 4, h);
-          g.fillStyle(0xe8f0f8, 0.55).fillTriangle(it.x + 3, y - h, it.x + 3, y - 8, it.x + h * 0.6, y - 8);
-          g.fillStyle(0xd0dce8, 0.5).fillTriangle(it.x - 3, y - h + 10, it.x - 3, y - 8, it.x - h * 0.4, y - 8);
-          g.fillStyle(0x6a5a4a, 0.5).fillRect(it.x - h * 0.45, y - 8, h * 1.1, 8);
+          const base = HORIZON + 4;
+          const hw = Math.round(h * 1.25);
+          const parts: Phaser.GameObjects.GameObject[] = [];
+          const hull = s.add.tileSprite(it.x, base, hw, 12, 'ship_hull').setOrigin(0.5, 1).setTint(HAZE);
+          const keel = s.add.rectangle(it.x, base, hw + 2, 3, 0x7f9fb4).setOrigin(0.5, 1);
+          parts.push(hull, keel);
+          for (const [dx, k2] of [[-0.22, 0.8], [0.18, 1]] as const) {
+            const mx = it.x + dx * hw;
+            const mh = h * k2;
+            parts.push(s.add.rectangle(mx, base - 10, 2, mh, 0x7f9fb4).setOrigin(0.5, 1));
+            parts.push(s.add.image(mx, base - 10 - mh + 4, 'ship_sail').setOrigin(0.5, 0).setDisplaySize(mh * 0.62, mh * 0.7).setTint(0xd4e4ec));
+          }
+          for (const o of parts) (o as Phaser.GameObjects.Image).setScrollFactor(f, 1).setDepth(D);
         }
-        bakeGfx(g, x0, 360, x1 - x0, 140);
       } else if (k === 'brace') {
         makeMineBrace(s);
         for (const it of list) {

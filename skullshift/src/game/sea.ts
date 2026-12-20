@@ -1,10 +1,10 @@
 import Phaser from 'phaser';
 import { bakeGfx } from './bake';
-import { DEPTH, FLOOR_Y, TILE, W } from '../config';
+import { DEPTH, FLOOR_Y, TILE, W, WATER_Y } from '../config';
 import type { Fighter } from './Fighter';
 import type { Level } from './level';
 import { sfx } from './settings';
-import { makeSeaArt } from './seaart';
+import { makeSeaArt, makeShipArt } from './seaart';
 
 type At = [screen: number, tile: number, h: number];
 
@@ -86,6 +86,7 @@ export class SeaSystem {
     const s = host.scene;
     const lvl = host.level;
     makeSeaArt(s);
+    makeShipArt(s);
     const X = (sc: number, t: number) => lvl.tileX(sc, t);
     const now = s.time.now;
 
@@ -375,24 +376,21 @@ export class SeaSystem {
 
   // ---------- cenário ----------
 
-  /** Casco de madeira por baixo do convés, com tábuas, escotilhas e uma faixa pintada. */
+  /** Casco do navio ao fundo (atrás do convés jogável): tábuas em pixel art, mais escuras, até a água. */
   private drawHull(x0: number, w: number, top: number): void {
     const s = this.host.scene;
-    const g = s.add.graphics().setDepth(DEPTH.terrain - 0.2);
-    const bottom = 760;
-    g.fillStyle(INK, 1).fillRect(x0 - 4, top + 26, w + 8, bottom - top);
-    g.fillStyle(0x7a4a22, 1).fillRect(x0, top + 30, w, bottom - top);
-    for (let y = top + 30; y < bottom; y += 22) g.fillStyle(0x5a3416, 1).fillRect(x0, y, w, 3);
-    for (let x = x0 + 40; x < x0 + w; x += 96) g.fillStyle(0x5a3416, 1).fillRect(x, top + 30, 3, bottom - top);
-    g.fillStyle(0xb02a2a, 1).fillRect(x0, top + 60, w, 10);
-    g.fillStyle(0xe8d9a8, 1).fillRect(x0, top + 70, w, 3);
-    for (let x = x0 + 70; x < x0 + w - 40; x += 160) {
-      g.fillStyle(INK, 1).fillCircle(x, top + 110, 15);
-      g.fillStyle(0xd8a530, 1).fillCircle(x, top + 110, 12);
-      g.fillStyle(0x10223a, 1).fillCircle(x, top + 110, 8);
+    const d = DEPTH.terrain - 0.2;
+    const bottom = WATER_Y + 56;
+    const h = bottom - top - 26;
+    if (h <= 0) return;
+    s.add.tileSprite(x0, top + 26, w, h, 'ship_hull').setOrigin(0).setDepth(d).setTint(0xb89c88);
+    const g = s.add.graphics().setDepth(d + 0.01);
+    g.fillStyle(INK, 1).fillRect(x0 - 3, top + 24, w + 6, 3).fillRect(x0 - 3, top + 24, 3, h + 2).fillRect(x0 + w, top + 24, 3, h + 2);
+    if (h > 70) {
+      g.fillStyle(0x8a2424, 1).fillRect(x0, top + 44, w, 7);
+      g.fillStyle(0xb08a30, 1).fillRect(x0, top + 51, w, 2);
     }
-    // Centenas de formas paradas: viram imagem (mesma aparência).
-    bakeGfx(g, x0 - 4, top + 26, w + 8, bottom - top + 6);
+    g.fillStyle(0x1a0e06, 0.5).fillRect(x0, bottom - 24, w, 24);
     // Amurada (corrimão) em cima do convés.
     const r = s.add.graphics().setDepth(DEPTH.deco - 0.1);
     r.fillStyle(INK, 1).fillRect(x0, top - 34, w, 6);
@@ -404,31 +402,40 @@ export class SeaSystem {
     bakeGfx(r, x0 - 2, top - 34, w + 10, 34);
   }
 
-  /** Mastro com vela listrada e bandeira de caveira no topo. */
+  /** Mastro de madeira com vela enfunada (pixel art), vergas, cesto de gávea, cordas e bandeira. */
   private drawMast(x: number, base: number, height: number): void {
     const s = this.host.scene;
-    const top = base - height;
-    const g = s.add.graphics().setDepth(DEPTH.terrain - 0.4);
-    g.fillStyle(INK, 1).fillRect(x - 9, top, 18, height);
-    g.fillStyle(0x8a5a2a, 1).fillRect(x - 7, top, 14, height);
-    g.fillStyle(0xa0703a, 1).fillRect(x - 7, top, 4, height);
-    // Vela.
-    const sw = 220;
-    const sy = top + 60;
-    const sh = Math.min(260, height - 120);
-    g.fillStyle(INK, 1).fillRect(x - sw / 2 - 3, sy - 3, sw + 6, sh + 6);
-    g.fillStyle(0xf4ead0, 1).fillRect(x - sw / 2, sy, sw, sh);
-    for (let k = 0; k < sh; k += 40) g.fillStyle(0xd8c8a0, 1).fillRect(x - sw / 2, sy + k + 20, sw, 20);
-    g.fillStyle(0x2a2a3a, 1).fillCircle(x, sy + sh / 2, 26);
-    g.fillStyle(0xf4ead0, 1).fillCircle(x, sy + sh / 2 - 4, 13).fillRect(x - 8, sy + sh / 2 + 6, 16, 8);
-    g.fillStyle(0x2a2a3a, 1).fillRect(x - 7, sy + sh / 2 - 6, 5, 5).fillRect(x + 2, sy + sh / 2 - 6, 5, 5);
-    bakeGfx(g, x - sw / 2 - 4, top - 1, sw + 8, height + 2);
-    // Bandeira.
-    const flag = s.add.graphics().setDepth(DEPTH.terrain - 0.3);
-    flag.fillStyle(INK, 1).fillRect(x + 7, top - 2, 48, 30);
-    flag.fillStyle(0x1d1a2b, 1).fillRect(x + 9, top, 44, 26);
-    flag.fillStyle(0xf4ead0, 1).fillCircle(x + 31, top + 11, 6).fillRect(x + 27, top + 16, 8, 4);
-    s.tweens.add({ targets: flag, scaleX: 0.9, duration: 400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    // Topo nunca sob o HUD; se não há convés embaixo, o mastro desce até a água (não termina no ar).
+    const top = Math.max(78, base - height);
+    const g0 = this.host.level.groundY(x);
+    const foot = g0 != null && g0 >= base - 4 ? Math.min(g0, base) : WATER_Y + 20;
+    const d = DEPTH.terrain - 0.4;
+    const g = s.add.graphics().setDepth(d);
+    // Cordas (enxárcias) dos lados até o convés, atrás do mastro.
+    const sy = top + 46;
+    const sh = Math.max(90, Math.min(252, foot - sy - 90));
+    const sw = Math.round(sh * (216 / 252));
+    g.lineStyle(2, 0x5a3c22, 0.9);
+    for (const side of [-1, 1]) {
+      const ex = x + side * (sw / 2 + 6);
+      for (let k = 0; k < 3; k++) g.lineBetween(ex, sy + 2, x + side * (30 + k * 26), foot - 2);
+      g.lineBetween(ex, sy + sh + 8, x + side * (sw / 2 + 30), foot - 2);
+    }
+    // Mastro.
+    g.fillStyle(INK, 1).fillRect(x - 9, top, 18, foot - top);
+    g.fillStyle(0x8a5a2a, 1).fillRect(x - 7, top, 14, foot - top);
+    g.fillStyle(0xb07c44, 1).fillRect(x - 7, top, 4, foot - top);
+    for (let y = top + 30; y < foot; y += 70) g.fillStyle(INK, 1).fillRect(x - 9, y, 18, 3);
+    bakeGfx(g, x - sw / 2 - 40, top - 2, sw + 80, foot - top + 4);
+    // Vela enfunada entre duas vergas.
+    s.add.image(x, sy, 'ship_sail').setOrigin(0.5, 0).setDisplaySize(sw, sh).setDepth(d + 0.01);
+    for (const yy of [sy - 4, sy + sh - 6]) {
+      s.add.tileSprite(x, yy, sw + 24, 16, 'ship_beam').setOrigin(0.5, 0.5).setDepth(d + 0.02);
+    }
+    // Cesto de gávea e bandeira.
+    s.add.image(x, top + 14, 'ship_nest').setOrigin(0.5, 0.5).setDepth(d + 0.03);
+    const flag = s.add.image(x + 6, top - 2, 'ship_flag').setOrigin(0, 0.5).setDepth(d + 0.03);
+    s.tweens.add({ targets: flag, scaleX: 0.85, duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
   /** Farol listrado ao fundo, com o facho de luz girando. */

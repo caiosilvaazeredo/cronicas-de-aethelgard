@@ -970,3 +970,40 @@ para depois. O que entrou:
 - Pendente de quem tem acesso: registrar `ACH_FREECHOSEN` no Steamworks; rodar os testes de
   navegador (`tests/e2e`) numa máquina com Chromium; testar no emulador do Firebase a mudança
   sugerida na Rodada 36 (convidado escreve só o campo `guest`).
+
+## Pacote de dezembro de 2026: navio, Mercador, Empório, Steam e editor em camadas
+
+- **Fundo como dados** (`src/game/backdrop.ts`): nuvens, colinas, casas, árvores, navios ao longe,
+  escoras da mina e teias são uma lista `BackdropItem {k, x, y, f, s?, v?}`. `defaultBackdrop` gera
+  a lista padrão (determinística por fase); `def.backdrop` (gravado pelo editor) a substitui.
+  `x`/`y` são de tela com a câmera no começo da fase e `f` é o scroll factor. `level.areaBackdrop`
+  desenha. Artes em pixel art no `src/game/backdropart.ts` (escora/lampião, santuário, portão de
+  paliçada `lock_gate`, tablado `fplank_*`).
+- **Nada de chão de terra voando**: plataformas flutuantes (`floats`) viram tablado de madeira
+  com esteios até o chão ou afundando atrás da água (`Level.woodFloat`). Céu usa nuvem encantada,
+  casarão usa `hplank`, navio usa verga. `undersideAt` devolve a base do tablado.
+- **Navio** (`src/game/sea.ts`, `seaart.ts`): casco com tileSprite, mastros com vela, vergas,
+  cesto de gávea e mastaréu com a bandeira pirata presa na ponta. Navios do horizonte usam a mesma arte.
+- **Bichos**: tabela `MORE_BEASTS` em `level.ts` espalha tartaruga, cobra, urso, peixe-bomba e
+  ladrão (cerca de 60 lugares) além de `NEW_BEASTS`.
+- **Chefe Mercador** (`src/game/merchantboss.ts`): o ladrão como mercador estilo RE4, do tamanho do
+  Ossian, no Tesouro dos Goblins (`boss.kind 'merchant'`, `cast` carrega os sprites). Golpes:
+  investida, adagas alta/baixa, fumaça (some e volta atrás do herói), bolsas que explodem,
+  assobio (sombras), "LIQUIDAÇÃO!". Não fala (regra da lore): só gestos e textos de efeito.
+- **Empório** (`ShopScene` + `src/ui/shopart.ts`): interior estilo Cuphead, Mercador atrás do
+  balcão, ovelha dormindo no balcão, lousa com as falas.
+- **Barreira "limpe a área"**: portão de paliçada com cadeado de caveira (`updateLockWall`), que
+  afunda quando a área fica limpa.
+- **Steam** (`desktop/`): ponte nativa C++ (`desktop/native`, SDK 1.65, Node-API) com conquistas,
+  Steam Cloud (sincroniza as chaves `skullshift.*` no preload) e Rich Presence (`#Status`); o
+  steamworks.js fica de reserva. Compilar com `npm run native -- <pasta ou zip do SDK>` (Windows
+  precisa de Build Tools, macOS de Xcode). O jogo chama `steamPresence`/`steamSaveNow` (`platform.ts`).
+- **Validação multiagente** (`.claude/agents`, `.claude/skills/validar-fases`,
+  `scripts/validar/capturar.cjs`): captura um quadro por cenário e 7 agentes avaliam cenário,
+  personagens, interface, narrativa, level design etc. Relatório em `validacao/` (fora do git).
+- **Editor em camadas** (`src/editor/editor.ts`): camadas com mostrar/esconder e cadeado; camada
+  **Fundo** com as peças do parallax arrastáveis (posição no cenário onde a peça "mora", igual à
+  câmera), duplicar/apagar/trocar tipo, profundidade e tamanho, "⟲ Fundo padrão"; botão
+  **📷 Prévia do jogo** (tecla P) que abre a fase por trás do editor, fotografa cada cenário com
+  a câmera do jogo (sem herói e interface) e mostra a foto por baixo dos elementos, com
+  transparência ajustável. `def.backdrop` passa por `editableOf`/`applyEditable` e `sane.ts`.

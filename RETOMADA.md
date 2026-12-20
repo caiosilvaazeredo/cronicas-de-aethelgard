@@ -69,7 +69,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
     morcego skyroute, cogumelo mushrooms c2); trailer 2 sem sobreposição de texto. Ferramentas em
     `skullshift/marketing/tools` (`rec.cjs`, `clips.cjs`, `clips2.cjs`, `audio3.cjs`, `trailer2.py`). PT e EN.
     Revisar 1 quadro por segundo. Commitar só os `_leve` + código.
-12. [ ] Documentar o novo código no `skullshift/HANDOFF.md`.
+12. [x] Documentar o novo código no `skullshift/HANDOFF.md`.
 
 Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 

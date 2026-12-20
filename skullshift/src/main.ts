@@ -79,7 +79,12 @@ let game: Phaser.Game;
       this.isPlaying = false;
       return;
     }
-    orig.call(this, t, d);
+    try {
+      orig.call(this, t, d);
+    } catch {
+      // O quadro sumiu no meio do avanço (salto grande de tempo, textura trocada): só para.
+      this.isPlaying = false;
+    }
   };
 }
 

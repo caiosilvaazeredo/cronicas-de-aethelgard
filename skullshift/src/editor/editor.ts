@@ -83,36 +83,87 @@ const GROUND: Record<string, [string, string]> = {
 // ------------------------------------------------------------------
 
 const CSS = `
-.ed{position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:236px 1fr 280px;grid-template-rows:auto auto 1fr auto;background:#141a24;color:#e8eef6;font:13px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+.ed{--bg:#1e1e1e;--pn:#2b2b2b;--pn2:#323232;--ln:#3c3c3c;--tx:#dcdcdc;--mut:#9a9a9a;--ac:#2f7bf5;position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:46px 232px minmax(0,1fr) 300px;grid-template-rows:32px 42px minmax(0,1fr) 28px;grid-template-areas:"menu menu menu menu" "opt opt opt opt" "strip lib center dock" "bot bot bot bot";background:var(--bg);color:var(--tx);font:13px/1.35 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+.ed.nolib{grid-template-columns:46px 0 minmax(0,1fr) 300px}.ed.nolib .ed-lib{display:none}
 .ed *{box-sizing:border-box}
 .ed button,.ed select,.ed input,.ed textarea{font:inherit;color:inherit}
-.ed-top{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:7px 10px;background:#1d2533;border-bottom:1px solid #2c3748}
-.ed-top .t{font-weight:700;letter-spacing:.02em;margin-right:4px}
-.ed-top select{max-width:320px;min-width:0}
-.ed-tools{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:4px;align-items:center;padding:5px 10px;background:#192130;border-bottom:1px solid #2c3748}
-.ed-tools .sep{width:1px;height:22px;background:#33405a;margin:0 4px}
-.ed-btn{background:#2a3546;border:1px solid #3a4860;border-radius:7px;padding:5px 10px;cursor:pointer;white-space:nowrap}
-.ed-btn:hover{background:#34425a}.ed-btn:disabled{opacity:.4;cursor:default}
-.ed-btn.on{background:#3d5a8a;border-color:#6c8cc0;box-shadow:inset 0 0 0 1px #8fb0e8}
-.ed-btn.go{background:#2f7d4f;border-color:#3f9a64}.ed-btn.go:hover{background:#38925c}
+.ed-top{grid-area:menu;display:flex;align-items:center;gap:2px;padding:0 8px;background:#262626;border-bottom:1px solid #161616}
+.ed-top .t{font-weight:700;color:#8fb6ff;margin-right:6px;font-size:15px}
+.ed-mi{position:relative}
+.ed-mb{background:none;border:0;padding:4px 9px;border-radius:5px;cursor:pointer;color:var(--tx)}
+.ed-mb:hover,.ed-mi.open .ed-mb{background:#3a3a3a}
+.ed-dd{display:none;position:absolute;left:0;top:calc(100% + 3px);min-width:250px;background:#2d2d2d;border:1px solid #474747;border-radius:8px;padding:5px;box-shadow:0 10px 30px rgba(0,0,0,.55);z-index:20}
+.ed-mi.open .ed-dd{display:block}
+.ed-di{display:flex;justify-content:space-between;gap:18px;width:100%;text-align:left;background:none;border:0;border-radius:5px;padding:5px 10px;cursor:pointer;color:var(--tx)}
+.ed-di:hover{background:var(--ac);color:#fff}.ed-di .k{color:var(--mut)}.ed-di:hover .k{color:#e6efff}
+.ed-dd .hd{padding:4px 10px 2px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+.ed-dd .hr{height:1px;background:#444;margin:4px 6px}
+.ed-title{flex:1;text-align:center;color:#cfcfcf;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
+.ed-lvl{max-width:300px;min-width:0;height:24px}
+.ed-tools{grid-area:opt;display:flex;flex-wrap:nowrap;gap:8px;align-items:center;padding:0 10px;background:var(--pn);border-bottom:1px solid #1a1a1a;overflow-x:auto}
+.ed-ti{font-weight:600;white-space:nowrap;padding:0 4px}
+.ed-opt{display:flex;gap:6px;align-items:center;white-space:nowrap;color:#cfcfcf}
+.ed-tools .sep{width:1px;height:22px;background:var(--ln);margin:0 2px;flex:none}
+.ed-btn{background:#3a3a3a;border:1px solid #4a4a4a;border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+.ed-btn:hover{background:#454545}.ed-btn:disabled{opacity:.4;cursor:default}
+.ed-btn.flat{background:transparent;border-color:transparent}.ed-btn.flat:hover{background:#3a3a3a}
+.ed-btn.on{background:#3a3a3a;border-color:#5a5a5a;box-shadow:inset 0 0 0 1px #7a7a7a}
+.ed-btn.go{background:var(--ac);border-color:#4a8cf7;color:#fff}.ed-btn.go:hover{background:#4a8cf7}
 .ed-btn.warn{background:#6b2f2f;border-color:#8a3c3c}
-.ed-btn.bad{background:#7a5a1a;border-color:#b08a2a}
+.ed-btn.bad{background:#6a5218;border-color:#9a7a2a}
 .ed-btn.sm{padding:1px 6px;font-size:11px;border-radius:5px}
-.ed select,.ed input[type=text],.ed input[type=number],.ed textarea{background:#0f141c;border:1px solid #3a4860;border-radius:6px;padding:4px 6px}
+.ed-btn.tb{width:34px;height:32px;padding:0;display:flex;align-items:center;justify-content:center;font-size:16px;background:transparent;border:1px solid transparent;border-radius:6px}
+.ed-btn.tb:hover{background:#3a3a3a}
+.ed-btn.tb.on{background:#3f3f3f;border-color:#6a6a6a;box-shadow:none}
+.ed select,.ed input[type=text],.ed input[type=number],.ed textarea{background:#1f1f1f;border:1px solid #4a4a4a;border-radius:6px;padding:3px 7px}
+.ed input[type=checkbox]{accent-color:var(--ac)}
 .ed-sp{flex:1}
-.ed-pal{grid-row:3;overflow:auto;background:#18202c;border-right:1px solid #2c3748;padding:8px}
+.ed-strip{grid-area:strip;display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 0;background:var(--pn);border-right:1px solid #1a1a1a;overflow-y:auto}
+.ed-strip .hsep{width:26px;height:1px;background:var(--ln);margin:5px 0;flex:none}
+.ed-ph{display:flex;align-items:flex-end;gap:2px;height:32px;padding:0 6px;background:#262626;border-bottom:1px solid #1a1a1a;flex:none}
+.ed-ph .tab{padding:6px 12px;border-radius:6px 6px 0 0;color:var(--mut)}.ed-ph .tab.on{background:var(--pn);color:#fff}
+.ed-lib{grid-area:lib;display:flex;flex-direction:column;min-height:0;background:var(--pn);border-right:1px solid #1a1a1a}
+.ed-pal{flex:1;overflow:auto;padding:8px}
 .ed-pal input[type=text]{width:100%;margin-bottom:6px}
-.ed-grp{margin:8px 0 4px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#9fb0c8}
+.ed-grp{margin:10px 0 5px;font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--mut)}
 .ed-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.ed-pi{background:#222c3c;border:1px solid #33405a;border-radius:7px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:grab;touch-action:none;overflow:hidden;font-size:9px;text-align:center;color:#b9c6d8;padding:2px;line-height:1.1}
-.ed-pi:hover{border-color:#6c8cc0;background:#28354a}
+.ed-pi{background:#262626;border:1px solid #3a3a3a;border-radius:6px;height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:grab;touch-action:none;overflow:hidden;font-size:9px;text-align:center;color:#b5b5b5;padding:2px;line-height:1.1}
+.ed-pi:hover{border-color:var(--ac);background:#2f2f2f}
 .ed-pi .ic{font-size:20px;line-height:22px;height:28px;display:flex;align-items:center}
 .ed-pi img{height:28px;max-width:100%;object-fit:contain;image-rendering:pixelated}
 .ed-pi.wide{grid-column:span 2}
-.ed-center{grid-row:3;display:flex;flex-direction:column;min-width:0;min-height:0}
-.ed-mini{height:54px;flex:none;background:#0a0e14;border-bottom:1px solid #2c3748;cursor:pointer;touch-action:none;display:block;width:100%}
-.ed-map{position:relative;overflow:auto;background:#0c1118;touch-action:none;flex:1;min-height:0}
+.ed-center{grid-area:center;display:flex;flex-direction:column;min-width:0;min-height:0;background:#202020}
+.ed-doc{display:flex;align-items:flex-end;height:30px;padding:0 8px;background:#252525;border-bottom:1px solid #1a1a1a;flex:none}
+.ed-doc .tab{background:#202020;border:1px solid #333;border-bottom:0;border-radius:6px 6px 0 0;padding:5px 14px;color:#e6e6e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+.ed-mini{height:50px;flex:none;background:#151515;border-bottom:1px solid #1a1a1a;cursor:pointer;touch-action:none;display:block;width:100%}
+.ed-map{position:relative;overflow:auto;background:#202020;touch-action:none;flex:1;min-height:0;padding:0}
 .ed-map.pan{cursor:grab}.ed-map.paint{cursor:crosshair}.ed-map.erase{cursor:not-allowed}
+.ed-dock{grid-area:dock;display:flex;flex-direction:column;min-height:0;background:var(--pn);border-left:1px solid #1a1a1a}
+.ed-props{flex:1 1 55%;min-height:120px;overflow:auto;padding:10px 12px}
+.ed-props h3{margin:0 0 8px;font-size:14px;font-weight:600}
+.ed-props h4{margin:14px 0 6px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--mut)}
+.ed-props label{display:block;margin:8px 0 2px;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+.ed-props label.ck{display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12px;color:var(--tx);margin:5px 0}
+.ed-props input[type=text],.ed-props input[type=number],.ed-props select,.ed-props textarea{width:100%}
+.ed-props .acts{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
+.ed-layers{flex:0 0 auto;max-height:48%;display:flex;flex-direction:column;min-height:0}
+.ed-lhead{display:flex;align-items:center;gap:6px;padding:7px 10px;border-bottom:1px solid #222;color:var(--mut);font-size:12px}
+.ed-lhead input{flex:1;min-width:0;accent-color:var(--ac)}.ed-lhead .v{width:36px;text-align:right;color:var(--tx)}
+.ed-lrows{overflow:auto;flex:1;padding:4px 6px}
+.ed-lrow{display:flex;align-items:center;gap:8px;padding:4px 6px;border-radius:6px;cursor:pointer}
+.ed-lrow:hover{background:#353535}.ed-lrow.on{background:#3f4a5e}
+.ed-lrow.off .th,.ed-lrow.off .nm{opacity:.45}
+.ed-lrow .eye,.ed-lrow .lk{background:none;border:0;padding:2px;color:#bdbdbd;cursor:pointer;display:flex;flex:none}
+.ed-lrow .lk{opacity:.25;margin-left:auto}.ed-lrow .lk.on{opacity:1}.ed-lrow:hover .lk{opacity:.7}.ed-lrow .lk.on:hover{opacity:1}
+.ed-lrow .th{width:40px;height:26px;flex:none;border:1px solid #555;border-radius:3px;background:#1a1a1a center/cover;display:flex;align-items:center;justify-content:center;font-size:15px}
+.ed-lrow .nm{display:flex;flex-direction:column;min-width:0}
+.ed-lrow .nm b{font-weight:500;white-space:nowrap}.ed-lrow .nm small{color:var(--mut);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ed-lfoot{display:flex;align-items:center;justify-content:flex-end;gap:2px;padding:4px 8px;border-top:1px solid #222}
+.ed-lfoot select{margin-right:auto;height:26px;padding:0 6px}
+.ed-lfoot .ed-btn.tb{width:30px;height:28px;font-size:14px}
+.ed-bot{grid-area:bot;display:flex;align-items:center;gap:14px;padding:0 10px;background:#262626;border-top:1px solid #161616;color:var(--mut);font-size:12px;white-space:nowrap;overflow:hidden}
+.ed-zoom{width:58px;height:22px;text-align:right}.ed-pct{margin-left:-10px}
+.ed-bot .pos{color:#cfcfcf;font-variant-numeric:tabular-nums;margin-left:auto}
 .ed-world{position:relative}
 .ed-sky{position:absolute;inset:0;background:linear-gradient(#2a4a6a,#5a86b0 70%,#7aa6c8)}
 .ed-gridlines{position:absolute;inset:0;pointer-events:none;opacity:.16}
@@ -144,13 +195,6 @@ const CSS = `
 .ed-thread{position:absolute;width:1px;background:rgba(255,255,255,.6);pointer-events:none}
 .ed-box{position:absolute;border:2px dashed #ffd54a;background:rgba(255,213,74,.12);pointer-events:none;z-index:8}
 .ed-brush{position:absolute;pointer-events:none;border:2px solid rgba(255,255,255,.8);background:rgba(255,255,255,.18);z-index:7}
-.ed-props{grid-row:3;overflow:auto;background:#18202c;border-left:1px solid #2c3748;padding:10px}
-.ed-props h3{margin:0 0 8px;font-size:14px}
-.ed-props h4{margin:14px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.07em;color:#9fb0c8}
-.ed-props label{display:block;margin:8px 0 2px;color:#9fb0c8;font-size:11px;text-transform:uppercase;letter-spacing:.06em}
-.ed-props label.ck{display:flex;gap:6px;align-items:center;text-transform:none;letter-spacing:0;font-size:12px;color:#d6dfeb;margin:5px 0}
-.ed-props input[type=text],.ed-props input[type=number],.ed-props select,.ed-props textarea{width:100%}
-.ed-props .acts{display:flex;gap:6px;margin-top:14px;flex-wrap:wrap}
 .ed-prob{display:block;width:100%;text-align:left;margin:3px 0;padding:6px 8px;border-radius:6px;border:1px solid #33405a;background:#1f2838;cursor:pointer;font-size:12px}
 .ed-prob:hover{border-color:#6c8cc0}
 .ed-prob.erro{border-left:4px solid #ff5a5a}.ed-prob.aviso{border-left:4px solid #ffb84a}.ed-prob.dica{border-left:4px solid #6cb0ff}
@@ -161,15 +205,8 @@ const CSS = `
 .ed-bd.sel{border-color:#ffe066;border-style:solid;background:rgba(255,224,102,.18);box-shadow:0 0 0 2px rgba(0,0,0,.5)}
 .ed-bd img{position:absolute;inset:0;width:100%;height:100%;object-fit:fill;opacity:.55;pointer-events:none;image-rendering:pixelated}
 .ed-bd .lb{display:none;position:relative;margin-top:-18px;font-size:10px;white-space:nowrap;background:rgba(0,0,0,.65);color:#ffe9a8;padding:0 4px;border-radius:3px;pointer-events:none}
-.ed-layers .row{display:flex;align-items:center;gap:4px}
-.ed-layers .lk{cursor:pointer;font-size:12px;opacity:.45;background:none;border:0;padding:0 2px;color:#fff}
-.ed-layers .lk.on{opacity:1}
-.ed-layers input[type=range]{width:100%}
-.ed-layers label{display:flex;gap:6px;align-items:center;font-size:12px;color:#d6dfeb;margin:3px 0;cursor:pointer}
 .ed-hint{color:#8fa2bc;font-size:12px}
 .ed-hint kbd{background:#2a3546;border:1px solid #3a4860;border-radius:4px;padding:0 4px;font:11px monospace;color:#e8eef6}
-.ed-bot{grid-column:1/-1;grid-row:4;padding:5px 10px;background:#1d2533;border-top:1px solid #2c3748;color:#9fb0c8;font-size:12px;display:flex;gap:16px;white-space:nowrap;overflow:hidden}
-.ed-bot .pos{color:#cfe0f5;font-variant-numeric:tabular-nums;margin-left:auto}
 .ed-ghost{position:fixed;z-index:100000;pointer-events:none;opacity:.85;transform:translate(-50%,-100%)}
 .ed-modal{position:fixed;inset:0;z-index:100001;background:rgba(5,8,14,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 .ed-modal>div{background:#1b2333;border:1px solid #3a4860;border-radius:12px;padding:18px;max-width:640px;width:100%;max-height:90vh;overflow:auto;color:#e8eef6;font:13px/1.45 system-ui,sans-serif}
@@ -185,17 +222,19 @@ const CSS = `
 .ed-back{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99998;background:#2a3546;color:#fff;border:2px solid #ffd54a;border-radius:999px;padding:6px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.5);opacity:.9}
 .ed-back:hover{opacity:1}
 @media (max-width:820px){
- .ed{grid-template-columns:1fr;grid-template-rows:auto auto 1fr 150px auto}
- .ed-center{grid-row:3}
- .ed-pal{grid-row:4;border-right:0;border-top:1px solid #2c3748}
+ .ed{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) 150px auto;grid-template-areas:"menu" "opt" "strip" "center" "lib" "bot"}
+ .ed-top{overflow-x:auto}.ed-title{display:none}
+ .ed-dd{position:fixed;top:34px;left:8px;right:8px;min-width:0;max-height:70vh;overflow:auto}
+ .ed-layers{max-height:24vh}
+ .ed-strip{flex-direction:row;overflow-x:auto;padding:3px 6px;border-right:0;border-bottom:1px solid #1a1a1a}
+ .ed-strip .hsep{width:1px;height:22px;margin:0 4px}
+ .ed-lib{border-right:0;border-top:1px solid #1a1a1a}
  .ed-grid{grid-template-columns:repeat(auto-fill,minmax(54px,1fr))}
- .ed-props{position:fixed;right:0;bottom:0;left:0;max-height:48vh;z-index:7;border-left:0;border-top:2px solid #3a4860;display:none}
- .ed-props.open{display:block}
- .ed-bot{grid-row:5}
- .ed-top,.ed-tools{gap:4px;padding:5px 6px}.ed-top .t{display:none}
+ .ed-dock{position:fixed;right:0;bottom:0;left:0;max-height:52vh;z-index:7;border-left:0;border-top:2px solid #4a4a4a;display:none}
+ .ed-dock:has(.ed-props.open){display:flex}
  .ed-btn{padding:3px 7px;font-size:12px}
  .ed-btn .tx{display:none}
- .ed-top select{max-width:46vw}
+ .ed-lvl{max-width:46vw}
 }`;
 
 // ------------------------------------------------------------------
@@ -211,6 +250,11 @@ const LAST = 'skullshift.editor.last';
 const CLIP = 'skullshift.editor.clip';
 
 type Tool = 'move' | 'paint' | 'hole' | 'erase' | 'pan';
+const SVG = (d: string) => `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+const ICON_EYE = SVG('<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>');
+const ICON_EYE_OFF = SVG('<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.5 0 10 7 10 7a17 17 0 0 1-3.2 4.2M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/>');
+const ICON_LOCK = SVG('<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>');
+
 const TOOLS: Array<[Tool, string, string, string]> = [
   ['move', '🖐', 'Mover / selecionar', 'V'],
   ['paint', '🖌', 'Pincel de chão', 'B'],
@@ -280,6 +324,16 @@ class Editor {
   private shotAlpha = 0.75;
   private capturing = false;
   private shotBtn?: HTMLButtonElement;
+  private layersEl?: HTMLDivElement;
+  private docTab?: HTMLSpanElement;
+  private titleEl!: HTMLDivElement;
+  private zoomIn!: HTMLInputElement;
+  private toolIcon!: HTMLSpanElement;
+  private optMove!: HTMLElement;
+  private optPaint!: HTMLElement;
+  /** Camada ativa (painel Camadas) e "Seleção automática: só a camada ativa". */
+  private activeLayer = 'terrain';
+  private autoLayer = false;
   private closed = false;
   private tool: Tool = 'move';
   private paintH = 0;
@@ -348,6 +402,7 @@ class Editor {
     window.removeEventListener('pointerup', this.onUp);
     window.removeEventListener('pointercancel', this.onUp);
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('pointerdown', this.closeMenus, true);
     this.root.remove();
     document.querySelector('.ed-modal')?.remove();
     document.querySelector('.ed-ghost')?.remove();
@@ -384,71 +439,180 @@ class Editor {
   }
 
   private build(): void {
+    // ---- Barra de menus (Arquivo, Editar, Fase, Camada, Ver, Ajuda), título e fase ----
     const top = document.createElement('div');
     top.className = 'ed-top';
-    const t = document.createElement('span');
-    t.className = 't';
-    t.textContent = '✎ Editor de fases';
-    top.appendChild(t);
+    const logo = document.createElement('span');
+    logo.className = 't';
+    logo.textContent = '✎';
+    logo.title = 'Editor de fases';
+    top.appendChild(logo);
+    const kinds = Object.entries(BACKDROP_NAME) as Array<[BackdropKind, string]>;
+    this.menu(top, 'Arquivo', [
+      ['Código da fase…', '', () => void this.shareCode()],
+      ['Enviar para o jogo (GitHub)…', '', () => this.githubDialog()],
+      null,
+      ['Exportar todas as fases…', '', () => this.exportAll()],
+      ['Importar…', '', () => this.importDialog()],
+      null,
+      ['Restaurar fase original', '', () => this.restore()],
+      null,
+      ['Fechar editor', '', () => this.close()],
+    ]);
+    this.menu(top, 'Editar', [
+      ['Desfazer', 'Ctrl+Z', () => this.doUndo()],
+      ['Refazer', 'Ctrl+Y', () => this.doRedo()],
+      null,
+      ['Copiar', 'Ctrl+C', () => this.copy()],
+      ['Colar', 'Ctrl+V', () => this.paste()],
+      ['Apagar', 'Delete', () => (this.bdSel !== null && !this.sel.size ? this.removeBackdrop(this.bdSel) : this.remove())],
+      null,
+      ['Selecionar tudo', 'Ctrl+A', () => this.selectAll()],
+      ['Desmarcar', 'Esc', () => this.selectNone()],
+    ]);
+    this.menu(top, 'Fase', [
+      ['Fase anterior', 'PgUp', () => this.load(Math.max(0, this.idx - 1))],
+      ['Próxima fase', 'PgDn', () => this.load(Math.min(LEVELS.length - 1, this.idx + 1))],
+      null,
+      ['Testar daqui', 'T', () => this.test(true)],
+      ['Testar do início', 'Shift+T', () => this.test(false)],
+      null,
+      ['Verificar problemas…', '', () => this.showProblems()],
+    ]);
+    this.menu(top, 'Camada', [
+      ['Nova peça de fundo', '', null],
+      ...kinds.map(([k, n]): [string, string, () => void] => [`＋ ${n}`, '', () => this.addBackdrop(k)]),
+      null,
+      ['Voltar ao fundo padrão', '', () => this.resetBackdrop()],
+      null,
+      ['Mostrar todas as camadas', '', () => {
+        this.hidden.clear();
+        this.render();
+      }],
+      ['Destravar todas as camadas', '', () => {
+        this.locked.clear();
+        this.render();
+      }],
+    ]);
+    this.menu(top, 'Ver', [
+      ['Aumentar', '+', () => this.setZoom(this.zoom * 1.25)],
+      ['Diminuir', '−', () => this.setZoom(this.zoom / 1.25)],
+      ['Caber na tela', '0', () => this.fit()],
+      null,
+      ['Prévia do jogo (fotografar)', 'P', () => void this.capturePreview()],
+      ['Mostrar/ocultar prévia', '', () => {
+        if (this.hidden.has('preview')) this.hidden.delete('preview');
+        else this.hidden.add('preview');
+        this.render();
+      }],
+      null,
+      ['Painel Biblioteca', '', () => this.root.classList.toggle('nolib')],
+    ]);
+    this.menu(top, 'Ajuda', [['Atalhos do teclado', '?', () => this.help()]]);
+    this.titleEl = document.createElement('div');
+    this.titleEl.className = 'ed-title';
+    top.appendChild(this.titleEl);
+    this.probBtn = this.btn(top, '✓ Sem problemas', () => this.showProblems(), 'flat', 'Verificação da fase');
     this.levelSel = document.createElement('select');
+    this.levelSel.className = 'ed-lvl';
     this.levelSel.title = 'Fase';
     this.levelSel.addEventListener('change', () => this.load(Number(this.levelSel.value)));
     top.appendChild(this.levelSel);
-    this.btn(top, '◀', () => this.load(Math.max(0, this.idx - 1)), '', 'Fase anterior (PageUp)');
-    this.btn(top, '▶', () => this.load(Math.min(LEVELS.length - 1, this.idx + 1)), '', 'Próxima fase (PageDown)');
-    this.sep(top, 'ed-sp');
-    this.btn(top, '▶ Testar daqui', () => this.test(true), 'go', 'Começa no cenário que está na tela (T)');
-    this.btn(top, '⏮ Testar do início', () => this.test(false), 'go', 'Começa do início da história (Shift+T)');
-    this.shotBtn = this.btn(top, '📷 Prévia do jogo', () => void this.capturePreview(), '', 'Fotografa cada cenário no jogo de verdade e mostra por baixo do editor (P)');
-    this.btn(top, '🔗 Código', () => void this.shareCode(), '', 'Código desta fase para mandar para alguém');
-    this.btn(top, '⇪ GitHub', () => this.githubDialog(), 'go', 'Envia as fases editadas para o jogo (GitHub)');
-    this.btn(top, '⇩ Exportar', () => this.exportAll(), '', 'Baixa um arquivo com todas as fases editadas');
-    this.btn(top, '⇧ Importar', () => this.importDialog(), '', 'Carrega um código ou um arquivo exportado');
-    this.btn(top, '⟲ Restaurar', () => this.restore(), 'warn', 'Volta esta fase ao original');
-    this.btn(top, '? Atalhos', () => this.help(), '', 'Atalhos (?)');
-    this.btn(top, '✕ Fechar', () => this.close(), '', 'Sair do editor');
+    this.btn(top, '✕', () => this.close(), 'flat', 'Sair do editor');
     this.root.appendChild(top);
 
+    // ---- Barra de opções da ferramenta ----
     const tools = document.createElement('div');
     tools.className = 'ed-tools';
-    for (const [tl, ic, name, key] of TOOLS) this.toolBtns.set(tl, this.btn(tools, `${ic} ${name}`, () => this.setTool(tl), '', `${name} (${key})`));
+    this.toolIcon = document.createElement('span');
+    this.toolIcon.className = 'ed-ti';
+    tools.appendChild(this.toolIcon);
+    this.sep(tools);
+    const al = document.createElement('label');
+    al.className = 'ed-opt';
+    const ac = document.createElement('input');
+    ac.type = 'checkbox';
+    ac.checked = this.autoLayer;
+    const as = document.createElement('select');
+    for (const [v, n] of [['any', 'Qualquer camada'], ['layer', 'Só a camada ativa']]) {
+      const o = document.createElement('option');
+      o.value = v;
+      o.textContent = n;
+      as.appendChild(o);
+    }
+    as.value = this.autoLayer ? 'layer' : 'any';
+    const syncAuto = (v: boolean) => {
+      this.autoLayer = v;
+      ac.checked = v;
+      as.value = v ? 'layer' : 'any';
+    };
+    ac.addEventListener('change', () => syncAuto(ac.checked));
+    as.addEventListener('change', () => syncAuto(as.value === 'layer'));
+    al.append(ac, document.createTextNode('Seleção automática:'), as);
+    al.title = 'Com "Só a camada ativa", cliques e laço pegam só o que está na camada escolhida no painel Camadas';
+    tools.appendChild(al);
+    this.optMove = al;
     const hl = document.createElement('label');
-    hl.className = 'ed-hint';
+    hl.className = 'ed-opt';
     hl.title = 'Altura do pincel de chão (1–6 no teclado)';
-    hl.textContent = ' altura ';
+    hl.textContent = 'Altura:';
     const hi = document.createElement('input');
     hi.type = 'number';
     hi.min = '-2';
     hi.max = '8';
     hi.value = '0';
-    hi.style.width = '52px';
+    hi.style.width = '56px';
     hi.addEventListener('change', () => {
       this.paintH = Math.max(-2, Math.min(8, Math.round(Number(hi.value) || 0)));
       hi.value = String(this.paintH);
     });
     hl.appendChild(hi);
     this.paintInput = hi;
+    this.optPaint = hl;
     tools.appendChild(hl);
-    this.sep(tools);
-    this.btn(tools, '↶ Desfazer', () => this.doUndo(), '', 'Ctrl+Z');
-    this.btn(tools, '↷ Refazer', () => this.doRedo(), '', 'Ctrl+Y');
-    this.btn(tools, '⎘ Copiar', () => this.copy(), '', 'Ctrl+C');
-    this.btn(tools, '📋 Colar', () => this.paste(), '', 'Ctrl+V (no lugar do mouse)');
-    this.btn(tools, '🗑 Apagar', () => this.remove(), '', 'Delete');
-    this.sep(tools);
-    this.btn(tools, '－', () => this.setZoom(this.zoom / 1.25), '', 'Diminuir (-)');
-    this.btn(tools, '＋', () => this.setZoom(this.zoom * 1.25), '', 'Aumentar (+)');
-    this.btn(tools, '⤢ Caber', () => this.fit(), '', 'Altura inteira na tela (0)');
     this.sep(tools, 'ed-sp');
-    this.probBtn = this.btn(tools, '✓ Sem problemas', () => this.showProblems(), '', 'Verificação da fase');
+    this.btn(tools, '▶ Testar daqui', () => this.test(true), 'go', 'Começa no cenário que está na tela (T)');
+    this.btn(tools, '⏮ Do início', () => this.test(false), 'flat', 'Começa do início da história (Shift+T)');
+    this.shotBtn = this.btn(tools, '📷 Prévia do jogo', () => void this.capturePreview(), 'flat', 'Fotografa cada cenário no jogo de verdade e mostra por baixo do editor (P)');
     this.root.appendChild(tools);
 
+    // ---- Caixa de ferramentas vertical ----
+    const strip = document.createElement('div');
+    strip.className = 'ed-strip';
+    for (const [tl, ic, name, key] of TOOLS) this.toolBtns.set(tl, this.btn(strip, ic, () => this.setTool(tl), 'tb', `${name} (${key})`));
+    this.sep(strip, 'hsep');
+    this.btn(strip, '↶', () => this.doUndo(), 'tb', 'Desfazer (Ctrl+Z)');
+    this.btn(strip, '↷', () => this.doRedo(), 'tb', 'Refazer (Ctrl+Y)');
+    this.sep(strip, 'hsep');
+    this.btn(strip, '＋', () => this.setZoom(this.zoom * 1.25), 'tb', 'Aumentar (+)');
+    this.btn(strip, '－', () => this.setZoom(this.zoom / 1.25), 'tb', 'Diminuir (-)');
+    this.btn(strip, '⤢', () => this.fit(), 'tb', 'Caber (0)');
+    this.sep(strip, 'hsep');
+    this.btn(strip, '📷', () => void this.capturePreview(), 'tb', 'Prévia do jogo (P)');
+    this.btn(strip, '▦', () => this.root.classList.toggle('nolib'), 'tb', 'Mostrar/ocultar a Biblioteca');
+    this.root.appendChild(strip);
+
+    // ---- Biblioteca (peças para arrastar) ----
+    const lib = document.createElement('div');
+    lib.className = 'ed-lib';
+    const lh = document.createElement('div');
+    lh.className = 'ed-ph';
+    lh.innerHTML = '<span class="tab on">Biblioteca</span>';
+    lib.appendChild(lh);
     this.pal = document.createElement('div');
     this.pal.className = 'ed-pal';
-    this.root.appendChild(this.pal);
+    lib.appendChild(this.pal);
+    this.root.appendChild(lib);
 
+    // ---- Documento: aba, minimapa e a fase ----
     const center = document.createElement('div');
     center.className = 'ed-center';
+    const doc = document.createElement('div');
+    doc.className = 'ed-doc';
+    this.docTab = document.createElement('span');
+    this.docTab.className = 'tab';
+    doc.appendChild(this.docTab);
+    center.appendChild(doc);
     this.mini = document.createElement('canvas');
     this.mini.className = 'ed-mini';
     this.mini.title = 'Minimapa: clique ou arraste para ir até lá';
@@ -494,18 +658,237 @@ class Editor {
     center.appendChild(this.map);
     this.root.appendChild(center);
 
+    // ---- Painéis da direita: Propriedades em cima, Camadas embaixo ----
+    const dock = document.createElement('div');
+    dock.className = 'ed-dock';
+    const ph = document.createElement('div');
+    ph.className = 'ed-ph';
+    ph.innerHTML = '<span class="tab on">Propriedades</span>';
+    dock.appendChild(ph);
     this.props = document.createElement('div');
     this.props.className = 'ed-props';
-    this.root.appendChild(this.props);
+    dock.appendChild(this.props);
+    const lh2 = document.createElement('div');
+    lh2.className = 'ed-ph';
+    lh2.innerHTML = '<span class="tab on">Camadas</span>';
+    dock.appendChild(lh2);
+    this.layersEl = document.createElement('div');
+    this.layersEl.className = 'ed-layers';
+    dock.appendChild(this.layersEl);
+    this.root.appendChild(dock);
 
+    // ---- Barra de status ----
     this.status = document.createElement('div');
     this.status.className = 'ed-bot';
+    this.zoomIn = document.createElement('input');
+    this.zoomIn.type = 'number';
+    this.zoomIn.className = 'ed-zoom';
+    this.zoomIn.title = 'Zoom (%)';
+    this.zoomIn.addEventListener('change', () => this.setZoom((Number(this.zoomIn.value) || 100) / 100));
+    const pct = document.createElement('span');
+    pct.textContent = '%';
+    pct.className = 'ed-pct';
     this.msgEl = document.createElement('span');
     this.posEl = document.createElement('span');
     this.posEl.className = 'pos';
-    this.status.append(this.msgEl, this.posEl);
+    this.status.append(this.zoomIn, pct, this.msgEl, this.posEl);
     this.root.appendChild(this.status);
+    document.addEventListener('pointerdown', this.closeMenus, true);
     this.setTool('move');
+  }
+
+  private closeMenus = (ev: PointerEvent): void => {
+    if ((ev.target as HTMLElement).closest?.('.ed-mi')) return;
+    this.root.querySelectorAll('.ed-mi.open').forEach((m) => m.classList.remove('open'));
+  };
+
+  /** Menu suspenso da barra de cima (itens: [nome, atalho, ação] ou null para separador). */
+  private menu(bar: HTMLElement, name: string, items: Array<[string, string, (() => void) | null] | null>): void {
+    const mi = document.createElement('div');
+    mi.className = 'ed-mi';
+    const b = document.createElement('button');
+    b.className = 'ed-mb';
+    b.textContent = name;
+    const list = document.createElement('div');
+    list.className = 'ed-dd';
+    for (const it of items) {
+      if (!it) {
+        const hr = document.createElement('div');
+        hr.className = 'hr';
+        list.appendChild(hr);
+        continue;
+      }
+      const [label, key, fn] = it;
+      if (!fn) {
+        const hd = document.createElement('div');
+        hd.className = 'hd';
+        hd.textContent = label;
+        list.appendChild(hd);
+        continue;
+      }
+      const r = document.createElement('button');
+      r.className = 'ed-di';
+      const l = document.createElement('span');
+      l.textContent = label;
+      const k = document.createElement('span');
+      k.className = 'k';
+      k.textContent = key;
+      r.append(l, k);
+      r.addEventListener('click', () => {
+        mi.classList.remove('open');
+        fn();
+      });
+      list.appendChild(r);
+    }
+    b.addEventListener('click', () => {
+      const was = mi.classList.contains('open');
+      this.root.querySelectorAll('.ed-mi.open').forEach((m) => m.classList.remove('open'));
+      if (!was) mi.classList.add('open');
+    });
+    b.addEventListener('pointerenter', () => {
+      if (!this.root.querySelector('.ed-mi.open') || mi.classList.contains('open')) return;
+      this.root.querySelectorAll('.ed-mi.open').forEach((m) => m.classList.remove('open'));
+      mi.classList.add('open');
+    });
+    mi.append(b, list);
+    bar.appendChild(mi);
+  }
+
+  /** Nome de cada camada no painel (de cima para baixo, como no Photoshop). */
+  private static LAYERS: Array<[string, string, string]> = [
+    ['other', 'Outros', '🧩'], ['deco', 'Enfeites', '🌼'], ['versus', 'Itens (versus)', '⚔'], ['story', 'Itens (história)', '🎁'],
+    ['enemy', 'Inimigos', '👾'], ['terrain', 'Terreno', '⛰'], ['backdrop', 'Fundo (parallax)', '☁'], ['preview', 'Prévia do jogo', '📷'],
+  ];
+
+  /** Painel Camadas: olho, miniatura, nome, quantidade e cadeado; clique ativa a camada. */
+  private renderLayers(): void {
+    const el = this.layersEl;
+    if (!el) return;
+    el.innerHTML = '';
+    const head = document.createElement('div');
+    head.className = 'ed-lhead';
+    const ol = document.createElement('label');
+    ol.textContent = 'Opacidade da prévia:';
+    const rg = document.createElement('input');
+    rg.type = 'range';
+    rg.min = '0.15';
+    rg.max = '1';
+    rg.step = '0.05';
+    rg.value = String(this.shotAlpha);
+    const pv = document.createElement('span');
+    pv.className = 'v';
+    pv.textContent = `${Math.round(this.shotAlpha * 100)}%`;
+    rg.addEventListener('input', () => {
+      this.shotAlpha = Number(rg.value);
+      pv.textContent = `${Math.round(this.shotAlpha * 100)}%`;
+      this.world.querySelectorAll<HTMLElement>('.ed-shot').forEach((im) => (im.style.opacity = rg.value));
+    });
+    head.append(ol, rg, pv);
+    el.appendChild(head);
+    const count: Record<string, number> = {};
+    for (const e of this.els) count[this.layerOf(e.kind)] = (count[this.layerOf(e.kind)] ?? 0) + 1;
+    const def = this.def as any;
+    const hasShots = this.shotsOf === def.id && this.shots.length > 0;
+    const rows = document.createElement('div');
+    rows.className = 'ed-lrows';
+    for (const [k, n, ic] of Editor.LAYERS) {
+      const row = document.createElement('div');
+      row.className = `ed-lrow${this.activeLayer === k ? ' on' : ''}${this.hidden.has(k) ? ' off' : ''}`;
+      const eye = document.createElement('button');
+      eye.className = 'eye';
+      eye.innerHTML = this.hidden.has(k) ? ICON_EYE_OFF : ICON_EYE;
+      eye.title = this.hidden.has(k) ? 'Mostrar a camada' : 'Ocultar a camada';
+      eye.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (this.hidden.has(k)) this.hidden.delete(k);
+        else this.hidden.add(k);
+        if (k === 'backdrop' && this.hidden.has(k)) this.bdSel = null;
+        this.render();
+      });
+      const th = document.createElement('div');
+      th.className = 'th';
+      const img = k === 'preview' && hasShots ? this.shots[0] : null;
+      if (img) th.style.backgroundImage = `url(${img})`;
+      else th.textContent = ic;
+      const nm = document.createElement('div');
+      nm.className = 'nm';
+      const b = document.createElement('b');
+      b.textContent = n;
+      const sm = document.createElement('small');
+      sm.textContent =
+        k === 'preview' ? (hasShots ? `${this.shots.length} fotos${this.shotsStale ? ' · desatualizada' : ''}` : 'sem foto (📷 ou P)')
+        : k === 'backdrop' ? `${this.backdropItems().length} peças${def.backdrop ? ' · editado' : ''}`
+        : `${count[k] ?? 0} elemento(s)`;
+      nm.append(b, sm);
+      row.append(eye, th, nm);
+      if (k !== 'preview') {
+        const lk = document.createElement('button');
+        lk.className = `lk${this.locked.has(k) ? ' on' : ''}`;
+        lk.innerHTML = ICON_LOCK;
+        lk.title = this.locked.has(k) ? 'Destravar' : 'Travar (aparece, mas não dá para mexer)';
+        lk.addEventListener('click', (e) => {
+          e.stopPropagation();
+          if (this.locked.has(k)) this.locked.delete(k);
+          else this.locked.add(k);
+          for (const id of [...this.sel]) {
+            const x = this.els.find((y) => y.id === id);
+            if (x && this.locked.has(this.layerOf(x.kind))) this.sel.delete(id);
+          }
+          if (k === 'backdrop' && this.locked.has(k)) this.bdSel = null;
+          this.render();
+          this.renderProps();
+        });
+        row.appendChild(lk);
+      } else {
+        const sp = document.createElement('span');
+        sp.className = 'lk on';
+        sp.innerHTML = ICON_LOCK;
+        sp.title = 'Só referência: a foto não se mexe';
+        row.appendChild(sp);
+      }
+      row.addEventListener('click', () => {
+        this.activeLayer = k;
+        this.renderLayers();
+        this.updateDoc();
+      });
+      rows.appendChild(row);
+    }
+    el.appendChild(rows);
+    // Barra de ícones embaixo do painel.
+    const foot = document.createElement('div');
+    foot.className = 'ed-lfoot';
+    const add = document.createElement('select');
+    add.title = 'Nova peça de fundo (no meio da tela)';
+    const o0 = document.createElement('option');
+    o0.textContent = '＋ Fundo';
+    o0.value = '';
+    add.appendChild(o0);
+    for (const [kk, nm] of Object.entries(BACKDROP_NAME)) {
+      const o = document.createElement('option');
+      o.value = kk;
+      o.textContent = nm;
+      add.appendChild(o);
+    }
+    add.addEventListener('change', () => {
+      if (add.value) this.addBackdrop(add.value as BackdropKind);
+      add.value = '';
+    });
+    foot.appendChild(add);
+    this.btn(foot, '⟲', () => this.resetBackdrop(), 'tb', 'Voltar ao fundo padrão');
+    this.btn(foot, '📷', () => void this.capturePreview(), 'tb', 'Prévia do jogo (P)');
+    this.btn(foot, '⧉', () => this.copy(), 'tb', 'Copiar seleção (Ctrl+C)');
+    this.btn(foot, '🗑', () => (this.bdSel !== null && !this.sel.size ? this.removeBackdrop(this.bdSel) : this.remove()), 'tb', 'Apagar seleção (Delete)');
+    el.appendChild(foot);
+  }
+
+  /** Aba do documento e título: "Fase @ zoom% (camada ativa)" e o ponto de rascunho. */
+  private updateDoc(): void {
+    if (!this.docTab) return;
+    const draft = this.def.id in this.edits;
+    const ln = Editor.LAYERS.find(([k]) => k === this.activeLayer)?.[1] ?? '';
+    this.docTab.textContent = `${this.def.name} @ ${Math.round(this.zoom * 100)}% (${ln})${draft ? '*' : ''}`;
+    this.titleEl.textContent = `${this.def.name} (${this.def.id})${draft ? ' •' : ''}`;
+    if (document.activeElement !== this.zoomIn) this.zoomIn.value = String(Math.round(this.zoom * 100));
   }
 
   private setTool(t: Tool): void {
@@ -514,6 +897,12 @@ class Editor {
     this.map.classList.toggle('pan', t === 'pan');
     this.map.classList.toggle('paint', t === 'paint' || t === 'hole');
     this.map.classList.toggle('erase', t === 'erase');
+    const td = TOOLS.find(([k]) => k === t);
+    if (this.toolIcon && td) {
+      this.toolIcon.textContent = `${td[1]}  ${td[2]}`;
+      this.optMove.style.display = t === 'move' ? '' : 'none';
+      this.optPaint.style.display = t === 'paint' || t === 'hole' ? '' : 'none';
+    }
     if (t !== 'paint' && t !== 'hole') {
       this.brushEl?.remove();
       this.brushEl = undefined;
@@ -677,89 +1066,6 @@ class Editor {
       { kind: 'hdoor', icon: '🚪', name: 'Porta' }, { kind: 'lever', icon: '🎚️', name: 'Alavanca' }, { kind: 'ghost', icon: '👻', name: 'Piso-fantasma' },
       { kind: 'crumble', icon: '🧱', name: 'Piso falso' }, { kind: 'candle', icon: '🕯️', name: 'Vela' },
     ]);
-    const h = document.createElement('div');
-    h.className = 'ed-grp';
-    h.textContent = 'Camadas';
-    p.appendChild(h);
-    const lay = document.createElement('div');
-    lay.className = 'ed-layers';
-    const LAYERS = [
-      ['preview', 'Prévia do jogo'], ['backdrop', 'Fundo (parallax)'], ['terrain', 'Terreno'], ['enemy', 'Inimigos'],
-      ['story', 'Itens (história)'], ['versus', 'Itens (versus)'], ['deco', 'Enfeites'], ['other', 'Outros'],
-    ] as const;
-    for (const [k, n] of LAYERS) {
-      const row = document.createElement('div');
-      row.className = 'row';
-      const l = document.createElement('label');
-      const c = document.createElement('input');
-      c.type = 'checkbox';
-      c.checked = !this.hidden.has(k);
-      c.addEventListener('change', () => {
-        if (c.checked) this.hidden.delete(k);
-        else this.hidden.add(k);
-        if (k === 'backdrop' && !c.checked) this.bdSel = null;
-        this.render();
-      });
-      l.append(c, document.createTextNode(n));
-      row.appendChild(l);
-      if (k !== 'preview') {
-        const lk = document.createElement('button');
-        lk.className = `lk${this.locked.has(k) ? ' on' : ''}`;
-        lk.textContent = '🔒';
-        lk.title = 'Travar a camada (aparece, mas não dá para mexer)';
-        lk.addEventListener('click', () => {
-          if (this.locked.has(k)) this.locked.delete(k);
-          else this.locked.add(k);
-          lk.classList.toggle('on', this.locked.has(k));
-          for (const id of [...this.sel]) {
-            const e = this.els.find((x) => x.id === id);
-            if (e && this.locked.has(this.layerOf(e.kind))) this.sel.delete(id);
-          }
-          if (k === 'backdrop' && this.locked.has(k)) this.bdSel = null;
-          this.render();
-          this.renderProps();
-        });
-        row.appendChild(lk);
-      }
-      lay.appendChild(row);
-    }
-    const op = document.createElement('label');
-    op.title = 'Transparência da prévia do jogo';
-    const rg = document.createElement('input');
-    rg.type = 'range';
-    rg.min = '0.15';
-    rg.max = '1';
-    rg.step = '0.05';
-    rg.value = String(this.shotAlpha);
-    rg.addEventListener('input', () => {
-      this.shotAlpha = Number(rg.value);
-      this.world.querySelectorAll<HTMLElement>('.ed-shot').forEach((im) => (im.style.opacity = rg.value));
-    });
-    op.append(document.createTextNode('Prévia'), rg);
-    lay.appendChild(op);
-    const bdTools = document.createElement('div');
-    bdTools.className = 'row';
-    bdTools.style.flexWrap = 'wrap';
-    const add = document.createElement('select');
-    add.title = 'Acrescentar uma peça ao fundo, no meio da tela';
-    const o0 = document.createElement('option');
-    o0.textContent = '＋ Peça de fundo…';
-    o0.value = '';
-    add.appendChild(o0);
-    for (const [kk, nm] of Object.entries(BACKDROP_NAME)) {
-      const o = document.createElement('option');
-      o.value = kk;
-      o.textContent = nm;
-      add.appendChild(o);
-    }
-    add.addEventListener('change', () => {
-      if (add.value) this.addBackdrop(add.value as BackdropKind);
-      add.value = '';
-    });
-    bdTools.appendChild(add);
-    this.btn(bdTools, '⟲ Fundo padrão', () => this.resetBackdrop(), 'sm', 'Volta o fundo desta fase ao original');
-    lay.appendChild(bdTools);
-    p.appendChild(lay);
   }
 
   // ---------- desenho ----------
@@ -888,6 +1194,8 @@ class Editor {
     }
     this.drawMini();
     this.updateStatus();
+    this.renderLayers();
+    this.updateDoc();
   }
 
   private elNode(e: El, gc: string, dc: string): HTMLElement {
@@ -1110,6 +1418,13 @@ class Editor {
   private onElDown(ev: PointerEvent, e: El): void {
     if ((ev.target as HTMLElement).classList.contains('ed-hd')) return;
     if (this.tool !== 'move' || this.spaceDown || ev.button === 1) return; // o mapa cuida
+    const layer = this.layerOf(e.kind);
+    if (this.autoLayer && layer !== this.activeLayer) return; // fora da camada ativa: o mapa cuida (laço)
+    if (layer !== this.activeLayer) {
+      this.activeLayer = layer;
+      this.renderLayers();
+      this.updateDoc();
+    }
     if (this.bdSel !== null) {
       this.bdSel = null;
       this.world.querySelectorAll('.ed-bd.sel').forEach((x) => x.classList.remove('sel'));
@@ -1353,7 +1668,7 @@ class Editor {
         const p = this.at(ev);
         for (const id of inRect(this.els, dr.g0, p.g, dr.h0, p.h)) {
           const e = this.els.find((x) => x.id === id)!;
-          if (e.kind !== 'seg' && !this.hidden.has(this.layerOf(e.kind)) && !this.locked.has(this.layerOf(e.kind))) this.sel.add(id);
+          if (e.kind !== 'seg' && !this.hidden.has(this.layerOf(e.kind)) && !this.locked.has(this.layerOf(e.kind)) && (!this.autoLayer || this.layerOf(e.kind) === this.activeLayer)) this.sel.add(id);
         }
         this.refreshSel();
         if (this.sel.size) this.flash(`${this.sel.size} selecionado(s). Arraste um para mover todos.`);
@@ -2079,11 +2394,17 @@ class Editor {
       d.style.pointerEvents = 'none';
       return d;
     }
+    if (this.autoLayer && this.activeLayer !== 'backdrop') d.style.pointerEvents = 'none';
     d.addEventListener('pointerdown', (ev) => {
       ev.preventDefault();
       ev.stopPropagation();
       this.sel.clear();
       this.bdSel = i;
+      if (this.activeLayer !== 'backdrop') {
+        this.activeLayer = 'backdrop';
+        this.renderLayers();
+        this.updateDoc();
+      }
       this.world.querySelectorAll('.ed-pt.sel,.ed-el.sel,.sel').forEach((x) => x !== d && x.classList.remove('sel'));
       d.classList.add('sel');
       this.renderProps();
@@ -2183,7 +2504,6 @@ class Editor {
       list.push(it);
       this.bdSel = list.length - 1;
     });
-    this.buildPaletteLayers();
   }
 
   private resetBackdrop(): void {
@@ -2194,14 +2514,6 @@ class Editor {
     this.render();
     this.renderProps();
     this.flash('Fundo voltou ao original.');
-  }
-
-  /** Só para atualizar as caixinhas de camada depois de mostrar o fundo de novo. */
-  private buildPaletteLayers(): void {
-    this.world.ownerDocument.querySelectorAll<HTMLInputElement>('.ed-layers input[type=checkbox]').forEach((c) => {
-      const t = c.parentElement?.textContent ?? '';
-      if (t.startsWith('Fundo')) c.checked = !this.hidden.has('backdrop');
-    });
   }
 
   /**

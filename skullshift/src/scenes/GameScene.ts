@@ -91,6 +91,8 @@ import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
+import { MerchantBoss } from '../game/merchantboss';
+import { makeLockGate } from '../game/backdropart';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
 
@@ -3275,20 +3277,29 @@ export class GameScene extends Phaser.Scene {
     if (this.lockedScreen !== -1 && locked === -1) {
       this.popText(this.players[0].x, this.players[0].feet - 170, 'ÁREA LIMPA!', '#9dffb0');
       const w = this.lockWall;
-      if (w) this.tweens.add({ targets: w, alpha: 0, duration: 400, onComplete: () => w.destroy() });
+      // O portão afunda no chão (com poeira) em vez de só sumir.
+      if (w) this.tweens.add({ targets: w, y: w.y + 300, alpha: 0, duration: 520, ease: 'Quad.easeIn', onComplete: () => w.destroy() });
       this.lockWall = undefined;
     }
     this.lockedScreen = locked;
     if (locked === -1) return;
-    // Barreira: coluna de chamas em pixel (tochas) e um véu vermelho.
+    // Barreira: portão de paliçada com cadeado de caveira, assentado no chão (afunda quando a área
+    // fica limpa), e um véu mágico fraco acima dele (não dá para pular por cima).
     this.lockWall?.destroy();
-    const x = (locked + 1) * W - 18;
-    const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, -260, 36, 560, 0xff3a1a, 0.22)];
-    for (let y = 0; y > -520; y -= 64) {
-      const f = this.add.sprite(0, y, 'torch_item_anim', 0).setOrigin(0.5, 1).setScale(1.3).play({ key: 'torch_flame', startFrame: Math.abs(y / 64) % 4 });
-      items.push(f);
-    }
-    this.lockWall = this.add.container(x, FLOOR_Y + 20, items).setDepth(DEPTH.fighters + 1);
+    makeLockGate(this);
+    const x = (locked + 1) * W - 34;
+    const ground = this.level.groundY(x - 40) ?? FLOOR_Y;
+    const veil = this.add.rectangle(0, -150, 46, 700, 0xb02a2a, 0.12).setOrigin(0.5, 1);
+    this.tweens.add({ targets: veil, alpha: 0.05, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    const gate = this.add.image(0, 0, 'lock_gate').setOrigin(0.5, 1);
+    const shade = this.add.ellipse(0, 2, 90, 14, 0x10223a, 0.35);
+    const items: Phaser.GameObjects.GameObject[] = [veil, shade, gate];
+    this.lockWall = this.add.container(x, ground + 4, items).setDepth(DEPTH.fighters + 1);
+    // Brota do chão (cresce a partir da base).
+    gate.setScale(1, 0);
+    this.tweens.add({ targets: gate, scaleY: 1, duration: 380, ease: 'Back.easeOut' });
+    const d = this.add.sprite(x, ground - 10, 'dust').setScale(1.6).setDepth(DEPTH.fx).play('dust');
+    d.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => d.destroy());
   }
 
   /** Arena do chefe: ao entrar, o portão fecha atrás e o chefe aparece. */
@@ -3374,6 +3385,7 @@ export class GameScene extends Phaser.Scene {
       else if (k === 'gnomeking') this.boss = new GnomeKingBoss(host);
       else if (k === 'goblinking') this.boss = new GoblinKingBoss(host);
       else if (k === 'lizardking') this.boss = new LizardKingBoss(host);
+      else if (k === 'merchant') this.boss = new MerchantBoss(host);
       else this.boss = k === 'minotaur' ? new MinotaurBoss(host) : k === 'spider' ? new SpiderQueenBoss(host) : new PrincesBoss(host, (pact) => setPact(pact));
       playMusic(k === 'shaman' ? 'final' : 'boss', k === 'shaman' ? undefined : def.id);
       void this.boss.intro();

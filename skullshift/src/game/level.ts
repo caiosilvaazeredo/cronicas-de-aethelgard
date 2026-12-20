@@ -209,7 +209,7 @@ export interface LevelDef {
   /** Modo história: cada cenário só libera depois de derrotar todos os inimigos dele. */
   clearToAdvance?: boolean;
   /** Modo história: o último cenário vira a arena do chefe. */
-  boss?: { kind: 'minotaur' | 'spider' | 'princes' | 'sharkking' | 'shaman' | 'gnollking' | 'gnomeking' | 'goblinking' | 'lizardking'; arena: ScreenDef };
+  boss?: { kind: 'minotaur' | 'spider' | 'princes' | 'sharkking' | 'shaman' | 'gnollking' | 'gnomeking' | 'goblinking' | 'lizardking' | 'merchant'; arena: ScreenDef; /** Personagens que o chefe usa (para baixar as folhas antes). */ cast?: string[] };
   /** Luta final: a caveira, de volta ao corpo, joga como o aldeão. */
   finale?: boolean;
   /** Fase secreta (fica no fim de LEVELS; aparece no mapa quando o segredo é achado). */
@@ -2398,7 +2398,7 @@ export const LEVEL_TREASURY: LevelDef = {
   id: 'treasury',
   name: 'Tesouro dos Goblins',
   intro: 'O tesouro do Rei. Cada área só abre quando todos os guardas caírem.',
-  winText: 'O caminho até o Rei Goblin está aberto!',
+  winText: 'O Mercador fugiu de mãos vazias! O caminho até o Rei Goblin está aberto!',
   clearToAdvance: true,
   screens: [
     { segments: [[0, 20, 0]], floats: [[6, 3, 3]], deco: [[2, 'gold'], [15, 'gold']], enemies: [[9, 'torchgob'], [16, 'torchgob_blue']] },
@@ -2407,6 +2407,12 @@ export const LEVEL_TREASURY: LevelDef = {
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'gold']], enemies: [[9, 'torchgob_blue'], [12, 'torchgob_miner'], [17, 'torchgob']] },
     { segments: [[0, 20, 0]], deco: [[4, 'gold'], [10, 'gold'], [16, 'gold']], enemies: [[8, 'torchgob_chief'], [13, 'torchgob_blue'], [16, 'torchgob_miner']] },
   ],
+  // No modo história, no fundo do tesouro está quem andava roubando o ouro: o Mercador do Empório.
+  boss: {
+    kind: 'merchant',
+    cast: ['thief', 'thief_shadow'],
+    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'gold'], [18, 'gold']], enemies: [] },
+  },
 };
 
 export const LEVEL_GOBLINKING: LevelDef = {
@@ -3226,7 +3232,7 @@ const NEW_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
   cavein: [[3, 'troll_cave']],
   darkmine: [[3, 'thief_shadow']],
   goldvein: [[2, 'thief']],
-  treasury: [[2, 'thief_shadow'], [4, 'troll_cave']],
+  treasury: [[1, 'thief'], [2, 'thief_shadow'], [4, 'troll_cave']],
   // Céu de Brasa
   sky: [[2, 'thief_shadow']],
   meteor: [[2, 'gnome']],

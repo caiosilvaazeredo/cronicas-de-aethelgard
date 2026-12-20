@@ -53,7 +53,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 6. [x] **Criaturas pouco usadas** (MORE_BEASTS em level.ts, ~60 aparições; ilhotas de 2 tiles aceitas): tartaruga, cobra, urso, peixe-bomba e ladrão quase não aparecem (1 vez por fase).
    Inserir mais (NEW_BEASTS / placeBeasts em level.ts ~3170). A tartaruga do lilypads nunca nasce (placeBeasts exige
    segmento de 3+ tiles).
-7. [ ] **Ladrão-mercador como boss**: em algum momento do jogo o jogador precisa derrotar o mercador; boss difícil,
+7. [x] **Ladrão-mercador como boss** (src/game/merchantboss.ts; arena final de 'treasury' no modo história, 30 de vida, 6 ataques): em algum momento do jogo o jogador precisa derrotar o mercador; boss difícil,
    mas do tamanho do Ossian.
 8. [x] **Sistema multiagentes de validação** (7 agentes: cenário, personagens, interface, narrativa, level design,
    direção de arte, coordenador). Rodado em 12 fases. Ver plano de correção no RELATORIO.
@@ -72,6 +72,8 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
 12. [ ] Documentar o novo código no `skullshift/HANDOFF.md`.
 
 Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
+
+- [x] Barreira das fases "limpe a área": coluna de tochas trocada por portão de paliçada (makeLockGate em backdropart.ts), pedido do usuário.
 
 ## Continuação automática
 

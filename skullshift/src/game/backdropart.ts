@@ -97,3 +97,35 @@ export function makeSanctuary(scene: Phaser.Scene): void {
   p.outline(INK);
   p.toTexture(scene, 'sanctuary_isle', 3);
 }
+
+/** Portão de paliçada (troncos pontudos, cintas de ferro e cadeado de caveira): barreira das áreas "limpe a área". */
+export function makeLockGate(scene: Phaser.Scene): void {
+  if (scene.textures.exists('lock_gate')) return;
+  const p = new Px(22, 96);
+  for (let i = 0; i < 3; i++) {
+    const x = 1 + i * 7;
+    const top = i === 1 ? 0 : 5;
+    p.rect(x, top + 4, 6, 96 - top - 4, i === 1 ? 0x8a5a2b : 0x7a4c24);
+    p.rect(x, top + 4, 1, 96 - top - 4, 0xb07c44);
+    p.rect(x + 5, top + 4, 1, 96 - top - 4, 0x5a3418);
+    // Ponta afiada.
+    p.rect(x + 1, top + 2, 4, 2, 0x8a5a2b);
+    p.rect(x + 2, top, 2, 2, 0xb07c44);
+    for (let y = top + 16; y < 92; y += 23) p.rect(x + 2, y, 2, 1, 0x5a3418);
+  }
+  // Cintas de ferro com rebites.
+  for (const y of [22, 70]) {
+    p.rect(0, y, 22, 4, 0x4c5262);
+    p.rect(0, y, 22, 1, 0x8a92a6);
+    for (let x = 2; x < 22; x += 6) p.set(x, y + 2, 0xc8d0e0);
+  }
+  // Cadeado com caveira vermelha no meio.
+  p.rect(7, 40, 8, 10, 0xb02a2a);
+  p.rect(8, 37, 6, 3, 0x4c5262);
+  p.rect(9, 38, 4, 2, -1);
+  p.disc(11, 44, 2, 0xe8dcc0);
+  p.set(10, 44, 0x1d1a2b);
+  p.set(12, 44, 0x1d1a2b);
+  p.outline(INK);
+  p.toTexture(scene, 'lock_gate', 3);
+}

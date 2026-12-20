@@ -159,3 +159,5 @@ ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_in
 ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02 (US$ 1.0651)
 ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03 (US$ 2.3774)
 ok t3-ferro-modular_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02 (US$ 2.4084)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03 (US$ 1.0710)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-grafo_r01 (US$ 1.0218)

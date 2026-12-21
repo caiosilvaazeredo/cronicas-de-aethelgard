@@ -140,7 +140,8 @@ export class FieldSystem {
           const d = s.add.image(f.x + Phaser.Math.Between(-16, 16), 20, 'spark').setTint(meteor ? 0xffb040 : 0xc8b8a0).setScale(meteor ? 0.45 : 0.25).setDepth(DEPTH.fx);
           s.tweens.add({ targets: d, y: 160 + i * 20, alpha: 0, duration: 650, onComplete: () => d.destroy() });
         }
-        const gy = lvl.groundY(f.x);
+        // (Os testes usam um nível simplificado, sem groundY.)
+        const gy = typeof lvl.groundY === 'function' ? lvl.groundY(f.x) : null;
         if (gy != null) {
           const sh = s.add.ellipse(f.x, gy - 2, 70, 14, meteor ? 0x6a1a0a : 0x1d1a2b, 0.45).setDepth(DEPTH.deco + 0.7).setScale(0.2);
           if (meteor) sh.setStrokeStyle(2, 0xffb040, 0.9);

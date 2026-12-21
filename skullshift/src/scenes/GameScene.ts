@@ -3236,6 +3236,7 @@ export class GameScene extends Phaser.Scene {
       pact: getPact(),
       seed: LEVELS[this.levelIndex].shmupSeed,
       density: LEVELS[this.levelIndex].shmupDensity,
+      ember: !!LEVELS[this.levelIndex].ember,
       bar: () => this.ui,
     });
     this.time.delayedCall(400, () => this.shmup?.hint());
@@ -3843,7 +3844,7 @@ export class GameScene extends Phaser.Scene {
     const glow = this.add.image(0, 10, 'aura').setTint(0x9b6bf0).setBlendMode(Phaser.BlendModes.ADD).setScale(2, 1).setAlpha(0.45);
     const ride = cloudRider(this, { scale: 0.42, flip: true, dx: 30 });
     const shaman = ride.shaman;
-    const rig = this.add.container(x, floor - 112, [glow, ...ride.parts]).setDepth(DEPTH.fighters - 0.5);
+    const rig = this.add.container(x, floor - 200, [glow, ...ride.parts]).setDepth(DEPTH.fighters - 0.5);
     this.tweens.add({ targets: rig, y: rig.y - 10, duration: 1300, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.tweens.add({ targets: glow, alpha: 0.2, duration: 900, yoyo: true, repeat: -1 });
     // De vez em quando o Hex acena, chamando.

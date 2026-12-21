@@ -110,6 +110,9 @@ export abstract class Boss {
   protected onGround = true;
   protected airborne = false;
 
+  /** Cor do chefe por cima da arte (o Mercador, por exemplo, é o ladrão em roxo e ouro). */
+  protected baseTint = 0xffffff;
+
   constructor(
     protected host: BossHost,
     readonly maxHp: number,
@@ -280,7 +283,7 @@ export abstract class Boss {
     }
     this.physics(dt);
     this.sprite.setPosition(this.x, this.feet + this.bob(time));
-    if (!this.dying) this.sprite.setTint(time < this.hurtUntil && Math.floor(time / 60) % 2 ? 0xffffff : 0xffffff).setAlpha(time < this.hurtUntil && Math.floor(time / 60) % 2 ? 0.45 : 1);
+    if (!this.dying) this.sprite.setTint(this.baseTint).setAlpha(time < this.hurtUntil && Math.floor(time / 60) % 2 ? 0.45 : 1);
     this.updateHazards(dt, time);
     if (!this.fighting || this.dying || !p.alive) return;
     // Golpe do jogador.
@@ -379,7 +382,7 @@ export abstract class Boss {
     const s = this.scene;
     s.cameras.main.flash(220, 255, 60, 40);
     this.sprite.setTintFill(0xff5c5c);
-    s.time.delayedCall(240, () => this.sprite.clearTint());
+    s.time.delayedCall(240, () => this.sprite.setTint(this.baseTint));
   }
 
   protected async refill(): Promise<void> {

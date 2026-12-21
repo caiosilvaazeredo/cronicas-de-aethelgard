@@ -50,6 +50,8 @@ export class EscapeSystem {
   private floodTop: Phaser.GameObjects.TileSprite;
   private sparks: Phaser.GameObjects.Particles.ParticleEmitter;
   private glow: Phaser.GameObjects.Ellipse;
+  /** Aviso na borda esquerda da tela quando a onda está fora de vista (quanto mais perto, mais forte). */
+  private edge: Phaser.GameObjects.Graphics;
   private zips: Zip[] = [];
   private riding?: { zip: Zip; t: number; v: number };
   private nextMeteor = 0;
@@ -82,6 +84,7 @@ export class EscapeSystem {
       frequency: 28,
     });
     this.sparks.setDepth(DEPTH.fighters + 1.8);
+    this.edge = s.add.graphics().setScrollFactor(0).setDepth(DEPTH.hud - 1);
     // Tirolesas: postes de madeira, corda e a roldana.
     for (const [sc, ft, fh, tt, th] of def.zips ?? []) {
       const x0 = host.level.tileX(sc, ft);
@@ -165,6 +168,7 @@ export class EscapeSystem {
     const grow = this.phase === 'gather' ? 1.12 + Math.sin(time / 60) * 0.02 : this.phase === 'surge' ? 1.18 : 1;
     this.wave.setScale(Phaser.Math.Linear(this.wave.scaleX, grow, 0.1));
     this.place();
+    this.drawEdge(time);
 
     // À frente da onda o chão treme; logo antes dela, desaba.
     const lvl = this.host.level;
@@ -184,6 +188,26 @@ export class EscapeSystem {
 
     this.updateZips(p, dt);
     this.updateMeteors(p, time, dt, going);
+  }
+
+  /** Brilho de lava pulsando na borda esquerda e setas: a onda vem aí, mesmo fora da tela. */
+  private drawEdge(time: number): void {
+    const cam = this.host.scene.cameras?.main;
+    if (!cam?.worldView) return;
+    const dist = cam.worldView.x - this.waveX;
+    const g = this.edge.clear();
+    if (dist <= 0) return;
+    const near = Phaser.Math.Clamp(1 - dist / 900, 0.2, 1);
+    const pulse = 0.75 + Math.sin(time / (this.phase === 'surge' ? 70 : 160)) * 0.25;
+    const a = near * pulse;
+    const h = cam.height;
+    g.fillGradientStyle(0xff5a1a, 0xff5a1a, 0xff5a1a, 0xff5a1a, 0.75 * a, 0, 0.75 * a, 0).fillRect(0, 0, 70, h);
+    for (let i = 0; i < 3; i++) {
+      const y = h * (0.35 + i * 0.15);
+      const x = 14 + ((time / 8 + i * 10) % 20);
+      g.fillStyle(0x1d1a2b, a).fillTriangle(x - 2, y - 16, x + 20, y, x - 2, y + 16);
+      g.fillStyle(0xffd36b, a).fillTriangle(x, y - 11, x + 14, y, x, y + 11);
+    }
   }
 
   // ---------- tirolesa ----------

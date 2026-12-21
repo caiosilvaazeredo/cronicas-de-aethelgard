@@ -33,7 +33,7 @@ export type Ability =
   /** Cospe veneno. */
   | 'poison';
 
-export type Accessory = 'eyepatch' | 'captain' | 'shellhelm' | 'buoy' | 'horns';
+export type Accessory = 'eyepatch' | 'captain' | 'shellhelm' | 'buoy' | 'horns' | 'minerhelm';
 
 export interface VariantDef {
   id: VariantId;
@@ -146,14 +146,14 @@ export const VARIANTS: VariantDef[] = [
   { id: 'spider_web', base: 'spider', name: 'Aranha Tecelã', palette: SPIDER_WEB, ability: 'web' },
   { id: 'spider_widow', base: 'spider', name: 'Viúva-Negra', palette: SPIDER_QUEEN_PALETTE, scale: 1.4, hp: 3 },
   { id: 'bat_vampire', base: 'bat', name: 'Morcego Vampiro', palette: BAT_VAMPIRE, ability: 'charge', speedMul: 1.2 },
-  { id: 'minotaur_lava', base: 'minotaur', name: 'Minotauro de Lava', palette: MINO_LAVA, ability: 'charge', speedMul: 1.2 },
+  { id: 'minotaur_lava', base: 'minotaur', name: 'Minotauro de Lava', palette: MINO_LAVA, scale: 1.2, ability: 'charge', speedMul: 1.2 },
   { id: 'minotaur_obsidian', base: 'minotaur', name: 'Minotauro de Obsidiana', palette: MINO_OBSIDIAN, scale: 1.2, hp: 3, speedMul: 0.9 },
   { id: 'lizard_magma', base: 'lizard', name: 'Lagarto de Magma', palette: LIZARD_MAGMA, ability: 'fire' },
   { id: 'sgnome_red', base: 'sgnome', name: 'Gnomo de Chapéu Vermelho', palette: GNOME_RED, ability: 'triple' },
   { id: 'sgnome_moss', base: 'sgnome', name: 'Gnomo do Musgo', palette: GNOME_MOSS, ability: 'burrow', mound: [0x3a5a2a, 0x6a9a4a] },
   { id: 'sgnome_elder', base: 'sgnome', name: 'Gnomo Ancião', palette: GNOME_ELDER, scale: 1.35, hp: 3 },
   { id: 'torchgob_blue', base: 'torchgob', name: 'Goblin do Fogo Azul', palette: TORCH_BLUE, ability: 'charge', speedMul: 1.2 },
-  { id: 'torchgob_miner', base: 'torchgob', name: 'Goblin Mineiro', palette: TORCH_MINER, ability: 'bomb' },
+  { id: 'torchgob_miner', base: 'torchgob', name: 'Goblin Mineiro', palette: TORCH_MINER, ability: 'bomb', accessories: ['minerhelm'] },
   { id: 'torchgob_chief', base: 'torchgob', name: 'Chefe Goblin', palette: TORCH_CHIEF, scale: 1.35, hp: 3 },
   { id: 'lizard_poison', base: 'lizard', name: 'Lagarto Venenoso', palette: LIZARD_POISON, ability: 'poison' },
   { id: 'lizard_croc', base: 'lizard', name: 'Lagarto-Crocodilo', palette: LIZARD_CROC, scale: 1.3, hp: 3, speedMul: 0.9 },
@@ -200,6 +200,7 @@ export function accessoryOffset(base: CharId, a: Accessory, k: number): { dx: nu
     goblin: { eyepatch: [10, 47], captain: [-4, 68] },
     shark: { shellhelm: [2, 70] },
     gnoll: { buoy: [-2, 32], horns: [8, 62] },
+    torchgob: { minerhelm: [0, 66] },
   };
   const [dx, dy] = at[base]?.[a] ?? [0, CHARS[base].head];
   return { dx: dx * k, dy: dy * k };
@@ -261,6 +262,18 @@ function makeArt(scene: Phaser.Scene): void {
   }
   horns.outline(INK);
   horns.toTexture(scene, 'acc_horns', 2);
+  // Capacete de mineiro (amarelo, com lampião aceso na frente): o Goblin Mineiro, que joga bomba.
+  const mh = new Px(24, 13);
+  for (let y = 2; y < 10; y++) {
+    const half = Math.round(Math.sqrt(Math.max(0, 64 - (9 - y) * (9 - y))));
+    mh.rect(11 - half, y, half * 2 + 1, 1, y < 4 ? 0xffe27a : 0xe8b030);
+  }
+  mh.rect(1, 9, 22, 3, 0xc08a20);
+  mh.rect(1, 9, 22, 1, 0xe8b030);
+  mh.rect(18, 4, 5, 5, 0x6a6a7a);
+  mh.rect(19, 5, 3, 3, 0xfff1a8);
+  mh.outline(INK);
+  mh.toTexture(scene, 'acc_minerhelm', 2);
   // Bolha d'água (cuspe do Lagarto da Maré).
   const ball = new Px(10, 10);
   ball.disc(5, 5, 4, 0x3aa8e0);
@@ -286,8 +299,9 @@ function makeArt(scene: Phaser.Scene): void {
   poison.toTexture(scene, 'poison_ball', 2);
   // Bomba redonda com pavio.
   const bomb = new Px(12, 13);
-  bomb.disc(6, 8, 4, 0x2a2a3a);
-  bomb.rect(4, 6, 2, 2, 0x6a6a7a);
+  bomb.disc(6, 8, 4, 0x4a4466);
+  bomb.rect(2, 9, 9, 1, 0xd42a3c);
+  bomb.rect(4, 6, 2, 2, 0xb0b0c8);
   bomb.rect(6, 1, 1, 3, 0xb89a70);
   bomb.set(7, 0, 0xffe066);
   bomb.set(6, 0, 0xff7a1a);

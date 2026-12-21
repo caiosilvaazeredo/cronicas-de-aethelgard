@@ -439,12 +439,12 @@ export const LEVEL_VOLCANO: LevelDef = {
       segments: [[0, 5, 0], [5, 2, 1], [9, 2, 2], [13, 2, 1], [15, 5, 0]],
       floats: [[7, 2, 2], [11, 2, 2]],
       deco: [[2, 'dead_tree'], [17, 'rock2']],
-      enemies: [[10, 'imp'], [16, 'torchgob']],
+      enemies: [[10, 'imp'], [16, 'lizard_magma']],
       storyItems: [[2, 'torch']],
       versusItems: [[10, 'ember', 2]],
     },
     { ...VOL_R1, enemies: [[2, 'minotaur'], [8, 'imp']], storyItems: [[12, 'horn', 2]] },
-    { ...VOL_R2, enemies: [[5, 'torchgob'], [10, 'minotaur'], [16, 'imp']], storyItems: [] },
+    { ...VOL_R2, enemies: [[5, 'lizard_magma'], [10, 'minotaur'], [16, 'imp']], storyItems: [] },
   ],
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -1129,10 +1129,10 @@ export const LEVEL_HIGHTIDE: LevelDef = {
       segments: [[0, 7, 0], [7, 3, 1], [10, 5, 0], [15, 2, 2], [17, 3, 0]],
       floats: [[12, 2, 2]],
       deco: [[1, 'tree'], [16, 'rock1']],
-      enemies: [[12, 'lizard_sand'], [18, 'goblin_pirate']],
+      enemies: [[18, 'lizard_sand']],
       sign: [3, 'A maré sobe! Fique no alto quando ela vier.'],
     },
-    { segments: [[0, 3, 1], [3, 6, 0], [11, 4, 0], [15, 5, 1]], floats: [[6, 2, 2]], deco: [[17, 'tree']], enemies: [[5, 'lizard_tide'], [13, 'gnoll']] },
+    { segments: [[0, 3, 1], [3, 6, 0], [11, 4, 0], [15, 5, 1]], floats: [[6, 2, 2]], deco: [[17, 'tree']], enemies: [[5, 'lizard_tide'], [13, 'gnoll_wreck']] },
     {
       segments: [[0, 5, 0], [5, 2, 2], [7, 6, 0], [13, 2, 2], [15, 5, 0]],
       floats: [[9, 3, 3]],
@@ -1141,7 +1141,7 @@ export const LEVEL_HIGHTIDE: LevelDef = {
       storyItems: [[10, 'harpoon', 3]],
     },
     { segments: [[0, 4, 0], [6, 3, 1], [11, 3, 1], [16, 4, 0]], enemies: [[7, 'lizard_tide'], [12, 'goblin_pirate']] },
-    { segments: [[0, 6, 0], [6, 3, 2], [9, 6, 0], [15, 5, 1]], floats: [[11, 3, 3]], deco: [[18, 'tree']], enemies: [[11, 'gnoll'], [17, 'lizard_sand'], [13, 'goblin_pirate']] },
+    { segments: [[0, 6, 0], [6, 3, 2], [9, 6, 0], [15, 5, 1]], floats: [[11, 3, 3]], deco: [[18, 'tree']], enemies: [[11, 'gnoll_wreck'], [17, 'lizard_sand'], [13, 'goblin_pirate']] },
   ],
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -1228,7 +1228,7 @@ export const LEVEL_DECK: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[1, 'barrel']], enemies: [[12, 'goblin_pirate']], sign: [3, 'Balas de canhão: pule ou defenda!'] },
+    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[1, 'barrel']], enemies: [[18, 'goblin_pirate']], sign: [3, 'Balas de canhão: pule ou defenda!'] },
     { segments: [[0, 20, 1]], floats: [[5, 3, 3], [12, 3, 3]], enemies: [[8, 'goblin_bomber'], [15, 'goblin_pirate']] },
     { segments: [[0, 8, 1], [8, 4, 2], [12, 8, 1]], floats: [[16, 3, 3]], enemies: [[5, 'goblin_pirate'], [10, 'goblin_bomber'], [17, 'goblin_pirate']] },
     { segments: [[0, 6, 1], [9, 11, 1]], floats: [[7, 1, 2]], enemies: [[12, 'goblin_bomber'], [16, 'goblin_pirate']] },
@@ -1498,7 +1498,7 @@ export const LEVEL_STAMPEDE: LevelDef = {
   screens: [
     { segments: [[0, 6, 0], [6, 2, 2], [8, 6, 0], [14, 2, 1], [16, 4, 0]], floats: [[11, 2, 2]], deco: [[2, 'bush']], enemies: [[18, 'gnoll']], sign: [3, 'Estouro da manada:\nsuba no alto!'] },
     { segments: [[0, 4, 0], [4, 2, 2], [6, 6, 0], [12, 3, 1], [15, 5, 0]], floats: [[8, 2, 2], [17, 2, 2]], enemies: [[10, 'gnoll_hunter']] },
-    { segments: [[0, 5, 0], [5, 2, 1], [7, 5, 0], [12, 2, 2], [14, 6, 0]], floats: [[9, 2, 2], [16, 3, 2]], deco: [[18, 'bones']], enemies: [[9, 'goblin'], [18, 'gnoll']] },
+    { segments: [[0, 5, 0], [5, 2, 1], [7, 5, 0], [12, 2, 2], [14, 6, 0]], floats: [[9, 2, 2], [16, 3, 2]], deco: [[18, 'bones']], enemies: [[9, 'pig_wild'], [18, 'gnoll']] },
     { segments: [[0, 6, 0], [8, 3, 1], [11, 5, 0], [16, 4, 0]], floats: [[4, 2, 2], [13, 2, 2]], enemies: [[12, 'gnoll_hunter']] },
     { segments: [[0, 5, 0], [5, 2, 2], [7, 8, 0], [15, 5, 1]], floats: [[10, 2, 2]], deco: [[18, 'house']], enemies: [[9, 'gnoll_brute']] },
   ],
@@ -1623,9 +1623,9 @@ export const LEVEL_WINDMILL: LevelDef = {
     [3, 10, 2],
   ],
   screens: [
-    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'windmill']], enemies: [[16, 'gnoll_hunter']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
+    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'windmill']], enemies: [[19, 'gnoll_hunter']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
     { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], deco: [[17, 'windmill']], enemies: [[15, 'gnoll']], sign: [13, 'Moinho de ossos.\nNão pergunte.'] },
-    { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[10, 'gnoll_hunter'], [18, 'goblin']] },
+    { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[10, 'gnoll_hunter'], [18, 'gnoll_stalker']] },
     { segments: [[0, 4, 0], [14, 6, 1]], floats: [[8, 2, 5]], enemies: [[17, 'gnoll_brute']] },
     { segments: [[0, 20, 0]], deco: [[4, 'house'], [12, 'windmill']], enemies: [[9, 'gnoll'], [13, 'gnoll_hunter']] },
   ],
@@ -1648,7 +1648,7 @@ export const LEVEL_GNOLLKING: LevelDef = {
   ],
   boss: {
     kind: 'gnollking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'skull_spike'], [9, 'bones'], [18, 'skull_spike']] },
+    arena: { segments: [[0, 20, 0]], floats: [[2, 3, 2], [8, 4, 4], [15, 3, 2]], deco: [[1, 'skull_spike'], [9, 'bones'], [18, 'skull_spike']] },
   },
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -1686,11 +1686,11 @@ export const LEVEL_WEBBRIDGE: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [11, 9, 0]], hangers: [3, 14], deco: [[1, 'rock2']], enemies: [[16, 'spider_jumper']], sign: [2, 'Pontes de teia:\nnão pare em cima!'] },
+    { segments: [[0, 6, 0], [11, 9, 0]], hangers: [3, 14], deco: [[1, 'rock2']], enemies: [[19, 'spider_jumper']], sign: [2, 'Pontes de teia:\nnão pare em cima!'] },
     { segments: [[0, 4, 1], [14, 6, 0]], hangers: [8], enemies: [[17, 'spider_web']] },
     { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], hangers: [3], enemies: [[10, 'bat_vampire'], [18, 'spider']] },
     { segments: [[0, 3, 0], [17, 3, 0]], floats: [[9, 2, 4]], hangers: [10], enemies: [[18, 'spider_jumper']] },
-    { segments: [[0, 20, 0]], hangers: [5, 10, 15], enemies: [[8, 'spider_web'], [14, 'spider_widow']] },
+    { segments: [[0, 20, 0]], hangers: [3, 17], enemies: [[7, 'spider_web'], [13, 'spider_widow']] },
   ],
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -1865,17 +1865,24 @@ export const LEVEL_LAVATIDE: LevelDef = {
   sea: {
     tide: { high: 80, hold: 4500, move: 2400, warn: 'A LAVA VAI SUBIR!' },
     crateTex: 'basalt',
+    // Diferente da Maré Alta: aqui os vãos de lava são largos e só as balsas de basalto
+    // atravessam (sobem e descem com a lava).
     crates: [
-      [1, 9, 2],
+      [0, 7, 3],
+      [0, 14, 3],
+      [1, 4, 4],
+      [1, 12, 4],
+      [2, 3, 4],
+      [2, 12, 4],
       [3, 4, 2],
       [3, 9, 2],
       [3, 14, 2],
     ],
   },
   screens: [
-    { segments: [[0, 7, 0], [7, 3, 1], [10, 5, 0], [15, 2, 2], [17, 3, 0]], floats: [[12, 2, 2]], enemies: [[18, 'imp']], sign: [3, 'A lava sobe e desce.\nFique no alto!'] },
-    { segments: [[0, 3, 1], [3, 6, 0], [11, 4, 0], [15, 5, 1]], floats: [[6, 2, 2]], enemies: [[5, 'lizard_magma'], [13, 'imp']] },
-    { segments: [[0, 5, 0], [5, 2, 2], [7, 6, 0], [13, 2, 2], [15, 5, 0]], floats: [[9, 3, 3]], enemies: [[10, 'minotaur_lava']] },
+    { segments: [[0, 7, 0], [10, 4, 1], [17, 3, 0]], enemies: [[18, 'imp']], sign: [3, 'A lava sobe e desce.\nFique no alto!'] },
+    { segments: [[0, 4, 1], [9, 3, 2], [16, 4, 0]], floats: [[10, 2, 5]], enemies: [[10, 'lizard_magma'], [18, 'imp']] },
+    { segments: [[0, 3, 0], [8, 4, 2], [16, 4, 0]], enemies: [[17, 'minotaur_lava']] },
     { segments: [[0, 4, 0], [6, 3, 1], [11, 3, 1], [16, 4, 0]], enemies: [[12, 'imp']] },
     { segments: [[0, 6, 0], [6, 3, 2], [9, 6, 0], [15, 5, 1]], floats: [[11, 3, 3]], enemies: [[11, 'lizard_magma'], [17, 'minotaur_obsidian']] },
   ],
@@ -2122,7 +2129,7 @@ export const LEVEL_LOGRIVER: LevelDef = {
     { segments: [[0, 3, 0], [9, 3, 1], [16, 4, 0]], enemies: [[10, 'sgnome_red']] },
     { segments: [[0, 4, 0], [14, 6, 0]], enemies: [[17, 'sgnome_moss']] },
     { segments: [[0, 5, 0], [11, 2, 1], [17, 3, 0]], enemies: [[18, 'sgnome']] },
-    { segments: [[0, 20, 0]], deco: [[5, 'house'], [16, 'tree']], enemies: [[9, 'sgnome_elder'], [15, 'goblin']] },
+    { segments: [[0, 20, 0]], deco: [[5, 'house'], [16, 'tree']], enemies: [[9, 'sgnome_elder'], [15, 'sgnome_red']] },
   ],
 };
 
@@ -2197,7 +2204,7 @@ export const LEVEL_GNOMEKING: LevelDef = {
   ],
   boss: {
     kind: 'gnomeking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'tree'], [17, 'old_tree']] },
+    arena: { segments: [[0, 20, 0]], floats: [[5, 2, 3], [9, 2, 5], [13, 2, 3]], deco: [[1, 'tree'], [17, 'old_tree']] },
   },
 };
 
@@ -2268,10 +2275,10 @@ export const LEVEL_DARKMINE: LevelDef = {
   intro: 'As tochas da galeria se apagaram. Acenda-as; as 3 grandes abrem a saída.',
   winText: 'A galeria se iluminou!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob']], sign: [6, 'Acenda as tochas.\nAs 3 GRANDES\nabrem a saída.'] },
-    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[10, 'bat'], [16, 'torchgob_blue']] },
+    { segments: [[0, 9, 0], [9, 4, 1], [13, 7, 0]], enemies: [[17, 'torchgob']], sign: [6, 'Acenda as tochas.\nAs 3 GRANDES\nabrem a saída.'] },
+    { segments: [[0, 4, 0], [6, 2, 1], [9, 3, 2], [14, 6, 0]], enemies: [[10, 'torchgob_blue'], [17, 'torchgob_miner']] },
     { segments: [[0, 5, 0], [7, 3, 2], [12, 8, 0]], floats: [[10, 2, 3]], enemies: [[15, 'torchgob_miner']] },
-    { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'spider'], [16, 'torchgob']] },
+    { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'troll_cave'], [16, 'torchgob']] },
     { segments: [[0, 20, 0]], enemies: [[8, 'torchgob_chief']], sign: [12, 'A saída só abre com\nas 3 TOCHAS GRANDES acesas.'] },
   ],
   haunt: {
@@ -2281,7 +2288,7 @@ export const LEVEL_DARKMINE: LevelDef = {
       { screen: 0, tile: 4 },
       { screen: 0, tile: 16, big: true },
       { screen: 1, tile: 2 },
-      { screen: 1, tile: 10, h: 1 },
+      { screen: 1, tile: 10, h: 2 },
       { screen: 1, tile: 18, big: true },
       { screen: 2, tile: 3 },
       { screen: 2, tile: 15 },
@@ -2340,7 +2347,7 @@ export const LEVEL_DYNAMITE: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob_miner']], sign: [5, 'Bomba em arco:\nsaia da sombra!'] },
+    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[18, 'torchgob_miner']], sign: [5, 'Bomba em arco:\nsaia da sombra!'] },
     { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 1]], deco: [[3, 'barrel'], [11, 'rails'], [17, 'rails']], enemies: [[11, 'torchgob_miner']] },
     { segments: [[0, 5, 0], [5, 3, 2], [8, 12, 0]], floats: [[14, 2, 3]], enemies: [[10, 'torchgob_miner'], [17, 'torchgob_blue']] },
     { segments: [[0, 6, 0], [8, 12, 0]], deco: [[2, 'barrel'], [14, 'rails']], enemies: [[11, 'torchgob_miner'], [16, 'torchgob_miner']] },
@@ -2414,7 +2421,7 @@ export const LEVEL_TREASURY: LevelDef = {
   boss: {
     kind: 'merchant',
     cast: ['thief', 'thief_shadow'],
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[2, 'gold_heap'], [17, 'throne']], enemies: [] },
+    arena: { segments: [[0, 20, 0]], floats: [[4, 3, 2], [13, 3, 4]], deco: [[2, 'gold_heap'], [17, 'throne']], enemies: [] },
   },
 };
 
@@ -2431,7 +2438,7 @@ export const LEVEL_GOBLINKING: LevelDef = {
   ],
   boss: {
     kind: 'goblinking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[2, 'gold_heap'], [17, 'throne']] },
+    arena: { segments: [[0, 20, 0]], floats: [[3, 2, 4], [8, 4, 2], [15, 2, 4]], deco: [[2, 'gold_heap'], [17, 'throne']] },
   },
 };
 
@@ -2680,7 +2687,7 @@ export const LEVEL_LIZARDKING: LevelDef = {
   ],
   boss: {
     kind: 'lizardking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'dead_tree'], [18, 'dead_tree']] },
+    arena: { segments: [[0, 20, 0]], floats: [[2, 2, 2], [6, 3, 4], [12, 3, 4], [16, 2, 2]], deco: [[1, 'dead_tree'], [18, 'dead_tree']] },
   },
 };
 
@@ -2788,14 +2795,14 @@ export const LEVEL_FIREWINDS: LevelDef = {
   ],
   field: {
     geysers: [
-      [0, 15, 1, 2800],
+      [0, 17, 1, 2800],
       [2, 10, 2, 2600],
       [4, 8, 0, 2400],
       [4, 13, 0, 2400, 1200],
     ],
   },
   screens: [
-    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], enemies: [[18, 'imp']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
+    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], enemies: [[19, 'imp']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
     { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], enemies: [[16, 'bee_ember']] },
     { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[18, 'imp']] },
     { segments: [[0, 4, 0], [14, 6, 1]], floats: [[8, 2, 5]], enemies: [[17, 'bee_storm']] },
@@ -2817,7 +2824,7 @@ export const LEVEL_CLOUDCASTLE: LevelDef = {
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'tower']], enemies: [[9, 'imp'], [12, 'bee_ember'], [17, 'imp']] },
     // Misturando poderes: abismo largo (morcego voa) e muralha (aranha escala).
     { segments: [[0, 6, 0], [17, 3, 0]], storyItems: [[4, 'wing']], enemies: [[18, 'imp']], sign: [1, 'Abismo largo:\nvoe com as asas!'] },
-    { segments: [[0, 8, 0], [8, 12, 5]], storyItems: [[5, 'web']], deco: [[16, 'tower']], enemies: [[13, 'imp']], sign: [1, 'Muralha: escale\ncom a aranha!'] },
+    { segments: [[0, 8, 0], [8, 12, 4]], storyItems: [[5, 'web']], enemies: [[13, 'imp']], sign: [1, 'Muralha: escale\ncom a aranha!'] },
     { segments: [[0, 20, 0]], deco: [[4, 'tower'], [16, 'tower']], enemies: [[8, 'bee_storm'], [13, 'imp'], [16, 'bee_ember']] },
   ],
 };
@@ -3238,7 +3245,7 @@ const NEW_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
   treasury: [[1, 'thief'], [2, 'thief_shadow'], [4, 'troll_cave']],
   // Céu de Brasa
   sky: [[2, 'thief_shadow']],
-  meteor: [[2, 'gnome']],
+  meteor: [[2, 'imp']],
   firewinds: [[3, 'troll_lava']],
   // Reino das Asas
   wingsgate: [[2, 'gnome_frost']],
@@ -3257,7 +3264,7 @@ const MORE_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
   crabs: [[3, 'bombfish']],
   hightide: [[2, 'bombfish'], [4, 'turtle_sea']],
   wreck: [[4, 'bombfish_puffer']],
-  deck: [[4, 'bombfish_puffer']],
+  deck: [[3, 'bombfish_puffer']],
   floodgates: [[1, 'bombfish']],
   masts: [[4, 'turtle_sea']],
   // Pradaria: ursos na beira dos campos.
@@ -3275,7 +3282,7 @@ const MORE_BEASTS: Record<string, Array<[screen: number, who: EnemyId]>> = {
   mangrove: [[2, 'snake']],
   // Caverna: cobras nas frestas, ladrões rondando os ovos.
   cave: [[2, 'snake']],
-  webbridge: [[2, 'thief']],
+  webbridge: [[2, 'bat_vampire']],
   darkcave: [[2, 'bear_black']],
   eggs: [[2, 'snake']],
   // Bosque: ursos.
@@ -3351,7 +3358,7 @@ function placeBeasts(levels: LevelDef[]): void {
   for (const t of [NEW_BEASTS, MORE_BEASTS]) for (const [id, list] of Object.entries(t)) all[id] = [...(all[id] ?? []), ...list];
   for (const [id, list] of Object.entries(all)) {
     const l = levels.find((x) => x.id === id);
-    if (!l || l.shmup || l.chase || l.undersea || l.boss || l.finale || l.mausoleum) continue;
+    if (!l || l.shmup || l.chase || l.undersea || l.finale || l.mausoleum) continue;
     for (const [si, who] of list) {
       const sc = l.screens[si];
       if (!sc) continue;

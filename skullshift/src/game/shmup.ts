@@ -36,6 +36,8 @@ export interface ShmupHost {
   /** Roteiro das ondas (cada fase de voo tem o seu) e densidade (1 = normal). */
   seed?: string;
   density?: number;
+  /** Céu de Brasa: a tropa é a da brasa (abelhas de brasa e diabretes), não a do Reino das Asas. */
+  ember?: boolean;
 }
 
 /** Onda sônica (morcego) e ferrão (abelha), em pixel art. */
@@ -211,7 +213,8 @@ export class ShmupSystem {
     const rng = new Phaser.Math.RandomDataGenerator([this.host.seed ?? 'skullshift-night-flight']);
     const dens = this.host.density ?? 1;
     const end = this.host.width - 900;
-    let at = 900;
+    // A primeira onda só entra depois da dica (≈5 s de rolagem): antes ela já nascia na tela.
+    let at = 1280 + SCROLL * 5.5;
     let k = 0;
     while (at < end) {
       const level = at / end;
@@ -234,10 +237,11 @@ export class ShmupSystem {
       if (this.done) return;
       // 'bat' = voador em onda, 'bee' = atirador que para na borda, 'imp' = zigue-zague.
       // Voadores e atiradores são do reino inimigo (morcegos ou abelhas, conforme o acordo).
-      const key = kind === 'imp' ? 'imp_idle' : `${this.enemy}_idle`;
+      const ember = this.host.ember && this.enemy === 'bee' ? 'bee_ember_idle' : '';
+      const key = kind === 'imp' ? 'imp_idle' : ember && s.textures.exists(ember) && s.anims.exists(ember) ? ember : `${this.enemy}_idle`;
       const scale = kind === 'bee' ? 0.95 : kind === 'bat' ? 0.8 : 0.75;
       const sprite = s.add.sprite(x, y, key).setScale(scale).setFlipX(true).setDepth(DEPTH.fighters).play(key);
-      if (kind === 'bee') sprite.setTint(this.enemy === 'bee' ? 0xffe0a0 : 0xffb0b0);
+      if (kind === 'bee' && key !== 'bee_ember_idle') sprite.setTint(this.enemy === 'bee' ? 0xffe0a0 : 0xffb0b0);
       const hp = (kind === 'bee' ? 3 : 1) + (this.hard ? 1 : 0);
       this.foes.push({ sprite, kind, hp, t: 0, baseY: y, vx: kind === 'bee' ? -SCROLL * 0.2 : kind === 'imp' ? -260 : -200, shootAt: s.time.now + 900, r: kind === 'bee' ? 40 : 28 });
     });

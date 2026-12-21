@@ -49,6 +49,8 @@ export class MerchantBoss extends Boss {
   constructor(host: BossHost) {
     super(host, 30, 'thief_idle', 1.15, 128, 192, 56, 76, 'O MERCADOR', 'Dono do Empório', 0x9a6ae0);
     makeMerchantArt(host.scene);
+    // Manto roxo de mercador: não se confunde com os ladrões comuns do bando.
+    this.baseTint = 0xd8b4ff;
   }
 
   protected get idleAnim(): string {

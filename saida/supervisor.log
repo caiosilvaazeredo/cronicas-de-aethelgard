@@ -40,3 +40,5 @@ push ok ac5e5af48bfb961be85aa0b90e1399d58d515578 (84 resumos)
 push ok 775abbac8756c63b68b664fd4df4c8b71d73f5e5 (89 resumos)
 2026-12-21T17:05:36Z coleta completa: principal 72/72, robustez 18/18, custo real US$ 136.88
 push ok dc659960f7c4b5a12a425232243e747da96f835e (90 resumos)
+2026-12-21T17:22:19Z supervisor iniciado (pid 398)
+2026-12-21T17:22:22Z coleta completa: principal 72/72, robustez 18/18, custo real US$ 136.88

@@ -45,6 +45,7 @@ export class UIScene extends Phaser.Scene {
 
   init(data: { game: GameScene }): void {
     this.infoText = undefined;
+    this.goalText = undefined;
     this.prevHearts = undefined;
     this.coinBox = undefined;
     this.coinText = undefined;
@@ -290,6 +291,76 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: c, alpha: 0, delay: hold, duration: 400, onComplete: () => c.destroy() });
   }
 
+  // ---------- desafio da Oficina ----------
+
+  private goalText?: Phaser.GameObjects.Text;
+
+  /** Linha do desafio (condição de vitória da Oficina) no alto, embaixo dos cenários. */
+  private goalTick(): void {
+    const line = this.g?.makerGoalLine?.() ?? null;
+    if (line === null || this.g.split || this.g.victoryInfo) {
+      this.goalText?.setVisible(false);
+      return;
+    }
+    if (!this.goalText) {
+      const P = VIEW.portrait;
+      this.goalText = noTr(
+        this.add.text(W / 2, P ? PORTRAIT.hudH + 36 : 58, '', {
+          fontFamily: FONT,
+          fontSize: P ? '36px' : '22px',
+          color: '#ffe066',
+          stroke: '#10223a',
+          strokeThickness: P ? 8 : 6,
+          backgroundColor: '#10223a66',
+          padding: { x: 12, y: 4 },
+        }),
+      )
+        .setOrigin(0.5)
+        .setDepth(DEPTH.hud + 2);
+    }
+    if (this.goalText.text !== line) {
+      this.goalText.setText(line);
+      this.goalText.setScale(1);
+      if (this.goalText.width > W - 80) this.goalText.setScale((W - 80) / this.goalText.width);
+    }
+    this.goalText.setVisible(true);
+  }
+
+  /**
+   * Desafio da Oficina perdido: faixa escura com o título e o motivo. Com `hold` > 0 some sozinha
+   * (a fase recomeça); com 0 fica, com os botões de repetir e de voltar.
+   */
+  showGoalFail(title: string, reason: string, hold: number): void {
+    const g = this.g;
+    const P = VIEW.portrait;
+    const y = P ? PORTRAIT.hudH + PORTRAIT.worldH / 2 : VIEW.h / 2 - 40;
+    const band = this.add.rectangle(0, 0, W + 40, P ? 260 : 190, 0x000000, 0.7);
+    const head = noTr(this.add.text(0, P ? -60 : -44, title, { fontFamily: FONT, fontSize: P ? '58px' : '54px', color: '#d6262b', stroke: '#1a0507', strokeThickness: 8 })).setOrigin(0.5);
+    if (head.width > W - 60) head.setScale((W - 60) / head.width);
+    const why = noTr(this.add.text(0, P ? 40 : 30, reason, { fontFamily: BODY_FONT, fontSize: P ? '34px' : '26px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center' })).setOrigin(0.5);
+    if (why.width > W - 60) why.setScale((W - 60) / why.width);
+    const c = this.add.container(W / 2, y, [band, head, why]).setDepth(DEPTH.hud + 8).setAlpha(0);
+    this.tweens.add({ targets: c, alpha: 1, duration: 200 });
+    if (hold > 0) {
+      this.tweens.add({ targets: c, alpha: 0, delay: hold, duration: 300, onComplete: () => c.destroy() });
+      return;
+    }
+    this.hud?.setVisible(false);
+    this.menuButton?.setVisible(false);
+    this.pads.forEach((p) => p?.setVisible(false));
+    this.goalText?.setVisible(false);
+    const by = P ? PORTRAIT.hudH + PORTRAIT.worldH + 200 : 640;
+    const sc = P ? 1.5 : 1;
+    const again = () => g.restartMatch();
+    const back = () => makerReturn(g);
+    hotkey(this, pillButton(this, P ? W / 2 : W / 2 - 170, by, 'JOGAR DE NOVO', again, 280, 0xffe066), 'R', PAD.A, again, { padOnly: true })
+      .setScale(sc)
+      .setDepth(DEPTH.hud + 9);
+    hotkey(this, pillButton(this, P ? W / 2 : W / 2 + 170, P ? by + 150 : by, 'MENU', back, 200), 'ENTER', PAD.B, back, { padOnly: true })
+      .setScale(sc)
+      .setDepth(DEPTH.hud + 9);
+  }
+
   // ---------- pausa ----------
 
   private pauseBox?: Phaser.GameObjects.Container;
@@ -408,6 +479,7 @@ export class UIScene extends Phaser.Scene {
   private waitText?: Phaser.GameObjects.Text;
 
   update(): void {
+    this.goalTick();
     const net = this.g?.net;
     const waiting = !!net && !this.g.ended && net.waitingMs > 400;
     if (waiting && !this.waitText) {
@@ -1136,14 +1208,16 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: title, scale: 1, duration: 650, ease: 'Elastic.easeOut', delay: d(450) });
 
     const sub = this.add
-      .text(W / 2, ry + 138, v.sub, {
+      .text(W / 2, ry + 122, v.sub, {
         fontFamily: FONT,
         fontSize: '26px',
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 6,
+        align: 'center',
       })
-      .setOrigin(0.5)
+      // Âncora no topo: com várias linhas (Oficina), o texto cresce para baixo, longe do título.
+      .setOrigin(0.5, 0)
       .setDepth(DEPTH.hud + 3)
       .setAlpha(0);
     if (sub.width > W - 60) sub.setScale((W - 60) / sub.width);

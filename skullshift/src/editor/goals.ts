@@ -1,0 +1,78 @@
+/**
+ * Condição de vitória, descrição e etiquetas de uma fase da Oficina (todas opcionais, em
+ * `Editable.props`, viajam no código SKS1). Módulo puro, sem imports: usado pelo saneamento, pelo
+ * editor, pelo jogo e pelo hub. Os textos são do jogo (PT-BR) e passam por `tr`/`trf` em quem mostra.
+ */
+
+export type GoalKind = 'nodeath' | 'nojump' | 'kills' | 'coins' | 'time';
+
+/** Condição de vitória: `n` só nas que contam (inimigos, moedas, segundos). */
+export interface LevelGoal {
+  k: GoalKind;
+  n?: number;
+}
+
+/** Texto (com `{0}` = n), limites e valor inicial de cada condição. Ordem = ordem no editor. */
+export const GOALS: Record<GoalKind, { text: string; one?: string; min?: number; max?: number; def?: number }> = {
+  nodeath: { text: 'Vença sem morrer' },
+  nojump: { text: 'Vença sem pular' },
+  kills: { text: 'Derrote {0} inimigos', one: 'Derrote 1 inimigo', min: 1, max: 99, def: 5 },
+  coins: { text: 'Pegue {0} moedas', one: 'Pegue 1 moeda', min: 1, max: 999, def: 10 },
+  time: { text: 'Vença em até {0} segundos', min: 10, max: 600, def: 60 },
+};
+/** Texto da condição para `n` (chave PT-BR para `trf`; forma no singular quando n = 1). */
+export function goalKey(k: GoalKind, n: number | string): string {
+  const g = GOALS[k];
+  return n === 1 && g.one ? g.one : g.text;
+}
+export const GOAL_KINDS = Object.keys(GOALS) as GoalKind[];
+
+/** Tamanho máximo da descrição (letras). */
+export const DESC_MAX = 140;
+/** Etiquetas por fase. */
+export const TAGS_MAX = 2;
+
+/** Etiquetas fixas: o id vai no código (igual em todo idioma); o texto passa por `tr`. */
+export const MAKER_TAGS: ReadonlyArray<{ id: string; text: string }> = [
+  { id: 'curta', text: 'Curta' },
+  { id: 'longa', text: 'Longa' },
+  { id: 'enigma', text: 'Quebra-cabeça' },
+  { id: 'combate', text: 'Combate' },
+  { id: 'voo', text: 'Voo' },
+  { id: 'plataforma', text: 'Plataforma' },
+  { id: 'dificil', text: 'Difícil' },
+  { id: 'iniciante', text: 'Iniciante' },
+];
+const TAG_IDS = new Set(MAKER_TAGS.map((t) => t.id));
+
+/** Texto de uma etiqueta (sem tradução) ou undefined se não existe. */
+export function tagText(id: string): string | undefined {
+  return MAKER_TAGS.find((t) => t.id === id)?.text;
+}
+
+/** Condição limpa (tipo conhecido, `n` inteiro dentro dos limites) ou undefined. */
+export function saneGoal(v: unknown): LevelGoal | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.k !== 'string' || !(o.k in GOALS)) return undefined;
+  const k = o.k as GoalKind;
+  const g = GOALS[k];
+  if (g.min === undefined || g.max === undefined) return { k };
+  const n = typeof o.n === 'number' && Number.isFinite(o.n) ? Math.round(o.n) : (g.def ?? g.min);
+  return { k, n: Math.min(g.max, Math.max(g.min, n)) };
+}
+
+/** Descrição limpa (sem quebras, sem espaços nas pontas, até 140 letras) ou undefined se vazia. */
+export function saneDesc(v: unknown): string | undefined {
+  if (typeof v !== 'string') return undefined;
+  const s = Array.from(v.replace(/\s+/g, ' ').trim()).slice(0, DESC_MAX).join('').trim();
+  return s || undefined;
+}
+
+/** Etiquetas limpas (só as conhecidas, sem repetir, até 2) ou undefined se nenhuma. */
+export function saneTags(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out: string[] = [];
+  for (const t of v) if (typeof t === 'string' && TAG_IDS.has(t) && !out.includes(t) && out.length < TAGS_MAX) out.push(t);
+  return out.length ? out : undefined;
+}

@@ -20,7 +20,11 @@ import { soloDevices } from '../game/controls';
 import {
   SCREEN_TILES, addElement, applyEditable, creatable, editableOf, groundAtEl, hasHeight, hasLength, listElements, moveElement, pristineOf, removeElement, resizeElement, screenCount, setField, writeElements, type Editable, type El, type Kind, type LevelProps,
 } from './model';
-import { MIN_SCREENS, clearScreen, copyEls, decodeLevel, deleteScreen, encodeLevel, gOf, inRect, insertScreen, moveMany, paintGround, pasteEls, removeMany, shownH, swapScreens, type Clip } from './tools';
+import {
+  MIN_SCREENS, clearScreen, copyEls, decodeLevel, deleteScreen, encodeLevel, gOf, inRect, insertScreen, moveMany, paintGround, paletteKey, paletteToggleFav, paletteTop, paletteUse, pasteEls, removeMany, sanePalette, shownH, swapScreens, type Clip, type PaletteState,
+} from './tools';
+import { GOALS, GOAL_KINDS, goalKey, saneGoal, type GoalKind } from './goals';
+import { tr, trf } from '../i18n';
 import { checkLevel, type Problem } from './check';
 import { saneEditable } from './sane';
 import { loadEdits, saveEdits, savePublished, sharedEdits } from './store';
@@ -136,6 +140,13 @@ const CSS = `
 .ed-pi .ic{font-size:20px;line-height:22px;height:28px;display:flex;align-items:center}
 .ed-pi img{height:28px;max-width:100%;object-fit:contain;image-rendering:pixelated}
 .ed-pi.wide{grid-column:span 2}
+.ed-pi{position:relative}
+.ed-pi.armed{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac) inset}
+.ed-pi .star{position:absolute;top:1px;right:2px;font-size:11px;line-height:11px;color:#777;cursor:pointer;opacity:0}
+.ed-pi:hover .star,.ed-pi .star.on{opacity:1}.ed-pi .star.on{color:#ffd54a}
+.ed-pi .num{position:absolute;top:1px;left:3px;font-size:10px;font-weight:bold;color:#ffd54a}
+.ed-fav{margin-bottom:4px;padding-bottom:6px;border-bottom:1px solid #3a3a3a}
+.ed-fav .ed-pi .star{display:none}
 .ed-center{grid-area:center;display:flex;flex-direction:column;min-width:0;min-height:0;background:#202020}
 .ed-doc{display:flex;align-items:flex-end;height:30px;padding:0 8px;background:#252525;border-bottom:1px solid #1a1a1a;flex:none}
 .ed-doc .tab{background:#202020;border:1px solid #333;border-bottom:0;border-radius:6px 6px 0 0;padding:5px 14px;color:#e6e6e6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
@@ -251,6 +262,31 @@ const SCREEN_PX = 1280;
 const FLOOR_PX = 472;
 const H_BOT = -3;
 const LAST = 'skullshift.editor.last';
+/** Favoritas e recentes da paleta (preferência do editor, não da fase). */
+const PALETTE = 'skullshift.editor.palette.v1';
+function loadPalette(): PaletteState {
+  try {
+    return sanePalette(JSON.parse(window.localStorage.getItem(PALETTE) ?? 'null'));
+  } catch {
+    return sanePalette(null);
+  }
+}
+function savePalette(st: PaletteState): void {
+  try {
+    window.localStorage.setItem(PALETTE, JSON.stringify(st));
+  } catch {
+    /* sem espaço: fica só nesta sessão */
+  }
+}
+/** Peça da paleta. */
+interface PalItem {
+  kind: Kind;
+  variant?: string;
+  icon?: string;
+  img?: string | null;
+  name: string;
+  wide?: boolean;
+}
 const CLIP = 'skullshift.editor.clip';
 
 type Tool = 'move' | 'paint' | 'hole' | 'erase' | 'pan';
@@ -318,6 +354,12 @@ class Editor {
   private drag: DragState | null = null;
   private edits = loadEdits();
   private filter = '';
+  private palState = loadPalette();
+  /** Peças da paleta da fase aberta, por chave (só as que ela aceita). */
+  private palItems = new Map<string, PalItem>();
+  private palTop?: HTMLDivElement;
+  /** Peça escolhida (clique na paleta ou Shift+1…9): vai para o próximo clique no mapa. */
+  private armed: string | null = null;
   private hidden = new Set<string>();
   /** Camadas travadas: aparecem, mas não dá para clicar nem arrastar. */
   private locked = new Set<string>();
@@ -1034,43 +1076,12 @@ class Editor {
     });
     p.appendChild(search);
     const can = new Set(creatable(this.def as any));
-    const group = (title: string, items: Array<{ kind: Kind; variant?: string; icon?: string; img?: string | null; name: string; wide?: boolean }>) => {
-      const list = items.filter((x) => can.has(x.kind) && (!this.filter || x.name.toLowerCase().includes(this.filter) || (x.variant ?? '').includes(this.filter)));
-      if (!list.length) return;
-      const h = document.createElement('div');
-      h.className = 'ed-grp';
-      h.textContent = `${title} (${list.length})`;
-      p.appendChild(h);
-      const g = document.createElement('div');
-      g.className = 'ed-grid';
-      for (const it of list) {
-        const d = document.createElement('div');
-        d.className = `ed-pi${it.wide ? ' wide' : ''}`;
-        d.title = `${it.name} — arraste para o mapa`;
-        if (it.img) {
-          const im = document.createElement('img');
-          im.src = it.img;
-          im.draggable = false;
-          im.addEventListener('error', () => {
-            const ic = document.createElement('div');
-            ic.className = 'ic';
-            ic.textContent = it.icon ?? '◻';
-            im.replaceWith(ic);
-          });
-          d.appendChild(im);
-        } else {
-          const ic = document.createElement('div');
-          ic.className = 'ic';
-          ic.textContent = it.icon ?? '◻';
-          d.appendChild(ic);
-        }
-        const n = document.createElement('div');
-        n.textContent = it.name;
-        d.appendChild(n);
-        d.addEventListener('pointerdown', (e) => this.startNew(e, it.kind, it.variant, d));
-        g.appendChild(d);
-      }
-      p.appendChild(g);
+    this.palItems.clear();
+    const groups: Array<[string, PalItem[]]> = [];
+    const group = (title: string, items: PalItem[]) => {
+      const ok = items.filter((x) => can.has(x.kind));
+      for (const it of ok) this.palItems.set(paletteKey(it.kind, it.variant), it);
+      groups.push([title, ok.filter((x) => !this.filter || x.name.toLowerCase().includes(this.filter) || (x.variant ?? '').includes(this.filter))]);
     };
     group('Terreno', [
       { kind: 'seg', icon: '▬', name: 'Chão', wide: true },
@@ -1093,6 +1104,130 @@ class Editor {
       { kind: 'hdoor', icon: '🚪', name: 'Porta' }, { kind: 'lever', icon: '🎚️', name: 'Alavanca' }, { kind: 'ghost', icon: '👻', name: 'Piso-fantasma' },
       { kind: 'crumble', icon: '🧱', name: 'Piso falso' }, { kind: 'candle', icon: '🕯️', name: 'Vela' },
     ]);
+    this.palTop = document.createElement('div');
+    this.palTop.className = 'ed-fav';
+    p.appendChild(this.palTop);
+    this.renderPalTop();
+    for (const [title, list] of groups) {
+      if (!list.length) continue;
+      const h = document.createElement('div');
+      h.className = 'ed-grp';
+      h.textContent = `${title} (${list.length})`;
+      p.appendChild(h);
+      const g = document.createElement('div');
+      g.className = 'ed-grid';
+      for (const it of list) g.appendChild(this.palNode(it));
+      p.appendChild(g);
+    }
+  }
+
+  /** Faixa "Favoritas e recentes" (com o número do atalho Shift+1…9). */
+  private renderPalTop(): void {
+    const top = this.palTop;
+    if (!top) return;
+    top.innerHTML = '';
+    const keys = this.filter ? [] : paletteTop(this.palState, (k) => this.palItems.has(k));
+    if (!keys.length) return;
+    const h = document.createElement('div');
+    h.className = 'ed-grp';
+    h.textContent = 'Favoritas e recentes';
+    h.title = 'Shift+1–9: peças do topo · clique direito ou ☆ fixa uma peça';
+    top.appendChild(h);
+    const g = document.createElement('div');
+    g.className = 'ed-grid';
+    keys.forEach((k, i) => g.appendChild(this.palNode({ ...this.palItems.get(k)!, wide: false }, i + 1)));
+    top.appendChild(g);
+  }
+
+  /** Uma peça da paleta: arrastar cria, clicar escolhe, clique direito/estrela fixa. */
+  private palNode(it: PalItem, num?: number): HTMLDivElement {
+    const key = paletteKey(it.kind, it.variant);
+    const fav = this.palState.fav.includes(key);
+    const d = document.createElement('div');
+    d.className = `ed-pi${it.wide ? ' wide' : ''}${this.armed === key ? ' armed' : ''}`;
+    d.dataset.key = key;
+    d.title = `${it.name} — arraste para o mapa ou clique e depois clique no mapa${num ? ` (Shift+${num})` : ''} · clique direito: ${fav ? 'Desafixar' : 'Fixar'}`;
+    if (it.img) {
+      const im = document.createElement('img');
+      im.src = it.img;
+      im.draggable = false;
+      im.addEventListener('error', () => {
+        const ic = document.createElement('div');
+        ic.className = 'ic';
+        ic.textContent = it.icon ?? '◻';
+        im.replaceWith(ic);
+      });
+      d.appendChild(im);
+    } else {
+      const ic = document.createElement('div');
+      ic.className = 'ic';
+      ic.textContent = it.icon ?? '◻';
+      d.appendChild(ic);
+    }
+    const n = document.createElement('div');
+    n.textContent = it.name;
+    d.appendChild(n);
+    if (num) {
+      const b = document.createElement('span');
+      b.className = 'num';
+      b.textContent = String(num);
+      d.appendChild(b);
+    }
+    const star = document.createElement('span');
+    star.className = `star${fav ? ' on' : ''}`;
+    star.textContent = fav ? '★' : '☆';
+    star.title = fav ? 'Desafixar' : 'Fixar';
+    star.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.toggleFav(key);
+    });
+    d.appendChild(star);
+    d.addEventListener('contextmenu', (e) => {
+      e.preventDefault();
+      this.toggleFav(key);
+    });
+    d.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      this.startNew(e, it.kind, it.variant, d);
+    });
+    return d;
+  }
+
+  private toggleFav(key: string): void {
+    const was = this.palState.fav.includes(key);
+    this.palState = paletteToggleFav(this.palState, key);
+    savePalette(this.palState);
+    // As estrelas da lista toda mudam: refaz a paleta (mantém a rolagem).
+    const sc = this.pal.scrollTop;
+    this.buildPalette();
+    this.pal.scrollTop = sc;
+    this.flash(`${this.palItems.get(key)?.name ?? key}: ${was ? 'desafixada' : 'fixada no topo da paleta'}.`);
+  }
+
+  /** Escolhe uma peça (clique na paleta ou Shift+1…9): o próximo clique no mapa a coloca. */
+  private arm(key: string | null): void {
+    this.armed = key && this.palItems.has(key) ? key : null;
+    this.pal.querySelectorAll('.ed-pi.armed').forEach((x) => x.classList.remove('armed'));
+    if (!this.armed) return;
+    this.pal.querySelectorAll<HTMLElement>('.ed-pi').forEach((x) => x.dataset.key === this.armed && x.classList.add('armed'));
+    if (this.tool !== 'move') this.setTool('move');
+    this.flash(`${this.palItems.get(this.armed)!.name}: clique no mapa para colocar (Esc cancela).`);
+  }
+
+  /** Coloca uma peça nova no mapa (soltar da paleta ou clique com peça escolhida). */
+  private placeNew(kind: Kind, variant: string | undefined, p: { g: number; h: number }): boolean {
+    const r = addElement(this.def as any, this.els, kind, p.g - 0.5, kind === 'seg' ? 0 : Math.round(p.h), variant);
+    if (r.id < 0) {
+      this.flash(kind === 'sign' ? 'Esse cenário já tem uma placa.' : 'Não dá para pôr isso aqui.');
+      return false;
+    }
+    this.palState = paletteUse(this.palState, paletteKey(kind, variant));
+    savePalette(this.palState);
+    this.renderPalTop();
+    this.commit(r.els);
+    this.selectOnly(r.id);
+    return true;
   }
 
   // ---------- desenho ----------
@@ -1487,6 +1622,13 @@ class Editor {
       this.world.querySelectorAll('.ed-bd.sel').forEach((x) => x.classList.remove('sel'));
     }
     const p = this.at(ev);
+    if (this.armed && ev.button === 0 && !this.spaceDown && this.tool === 'move' && !t.closest('.ed-el')) {
+      ev.preventDefault();
+      const it = this.palItems.get(this.armed);
+      this.arm(null);
+      if (it && p.inside) this.placeNew(it.kind, it.variant, p);
+      return;
+    }
     if (this.tool === 'pan' || this.spaceDown || ev.button === 1) {
       ev.preventDefault();
       this.drag = { mode: 'pan', startX: ev.clientX, startY: ev.clientY, g0: p.g, h0: p.h, moved: false, scroll: [this.map.scrollLeft, this.map.scrollTop] };
@@ -1666,17 +1808,14 @@ class Editor {
       case 'new': {
         dr.ghost?.remove();
         const p = this.at(ev);
-        if (!p.inside || !dr.moved) {
-          if (!dr.moved) this.flash('Arraste o elemento até o lugar no mapa.');
+        if (!dr.moved) {
+          // Clique sem arrastar: escolhe a peça (o próximo clique no mapa a coloca).
+          this.arm(paletteKey(dr.kind!, dr.variant));
           return;
         }
-        const r = addElement(this.def as any, this.els, dr.kind!, p.g - 0.5, dr.kind === 'seg' ? 0 : Math.round(p.h), dr.variant);
-        if (r.id < 0) {
-          this.flash(dr.kind === 'sign' ? 'Esse cenário já tem uma placa.' : 'Não dá para pôr isso aqui.');
-          return;
-        }
-        this.commit(r.els);
-        this.selectOnly(r.id);
+        if (!p.inside) return;
+        this.arm(null);
+        this.placeNew(dr.kind!, dr.variant, p);
         return;
       }
       case 'pan':
@@ -1763,9 +1902,26 @@ class Editor {
     }
     if (k === 'Escape') {
       // Não fecha o editor (fácil demais de apertar sem querer): tira a seleção e volta a mover.
-      if (this.sel.size) this.selectNone();
+      if (this.armed) {
+        this.arm(null);
+        this.updateStatus();
+      } else if (this.sel.size) this.selectNone();
       else if (this.tool !== 'move') this.setTool('move');
       else this.flash('Para sair, use ✕ Fechar.');
+      return;
+    }
+    // Shift+1…9 (pelo código da tecla: com Shift o texto muda conforme o teclado): peças do topo.
+    if (ev.shiftKey && /^Digit[1-9]$/.test(ev.code)) {
+      ev.preventDefault();
+      const keys = paletteTop(this.palState, (key) => this.palItems.has(key));
+      const key = keys[Number(ev.code.slice(5)) - 1];
+      if (!key) return this.flash('Nada nesse número ainda: use ou fixe peças para enchê-las no topo da paleta.');
+      // Com o mouse no mapa, coloca ali; senão, fica pronta para o próximo clique.
+      if (this.map.matches(':hover') && this.tool === 'move') {
+        const it = this.palItems.get(key)!;
+        this.arm(null);
+        this.placeNew(it.kind, it.variant, this.hover);
+      } else this.arm(key);
       return;
     }
     if (k === '?') return this.help();
@@ -2061,6 +2217,8 @@ class Editor {
       const rows: Array<[string, string]> = [
         ['V · B · G · X · H', 'Mover/selecionar · pincel de chão · abrir buraco · borracha · arrastar a vista'],
         ['1–6', 'Pincel de chão na altura 0 a 5'],
+        ['Shift+1–9: peças do topo', 'Pega a peça de \u201cFavoritas e recentes\u201d com esse número (mouse no mapa: põe ali; senão, no próximo clique)'],
+        ['Clique na paleta · clique direito', 'Escolhe a peça para o próximo clique no mapa · Fixar/Desafixar no topo'],
         ['Espaço + arrastar', 'Arrastar a vista (com qualquer ferramenta); botão do meio também'],
         ['Arrastar no vazio', 'Seleção em caixa · Shift junta à seleção'],
         ['Shift + clique', 'Junta ou tira um elemento da seleção'],
@@ -2473,6 +2631,8 @@ class Editor {
     }
     if (this.autoLayer && this.activeLayer !== 'backdrop') d.style.pointerEvents = 'none';
     d.addEventListener('pointerdown', (ev) => {
+      // Com uma peça da paleta escolhida, o clique segue para o mapa e coloca a peça.
+      if (this.armed && ev.button === 0) return;
       ev.preventDefault();
       ev.stopPropagation();
       this.sel.clear();
@@ -2848,6 +3008,29 @@ class Editor {
     f.check('Limpar o cenário para avançar', !!def.clearToAdvance, (b) => setProp('clearToAdvance', b));
     f.check('Água do pântano', !!def.swamp, (b) => setProp('swamp', b));
     f.check('Céu de brasa', !!def.ember, (b) => setProp('ember', b));
+    if (this.maker) {
+      // Condição de vitória (só na Oficina). As opções usam o texto do jogo, como o jogador vai ler.
+      const goal = saneGoal(def.goal);
+      const label = (k: GoalKind) => {
+        const n = k === goal?.k ? (goal.n ?? '') : (GOALS[k].def ?? 'N');
+        return trf(goalKey(k, n), n);
+      };
+      f.sel(
+        'Condição de vitória',
+        goal?.k ?? '',
+        [['', tr('Sem condição (só chegar ao fim)')], ...GOAL_KINDS.map((k) => [k, label(k)] as [string, string])],
+        (v) => setProp('goal', v ? saneGoal({ k: v, n: v === goal?.k ? goal.n : undefined }) : undefined),
+      );
+      const g = goal && GOALS[goal.k];
+      if (goal && g?.min !== undefined && g.max !== undefined) {
+        const what = goal.k === 'kills' ? 'Inimigos a derrotar' : goal.k === 'coins' ? 'Moedas a pegar' : 'Tempo limite (segundos)';
+        f.num(`${what} (${g.min}–${g.max})`, goal.n ?? g.def ?? g.min, g.min, g.max, (n) => setProp('goal', saneGoal({ k: goal.k, n })));
+      }
+      const tip = document.createElement('div');
+      tip.className = 'ed-hint';
+      tip.textContent = 'Mudar a condição pede uma nova prova de conclusão antes de compartilhar.';
+      p.appendChild(tip);
+    }
     const help = document.createElement('div');
     help.className = 'ed-hint';
     help.innerHTML = `<h4>Como usar</h4>

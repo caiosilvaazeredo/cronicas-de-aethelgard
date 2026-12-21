@@ -8,6 +8,8 @@
  */
 
 import { saneEditable } from './sane';
+import type { LevelGoal } from './goals';
+export type { GoalKind, LevelGoal } from './goals';
 
 export const SCREEN_TILES = 20;
 
@@ -58,8 +60,14 @@ export interface LevelProps {
   clearToAdvance?: boolean;
   swamp?: boolean;
   ember?: boolean;
+  /** Oficina: condição de vitória (ver `goals.ts`). Sem ela, vale só chegar ao fim. */
+  goal?: LevelGoal;
+  /** Oficina: descrição curta (até 140 letras). */
+  desc?: string;
+  /** Oficina: até 2 ids de `MAKER_TAGS`. */
+  tags?: string[];
 }
-export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember'] as const;
+export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember', 'goal', 'desc', 'tags'] as const;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyScreen = Record<string, any>;
@@ -408,7 +416,7 @@ export function editableOf(def: AnyDef): Editable {
   if (def.boss?.arena) e.arena = clone(def.boss.arena);
   if (def.backdrop) e.backdrop = clone(def.backdrop);
   const props: LevelProps = {};
-  for (const k of PROP_KEYS) if (def[k] !== undefined) (props as any)[k] = def[k];
+  for (const k of PROP_KEYS) if (def[k] !== undefined) (props as any)[k] = clone(def[k]);
   e.props = props;
   return e;
 }
@@ -427,7 +435,7 @@ export function applyEditable(def: AnyDef, e: Editable): void {
   if (e.props) {
     for (const k of PROP_KEYS) {
       const v = (e.props as any)[k];
-      if (v !== undefined && v !== '' && v !== false) def[k] = v;
+      if (v !== undefined && v !== '' && v !== false) def[k] = typeof v === 'object' ? clone(v) : v;
       else if (k !== 'name' && k !== 'theme' && k !== 'tiles') delete def[k];
     }
   }

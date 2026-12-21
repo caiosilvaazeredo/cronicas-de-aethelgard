@@ -56,6 +56,32 @@ describe('saneEditable', () => {
   it('propriedades com tipo errado saem', () => {
     expect(saneEditable({ screens: [{ segments: [] }], props: { name: 7, intro: 'oi', swamp: 'sim' } })?.props).toEqual({ intro: 'oi' });
   });
+
+  it('Oficina: condição de vitória, descrição e etiquetas limpas; malformado vira ausente', () => {
+    const p = (props: unknown) => saneEditable({ screens: [{ segments: [] }], props })?.props;
+    expect(p({ goal: { k: 'nodeath', n: 9 } })).toEqual({ goal: { k: 'nodeath' } });
+    expect(p({ goal: { k: 'kills', n: 5000 } })).toEqual({ goal: { k: 'kills', n: 99 } });
+    expect(p({ goal: { k: 'time', n: 2.4 } })).toEqual({ goal: { k: 'time', n: 10 } });
+    expect(p({ goal: { k: 'coins', n: 'x' } })).toEqual({ goal: { k: 'coins', n: 10 } });
+    for (const g of [null, 'nodeath', ['kills', 5], { k: 'voar' }, { k: 7 }, {}]) expect(p({ goal: g })).toEqual({});
+    expect(p({ desc: `  linha 1\n  linha 2  ` })).toEqual({ desc: 'linha 1 linha 2' });
+    expect(p({ desc: 'a'.repeat(500) })?.desc?.length).toBe(140);
+    expect(Array.from(p({ desc: '💀'.repeat(200) })?.desc ?? '').length).toBe(140);
+    for (const d of [7, '   ', null, ['a']]) expect(p({ desc: d })).toEqual({});
+    expect(p({ tags: ['voo', 'voo', 'xyz', 3, 'combate', 'dificil'] })).toEqual({ tags: ['voo', 'combate'] });
+    for (const t of ['voo', [], ['nada'], { 0: 'voo' }]) expect(p({ tags: t })).toEqual({});
+  });
+
+  it('Oficina: condição, descrição e etiquetas passam por aplicar/ler a fase (e fases sem elas ficam iguais)', () => {
+    const def: AnyDef = { id: 't', name: 'T', theme: 'shore', tiles: 'tilemap', screens: [{ segments: [[0, 20]] }] };
+    const ed = saneEditable({ screens: [{ segments: [[0, 20]] }], props: { name: 'T', goal: { k: 'kills', n: 3 }, desc: 'Oi', tags: ['curta'] } })!;
+    model.applyEditable(def, ed);
+    expect(model.editableOf(def).props).toMatchObject({ goal: { k: 'kills', n: 3 }, desc: 'Oi', tags: ['curta'] });
+    model.applyEditable(def, saneEditable({ screens: [{ segments: [[0, 20]] }], props: { name: 'T' } })!);
+    expect(def.goal).toBeUndefined();
+    expect(def.desc).toBeUndefined();
+    expect(def.tags).toBeUndefined();
+  });
 });
 
 /** Troca um valor qualquer da edição por lixo (número, texto, null, lista, objeto, NaN...). */

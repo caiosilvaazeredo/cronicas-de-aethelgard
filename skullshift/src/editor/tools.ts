@@ -241,3 +241,49 @@ export async function decodeLevel(code: string): Promise<{ id: string; ed: Edita
     return null;
   }
 }
+
+// ------------------------------------------------------------------
+// Paleta: favoritas e recentes (preferência do editor, fica no navegador)
+// ------------------------------------------------------------------
+
+/** Peças fixadas e usadas por último; chave = `kind` ou `kind:variante`. */
+export interface PaletteState {
+  fav: string[];
+  recent: string[];
+}
+/** Máximo de favoritas, de recentes e de peças na faixa do topo (Shift+1…9). */
+export const PALETTE_MAX = 9;
+
+/** Chave de uma peça da paleta. */
+export const paletteKey = (kind: string, variant?: string): string => (variant ? `${kind}:${variant}` : kind);
+
+const cleanList = (v: unknown): string[] => {
+  if (!Array.isArray(v)) return [];
+  const out: string[] = [];
+  for (const s of v) if (typeof s === 'string' && s && s.length <= 64 && !out.includes(s) && out.length < PALETTE_MAX) out.push(s);
+  return out;
+};
+
+/** Estado limpo a partir do que estava guardado (lixo vira vazio). */
+export function sanePalette(v: unknown): PaletteState {
+  const o = typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : {};
+  return { fav: cleanList(o.fav), recent: cleanList(o.recent) };
+}
+
+/** Usou uma peça: vai para o topo das recentes (sem repetir, até 9). */
+export function paletteUse(st: PaletteState, key: string): PaletteState {
+  return { fav: st.fav, recent: [key, ...st.recent.filter((k) => k !== key)].slice(0, PALETTE_MAX) };
+}
+
+/** Fixa a peça (no fim das favoritas; com 9, a mais antiga sai) ou desafixa se já estava. */
+export function paletteToggleFav(st: PaletteState, key: string): PaletteState {
+  if (st.fav.includes(key)) return { fav: st.fav.filter((k) => k !== key), recent: st.recent };
+  return { fav: [...st.fav, key].slice(-PALETTE_MAX), recent: st.recent };
+}
+
+/** Faixa do topo: favoritas, depois recentes que não são favoritas, até 9 (só as que `ok` aceita). */
+export function paletteTop(st: PaletteState, ok: (key: string) => boolean = () => true): string[] {
+  const out: string[] = [];
+  for (const k of [...st.fav, ...st.recent]) if (!out.includes(k) && ok(k) && out.length < PALETTE_MAX) out.push(k);
+  return out;
+}

@@ -5,7 +5,8 @@ import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
 import { encodeLevel, decodeLevel } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, blankLevel, getMaker, importMaker, makerLevels, putMaker, removeMaker, type MakerLevel } from '../maker/store';
+import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, getMaker, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, setMakerInfo, type MakerLevel } from '../maker/store';
+import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
 
 /**
@@ -48,12 +49,26 @@ const CSS = `
 .mk-st.on{outline:4px solid #ffb020;outline-offset:1px}
 .mk-row{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px}
 .mk-note{font-size:14px;color:#3a4a60;margin:6px 0}
+.mk-filter{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px;width:min(1120px,100%)}
+.mk-ft{font:14px/1 'Matcha Style',system-ui,sans-serif;padding:5px 11px;border-radius:999px;border:2px solid #10223a;background:rgba(255,247,220,.6);color:#10223a;cursor:pointer}
+.mk-ft.on{background:#ffe066;box-shadow:0 2px 0 #10223a}
+.mk-ft:focus-visible{outline:3px solid #ffb020;outline-offset:1px}
+.mk-ft:disabled{opacity:.4;cursor:default}
+.mk-card .goal{font-size:14px;font-weight:700;color:#7a3a00}
+.mk-card .ds{font-size:14px;color:#3a4a60;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+.mk-chip.tg{background:#ffe6f2}
+.mk-stats{font-size:13px;color:#3a4a60;display:flex;flex-wrap:wrap;gap:4px 10px}
+.mk-modal textarea.mk-desc{font:16px/1.35 'Matcha Style',system-ui,sans-serif;min-height:80px;resize:vertical}
+.mk-lbl{font:400 18px/1.1 'Anak Manja PT',system-ui,sans-serif;margin:12px 0 6px}
+.mk-cnt{font-size:13px;color:#3a4a60;text-align:right;margin-top:3px}
 @media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}}
 `;
 
 export class MakerScene extends Phaser.Scene {
   private root?: HTMLDivElement;
   private tab: 'me' | 'code' = 'me';
+  /** Filtro por etiqueta (id de MAKER_TAGS) nas duas abas; null = todas. */
+  private tag: string | null = null;
 
   constructor() {
     super('maker');
@@ -138,12 +153,35 @@ export class MakerScene extends Phaser.Scene {
       tabs.appendChild(t);
     }
     r.appendChild(tabs);
-    const list = all.filter((l) => l.from === this.tab);
-    if (!list.length) {
+    const mine = all.filter((l) => l.from === this.tab);
+    if (!mine.length) {
       const e = document.createElement('div');
       e.className = 'mk-empty';
       e.textContent = this.tab === 'me' ? tr('Nenhuma fase ainda. Crie a primeira!') : tr('Nenhuma fase baixada. Peça um código a um amigo.');
       r.appendChild(e);
+      return;
+    }
+    const filter = document.createElement('div');
+    filter.className = 'mk-filter';
+    for (const t of [{ id: null as string | null, text: 'Todas' }, ...MAKER_TAGS]) {
+      const f = document.createElement('button');
+      f.className = `mk-ft${this.tag === t.id ? ' on' : ''}`;
+      f.textContent = tr(t.text);
+      f.setAttribute('aria-pressed', String(this.tag === t.id));
+      f.addEventListener('click', () => {
+        this.tag = t.id;
+        this.render();
+      });
+      filter.appendChild(f);
+    }
+    r.appendChild(filter);
+    const list = filterByTag(mine, this.tag);
+    if (!list.length) {
+      const e = document.createElement('div');
+      e.className = 'mk-empty';
+      e.textContent = tr('Nenhuma fase com esta etiqueta.');
+      r.appendChild(e);
+      (bar.firstElementChild as HTMLButtonElement)?.focus();
       return;
     }
     const grid = document.createElement('div');
@@ -161,6 +199,21 @@ export class MakerScene extends Phaser.Scene {
     nm.className = 'nm';
     nm.textContent = lv.name;
     c.appendChild(nm);
+    const goal = makerGoal(lv);
+    if (goal) {
+      const g = document.createElement('div');
+      g.className = 'goal';
+      g.textContent = `★ ${trf(goalKey(goal.k, goal.n ?? 0), goal.n ?? 0)}`;
+      c.appendChild(g);
+    }
+    const desc = makerDesc(lv);
+    if (desc) {
+      const d = document.createElement('div');
+      d.className = 'ds';
+      d.textContent = desc;
+      d.title = desc;
+      c.appendChild(d);
+    }
     const chips = document.createElement('div');
     chips.className = 'mk-chips';
     const chip = (t: string, cls = '') => {
@@ -174,13 +227,29 @@ export class MakerScene extends Phaser.Scene {
     if (lv.from === 'code') chip(tr('Baixada'), 'dl');
     else if (lv.cleared) chip(`✓ ${tr('Concluída')}`, 'ok');
     else chip(`⚠ ${tr('Falta vencer')}`, 'no');
-    if (lv.bestMs !== undefined) chip(`⏱ ${(lv.bestMs / 1000).toFixed(1)}s`);
-    chip(trf('Jogadas: {0}', lv.plays));
+    for (const id of makerTags(lv)) chip(`# ${tr(tagText(id) ?? id)}`, 'tg');
     c.appendChild(chips);
+    const ss = makerStats(lv);
+    const stats = document.createElement('div');
+    stats.className = 'mk-stats';
+    const stat = (t: string) => {
+      const s = document.createElement('span');
+      s.textContent = t;
+      stats.appendChild(s);
+    };
+    if (ss.rate === null) stat(tr('Sem jogadas'));
+    else {
+      stat(trf('Jogadas: {0}', ss.plays));
+      stat(trf('Vitórias: {0}%', Math.round(ss.rate * 100)));
+    }
+    if (ss.bestMs !== undefined) stat(`⏱ ${trf('Recorde: {0}s', (ss.bestMs / 1000).toFixed(1))}`);
+    if (ss.deadliest) stat(`☠ ${trf('Mais mortes: cenário {0} ({1})', ss.deadliest.screen + 1, ss.deadliest.deaths)}`);
+    c.appendChild(stats);
     const acts = document.createElement('div');
     acts.className = 'mk-acts';
     this.btn(acts, `▶ ${tr('JOGAR')}`, () => this.play(lv), 'go sm');
     if (lv.from === 'me') this.btn(acts, `✎ ${tr('EDITAR')}`, () => void this.edit(lv), 'blue sm');
+    if (lv.from === 'me') this.btn(acts, `ℹ ${tr('Detalhes')}`, () => this.infoDialog(lv), 'sm');
     this.btn(acts, `🔗 ${tr('CÓDIGO')}`, () => void this.share(lv), 'sm');
     this.btn(acts, '🗑', () => this.confirmDelete(lv), 'red sm').title = tr('Apagar');
     c.appendChild(acts);
@@ -253,6 +322,74 @@ export class MakerScene extends Phaser.Scene {
     b.appendChild(row);
     name.focus();
     name.select();
+  }
+
+  /** Descrição (até 140 letras) e etiquetas (até 2). Não pede nova prova de conclusão. */
+  private infoDialog(lv: MakerLevel): void {
+    const fresh = getMaker(lv.uid) ?? lv;
+    const b = this.modal(`${tr('Detalhes')}: ${fresh.name}`);
+    const l1 = document.createElement('div');
+    l1.className = 'mk-lbl';
+    l1.textContent = tr('Descrição');
+    const ta = document.createElement('textarea');
+    ta.className = 'mk-desc';
+    ta.maxLength = DESC_MAX;
+    ta.value = makerDesc(fresh);
+    const cnt = document.createElement('div');
+    cnt.className = 'mk-cnt';
+    const count = () => {
+      // Conta como o saneamento (emoji = 1 letra) e corta o que passar.
+      const ch = Array.from(ta.value);
+      if (ch.length > DESC_MAX) ta.value = ch.slice(0, DESC_MAX).join('');
+      cnt.textContent = trf('{0}/140', Math.min(ch.length, DESC_MAX));
+    };
+    ta.addEventListener('input', count);
+    count();
+    const l2 = document.createElement('div');
+    l2.className = 'mk-lbl';
+    l2.textContent = tr('Etiquetas (até 2)');
+    const tags = document.createElement('div');
+    tags.className = 'mk-filter';
+    const picked = new Set(makerTags(fresh));
+    const btns: Array<[string, HTMLButtonElement]> = [];
+    const sync = () => {
+      for (const [id, x] of btns) {
+        const on = picked.has(id);
+        x.classList.toggle('on', on);
+        x.setAttribute('aria-pressed', String(on));
+        x.disabled = !on && picked.size >= TAGS_MAX;
+      }
+    };
+    for (const t of MAKER_TAGS) {
+      const x = document.createElement('button');
+      x.className = 'mk-ft';
+      x.textContent = tr(t.text);
+      x.addEventListener('click', () => {
+        if (picked.has(t.id)) picked.delete(t.id);
+        else if (picked.size < TAGS_MAX) picked.add(t.id);
+        sync();
+      });
+      btns.push([t.id, x]);
+      tags.appendChild(x);
+    }
+    sync();
+    const note = document.createElement('div');
+    note.className = 'mk-note';
+    b.append(l1, ta, cnt, l2, tags, note);
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+    this.btn(row, `✓ ${tr('Salvar')}`, () => {
+      const order = MAKER_TAGS.map((t) => t.id).filter((id) => picked.has(id));
+      if (!setMakerInfo(fresh.uid, { desc: ta.value, tags: order })) {
+        note.textContent = tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+        return;
+      }
+      b.parentElement?.remove();
+      this.render();
+    }, 'go sm');
+    b.appendChild(row);
+    ta.focus();
   }
 
   private codeDialog(): void {

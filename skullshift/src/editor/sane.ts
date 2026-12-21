@@ -7,6 +7,7 @@
  * (cenários, chave, porta e presentes do quebra-cabeça) com formato errado recusa a edição inteira.
  */
 import type { Editable, LevelProps } from './model';
+import { saneDesc, saneGoal, saneTags } from './goals';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -47,7 +48,8 @@ function screen(v: unknown): Record<string, unknown> | null {
   return out;
 }
 
-const PROP_TYPES: Record<keyof LevelProps, 'string' | 'boolean'> = {
+/** Propriedades simples (texto ou sim/não); `goal`, `desc` e `tags` têm limpeza própria. */
+const PROP_TYPES: Record<Exclude<keyof LevelProps, 'goal' | 'desc' | 'tags'>, 'string' | 'boolean'> = {
   name: 'string',
   intro: 'string',
   winText: 'string',
@@ -141,6 +143,13 @@ export function saneEditable(ed: unknown): Editable | null {
   if (isObj(ed.props)) {
     const props: Record<string, unknown> = {};
     for (const [k, t] of Object.entries(PROP_TYPES)) if (typeof ed.props[k] === t) props[k] = ed.props[k];
+    // Oficina: condição de vitória, descrição e etiquetas (malformado vira ausente).
+    const goal = saneGoal(ed.props.goal);
+    if (goal) props.goal = goal;
+    const desc = saneDesc(ed.props.desc);
+    if (desc) props.desc = desc;
+    const tags = saneTags(ed.props.tags);
+    if (tags) props.tags = tags;
     out.props = props;
   }
   return out as unknown as Editable;

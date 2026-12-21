@@ -22,6 +22,10 @@ Você (a sessão principal) é o **orquestrador**: não implementa; distribui, j
 | `oficina-testador` | unitários + e2e Playwright + capturas | `*.test.ts`, `scripts/oficina/` |
 | `oficina-revisor` | aprova ou devolve | nada (só lê) |
 
+Se a sessão começou fora da pasta do repositório, os agentes `oficina-*` não aparecem como tipo de
+agente: lance `general-purpose` com "Você é o agente oficina-X. Leia e siga
+/caminho/do/repo/.claude/agents/oficina-X.md" no começo da mensagem.
+
 Um arquivo tem **um dono por onda**. Se dois itens precisam do mesmo arquivo, o mesmo agente faz os
 dois (em sequência) ou o arquiteto passa a parte compartilhada para o contrato.
 

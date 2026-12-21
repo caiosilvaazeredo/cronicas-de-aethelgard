@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { editableOf, listElements, writeElements, applyEditable } from './model';
-import { clearScreen, columns, copyEls, decodeLevel, deleteScreen, encodeLevel, inRect, insertScreen, moveMany, paintGround, pasteEls, removeMany, swapScreens } from './tools';
+import { clearScreen, columns, copyEls, decodeLevel, deleteScreen, encodeLevel, inRect, insertScreen, moveMany, paintGround, paletteToggleFav, paletteTop, paletteUse, pasteEls, removeMany, sanePalette, swapScreens } from './tools';
 import { canJump, checkLevel } from './check';
 
 const def = () => ({
@@ -177,5 +177,43 @@ describe('verificador', () => {
     d.screens[2].floats = [[8, 2, 8]];
     const { unreachable } = checkLevel(d, listElements(d));
     expect(unreachable.size).toBe(1);
+  });
+});
+
+describe('paleta: favoritas e recentes', () => {
+  const empty = () => sanePalette(undefined);
+  it('recentes no topo, sem repetir, até 9', () => {
+    let st = empty();
+    for (const k of ['seg', 'enemy:goblin', 'float', 'seg']) st = paletteUse(st, k);
+    expect(st.recent).toEqual(['seg', 'float', 'enemy:goblin']);
+    for (let i = 0; i < 12; i++) st = paletteUse(st, `deco:d${i}`);
+    expect(st.recent).toHaveLength(9);
+    expect(st.recent[0]).toBe('deco:d11');
+  });
+  it('favoritas vêm primeiro e não repetem nas recentes', () => {
+    let st = empty();
+    for (const k of ['a', 'b', 'c']) st = paletteUse(st, k);
+    st = paletteToggleFav(st, 'b');
+    expect(paletteTop(st)).toEqual(['b', 'c', 'a']);
+    st = paletteToggleFav(st, 'b');
+    expect(st.fav).toEqual([]);
+    expect(paletteTop(st)).toEqual(['c', 'b', 'a']);
+  });
+  it('teto 9 na faixa e filtro do que a fase aceita', () => {
+    let st = empty();
+    for (let i = 0; i < 9; i++) st = paletteToggleFav(st, `f${i}`);
+    st = paletteToggleFav(st, 'f9');
+    expect(st.fav).toHaveLength(9);
+    expect(st.fav[8]).toBe('f9');
+    for (let i = 0; i < 5; i++) st = paletteUse(st, `r${i}`);
+    expect(paletteTop(st)).toHaveLength(9);
+    expect(paletteTop(st, (k) => k.startsWith('r'))).toEqual(['r4', 'r3', 'r2', 'r1', 'r0']);
+  });
+  it('lixo guardado vira vazio', () => {
+    expect(sanePalette(null)).toEqual({ fav: [], recent: [] });
+    expect(sanePalette('x')).toEqual({ fav: [], recent: [] });
+    expect(sanePalette([1, 2])).toEqual({ fav: [], recent: [] });
+    expect(sanePalette({ fav: [1, 'a', 'a', null, ''], recent: 'seg' })).toEqual({ fav: ['a'], recent: [] });
+    expect(sanePalette({ recent: Array.from({ length: 20 }, (_, i) => `k${i}`) }).recent).toHaveLength(9);
   });
 });

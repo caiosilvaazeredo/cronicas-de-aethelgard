@@ -97,7 +97,9 @@ import { makeLockGate } from '../game/backdropart';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
 import { activeMaker, isMakerSlot, makerReturn } from '../maker/slot';
-import { clearMaker, playedMaker } from '../maker/store';
+import { clearMaker, diedMaker, getMaker, makerGoal, playedMaker } from '../maker/store';
+import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
+import { goalKey } from '../editor/goals';
 
 type Mode = 'story' | 'versus';
 
@@ -161,6 +163,10 @@ export class GameScene extends Phaser.Scene {
   players: Fighter[] = [];
   /** Fase da Oficina em jogo (uid) ou null. */
   makerUid: string | null = null;
+  /** Oficina: condição de vitória desta partida (sem condição = só chegar ao fim). */
+  goalSt?: GoalState;
+  /** Oficina: a partida começou no início guardado (o "Testar daqui" não vale como prova). */
+  private makerFromStart = true;
   private controllers: Controller[] = [];
   private enemies: Array<{ f: Fighter; ai: EnemyAI; acc?: Array<{ img: Phaser.GameObjects.Image; a: Accessory }> }> = [];
   private hangers: Hanger[] = [];
@@ -296,7 +302,15 @@ export class GameScene extends Phaser.Scene {
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.mode = data.mode ?? 'story';
     this.makerUid = this.mode === 'story' && isMakerSlot(this.levelIndex) ? activeMaker() : null;
-    if (this.makerUid) playedMaker(this.makerUid);
+    this.goalSt = undefined;
+    this.makerFromStart = true;
+    if (this.makerUid) {
+      const saved = getMaker(this.makerUid);
+      this.makerFromStart = startedAtStart(LEVELS[this.levelIndex].storyStart, saved?.ed.storyStart);
+      this.goalSt = goalStart(saved ? makerGoal(saved) : undefined, 0);
+      // Teste começado no meio não conta como jogada (a vitória também não conta).
+      if (this.makerFromStart) playedMaker(this.makerUid);
+    }
     this.replay = this.mode === 'versus' ? new ReplayBuffer() : undefined;
     this.replaying = false;
     this.victoryFx = [];
@@ -725,6 +739,7 @@ export class GameScene extends Phaser.Scene {
     f.sprite.setCollideWorldBounds(true);
     f.onProjectile = (s) => this.spawnProjectile(s);
     f.onDoubleJump = (ff) => this.fx('dust', ff.x, ff.feet - 4, 1.3, ff.color);
+    if (this.goalSt && this.players.length === 0) f.onJump = () => this.makerEvent('jump');
     f.onStep = (ff, kind, power) => this.stepFx(ff, kind, power);
     f.onHurt = (ff) => this.hurtFx(ff);
     f.onSwing = (ff) => this.swingWind(ff);
@@ -810,6 +825,10 @@ export class GameScene extends Phaser.Scene {
     }
     const dt = delta / 1000;
     if (this.mode === 'story') this.trialTick(delta);
+    if (this.goalSt) {
+      goalTick(this.goalSt, this.runMs);
+      if (this.makerCheckFail()) return;
+    }
 
     this.players.forEach((p, i) => {
       p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
@@ -1301,17 +1320,22 @@ export class GameScene extends Phaser.Scene {
   }
 
   /** Ganha ouro (para o Empório), com um "+N" dourado subindo. */
-  private earn(n: number, x: number, y: number): void {
+  private earn(n: number, x: number, y: number, coin = true): void {
     // Na dungeon o ouro fica com a run (só é entregue se o guardião cair).
     const rn = LEVELS[this.levelIndex].dungeon ? getRun() : undefined;
-    if (ngPlus()) n = Math.ceil(n * 1.5);
+    // Oficina: as moedas contam para a condição de vitória, mas não viram ouro.
+    if (this.makerUid) {
+      if (coin) this.makerEvent('coin', n);
+    } else if (ngPlus()) n = Math.ceil(n * 1.5);
     if (rn) rn.gold += n;
-    else addCoins(n);
+    else if (!this.makerUid) addCoins(n);
     // As moedas voam até o contador de ouro (na interface, em coordenadas de tela).
     const cam = this.cameras.main;
     const sx = (x - cam.worldView.x) * cam.zoom + cam.x;
     const sy = (y - cam.worldView.y) * cam.zoom + cam.y;
-    if (this.mode === 'story') this.ui?.flyCoins(sx, sy, n, rn ? rn.gold : getCoins());
+    // Oficina: abate não vale moeda, então não mostra moeda nenhuma.
+    if (this.makerUid && !coin) return;
+    if (this.mode === 'story') this.ui?.flyCoins(sx, sy, n, rn ? rn.gold : this.goalSt ? this.goalSt.coins : getCoins());
     const t = this.add.text(x, y, `+${n}`, { fontFamily: FONT, fontSize: '20px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5).setDepth(DEPTH.fx + 2);
     const c = this.add.image(x - 22, y, 'gold').setScale(0.28).setDepth(DEPTH.fx + 2);
     this.tweens.add({ targets: [t, c], y: y - 34, alpha: 0, duration: 800, ease: 'Quad.easeOut', onComplete: () => (t.destroy(), c.destroy()) });
@@ -1927,7 +1951,8 @@ export class GameScene extends Phaser.Scene {
     }
     // Ouro: cada inimigo derrotado pela caveira vale 1 (2 com o Dente de Ouro).
     if (story && victim.team !== 0 && killer === this.players[0]) this.stat('kills');
-    if (story && victim.team !== 0 && killer === this.players[0]) this.earn(this.hasPerk(0, 'goldtooth') ? 2 : 1, victim.x, victim.feet - victim.def.head - 20);
+    if (story && victim.team !== 0 && killer === this.players[0]) this.makerEvent('kill');
+    if (story && victim.team !== 0 && killer === this.players[0]) this.earn(this.hasPerk(0, 'goldtooth') ? 2 : 1, victim.x, victim.feet - victim.def.head - 20, false);
     // No final (o aldeão) ninguém deixa item: o corpo não troca mais de forma.
     const dropped = cause === 'hit' && !LEVELS[this.levelIndex].finale ? victim.def.drops : undefined;
     const x = victim.x;
@@ -1939,6 +1964,7 @@ export class GameScene extends Phaser.Scene {
     }
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
     if (story && victim === this.players[0] && !LEVELS[this.levelIndex].dungeon) deaths().add(LEVELS[this.levelIndex].id, x, victim.feet, cause);
+    if (story && victim === this.players[0] && this.makerUid) diedMaker(this.makerUid, screenOfX(x, W, this.level.screenCount));
 
     if (cause === 'water' && this.level.isLava) {
       this.lavaBurn(x, victim);
@@ -3113,6 +3139,8 @@ export class GameScene extends Phaser.Scene {
       return true;
     }
     this.deaths++;
+    // Oficina "sem morrer": a primeira morte já perde o desafio (a fase recomeça).
+    if (this.makerEvent('death')) return true;
     const limit = deathLimit(this.levelIndex);
     this.ui?.setLives(limit === Infinity ? null : limit - this.deaths, limit - 1);
     if (this.deaths < limit) return false;
@@ -3695,6 +3723,54 @@ export class GameScene extends Phaser.Scene {
     return f;
   }
 
+  /**
+   * Oficina: conta um acontecimento para a condição de vitória. Devolve true se o desafio
+   * acabou de ser perdido (a fase recomeça).
+   */
+  private makerEvent(ev: 'death' | 'jump' | 'kill' | 'coin', n = 1): boolean {
+    if (!this.goalSt || this.ended) return false;
+    goalEvent(this.goalSt, ev, n);
+    return this.makerCheckFail();
+  }
+
+  /** Oficina: sem morrer / sem pular / tempo limite quebrados → desafio perdido na hora. */
+  private makerCheckFail(): boolean {
+    if (!this.goalSt || this.ended) return false;
+    const why = goalFailed(this.goalSt);
+    if (!why) return false;
+    this.makerFail(tr('DESAFIO PERDIDO'), tr(why), false);
+    return true;
+  }
+
+  /**
+   * Oficina: o desafio não foi cumprido. Durante a partida: faixa e a fase recomeça em ~2 s.
+   * Na chegada (`atEnd`): tela de falha com repetir/voltar, sem vitória, recorde nem prova.
+   */
+  private makerFail(title: string, reason: string, atEnd: boolean): void {
+    this.ended = true;
+    this.fighters.forEach((f) => (f.intent = emptyIntent()));
+    sfx('death');
+    if (!atEnd) {
+      this.ui?.showGoalFail(title, reason, 2000);
+      this.time.delayedCall(2200, () => this.restartMatch());
+      return;
+    }
+    this.ui?.showGoalFail(title, `${reason}${reason ? '\n' : ''}${tr('A prova de conclusão pede a condição cumprida.')}`, 0);
+  }
+
+  /** Oficina: linha do desafio no alto da tela (null sem condição). */
+  makerGoalLine(): string | null {
+    const st = this.goalSt;
+    const g = st?.goal;
+    if (!st || !g) return null;
+    let line = trf('Desafio: {0}', trf(goalKey(g.k, g.n ?? 0), g.n ?? 0));
+    const pr = goalProgress(st);
+    const left = goalLeft(st, this.runMs);
+    if (pr) line += `   ${trf('{0}/{1}', pr.have, pr.need)}`;
+    else if (left !== null) line += `   ${trf('{0}s', left)}`;
+    return line;
+  }
+
   /** Vitória no modo história (fim do mapa, porta de saída ou chefe derrotado). */
   private storyWin(sub: string, quiet = false): void {
     // O progresso novo sobe para a Steam Cloud na hora (sem esperar os 20 s do preload).
@@ -3709,10 +3785,21 @@ export class GameScene extends Phaser.Scene {
     if (this.ended) return;
     const secs = (this.runMs / 1000).toFixed(1);
     if (this.makerUid) {
-      // Oficina: sem XP nem ouro; vale a prova de conclusão (libera compartilhar) e o recorde.
-      const r = clearMaker(this.makerUid, this.runMs);
-      const tag = r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
-      this.victory(0, tr('FASE CONCLUÍDA!'), `${tag ? `${tag}   ·   ` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}`);
+      // Oficina: sem XP nem ouro; vale a prova de conclusão (libera compartilhar) e o recorde,
+      // só com a condição de vitória cumprida e o teste começado do início.
+      const st = this.goalSt;
+      if (st) goalTick(st, this.runMs);
+      if (st && !goalOk(st)) {
+        const miss = goalMissing(st);
+        const why = goalFailed(st);
+        this.makerFail(tr('DESAFIO NÃO CUMPRIDO'), miss ? trf(miss.text, miss.n) : why ? tr(why) : '', true);
+        return;
+      }
+      const r = clearMaker(this.makerUid, this.runMs, this.makerFromStart);
+      const tag = !this.makerFromStart ? tr('Começou no meio: não vale como prova de conclusão.') : r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
+      const g = st?.goal;
+      const goalLine = g && r.first ? `\n${trf('Desafio: {0}', trf(goalKey(g.k, g.n ?? 0), g.n ?? 0))}` : '';
+      this.victory(0, tr('FASE CONCLUÍDA!'), `${tag ? `${tag}\n` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}${goalLine}`);
       return;
     }
     // Experiência: cresce com a área; chefe vale o triplo; repetir fase já vencida dá 25%.

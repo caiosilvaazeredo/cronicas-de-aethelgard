@@ -1028,6 +1028,18 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
   `oficina-hub` (um dono por arquivo, em paralelo), `oficina-traducao`, `oficina-testador`
   (unitários + e2e Playwright) e `oficina-revisor` (aprova ou devolve). Planos em `docs/oficina/planos/`.
 - Traduções: `scripts/i18n/retext.py` troca/acrescenta um texto PT-BR no código e nos 11 idiomas.
+- **Onda 1 (itens 1, 2, 7, 11, 16)**:
+  - Condição de vitória opcional (`src/editor/goals.ts`: sem morrer, sem pular, derrotar N, pegar N
+    moedas, tempo limite), escolhida nas propriedades da fase no editor da Oficina. Regras puras em
+    `src/maker/rules.ts`; o `GameScene` conta mortes, pulos, abates e moedas da Oficina (abates não
+    contam como moeda), o `UIScene` mostra a linha do desafio e a tela "DESAFIO PERDIDO/NÃO CUMPRIDO".
+  - A prova de conclusão só vale vencendo do início com a condição cumprida (`clearMaker(..., goalOk)`).
+  - Descrição (140) e até 2 etiquetas (`MAKER_TAGS`), editadas no diálogo "Detalhes" do hub; filtro por
+    etiqueta. `goal/desc/tags` vão no código SKS1 (`PROP_KEYS`); fases antigas seguem iguais.
+  - Estatísticas no cartão: jogadas, % de vitórias, recorde e cenário com mais mortes (`deathsBy`).
+  - Paleta: favoritas (clique direito ou ☆) e recentes no topo (`.ed-fav`), Shift+1–9; clicar numa peça
+    a escolhe e o próximo clique no mapa a coloca (Esc cancela). Arrastar continua funcionando.
+  - E2E: `node scripts/oficina/e2e-onda1.cjs` (servidor em 5175), capturas em `validacao/oficina/`.
 
 ### Capturador da validação (scripts/validar/capturar.cjs)
 

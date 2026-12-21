@@ -95,6 +95,8 @@ export class Fighter {
 
   onProjectile?: (f: Fighter) => void;
   onDoubleJump?: (f: Fighter) => void;
+  /** Cada pulo de verdade (do chão, duplo ou saindo da água), para a condição "sem pular". */
+  onJump?: (f: Fighter) => void;
   /** Dash do Goblin Lanceiro: até quando dura, direção e quando pode de novo. */
   private dashUntil = 0;
   private dashDir = 1;
@@ -470,6 +472,7 @@ export class Fighter {
             this.setCrouch(false);
             this.body.setVelocityY(-JUMP_V * k);
             this.jumps = this.carrying ? 2 : 1;
+            this.onJump?.(this);
             if (trick) {
               this.scene.tweens.add({ targets: this.sprite, angle: { from: 0, to: 360 * this.facing * trick }, duration: 460, ease: 'Cubic.easeOut', onComplete: () => this.sprite.setAngle(0) });
             }
@@ -483,6 +486,7 @@ export class Fighter {
             // Pulo duplo: um segundo impulso no ar, com uma cambalhota.
             this.body.setVelocityY(-JUMP_V * DOUBLE_JUMP);
             this.jumps = 2;
+            this.onJump?.(this);
             if (this.isPlayer) sfx('jump', 1.25);
             this.squash(0.85, 1.18, 220);
             this.onDoubleJump?.(this);
@@ -726,6 +730,7 @@ export class Fighter {
         if (shore) b.setVelocityX(it.move * this.def.speed * 0.6);
         this.swimming = false;
         this.jumps = 1;
+        if (it.jump) this.onJump?.(this);
         this.sprite.setAngle(0);
         this.onSwimFx?.(this, 'exit');
         return;

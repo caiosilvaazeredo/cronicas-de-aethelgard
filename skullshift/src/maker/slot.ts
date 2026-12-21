@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { LEVELS } from '../game/level';
-import { applyEditable, type Editable } from '../editor/model';
+import { PROP_KEYS, applyEditable, type Editable } from '../editor/model';
 
 /**
  * Lugar fixo no fim de LEVELS onde a fase da Oficina que está sendo editada ou jogada é escrita
@@ -25,7 +25,7 @@ let back: (() => void) | null = null;
 export function mountMaker(uid: string, ed: Editable, name: string): number {
   const def = LEVELS[MAKER_SLOT] as unknown as Record<string, unknown>;
   // Começa limpa (sem sobras da fase anterior) e recebe a nova.
-  for (const k of ['theme', 'tiles', 'swamp', 'ember', 'intro', 'winText', 'clearToAdvance']) delete def[k];
+  for (const k of PROP_KEYS) if (k !== 'name') delete def[k];
   def.theme = 'shore';
   def.tiles = 'tilemap';
   applyEditable(def, ed);

@@ -37,3 +37,5 @@ nada novo
 2026-12-21T16:34:03Z supervisor iniciado (pid 399)
 2026-12-21T16:34:04Z iniciando e3-robustez-modelo (principal 72/72, robustez 12/18, custo real US$ 132.27)
 push ok ac5e5af48bfb961be85aa0b90e1399d58d515578 (84 resumos)
+push ok 775abbac8756c63b68b664fd4df4c8b71d73f5e5 (89 resumos)
+2026-12-21T17:05:36Z coleta completa: principal 72/72, robustez 18/18, custo real US$ 136.88

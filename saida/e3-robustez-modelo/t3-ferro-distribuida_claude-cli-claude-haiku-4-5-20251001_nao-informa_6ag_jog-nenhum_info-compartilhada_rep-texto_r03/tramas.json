@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D2.heitor",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Na Boca da Mina, Heitor permanecia à frente dos trabalhos, supervisionando a extração e inspecionando o equipamento com atenção. Assim, continuava no mesmo posto, agora mantendo vigilância rigorosa sobre as operações, atento a qualquer ameaça à responsabilidade que lhe cabia."
+  }
+]

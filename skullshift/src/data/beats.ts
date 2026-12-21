@@ -209,7 +209,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Eu não entro aí contigo. Fogo e eu não nos damos bem.'],
   ],
   chase: [
-    [1, 's', 'A lava vem atrás de mim! Isto não é uma fase, é um despejo!'],
+    [1, 's', 'A lava vem atrás de mim! Isto não é uma fuga, é um despejo!'],
     [3, 'x', 'Corre! Se caíres aí, eu demoro para te achar!'],
   ],
   key3: [
@@ -244,7 +244,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   volcano: [
     [1, 's', 'Ele parou de martelar. Está olhando para mim.'],
-    [2, 'x', 'Não deixes que termine a frase. O que ele forja não é para ti.'],
+    [2, 'x', 'Não o deixes terminar. O que ele forja não é para ti.'],
   ],
 
   // ---------------- Bosque dos Gnomos ----------------
@@ -259,7 +259,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   mushrooms: [
     [1, 's', 'Cogumelo que joga a gente para o alto. Finalmente uma planta do meu lado.'],
-    [3, 'x', 'Não comas nenhum. ...É força de expressão, eu sei que tu não comes.'],
+    [3, 'x', 'Aprende com eles: cai, amassa e volta mais alto.'],
   ],
   treetops: [
     [1, 's', 'Do alto das copas dá para ver tudo. Menos a saída deste reino.'],
@@ -284,12 +284,12 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Aqui tudo vigia. Foi para isso que este bosque foi plantado.'],
   ],
   gnomevillage: [
-    [1, 's', 'Casinhas nas raízes, fumaça nas chaminés. Tem até um sino.'],
+    [1, 's', 'Casinhas no capim, varais nas janelas. Tem até um sino.'],
     [2, 'f', 'O sino da vila. Vila da... da Ponte. Batia seis vezes e eu corria para casa.'],
     [3, 'x', 'O que foi isso? Tu disseste um nome. Que nome tu disseste?'],
   ],
   gnomeking: [
-    [1, 's', 'O rei é do tamanho do meu fêmur e tem o dobro da minha raiva.'],
+    [1, 's', 'O maior gnomo que eu já vi. Alguém esqueceu de avisar que gnomo é pequeno.'],
     [2, 'x', 'Os pequenos guardam os maiores rancores. Vai.'],
   ],
 
@@ -331,7 +331,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   treasury: [
     [1, 's', 'Uma montanha de ouro. E no meio, um trono vazio esperando.'],
-    [3, 'x', 'Ele saiu para te receber. Um fragmento vale mais do que tudo isso junto.'],
+    [3, 'x', 'O trono está vazio, mas o tesouro tem guarda. E esse guarda sabe o preço de tudo.'],
   ],
   goblinking: [
     [1, 's', 'O rei trouxe a tocha maior. Claro que trouxe.'],
@@ -353,7 +353,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Deixa-te levar. Só não subas demais: há uma luz lá no alto que não é para ti.'],
   ],
   meteor: [
-    [1, 's', 'Está chovendo pedra em chamas. Guarda-chuva não resolve.'],
+    [1, 's', 'Pedra caindo do céu. E eu achando que a lava era o pior.'],
     [3, 'x', 'O Diabrete atira o que tem. Tem medo. Todos eles têm, no fim.'],
   ],
   embergun: [
@@ -366,7 +366,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   cloudcastle: [
     [1, 's', 'Um castelo em cima de uma nuvem. Arquitetura corajosa.'],
-    [3, 'x', 'Foi daqui que vigiaram a ilha do meio por muito tempo. Agora está vazio. Ótimo.'],
+    [3, 'x', 'Foi daqui que vigiaram a ilha do meio por muito tempo. Hoje só sobraram os guardas, e nem sabem o que vigiam.'],
   ],
   emberbees: [
     [1, 's', 'Asas no meio da brasa. Elas não deviam estar tão longe de casa.'],
@@ -422,7 +422,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Tu estás tremendo. Caveiras não tremem. Entra.'],
   ],
   flight: [
-    [1, 's', 'O rei das asas. O céu fica pequeno com ele dentro.'],
+    [1, 's', 'O Rei das Asas. O céu fica pequeno com ele dentro.'],
     [2, 'x', 'Derruba-o. Depois dele, as contas estão quase fechadas.'],
   ],
 

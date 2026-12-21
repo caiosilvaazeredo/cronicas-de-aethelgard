@@ -7,7 +7,7 @@ import { getPact, hasPact, hasSeen, isDone } from '../game/progress';
  * Só dois personagens falam: a Caveira e o Xamã Hex.
  *
  * A superfície: uma caveira sem memória acorda numa praia. O Xamã Hex, um conselheiro gentil,
- * diz que a Coroa dos Ossos foi quebrada em quatro e que, inteira, ela abre o Portão da Maré, o
+ * diz que a Coroa dos Ossos foi quebrada em pedaços e que, inteira, ela abre o Portão da Maré, o
  * caminho de volta para casa. Ele empresta à caveira o dom de tomar a forma das criaturas e
  * promete buscá-la na sua nuvem toda vez que ela cair. Batiza-a de "Ossian".
  *
@@ -228,8 +228,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     ],
   },
   volcano: {
-    title: 'Forja Vulcânica',
-    blurb: 'A forja do Diabrete, que tenta fundir os fragmentos numa coroa só dele.',
+    title: 'Bigorna do Minotauro',
+    blurb: 'A forja do Minotauro Rubro, que tenta fundir os fragmentos numa coroa só dele.',
     lines: [
       X('Daqui eu não passo. O fogo... não me suporta. Se caíres na lava, terei de esperar a fumaça baixar.'),
       S('Você não pode chegar perto do fogo. Nem do fim do caminho. Por quê?'),
@@ -239,17 +239,17 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('As criaturas daqui não fogem de mim. Fogem quando a sua nuvem aparece.'),
       X('Elas me conhecem. Eu levo quem cai. É o meu ofício.'),
       S('"Levo"? Para onde?'),
-      X('Aqui cada área tem uma barreira de fogo. Só apaga quando ninguém mais estiver de pé.'),
+      X('Para onde não doa mais. Chega de perguntas: o fogo não espera.'),
       X('E no fundo da forja mora o Minotauro Rubro. Ele não cai com um golpe só.'),
-      X('Pega o fragmento. O Diabrete não pode completar a coroa.'),
+      X('Pega o fragmento. Ele já martelou tempo demais em cima dele.'),
     ],
   },
   chase: {
     title: 'Fuga da Forja',
-    blurb: 'Sem o Minotauro, a montanha acordou. A lava vem atrás: corra sem parar.',
+    blurb: 'O Minotauro martelou fundo demais e a montanha acordou. A lava vem atrás: corra sem parar.',
     lines: [
-      S('O chão está tremendo. Hex, a forja inteira está acordando!'),
-      X('O Minotauro caiu e a montanha ficou sem dono. A lava vem atrás de ti. Corre!'),
+      S('Hex, a forja inteira está acordando! Tudo treme!'),
+      X('O Minotauro bate na bigorna e a montanha responde. A lava vem atrás de ti. Corre!'),
       S('Correr para onde?'),
       X('Para a frente. Sempre para a frente. E não pares: ela não para.'),
       S('Você nunca corre de nada, não é?'),
@@ -300,7 +300,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     title: 'Voo Noturno',
     blurb: 'Com o Príncipe das Abelhas, pela noite, até o Rei dos Morcegos.',
     lines: [
-      S('A abelha disse que o Rei dos Morcegos quer vingança pelo filho.'),
+      S('A abelha disse que o Rei dos Morcegos quer vingança pelo sobrinho.'),
       X('E a noite é dele. Cada sombra é um morcego. Vão ser muitos, e mais fortes.'),
       S('E eu com um ossinho por vez.'),
       X('Tu quiseste derrubar o príncipe. Agora derruba o pai.'),
@@ -523,7 +523,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'O navio do Rei Tubarão, tocado por goblins marujos de aluguel. Canhões varrem o convés.',
     lines: [
       S('Goblins marujos! E canhões apontados para mim!'),
-      X('As balas vêm em linha reta. Pula ou defende com o escudo.'),
+      X('As balas vêm em linha reta. Pula por cima ou segura a defesa.'),
       S('O capitão está no tombadilho, lá no fundo.'),
       X('Ele trabalha para o Rei Tubarão. Todo mundo nestas águas trabalha para ele.'),
     ],
@@ -556,8 +556,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('O convés quebrou no meio! Não tem por onde passar.'),
       X('Tem sim: por cima. Pelas vergas e pelos cestos de gávea.'),
-      S('Daqui de cima dá para ver o farol, a praia... e uma luz quente lá longe.'),
-      X('Não olha para a luz. Olha para onde pisas.'),
+      S('Vergas, cordas e cestos. Parece um caminho feito de propósito.'),
+      X('Marinheiro anda por cima quando o convés falha. Pisa firme.'),
     ],
   },
   reef: {
@@ -660,7 +660,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('É ele. Maior do que eu pensava. E com manchas roxas...'),
       X('O osso dele vai e volta. Baixo, pula; alto, agacha. Quando ele saltar, sai de baixo.'),
       S('Por que ele tem as mesmas cores que você, Hex?'),
-      X('Coincidência. Derruba ele, Ossian. O fragmento espera.'),
+      X('Coincidência. Derruba-o, Ossian. O fragmento espera.'),
     ],
   },
   webbridge: {
@@ -728,7 +728,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'A lava sobe e desce como a maré.',
     lines: [
       S('A lava está subindo! Que nem a maré nas ilhas!'),
-      X('A montanha respira como o mar. Sobe no basalto: ele boia.'),
+      X('A montanha enche e esvazia como o mar. Sobe no basalto: ele boia.'),
       S('Tudo neste mundo sobe e desce. Até eu.'),
       X('Tu só sobes, Ossian. Eu garanto.'),
     ],
@@ -850,9 +850,9 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'A vila dos gnomos. Ninguém passa sem lutar.',
     lines: [
       S('Uma vila de verdade. Casas, chaminés, varais...'),
-      X('Os moradores defendem o Rei. Cada área só abre quando todos caírem.'),
+      X('Os moradores defendem o Rei. Cada portão só abre quando todos caírem.'),
       S('Eu morava numa vila assim, não morava?'),
-      X('Tu moravas onde eu te encontrei: na praia.'),
+      X('Tu moravas na Vila dos Ossos. Claro. Onde eu te encontrei.'),
     ],
   },
   gnomeking: {
@@ -861,8 +861,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('Um gnomo do tamanho de uma casa. Com chapéu roxo.'),
       X('Ele joga bolotas em arco, rola toras gigantes e sacode a árvore.'),
-      S('Roxo, de novo. Todos os reis usam o seu roxo, Hex.'),
-      X('É a cor da realeza. Só isso. Vai.'),
+      S('Chapéu roxo. Eu já vi essa cor antes... só não lembro onde.'),
+      X('Os gnomos tingem tudo com amora. Vai.'),
     ],
   },
   mineentry: {
@@ -891,8 +891,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('Escuro de novo. Alguém apagou as tochas de propósito.'),
       X('Acende as tochas. As três grandes abrem a saída.'),
-      S('Minha irmã tinha medo do escuro. Eu deixava uma vela acesa para ela.'),
-      X('...Tua irmã. Hm. Acende as tochas, Ossian.'),
+      S('Alguém deixava uma vela acesa para mim no escuro. Eu acho.'),
+      X('Tua mãe, claro. Acende as tochas, Ossian.'),
     ],
   },
   goldvein: {
@@ -942,7 +942,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'O tesouro do Rei. Guardado por todos.',
     lines: [
       S('Montanhas de ouro. E guardas em todo canto.'),
-      X('Cada área só abre quando todos caírem. Depois, o Rei.'),
+      X('Cada portão só abre quando todos caírem. E o dono do ouro nem sempre é quem usa a coroa.'),
       S('Se o rei tem tudo isto, por que ainda quer o fragmento?'),
       X('Ele não QUER o fragmento, Ossian. Ele... esquece. Reis são gananciosos, é isso.'),
     ],
@@ -973,7 +973,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('Folhas do tamanho de uma mesa!'),
       X('Seguram um esqueleto por um instante. Só um instante.'),
-      S('Estas flores só abrem quando eu passo.'),
+      S('As folhas tremem quando eu passo. Parece que me ouvem.'),
       X('Sentem movimento. Aqui pouca coisa anda de pé há muito tempo.'),
     ],
   },
@@ -1042,7 +1042,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'A aldeia dos lagartos. Ninguém passa sem lutar.',
     lines: [
       S('Uma aldeia de lagartos. Eles têm casas, Hex. Família.'),
-      X('E defendem o Rei. Cada área só abre quando todos caírem.'),
+      X('E defendem o Rei. Cada portão só abre quando todos caírem.'),
       S('Eu não gosto de lutar com quem tem família.'),
       X('Eles não são de verdade, Ossian. Nada aqui é. Só tu.'),
     ],
@@ -1054,7 +1054,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('O Rei Lagarto. Ele está olhando para mim... e para você, Hex.'),
       X('Ele cospe veneno, estica a língua: baixa, pula; alta, agacha. E salta espalhando poças.'),
       S('Por que ele te olha com tanto ódio?'),
-      X('Velhas desavenças. Derruba ele e acabou.'),
+      X('Velhas desavenças. Derruba-o e acabou.'),
     ],
   },
   emberclouds: {
@@ -1145,7 +1145,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('Voar de novo! Meu aliado conhece o caminho.'),
       X('Segura o tiro e desvia de tudo. A rota é longa.'),
-      S('Daqui de cima o reino parece uma roda. Tudo girando em volta da tua ilha.'),
+      S('Daqui de cima o reino parece uma roda. Tudo girando em volta da sua ilha.'),
       X('Bela imagem. Nunca tinha reparado.'),
       S('Mentira.'),
       X('...Um pouco.'),
@@ -1156,7 +1156,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'O castelo do reino. Nada passa sem lutar.',
     lines: [
       S('Torres por todo lado. E guardas em cada uma.'),
-      X('Cada área só abre quando todos caírem.'),
+      X('Cada portão só abre quando todos caírem.'),
       S('Tem um trono para cada um dos reis, pintado na parede. Nove.'),
       X('Arte antiga. Do tempo em que eles se reuniam.'),
       S('Para quê?'),

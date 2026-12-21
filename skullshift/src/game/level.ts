@@ -421,8 +421,8 @@ const VOL_R2: ScreenDef = {
 };
 export const LEVEL_VOLCANO: LevelDef = {
   id: 'volcano',
-  name: 'Forja Vulcânica',
-  intro: 'A casa do Diabrete. Cada área só abre quando todos os inimigos dela caírem.',
+  name: 'Bigorna do Minotauro',
+  intro: 'A forja do Minotauro Rubro. Cada portão só abre quando todos os inimigos caírem.',
   theme: 'volcano',
   tiles: 'tiles_volcano',
   clearToAdvance: true,
@@ -2011,7 +2011,7 @@ export const LEVEL_MAGMA: LevelDef = {
   ...VOLC,
   id: 'magma',
   name: 'Coração de Magma',
-  intro: 'O coração da montanha. Cada área só abre quando todos os inimigos dela caírem.',
+  intro: 'O coração da montanha. Cada portão só abre quando todos os inimigos dela caírem.',
   winText: 'O caminho até o Minotauro está aberto!',
   clearToAdvance: true,
   field: {
@@ -2172,7 +2172,7 @@ export const LEVEL_GNOMEVILLAGE: LevelDef = {
   ...WOOD,
   id: 'gnomevillage',
   name: 'Vila dos Gnomos',
-  intro: 'A vila dos gnomos. Cada área só abre quando todos os moradores caírem.',
+  intro: 'A vila dos gnomos. Cada portão só abre quando todos os moradores caírem.',
   winText: 'A vila se rendeu!',
   clearToAdvance: true,
   screens: [
@@ -2400,7 +2400,7 @@ export const LEVEL_TREASURY: LevelDef = {
   ...MINE,
   id: 'treasury',
   name: 'Tesouro dos Goblins',
-  intro: 'O tesouro do Rei. Cada área só abre quando todos os guardas caírem.',
+  intro: 'O tesouro do Rei. Cada portão só abre quando todos os guardas caírem.',
   winText: 'O Mercador fugiu de mãos vazias! O caminho até o Rei Goblin está aberto!',
   clearToAdvance: true,
   screens: [
@@ -2655,7 +2655,7 @@ export const LEVEL_LIZARDVILLAGE: LevelDef = {
   ...SWAMP,
   id: 'lizardvillage',
   name: 'Aldeia dos Lagartos',
-  intro: 'A aldeia dos lagartos. Cada área só abre quando todos os moradores caírem.',
+  intro: 'A aldeia dos lagartos. Cada portão só abre quando todos os moradores caírem.',
   winText: 'O caminho até o Rei Lagarto está aberto!',
   clearToAdvance: true,
   screens: [
@@ -2807,7 +2807,7 @@ export const LEVEL_CLOUDCASTLE: LevelDef = {
   ...EMBER,
   id: 'cloudcastle',
   name: 'Castelo nas Nuvens',
-  intro: 'O castelo dos diabretes. Cada área só abre quando todos os guardas caírem.',
+  intro: 'O castelo dos diabretes. Cada portão só abre quando todos os guardas caírem.',
   winText: 'O castelo nas nuvens caiu!',
   clearToAdvance: true,
   screens: [
@@ -2916,7 +2916,7 @@ export const LEVEL_WINGCASTLE: LevelDef = {
   ...WINGS,
   id: 'wingcastle',
   name: 'Castelo das Asas',
-  intro: 'O castelo do reino. Cada área só abre quando todos os guardas caírem.',
+  intro: 'O castelo do reino. Cada portão só abre quando todos os guardas caírem.',
   winText: 'O castelo das asas caiu!',
   clearToAdvance: true,
   screens: [
@@ -3083,7 +3083,7 @@ export const PROLOGUE_LEVELS: LevelDef[] = [
   // O básico como caveira: pulos, degraus, defesa contra osso, contra-ataque e vãos largos.
   dream('p_vila', 'O Despertar', 'A Vila dos Ossos. Um sino toca, e alguém chama pelo teu nome.', P_SHORE, 'skull', 'pradaria', undefined, [
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[2, 'bush'], [17, 'tree']], enemies: [[16, 'goblin']], sign: [3, 'ATACAR golpeia.\nDEFESA segura o golpe.'] },
-    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'DEFESA: segure o botão.\nATAQUE bem na hora\ndo golpe: CONTRA!'] },
+    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'DEFESA: segure o botão.\nATACAR bem na hora\ndo golpe: CONTRA!'] },
     { segments: [[0, 4, 0], [4, 2, 1], [6, 2, 2], [8, 2, 3], [12, 8, 0]], floats: [[10, 2, 2]], deco: [[16, 'tree']], enemies: [[15, 'goblin']] },
     { segments: [[0, 6, 0], [9, 4, 0], [16, 4, 0]], deco: [[2, 'rock2']], enemies: [[11, 'gnoll']] },
     { segments: [[0, 20, 0]], deco: [[3, 'house'], [12, 'bones'], [18, 'tree']], enemies: [[10, 'goblin'], [14, 'gnoll']] },

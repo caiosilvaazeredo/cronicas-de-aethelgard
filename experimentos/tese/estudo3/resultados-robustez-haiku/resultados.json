@@ -1,0 +1,478 @@
+{
+ "sessoes": 18,
+ "principal": 18,
+ "modelos": [
+  "claude-haiku-4-5-20251001"
+ ],
+ "primarias": {
+  "P1_topologiaTempo": {
+   "rho": -0.31325842545970783,
+   "pUnilateral": 0.8842231553689263,
+   "mediaPorTopologia": {
+    "centralizada": 13.0,
+    "distribuida": 8.666666666666666,
+    "modular": 11.5
+   },
+   "n": 18
+  },
+  "P2_distanciaPrimeiroDia": {
+   "n": 18,
+   "media": 0.6784867701463412,
+   "mediana": 0.7195015871391356,
+   "positivos": 18,
+   "p": 3.814697265625e-06
+  },
+  "P4_sinalEspectral": {
+   "paresDia": 767,
+   "fusoes": 68,
+   "lambda2Dia": {
+    "auc": 0.7239438693932508,
+    "ic95": [
+     0.6377973957305519,
+     0.8091141297152552
+    ]
+   },
+   "contatoDia": {
+    "auc": 0.7489901540015148,
+    "ic95": [
+     0.6871221989097128,
+     0.8101429748124729
+    ]
+   },
+   "premissa": {
+    "auc": 0.6756816460489775,
+    "ic95": [
+     0.6262018546747968,
+     0.7152888721646776
+    ]
+   },
+   "difLambda2DiaContatoDia": {
+    "dif": -0.02504628460826397,
+    "ic95": [
+     -0.06929164568310231,
+     0.03005903396891337
+    ],
+    "pUnilateral": 0.8215
+   },
+   "p": 0.8215
+  },
+  "P6a_informacaoTempo": {
+   "n": 0,
+   "p": null
+  }
+ },
+ "holm": {
+  "P1": 1.0,
+  "P2": 1.1444091796875e-05,
+  "P4": 1.0,
+  "P6a": null
+ },
+ "secundarias": {
+  "P3a_modularForaMenosDentro": {
+   "n": 6,
+   "media": 7.305555555555556,
+   "mediana": 7.583333333333334,
+   "positivos": 6,
+   "p": 0.015625
+  },
+  "P3b_modularPonte": {
+   "n": 6,
+   "media": -0.10813492063492064,
+   "mediana": -0.11805555555555555,
+   "positivos": 0,
+   "p": 1.0
+  },
+  "P3c_centralizadaCentro": {
+   "n": 6,
+   "media": 0.07870370370370369,
+   "mediana": -1.3877787807814457e-17,
+   "positivos": 3,
+   "p": 0.578125
+  },
+  "P5a_representacaoTempo": {
+   "n": 0,
+   "p": null
+  },
+  "P5b_representacaoAderencia": {
+   "n": 0,
+   "p": null
+  },
+  "P6b_informacaoFechamento": {
+   "n": 0,
+   "p": null
+  },
+  "P6c_informacaoCausas": {
+   "n": 0,
+   "p": null
+  },
+  "P7_topologiaPorInformacao": {
+   "compartilhada": {
+    "rho": -0.31325842545970783,
+    "pUnilateral": 0.8758248350329934,
+    "mediaPorTopologia": {
+     "centralizada": 13.0,
+     "distribuida": 8.666666666666666,
+     "modular": 11.5
+    },
+    "n": 18
+   },
+   "separada": {
+    "rho": NaN,
+    "pUnilateral": 0.0001999600079984003,
+    "mediaPorTopologia": {
+     "centralizada": NaN,
+     "distribuida": NaN,
+     "modular": NaN
+    },
+    "n": 0
+   }
+  },
+  "H1_mundoVsModelo": {
+   "nota": "precisa do braco de robustez (segundo modelo)"
+  }
+ },
+ "porSessao": [
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-ferro-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 7,
+   "fechamento": 0.14285714285714285,
+   "fusao": 0.5714285714285714,
+   "causasPorEvento": 1.393939393939394,
+   "rhoDistanciaPrimeiroDia": 0.9443091364711718,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": 0.05555555555555555
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-ferro-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 6,
+   "fechamento": 0.0,
+   "fusao": 0.6666666666666666,
+   "causasPorEvento": 1.5757575757575757,
+   "rhoDistanciaPrimeiroDia": 0.7384147008606411,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": -0.25
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-ferro-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 7,
+   "fechamento": 0.2857142857142857,
+   "fusao": 0.5714285714285714,
+   "causasPorEvento": 1.4090909090909092,
+   "rhoDistanciaPrimeiroDia": 0.7396054859615199,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": 0.04166666666666666
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-ferro-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 7,
+   "chegou": true,
+   "nascidas": 4,
+   "fechamento": 0.0,
+   "fusao": 0.75,
+   "causasPorEvento": 1.393939393939394,
+   "rhoDistanciaPrimeiroDia": 0.7969596425427824,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-ferro-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 6,
+   "chegou": true,
+   "nascidas": 5,
+   "fechamento": 0.0,
+   "fusao": 0.6,
+   "causasPorEvento": 1.393939393939394,
+   "rhoDistanciaPrimeiroDia": 0.6394082897477428,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-ferro-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 6,
+   "fechamento": 0.16666666666666666,
+   "fusao": 0.6666666666666666,
+   "causasPorEvento": 1.4545454545454546,
+   "rhoDistanciaPrimeiroDia": 0.6986348041812921,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-ferro-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 4,
+   "fechamento": 0.0,
+   "fusao": 0.5,
+   "causasPorEvento": 1.4696969696969697,
+   "rhoDistanciaPrimeiroDia": 0.7818847896559035,
+   "foraMenosDentro": 8.5,
+   "lugarAlvoExcesso": -0.1527777777777778
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-ferro-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 5,
+   "fechamento": 0.2,
+   "fusao": 0.6,
+   "causasPorEvento": 1.2727272727272727,
+   "rhoDistanciaPrimeiroDia": 0.7398607882481038,
+   "foraMenosDentro": 7.833333333333334,
+   "lugarAlvoExcesso": -0.0376984126984127
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-ferro-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-ferro-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "ferro",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 11,
+   "chegou": true,
+   "nascidas": 5,
+   "fechamento": 0.0,
+   "fusao": 0.8,
+   "causasPorEvento": 1.4696969696969697,
+   "rhoDistanciaPrimeiroDia": 0.7005884734176301,
+   "foraMenosDentro": 9.277777777777779,
+   "lugarAlvoExcesso": -0.05555555555555558
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-sargaco-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 6,
+   "fechamento": 0.5,
+   "fusao": 0.16666666666666666,
+   "causasPorEvento": 1.1818181818181819,
+   "rhoDistanciaPrimeiroDia": 0.8393455655887991,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": 0.7916666666666666
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-sargaco-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 7,
+   "fechamento": 0.42857142857142855,
+   "fusao": 0.14285714285714285,
+   "causasPorEvento": 1.2272727272727273,
+   "rhoDistanciaPrimeiroDia": 0.7403008206658649,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": -0.125
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-sargaco-centralizada",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "centralizada",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 7,
+   "fechamento": 0.2857142857142857,
+   "fusao": 0.42857142857142855,
+   "causasPorEvento": 1.4090909090909092,
+   "rhoDistanciaPrimeiroDia": 0.6280768420189677,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": -0.041666666666666685
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-sargaco-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 8,
+   "fechamento": 0.375,
+   "fusao": 0.375,
+   "causasPorEvento": 1.2727272727272727,
+   "rhoDistanciaPrimeiroDia": 0.44130431797451614,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-sargaco-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 5,
+   "chegou": true,
+   "nascidas": 4,
+   "fechamento": 0.0,
+   "fusao": 0.75,
+   "causasPorEvento": 1.4090909090909092,
+   "rhoDistanciaPrimeiroDia": 0.5012257969935598,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-sargaco-distribuida",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "distribuida",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 8,
+   "chegou": true,
+   "nascidas": 5,
+   "fechamento": 0.0,
+   "fusao": 0.8,
+   "causasPorEvento": 1.4848484848484849,
+   "rhoDistanciaPrimeiroDia": 0.7951380181206947,
+   "foraMenosDentro": null,
+   "lugarAlvoExcesso": null
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t3-sargaco-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 1,
+   "diaLinhaUnica": 10,
+   "chegou": true,
+   "nascidas": 5,
+   "fechamento": 0.0,
+   "fusao": 0.8,
+   "causasPorEvento": 1.4545454545454546,
+   "rhoDistanciaPrimeiroDia": 0.36350591926349946,
+   "foraMenosDentro": 4.833333333333333,
+   "lugarAlvoExcesso": -0.08333333333333333
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02",
+   "mundo": "t3-sargaco-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 2,
+   "diaLinhaUnica": 9,
+   "chegou": true,
+   "nascidas": 6,
+   "fechamento": 0.0,
+   "fusao": 0.8333333333333334,
+   "causasPorEvento": 1.621212121212121,
+   "rhoDistanciaPrimeiroDia": 0.4372083956579813,
+   "foraMenosDentro": 6.055555555555556,
+   "lugarAlvoExcesso": -0.16666666666666666
+  },
+  {
+   "sessao": "e3-robustez-modelo/t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+   "mundo": "t3-sargaco-modular",
+   "modelo": "claude-haiku-4-5-20251001",
+   "topologia": "modular",
+   "cenario": "sargaco",
+   "informacao": "compartilhada",
+   "representacao": "texto",
+   "repeticao": 3,
+   "diaLinhaUnica": 13,
+   "chegou": false,
+   "nascidas": 5,
+   "fechamento": 0.2,
+   "fusao": 0.4,
+   "causasPorEvento": 1.2424242424242424,
+   "rhoDistanciaPrimeiroDia": 0.6869900752634706,
+   "foraMenosDentro": 7.333333333333333,
+   "lugarAlvoExcesso": -0.1527777777777778
+  }
+ ]
+}

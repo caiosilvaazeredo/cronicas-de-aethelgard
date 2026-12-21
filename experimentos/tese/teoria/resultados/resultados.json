@@ -1,0 +1,153 @@
+{
+ "sessoes": 72,
+ "T1a": {
+  "celulas": [
+   {
+    "mundo": "t3-ferro-centralizada",
+    "informacao": "compartilhada",
+    "observado": 11.833333333333334,
+    "previsto": 4.919333333333333
+   },
+   {
+    "mundo": "t3-ferro-centralizada",
+    "informacao": "separada",
+    "observado": 12.833333333333334,
+    "previsto": 10.403333333333334
+   },
+   {
+    "mundo": "t3-ferro-distribuida",
+    "informacao": "compartilhada",
+    "observado": 6.333333333333333,
+    "previsto": 4.608666666666666
+   },
+   {
+    "mundo": "t3-ferro-distribuida",
+    "informacao": "separada",
+    "observado": 8.166666666666666,
+    "previsto": 10.695333333333334
+   },
+   {
+    "mundo": "t3-ferro-modular",
+    "informacao": "compartilhada",
+    "observado": 9.0,
+    "previsto": 4.634666666666667
+   },
+   {
+    "mundo": "t3-ferro-modular",
+    "informacao": "separada",
+    "observado": 8.833333333333334,
+    "previsto": 10.653333333333334
+   },
+   {
+    "mundo": "t3-sargaco-centralizada",
+    "informacao": "compartilhada",
+    "observado": 10.833333333333334,
+    "previsto": 4.919333333333333
+   },
+   {
+    "mundo": "t3-sargaco-centralizada",
+    "informacao": "separada",
+    "observado": 13.0,
+    "previsto": 10.403333333333334
+   },
+   {
+    "mundo": "t3-sargaco-distribuida",
+    "informacao": "compartilhada",
+    "observado": 7.0,
+    "previsto": 4.608666666666666
+   },
+   {
+    "mundo": "t3-sargaco-distribuida",
+    "informacao": "separada",
+    "observado": 7.666666666666667,
+    "previsto": 10.695333333333334
+   },
+   {
+    "mundo": "t3-sargaco-modular",
+    "informacao": "compartilhada",
+    "observado": 13.0,
+    "previsto": 4.634666666666667
+   },
+   {
+    "mundo": "t3-sargaco-modular",
+    "informacao": "separada",
+    "observado": 12.166666666666666,
+    "previsto": 10.653333333333334
+   }
+  ],
+  "rho": 0.1132787720647662,
+  "p": 0.36113194340282984
+ },
+ "T1b": {
+  "margemDias": 1.5,
+  "comparacoes": {
+   "centralizada-distribuida": {
+    "dif": 4.666666666666667,
+    "pTOST": 0.9956750739883544,
+    "equivalente": false
+   },
+   "centralizada-modular": {
+    "dif": 0.3333333333333339,
+    "pTOST": 0.16075332311381893,
+    "equivalente": false
+   },
+   "distribuida-modular": {
+    "dif": -4.333333333333333,
+    "pTOST": 0.9879332300471789,
+    "equivalente": false
+   }
+  }
+ },
+ "T2": {
+  "n": 72,
+  "rhoMedianoModelo": 0.5587305602842054,
+  "pModelo": 8.649432346700645e-14,
+  "rhoMedianoDistancia": 0.6159851993656107,
+  "pModeloMelhorQueDistancia": 0.9999645264107709
+ },
+ "T3a": {
+  "n": 12,
+  "media": 0.005555555555555559,
+  "mediana": -0.013888888888888909,
+  "positivos": 6,
+  "p": 0.557861328125
+ },
+ "T3b": {
+  "n": 12,
+  "mediaA": 0.005555555555555559,
+  "mediaB": 0.13354677729677727,
+  "difMediana": -0.11111111111111109,
+  "p": 0.959716796875,
+  "alternativa": "greater",
+  "niveis": [
+   "separada",
+   "compartilhada"
+  ]
+ },
+ "T3previsto": {
+  "t3-sargaco-centralizada": {
+   "compartilhada": 0.0003935246648640079,
+   "separada": 0.08669059558183598
+  },
+  "t3-ferro-centralizada": {
+   "compartilhada": 0.0003935246648640079,
+   "separada": 0.08669059558183598
+  }
+ },
+ "T4": {
+  "n": 36,
+  "mediaA": 0.1066468253968254,
+  "mediaB": 0.0533068783068783,
+  "difMediana": 0.0,
+  "p": 0.032132479451675265,
+  "alternativa": "greater",
+  "niveis": [
+   "separada",
+   "compartilhada"
+  ],
+  "previsto": {
+   "separada": 0.10051830345399247,
+   "compartilhada": 0.026754473571386415
+  }
+ }
+}

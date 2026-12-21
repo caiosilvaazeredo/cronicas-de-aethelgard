@@ -169,3 +169,66 @@ export function makeFloatPlank(scene: Phaser.Scene): void {
   s.rect(1, 7, 4, 1, 0x5a3416);
   s.toTexture(scene, 'fplank_post', 2);
 }
+
+/** Céu de Brasa ao fundo: ilha de rocha vulcânica com rachaduras em brasa e fumaça (sem palácio). */
+export function makeEmberIsle(scene: Phaser.Scene): void {
+  if (scene.textures.exists('ember_isle')) return;
+  const p = new Px(64, 52);
+  const ROCK = 0x5a3a3a;
+  const ROCK_D = 0x3e2629;
+  const ROCK_L = 0x7d5048;
+  const EMBER = 0xff8a3a;
+  const HOT = 0xffd36b;
+  for (let y = 22; y < 48; y++) {
+    const half = Math.round(27 * (1 - (y - 22) / 26) ** 0.75);
+    p.rect(32 - half, y, half * 2, 1, y < 25 ? ROCK_L : y > 38 ? ROCK_D : ROCK);
+  }
+  p.rect(14, 44, 3, 5, ROCK_D);
+  p.rect(41, 42, 3, 6, ROCK_D);
+  p.rect(30, 48, 4, 3, ROCK_D);
+  // Picos de basalto no topo.
+  const peak = (x: number, h: number, w: number) => {
+    for (let k = 0; k < h; k++) {
+      const hw = Math.max(1, Math.round((w / 2) * (1 - k / h)));
+      p.rect(x - hw, 22 - k, hw * 2, 1, k > h - 3 ? ROCK_L : ROCK);
+    }
+  };
+  peak(20, 10, 12);
+  peak(38, 16, 16);
+  peak(48, 7, 8);
+  // Cratera do pico maior e rachaduras em brasa descendo.
+  p.rect(35, 7, 6, 2, EMBER);
+  p.rect(36, 7, 4, 1, HOT);
+  for (const [x, y0, n] of [[38, 10, 9], [22, 16, 12], [30, 26, 10], [44, 24, 8]] as const) {
+    for (let k = 0; k < n; k++) p.set(x + (k % 3 === 2 ? 1 : 0) - Math.floor(k / 4), y0 + k, k % 4 === 0 ? HOT : EMBER);
+  }
+  p.outline(INK);
+  p.toTexture(scene, 'ember_isle', 3);
+}
+
+/** Pás de moinho (cruz de quatro velas de lona em treliça), para girar sobre a torre. */
+export function makeWindmillBlades(scene: Phaser.Scene): void {
+  if (scene.textures.exists('windmill_blades')) return;
+  const S = 50;
+  const c = 25;
+  const p = new Px(S, S);
+  const WOOD = 0x8a5a2a;
+  const CLOTH = 0xf0e4c8;
+  const CLOTH_D = 0xcdbb98;
+  // Velas: cada braço com um painel de lona de um lado, em simetria de rotação.
+  const panel = (x: number, y: number, w: number, h: number) => {
+    p.rect(x, y, w, h, CLOTH);
+    for (let yy = y + 3; yy < y + h; yy += 4) p.rect(x, yy, w, 1, CLOTH_D);
+    for (let xx = x + 2; xx < x + w; xx += 3) p.rect(xx, y, 1, h, CLOTH_D);
+  };
+  panel(c + 1, 2, 7, c - 6); // braço de cima, vela à direita
+  panel(c + 4, c + 1, c - 6, 7); // braço da direita, vela embaixo
+  panel(c - 8, c + 4, 7, c - 6); // braço de baixo, vela à esquerda
+  panel(2, c - 8, c - 6, 7); // braço da esquerda, vela em cima
+  p.rect(c - 1, 1, 2, S - 2, WOOD);
+  p.rect(1, c - 1, S - 2, 2, WOOD);
+  p.disc(c, c, 3, 0x5a3416);
+  p.set(c, c, 0xa0703a);
+  p.outline(INK);
+  p.toTexture(scene, 'windmill_blades', 3);
+}

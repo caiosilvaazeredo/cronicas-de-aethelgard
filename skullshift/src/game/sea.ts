@@ -405,6 +405,18 @@ export class SeaSystem {
       g.fillStyle(0xb08a30, 1).fillRect(x0, top + 51, w, 2);
     }
     g.fillStyle(0x1a0e06, 0.5).fillRect(x0, bottom - 24, w, 24);
+    // Casco partido: tábuas lascadas nas pontas (nada de corte reto de serra).
+    for (const side of [-1, 1]) {
+      const ex = side < 0 ? x0 : x0 + w;
+      for (let y = top + 27, k = 0; y < bottom - 8; y += 13, k++) {
+        const len = 4 + ((k * 5 + (side < 0 ? 1 : 3)) % 4) * 5;
+        const tx = side < 0 ? ex - 3 - len : ex + 3;
+        g.fillStyle(INK, 1).fillRect(tx - 2, y - 1, len + 4, 12);
+        g.fillStyle(k % 2 ? 0x8a6a56 : 0x9c7c66, 1).fillRect(tx, y + 1, len, 8);
+        // Ponta em lasca: um dente a menos na metade de baixo.
+        g.fillStyle(INK, 1).fillRect(side < 0 ? tx : tx + len - 4, y + 6, 4, 3);
+      }
+    }
     // Amurada (corrimão) em cima do convés.
     const r = s.add.graphics().setDepth(DEPTH.deco - 0.1);
     r.fillStyle(INK, 1).fillRect(x0, top - 34, w, 6);

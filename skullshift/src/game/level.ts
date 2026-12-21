@@ -10,11 +10,12 @@ import type { FieldDef } from './field';
 import { bldOfColor, bldKeysIn } from './bld';
 import { bakeGfx } from './bake';
 import { HORIZON, backdropOf, type BackdropItem } from './backdrop';
-import { makeFloatPlank, makeMineBrace, makeSanctuary } from './backdropart';
+import { makeFloatPlank, makeMineBrace, makeEmberIsle, makeSanctuary, makeWindmillBlades } from './backdropart';
 
 /** Altura do desenho do tablado flutuante (textura fplank_*). */
 const FPLANK_H = 24;
 import { makeShipArt } from './seaart';
+import { makeProps } from './propart';
 
 const INK_C = 0x1d1a2b;
 import { cullArea } from './cull';
@@ -114,7 +115,6 @@ const EXTRA_BUILDINGS: Record<string, Array<[number, DecoKind]>> = {
   gnomevillage: [[2, 'monastery']],
   gnomeking: [[0, 'castle']],
   mineentry: [[0, 'barracks'], [2, 'house']],
-  treasury: [[1, 'castle']],
   forgegate: [[0, 'barracks'], [3, 'tower']],
   anvil: [[1, 'archery']],
   sky: [[2, 'tower']],
@@ -125,7 +125,7 @@ const EXTRA_BUILDINGS: Record<string, Array<[number, DecoKind]>> = {
   stairs: [[0, 'monastery']],
 };
 
-export type DecoKind = 'fish_hut' | 'pirate_tower' | 'goblin_hut' | 'gnome_hut' | 'gnome_tower' | 'cave_mouth' | 'tree' | 'dead_tree' | 'rock1' | 'rock2' | 'stump' | 'bones' | 'skull_spike' | 'crystal' | 'gold' | 'bush' | 'stone' | 'house' | 'hut' | 'tower' | 'castle' | 'monastery' | 'barracks' | 'archery';
+export type DecoKind = 'fish_hut' | 'pirate_tower' | 'goblin_hut' | 'gnome_hut' | 'gnome_tower' | 'cave_mouth' | 'tree' | 'dead_tree' | 'rock1' | 'rock2' | 'stump' | 'bones' | 'skull_spike' | 'crystal' | 'gold' | 'bush' | 'stone' | 'house' | 'hut' | 'tower' | 'castle' | 'monastery' | 'barracks' | 'archery' | 'windmill' | 'barrel' | 'gold_heap' | 'throne' | 'old_tree' | 'rails';
 export type Theme = 'shore' | 'cave' | 'volcano' | 'sky' | 'haunted';
 
 /** A fase como é jogada no modo escolhido (na história, o último cenário pode virar arena de chefe). */
@@ -1228,7 +1228,7 @@ export const LEVEL_DECK: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[2, 'tree']], enemies: [[12, 'goblin_pirate']], sign: [3, 'Balas de canhão: pule ou defenda!'] },
+    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[1, 'barrel']], enemies: [[12, 'goblin_pirate']], sign: [3, 'Balas de canhão: pule ou defenda!'] },
     { segments: [[0, 20, 1]], floats: [[5, 3, 3], [12, 3, 3]], enemies: [[8, 'goblin_bomber'], [15, 'goblin_pirate']] },
     { segments: [[0, 8, 1], [8, 4, 2], [12, 8, 1]], floats: [[16, 3, 3]], enemies: [[5, 'goblin_pirate'], [10, 'goblin_bomber'], [17, 'goblin_pirate']] },
     { segments: [[0, 6, 1], [9, 11, 1]], floats: [[7, 1, 2]], enemies: [[12, 'goblin_bomber'], [16, 'goblin_pirate']] },
@@ -1623,11 +1623,11 @@ export const LEVEL_WINDMILL: LevelDef = {
     [3, 10, 2],
   ],
   screens: [
-    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'tower']], enemies: [[16, 'gnoll_hunter']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
-    { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], enemies: [[16, 'gnoll']] },
+    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'windmill']], enemies: [[16, 'gnoll_hunter']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
+    { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], deco: [[17, 'windmill']], enemies: [[15, 'gnoll']], sign: [13, 'Moinho de ossos.\nNão pergunte.'] },
     { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[10, 'gnoll_hunter'], [18, 'goblin']] },
     { segments: [[0, 4, 0], [14, 6, 1]], floats: [[8, 2, 5]], enemies: [[17, 'gnoll_brute']] },
-    { segments: [[0, 20, 0]], deco: [[4, 'house'], [12, 'tower']], enemies: [[9, 'gnoll'], [13, 'gnoll_hunter']] },
+    { segments: [[0, 20, 0]], deco: [[4, 'house'], [12, 'windmill']], enemies: [[9, 'gnoll'], [13, 'gnoll_hunter']] },
   ],
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -2191,13 +2191,13 @@ export const LEVEL_GNOMEKING: LevelDef = {
   intro: 'O Rei Gnomo guarda o fragmento no pé da árvore mais velha do bosque.',
   winText: 'O Rei Gnomo caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree'], [16, 'tree']], enemies: [[14, 'sgnome_red'], [18, 'sgnome']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree'], [15, 'old_tree']], enemies: [[14, 'sgnome_red'], [18, 'sgnome']] },
     { segments: [[0, 6, 0], [8, 6, 1], [16, 4, 0]], deco: [[3, 'bush']], enemies: [[10, 'sgnome_elder']] },
     { segments: [[0, 20, 0]] },
   ],
   boss: {
     kind: 'gnomeking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'tree'], [18, 'tree']] },
+    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'tree'], [17, 'old_tree']] },
   },
 };
 
@@ -2341,9 +2341,9 @@ export const LEVEL_DYNAMITE: LevelDef = {
   },
   screens: [
     { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob_miner']], sign: [5, 'Bomba em arco:\nsaia da sombra!'] },
-    { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 1]], enemies: [[11, 'torchgob_miner']] },
+    { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 1]], deco: [[3, 'barrel'], [11, 'rails'], [17, 'rails']], enemies: [[11, 'torchgob_miner']] },
     { segments: [[0, 5, 0], [5, 3, 2], [8, 12, 0]], floats: [[14, 2, 3]], enemies: [[10, 'torchgob_miner'], [17, 'torchgob_blue']] },
-    { segments: [[0, 6, 0], [8, 12, 0]], enemies: [[11, 'torchgob_miner'], [16, 'torchgob_miner']] },
+    { segments: [[0, 6, 0], [8, 12, 0]], deco: [[2, 'barrel'], [14, 'rails']], enemies: [[11, 'torchgob_miner'], [16, 'torchgob_miner']] },
     { segments: [[0, 20, 0]], deco: [[3, 'gold']], enemies: [[8, 'torchgob_chief'], [14, 'torchgob_miner']] },
   ],
 };
@@ -2405,16 +2405,16 @@ export const LEVEL_TREASURY: LevelDef = {
   clearToAdvance: true,
   screens: [
     { segments: [[0, 20, 0]], floats: [[6, 3, 3]], deco: [[2, 'gold'], [15, 'gold']], enemies: [[9, 'torchgob'], [16, 'torchgob_blue']] },
-    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[3, 'gold']], enemies: [[10, 'torchgob_miner'], [16, 'torchgob']] },
+    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[3, 'gold_heap'], [18, 'throne']], enemies: [[10, 'torchgob_miner'], [16, 'torchgob']] },
     { segments: [[0, 20, 0]], deco: [[6, 'gold'], [14, 'gold']], enemies: [[11, 'torchgob_chief']] },
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'gold']], enemies: [[9, 'torchgob_blue'], [12, 'torchgob_miner'], [17, 'torchgob']] },
-    { segments: [[0, 20, 0]], deco: [[4, 'gold'], [10, 'gold'], [16, 'gold']], enemies: [[8, 'torchgob_chief'], [13, 'torchgob_blue'], [16, 'torchgob_miner']] },
+    { segments: [[0, 20, 0]], deco: [[4, 'gold_heap'], [16, 'gold_heap']], enemies: [[8, 'torchgob_chief'], [13, 'torchgob_blue'], [16, 'torchgob_miner']] },
   ],
   // No modo história, no fundo do tesouro está quem andava roubando o ouro: o Mercador do Empório.
   boss: {
     kind: 'merchant',
     cast: ['thief', 'thief_shadow'],
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'gold'], [18, 'gold']], enemies: [] },
+    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[2, 'gold_heap'], [17, 'throne']], enemies: [] },
   },
 };
 
@@ -2425,13 +2425,13 @@ export const LEVEL_GOBLINKING: LevelDef = {
   intro: 'O Rei Goblin da Tocha conta cada pepita. E guarda o fragmento no meio do ouro.',
   winText: 'O Rei Goblin caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'gold'], [16, 'gold']], enemies: [[14, 'torchgob_miner'], [18, 'torchgob']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[3, 'gold_heap'], [16, 'gold']], enemies: [[14, 'torchgob_miner'], [18, 'torchgob']] },
     { segments: [[0, 6, 0], [8, 6, 1], [16, 4, 0]], enemies: [[10, 'torchgob_chief']] },
     { segments: [[0, 20, 0]] },
   ],
   boss: {
     kind: 'goblinking',
-    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[1, 'gold'], [18, 'gold']] },
+    arena: { segments: [[0, 20, 0]], floats: [[3, 3, 3], [14, 3, 3]], deco: [[2, 'gold_heap'], [17, 'throne']] },
   },
 };
 
@@ -3927,7 +3927,6 @@ export class Level {
     const s = this.scene;
     const items = backdropOf(this.def, this.width, W);
     const D = DEPTH.clouds + 0.3;
-    const high = this.def.theme === 'sky';
     let cloudEnd = W;
     const layers = new Map<string, BackdropItem[]>();
     for (const it of items) {
@@ -3943,7 +3942,7 @@ export class Level {
       const x1 = Math.max(...xs) + 400;
       if (k === 'cloud') {
         for (const it of list) {
-          const img = s.add.image(it.x, it.y, `cloud_0${it.v ?? 1}`).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(DEPTH.clouds).setAlpha(high ? 0.9 : 1).setScale(it.s ?? 1);
+          const img = s.add.image(it.x, it.y, `cloud_0${it.v ?? 1}`).setOrigin(0, 0).setScrollFactor(f, 1).setDepth(DEPTH.clouds).setScale(it.s ?? 1);
           if (this.def.ember) img.setTint(0xffb090);
           // Vento: cada nuvem anda num ritmo (a posição gravada é a de saída).
           this.clouds.push({ img, speed: 8 + (Math.abs(Math.round(it.x * 7 + it.y * 13)) % 15) });
@@ -3954,13 +3953,19 @@ export class Level {
         for (const it of list) g.fillStyle(0xd8e0a0, 0.3).fillEllipse(it.x, it.y - 20, it.s ?? 400, it.v ?? 180);
         bakeGfx(g, x0 - 300, 360, x1 - x0 + 600, 240);
       } else if (k === 'house') {
-        for (const it of list) s.add.image(it.x, it.y, `bld_yellow_house${it.v ?? 1}`).setOrigin(0.5, 1).setScale(it.s ?? 0.45).setTint(0x8a8a5a).setAlpha(0.6).setScrollFactor(f, 1).setDepth(D + 0.1);
+        // Casinhas distantes: opacas, tingidas pela névoa e assentadas num morrinho (nada de casa no ar).
+        const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D + 0.09);
+        for (const it of list) {
+          g.fillStyle(0xc9cf9c, 1).fillEllipse(it.x, it.y + 14, 190, 46);
+          s.add.image(it.x, it.y + 6, `bld_yellow_house${it.v ?? 1}`).setOrigin(0.5, 1).setScale(it.s ?? 0.45).setTint(0xb8c4c8).setScrollFactor(f, 1).setDepth(D + 0.1);
+        }
+        bakeGfx(g, x0 - 100, 400, x1 - x0 + 200, 120);
       } else if (k === 'tree' || k === 'dead_tree') {
         // Silhuetas opacas (nada de nuvem aparecendo através) e plantadas numa margem distante,
         // na linha do horizonte: antes ficavam semitransparentes e com o pé no ar.
         const far = f < 0.3;
-        const tint = k === 'dead_tree' ? 0x7f9a8c : far ? 0xa8c6bc : 0x7fae86;
-        const bank = k === 'dead_tree' ? 0x5d7f6e : far ? 0x86aa9c : 0x5f9068;
+        const tint = k === 'dead_tree' ? 0xa8c0b0 : far ? 0xb8d0c4 : 0x9cc0a0;
+        const bank = k === 'dead_tree' ? 0x8aa898 : far ? 0x9cb8aa : 0x86aa8c;
         const g = s.add.graphics().setScrollFactor(f, 1).setDepth(D + f - 0.01);
         g.fillStyle(bank, 1).fillRect(x0, HORIZON - 10, x1 - x0, 40);
         for (let x = x0; x < x1; x += 46) g.fillEllipse(x + ((x * 7) % 23), HORIZON - 10, 90, 26);
@@ -4005,6 +4010,8 @@ export class Level {
         for (const it of list) {
           // Escora de mina (pixel art, mesma tinta do resto) e um lampião pendurado na viga.
           s.add.image(it.x, it.y, 'mine_brace').setOrigin(0.5, 1).setScrollFactor(f, 1).setDepth(D).setTint(0x9a8a7c);
+          // Sapatas de pedra nos pés dos esteios (não terminam soltos na água).
+          for (const dx of [-80, 80]) s.add.ellipse(it.x + dx, it.y, 46, 18, 0x4a3a30).setStrokeStyle(3, 0x1d1a2b).setScrollFactor(f, 1).setDepth(D + 0.01);
           const ly = it.y - 372 + 30;
           s.add.image(it.x, ly, 'mine_lamp').setOrigin(0.5, 0).setScrollFactor(f, 1).setDepth(D + 0.06);
           const glow = s.add.image(it.x, ly + 40, 'aura').setTint(0xffb040).setScale(0.7).setAlpha(0.4).setScrollFactor(f, 1).setDepth(D + 0.05).setBlendMode(Phaser.BlendModes.ADD);
@@ -4147,6 +4154,26 @@ export class Level {
         .setDepth(DEPTH.clouds + 0.2);
     }
 
+    if (!ember && !high) {
+      // Horizonte claro (antes o céu escurecia perto do chão e as silhuetas ficavam quase pretas)
+      // e a cor de cada mundo: dourado na Pradaria, verde no Bosque, oliva na Lagoa, azul na Maré.
+      const tiles = this.def.tiles ?? 'tilemap';
+      const look =
+        tiles === 'tiles_prairie' ? { top: 0xfff0c8, haze: 0xffe7a8 }
+        : tiles === 'tiles_forest' ? { top: 0xd8f4d0, haze: 0xd4f0b8 }
+        : tiles === 'tiles_swamp' ? { top: 0xd8e4c0, haze: 0xd8e0b0 }
+        : { top: 0xffffff, haze: 0xcff4f4 };
+      void look.top;
+      s.add
+        .graphics()
+        .setScrollFactor(0, 1)
+        .setDepth(DEPTH.sky + 0.2)
+        .fillGradientStyle(look.haze, look.haze, look.haze, look.haze, 0, 0, 0.85, 0.85)
+        .fillRect(0, 170, W, FLOOR_Y - 140)
+        .fillStyle(look.haze, 0.85)
+        .fillRect(0, FLOOR_Y + 30, W, H);
+    }
+
     // Nuvens: vêm do fundo da fase (areaBackdrop), para o editor poder mexer nelas.
 
     if (high) this.sanctuary();
@@ -4187,14 +4214,17 @@ export class Level {
   /** Ao longe: o santuário flutuante do Xamã (ilhas em pixel art, tingidas pela distância, em parallax). */
   private sanctuary(): void {
     const s = this.scene;
-    makeSanctuary(s);
+    // No Céu de Brasa, ilhas de rocha em brasa; o palácio lilás fica só no Reino das Asas.
+    const ember = !!this.def.ember;
+    if (ember) makeEmberIsle(s);
+    else makeSanctuary(s);
     const rng = new Phaser.Math.RandomDataGenerator(['sanctuary']);
     for (let x = 80; x < W + this.width * 0.15; x += rng.between(380, 560)) {
       const y = rng.between(150, 250);
       const sc = rng.realInRange(0.55, 0.85);
-      const img = s.add.image(x, y, 'sanctuary_isle').setScale(sc).setScrollFactor(0.15, 1).setDepth(DEPTH.sky + 0.5);
+      const img = s.add.image(x, y, ember ? 'ember_isle' : 'sanctuary_isle').setScale(sc).setScrollFactor(0.15, 1).setDepth(DEPTH.sky + 0.5);
       // Mais longe = mais claro (névoa), mas opaco: sem recorte translúcido.
-      img.setTint(sc < 0.7 ? 0xd8cff2 : 0xece6ff).setFlipX(rng.frac() < 0.5);
+      img.setTint(ember ? (sc < 0.7 ? 0xe8a890 : 0xffc0a8) : sc < 0.7 ? 0xd8cff2 : 0xece6ff).setFlipX(rng.frac() < 0.5);
       s.tweens.add({ targets: img, y: y - 6, duration: rng.between(2600, 3600), yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     }
   }
@@ -4202,15 +4232,32 @@ export class Level {
   /** Caverna: fundo escuro com estalactites, brilhos piscando e gotas caindo. */
   private caveBackground(): void {
     const s = this.scene;
-    s.add.rectangle(0, -500, W, 500, 0x0b1d24).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
-    s.add.image(0, 0, 'cave_bg').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
-    // Pilares distantes em parallax.
-    const rng = new Phaser.Math.RandomDataGenerator(['skullshift-cave']);
-    for (let x = 0; x < W + (this.width - W) * 0.4; x += rng.between(240, 380)) {
-      const w = rng.between(70, 130);
+    // Minas em ocre (rocha de minério, veios dourados); a gruta das teias fica no azul úmido.
+    const mine = this.def.tiles === 'tiles_mine';
+    s.add.rectangle(0, -500, W, 500, mine ? 0x24170e : 0x0b1d24).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
+    const bg = s.add.image(0, 0, 'cave_bg').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.sky);
+    if (mine) {
+      bg.setTint(0xe0a070, 0xe0a070, 0xb07850, 0xb07850);
+      // Véu ocre por cima da gruta: a mina é de terra e minério, não de pedra molhada.
+      s.add.graphics().setScrollFactor(0, 1).setDepth(DEPTH.sky + 0.1).fillGradientStyle(0x5a3a1c, 0x5a3a1c, 0x3a2614, 0x3a2614, 0.7, 0.7, 0.8, 0.8).fillRect(0, -500, W, 1300);
+    }
+    // Pilares distantes em parallax, com largura e espaçamento variados.
+    const rng = new Phaser.Math.RandomDataGenerator([mine ? `skullshift-mine-${this.def.id}` : 'skullshift-cave']);
+    for (let x = 0; x < W + (this.width - W) * 0.4; x += rng.between(mine ? 160 : 240, mine ? 460 : 380)) {
+      const w = rng.between(mine ? 50 : 70, mine ? 170 : 130);
       const g = s.add.graphics().setScrollFactor(0.4, 1).setDepth(DEPTH.clouds);
-      g.fillStyle(0x16343d, 1).fillRoundedRect(x, -40, w, rng.between(260, 380), 30);
-      g.fillStyle(0x1b3e48, 1).fillRoundedRect(x + 10, -40, w - 30, rng.between(200, 300), 24);
+      const h = rng.between(260, 380);
+      g.fillStyle(mine ? 0x4a2f1c : 0x16343d, 1).fillRoundedRect(x, -40, w, h, 30);
+      g.fillStyle(mine ? 0x5c3b22 : 0x1b3e48, 1).fillRoundedRect(x + 10, -40, w - 30, rng.between(200, 300), 24);
+      if (mine) {
+        // Veios de ouro: traços finos, foscos (não brilham como moeda).
+        g.lineStyle(3, 0xb88a3a, 0.7);
+        for (let v = 0; v < 2; v++) {
+          const vy = rng.between(40, h - 80);
+          const vx = x + rng.between(8, Math.max(10, w - 30));
+          g.lineBetween(vx, vy, vx + rng.between(10, 22), vy + rng.between(14, 30));
+        }
+      }
     }
     // Brilhos (como cristais/vagalumes) piscando.
     s.add
@@ -4245,12 +4292,18 @@ export class Level {
     const dark = theme === 'cave';
     const lava = theme === 'volcano';
     const swamp = !!this.def.swamp;
-    const body = lava ? 0xe8501f : swamp ? 0x3a6a4a : dark ? 0x1d5d6b : 0x39b5fd;
+    // Cada mundo com a sua água: rio esverdeado no Bosque, rio de margem na Pradaria, abismo
+    // escuro nas Minas (os vãos não viram lago), e o mar azul só na Maré.
+    const tiles = this.def.tiles ?? 'tilemap';
+    const abyss = dark && tiles === 'tiles_mine';
+    const forest = !dark && !lava && !swamp && tiles === 'tiles_forest';
+    const prairie = !dark && !lava && !swamp && tiles === 'tiles_prairie';
+    const body = lava ? 0xe8501f : swamp ? 0x3a6a4a : abyss ? 0x15131c : dark ? 0x1d5d6b : forest ? 0x2f8f86 : prairie ? 0x3c8fd0 : 0x39b5fd;
     // Tudo o que é criado aqui com rolagem só no Y é "água" e sobe/desce com a maré.
     const before = new Set(s.children.list);
-    const edge = lava ? 0xffd36b : swamp ? 0x8ac89a : dark ? 0x5fa9b5 : 0x8fd9ff;
+    const edge = lava ? 0xffd36b : swamp ? 0x8ac89a : abyss ? 0x3a3448 : dark ? 0x5fa9b5 : forest ? 0x9ae0c0 : prairie ? 0xb8e0ff : 0x8fd9ff;
     s.add.rectangle(0, WATER_Y, W, H - WATER_Y + 200, body).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water);
-    if (lava) s.add.rectangle(0, WATER_Y + 40, W, H, 0xb8321a).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water).setAlpha(0.6);
+    if (lava) s.add.rectangle(0, WATER_Y + 40, W, H, 0xb8321a).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water).setAlpha(0.9);
     s.add.rectangle(0, WATER_Y, W, 4, edge).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water);
     // Camada translúcida NA FRENTE dos personagens: o que está abaixo da linha parece submerso.
     s.add
@@ -4258,7 +4311,7 @@ export class Level {
       .setOrigin(0)
       .setScrollFactor(0, 1)
       .setDepth(DEPTH.fighters + 0.5)
-      .setAlpha(lava ? 0.55 : 0.38);
+      .setAlpha(lava ? 0 : 0.38);
     s.add.rectangle(0, WATER_Y + 12, W, 3, edge).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.fighters + 0.5).setAlpha(0.7);
     this.waves = [
       s.add.tileSprite(0, WATER_Y + 8, W, 260, 'waves').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water).setAlpha(dark ? 0.3 : 0.55),
@@ -4267,12 +4320,12 @@ export class Level {
     this.waveAlpha = dark ? [0.3, 0.18] : [0.6, 0.38];
     if (!lava) {
       // Profundidade em degradê, espuma ondulada na superfície e brilhos de sol piscando.
-      s.add.image(0, WATER_Y, 'water_grad').setOrigin(0).setDisplaySize(W, 300).setScrollFactor(0, 1).setDepth(DEPTH.water).setAlpha(dark ? 0.6 : 1);
+      s.add.image(0, WATER_Y, 'water_grad').setOrigin(0).setDisplaySize(W, 300).setScrollFactor(0, 1).setDepth(DEPTH.water).setAlpha(abyss ? 0.15 : dark ? 0.6 : 1).setTint(forest ? 0x9ae0c0 : 0xffffff);
       this.waterTops = [
         s.add.tileSprite(0, WATER_Y - 12, W, 28, 'water_top').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water).setTint(edge).setAlpha(0.9),
         s.add.tileSprite(0, WATER_Y + 2, W, 28, 'water_top').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.fighters + 0.52).setAlpha(dark || swamp ? 0.5 : 0.85).setTint(dark || swamp ? edge : 0xffffff),
       ];
-      const glints = dark ? 8 : 16;
+      const glints = abyss ? 0 : dark ? 8 : 16;
       for (let i = 0; i < glints; i++) {
         const gl = s.add
           .rectangle(Phaser.Math.Between(0, W), WATER_Y + Phaser.Math.Between(26, 170), Phaser.Math.Between(8, 22), 3, 0xffffff)
@@ -4296,7 +4349,8 @@ export class Level {
       this.waves.forEach((w) => w.destroy());
       // Lava viva: corpo com veios de casca escura que correm devagar e uma crista clara
       // ondulando na superfície; bolhas crescem e estouram em pixel art.
-      this.lavaBody = s.add.tileSprite(0, WATER_Y + 6, W, H - WATER_Y + 200, 'lava_body').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water);
+      // O corpo da lava fica NA FRENTE do que afunda: opaco, nada de terra aparecendo por baixo.
+      this.lavaBody = s.add.tileSprite(0, WATER_Y + 12, W, H - WATER_Y + 200, 'lava_body').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.fighters + 0.5);
       this.lavaTop = [
         s.add.tileSprite(0, WATER_Y - 10, W, 32, 'lava_top').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water).setTint(0xffb08a),
         s.add.tileSprite(0, WATER_Y - 6, W, 32, 'lava_top').setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.water),
@@ -4817,7 +4871,10 @@ export class Level {
     // Só desce até ficar atrás do chão da frente (que o cobre): antes ia até o fundo e aparecia
     // um pedaço escuro do patamar dentro da água, embaixo do chão.
     const rows = Math.max(1, Math.ceil((floor + 24 - top) / TILE) - 1);
-    const tint = Phaser.Display.Color.ValueToColor(this.rockTint).darken(30).color;
+    // Tingida pela distância (azulada e clara, pouco contraste): é fundo, não chão onde se pisa.
+    const C = Phaser.Display.Color;
+    const mix = C.Interpolate.ColorWithColor(C.ValueToColor(this.rockTint), C.ValueToColor(this.theme === 'cave' ? 0x6a7890 : 0xb4c8dc), 100, 55);
+    const tint = C.GetColor(mix.r, mix.g, mix.b);
     for (let i = 0; i < n; i++) {
       const col = n === 1 ? 8 : i === 0 ? 5 : i === n - 1 ? 7 : 6;
       const px = x0 + i * tw;
@@ -4883,8 +4940,51 @@ export class Level {
         seat(s.add.image(x, base + 8, stumpKey()).setOrigin(0.5, 1).setDepth(DEPTH.deco).setTint(tint), ground);
         break;
       case 'dead_tree':
-        s.add.image(x, base + 30, 'dead_tree').setOrigin(0.5, 1).setScale(0.62).setDepth(DEPTH.deco);
+        // A casa-árvore do pântano só no fundo; no chão, um tronco morto do lugar:
+        // queimado (com brasa) no vulcão, com musgo na lagoa.
+        if (this.theme === 'volcano' || this.def.swamp) {
+          makeProps(s);
+          seat(s.add.image(x, base + 8, this.theme === 'volcano' ? 'prop_snag_burnt' : 'prop_snag_swamp').setOrigin(0.5, 1).setDepth(DEPTH.deco), ground);
+        } else s.add.image(x, base + 30, 'dead_tree').setOrigin(0.5, 1).setScale(0.62).setDepth(DEPTH.deco);
         break;
+      case 'barrel':
+        // Barril de convés; na mina é o barril de dinamite, com pavio.
+        makeProps(s);
+        seat(s.add.image(x, base + 8, this.def.tiles === 'tiles_mine' ? 'prop_barrel_tnt' : 'prop_barrel').setOrigin(0.5, 1).setDepth(DEPTH.deco), ground);
+        break;
+      case 'throne':
+        makeProps(s);
+        s.add.ellipse(x, ground + 2, 90, 14, 0x10223a, 0.25).setDepth(DEPTH.terrain - 0.25);
+        seat(s.add.image(x, base + 8, 'prop_throne').setOrigin(0.5, 1).setDepth(DEPTH.terrain - 0.2), ground);
+        break;
+      case 'gold_heap': {
+        // Montanha de ouro ao fundo (atrás do chão, um pouco apagada: é cenário, não coleta).
+        makeProps(s);
+        const d = DEPTH.terrain - 0.3;
+        const dim = 0xc8b088;
+        for (const [dx, dy, sc] of [[-110, 0, 1.0], [0, 0, 1.2], [110, 0, 1.0], [-55, -62, 1.0], [55, -62, 1.0], [0, -120, 0.95]] as const) {
+          s.add.image(x + dx, ground + 26 + dy, 'gold_stone_big').setOrigin(0.5, 1).setScale(sc).setTint(dim).setDepth(d);
+        }
+        s.add.image(x - 150, ground + 2, 'prop_chest').setOrigin(0.5, 1).setTint(dim).setDepth(d + 0.01);
+        s.add.image(x + 140, ground + 2, 'prop_chest').setOrigin(0.5, 1).setScale(0.85).setFlipX(true).setTint(dim).setDepth(d + 0.01);
+        break;
+      }
+      case 'old_tree':
+        // Árvore velha e enorme (a do Rei Gnomo), atrás do chão, com a copa desbotada pelo tempo.
+        seat(s.add.sprite(x, base + 40, 'res_tree').setOrigin(0.5, 1).setScale(1.7).setTint(0xd8c89a).setDepth(DEPTH.terrain - 0.3).play({ key: 'res_tree', startFrame: seed % 8 }), ground, 24);
+        break;
+      case 'rails': {
+        // Trilhos de mina ao longo do trecho de chão: por onde a pedra rola.
+        const span = this.groundSpan(x, ground);
+        if (!span) break;
+        const g = s.add.graphics().setDepth(DEPTH.deco - 0.1);
+        const y = ground - 4;
+        for (let xx = span[0] + 8; xx < span[1] - 8; xx += 22) g.fillStyle(INK_COLOR, 1).fillRect(xx - 1, y - 1, 12, 8).fillStyle(0x6e4422, 1).fillRect(xx, y, 10, 6);
+        g.fillStyle(INK_COLOR, 1).fillRect(span[0] + 4, y - 5, span[1] - span[0] - 8, 5);
+        g.fillStyle(0x9a9aa8, 1).fillRect(span[0] + 4, y - 4, span[1] - span[0] - 8, 2);
+        bakeGfx(g, span[0], y - 6, span[1] - span[0], 16);
+        break;
+      }
       // Construções do Enemy Pack (a base do desenho na linha do chão; algumas animadas).
       case 'fish_hut':
         s.add.sprite(x, base + 8, 'x_fish_hut').setOrigin(0.5, 179 / 192).setDepth(DEPTH.deco).play({ key: 'x_fish_hut', startFrame: seed % 8 });
@@ -4912,7 +5012,8 @@ export class Level {
         break;
       case 'gold':
         // Pedra de ouro (recursos do Tiny Swords): decoração da mina.
-        s.add.image(x, base + 30, 'gold_stone_big').setOrigin(0.5, 1).setScale(0.7).setDepth(DEPTH.deco);
+        // Fosca e atrás do chão: é veio de enfeite, não moeda (antes brilhava como coletável).
+        s.add.image(x, base + 30, 'gold_stone_big').setOrigin(0.5, 1).setScale(0.7).setTint(0xc8b088).setDepth(DEPTH.terrain - 0.3);
         break;
       case 'bush':
         // Arbustos animados do Free Pack.
@@ -4927,15 +5028,17 @@ export class Level {
       case 'castle':
       case 'monastery':
       case 'barracks':
-      case 'archery': {
+      case 'archery':
+      case 'windmill': {
         // Construções do Free Pack ao fundo, na cor do reino da área, assentadas no chão
         // (a base do desenho fica na linha da grama, com uma sombra embaixo).
         const color = BUILDING_COLOR[this.def.tiles ?? 'tilemap'] ?? 'blue';
         // Só a casa de frente: a house2 é desenhada na diagonal (parecia torta) e a house3 é de
         // palafita (parecia flutuar).
         // A arquearia é vista de cima (o pátio parecia pendurado no ar): vira uma casa comum.
-        const name = kind === 'house' || kind === 'hut' || kind === 'archery' ? 'house1' : kind;
-        const key = `bld_${kind === 'tower' && color === 'blue' ? 'black' : color}_${name}`;
+        // O moinho é a torre do reino com pás de lona girando no alto.
+        const name = kind === 'house' || kind === 'hut' || kind === 'archery' ? 'house1' : kind === 'windmill' ? 'tower' : kind;
+        const key = `bld_${name === 'tower' && color === 'blue' ? 'black' : color}_${name}`;
         const texW = (s.textures.get(key).getSourceImage() as HTMLImageElement).width;
         // Casas, quartel e arquearia: porta do tamanho do Ossian (dá para bater ou entrar).
         const spec = HOUSE_SPECS[name];
@@ -4964,7 +5067,8 @@ export class Level {
         this.blds.push([x - w / 2, x + w / 2]);
         // Sem camada de fundo (céu, casarão): o prédio assenta no próprio chão, senão flutuava
         // BACK_DY acima da nuvem.
-        const top = this.hasBackLayer() ? backFoot(ground) : ground + 6;
+        // No céu, a base pousa na borda de cima da nuvem (antes afundava e só a coroa aparecia).
+        const top = this.hasBackLayer() ? backFoot(ground) : this.def.theme === 'sky' ? ground - 18 : ground + 6;
         if (spec) {
           const door = drawHouse(s, key, name, x, top, { scale: sc, tint, depth: DEPTH.terrain - 0.2 });
           // Bate e entra pelo chão da frente. Encolhida demais (trecho estreito) ou suspensa pela
@@ -4977,6 +5081,12 @@ export class Level {
         const foot = BUILDING_FOOT[name] ?? 0.9;
         s.add.ellipse(x, top + 2, w * 0.8, 14, 0x10223a, 0.22).setDepth(DEPTH.terrain - 0.25);
         img.setOrigin(0.5, foot).setPosition(x, top + 6).setScale(sc).setDepth(DEPTH.terrain - 0.2).setTint(tint);
+        if (kind === 'windmill') {
+          makeWindmillBlades(s);
+          const hubY = top + 6 - img.displayHeight * foot + img.displayHeight * 0.3;
+          const blades = s.add.image(x, hubY, 'windmill_blades').setScale(sc * 1.25).setDepth(DEPTH.terrain - 0.19).setTint(tint).setAngle(20);
+          s.tweens.add({ targets: blades, angle: 380, duration: 6000, repeat: -1 });
+        }
         break;
       }
       default:
@@ -4985,8 +5095,11 @@ export class Level {
   }
 }
 
+/** Tinta de contorno (a mesma do pacote). */
+const INK_COLOR = 0x1d1a2b;
+
 /** Enfeites de chão pequenos (os que não podem ficar em cima de buraco). */
-const SMALL_DECO = new Set<DecoKind>(['rock1', 'rock2', 'stump', 'bones', 'skull_spike', 'stone', 'tree', 'dead_tree', 'gold', 'bush']);
+const SMALL_DECO = new Set<DecoKind>(['rock1', 'rock2', 'stump', 'bones', 'skull_spike', 'stone', 'tree', 'dead_tree', 'gold', 'bush', 'barrel', 'throne', 'old_tree']);
 
 /** Fases que entram no Versus (as casas assombradas, voo, perseguição etc. são do modo história). */
 export function versusLevels(): number[] {

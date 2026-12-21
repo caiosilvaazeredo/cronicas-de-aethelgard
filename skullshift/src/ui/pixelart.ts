@@ -142,6 +142,8 @@ interface ConeOpts {
   seed: number;
   palette?: number[];
   rivers?: number;
+  /** Rios foscos (laranja queimado): para o fundo não competir com a lava jogável. */
+  dull?: boolean;
   ink?: number;
 }
 
@@ -197,6 +199,7 @@ export function drawCone(px: Px, o: ConeOpts): void {
   }
   // Rios de lava: saem da cratera e descem serpenteando.
   const rivers = o.rivers ?? 2;
+  const L = o.dull ? { hot: 0xc8743a, yellow: 0xb8602e, orange: 0x9a4a28, red: 0x8a3a24, dark: 0x6e2a20, crust: 0x521c18 } : LAVA;
   for (let k = 0; k < rivers; k++) {
     let x = o.cx + (k === 0 ? -o.crater / 4 : k === 1 ? o.crater / 4 : 0) + Math.round((r() - 0.5) * 2);
     const dir = k === 0 ? -1 : k === 1 ? 1 : r() < 0.5 ? -1 : 1;
@@ -207,14 +210,14 @@ export function drawCone(px: Px, o: ConeOpts): void {
       const t = (y - o.peak) / (o.base - o.peak);
       const w = 1 + Math.round(t * 2);
       for (let i = -w; i <= w; i++) {
-        const c = i === 0 ? LAVA.yellow : Math.abs(i) === w ? LAVA.dark : LAVA.orange;
+        const c = i === 0 ? L.yellow : Math.abs(i) === w ? L.dark : L.orange;
         px.paintIf(Math.round(x) + i, y, c);
       }
-      if (t < 0.25) px.paintIf(Math.round(x), y, LAVA.hot);
+      if (t < 0.25) px.paintIf(Math.round(x), y, L.hot);
     }
     // Pocinha onde o rio esfria.
     const yy = Math.round(stop);
-    for (let i = -3; i <= 3; i++) px.paintIf(Math.round(x) + i, yy, Math.abs(i) > 2 ? LAVA.crust : LAVA.dark);
+    for (let i = -3; i <= 3; i++) px.paintIf(Math.round(x) + i, yy, Math.abs(i) > 2 ? L.crust : L.dark);
   }
   // Cratera: boca escura com lava borbulhando.
   const cw = Math.round(o.crater / 2);
@@ -282,8 +285,8 @@ export function makeVolcanoBackdrop(scene: Phaser.Scene, key: string, width: num
   craterGlow(px, small.cx, small.peak, 18, (c) => skySet.has(c));
   craterGlow(px, big.cx, big.peak, 30, (c) => skySet.has(c));
   const sub = new Px(lw, lh);
-  drawCone(sub, { ...small, seed: 11, palette: [0x6a3434, 0x55292c, 0x452226, 0x371b20, 0x2a141a], rivers: 2, ink: 0x1f0a10 });
-  drawCone(sub, { ...big, seed: 23, rivers: 3, ink: 0x1f0a10 });
+  drawCone(sub, { ...small, seed: 11, palette: [0x6a3434, 0x55292c, 0x452226, 0x371b20, 0x2a141a], rivers: 2, ink: 0x1f0a10, dull: true });
+  drawCone(sub, { ...big, seed: 23, rivers: 3, ink: 0x1f0a10, dull: true });
   for (let i = 0; i < sub.data.length; i++) if (sub.data[i] !== -1) px.data[i] = sub.data[i];
 
   // Rochedos de basalto na frente, com topo iluminado e contorno.

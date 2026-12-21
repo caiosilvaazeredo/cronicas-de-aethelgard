@@ -51,6 +51,7 @@ const DECO: Record<string, [string, string]> = {
   bones: ['🦴', 'Ossos'], skull_spike: ['💀', 'Caveira na estaca'], crystal: ['💎', 'Cristal'], gold: ['🪙', 'Ouro'],
   house: ['🏠', 'Casa'], hut: ['🛖', 'Cabana'], tower: ['🗼', 'Torre'], castle: ['🏰', 'Castelo'], monastery: ['⛪', 'Mosteiro'], barracks: ['🏯', 'Quartel'], archery: ['🎯', 'Arqueiros'],
   fish_hut: ['🎣', 'Cabana de pesca'], pirate_tower: ['🏴‍☠️', 'Torre pirata'], goblin_hut: ['🛖', 'Cabana goblin'], gnome_hut: ['🍄', 'Casa de gnomo'], gnome_tower: ['🍄', 'Torre de gnomo'], cave_mouth: ['🕳️', 'Boca da caverna'],
+  windmill: ['🌬️', 'Moinho'], barrel: ['🛢️', 'Barril'], gold_heap: ['💰', 'Monte de ouro'], throne: ['👑', 'Trono'], old_tree: ['🌳', 'Árvore velha'], rails: ['🛤️', 'Trilhos'],
 };
 /** Texturas do jogo que servem de figura para cada enfeite (a primeira que existir). */
 const DECO_ART: Record<string, string[]> = {
@@ -58,8 +59,9 @@ const DECO_ART: Record<string, string[]> = {
   skull_spike: ['skull_spike'], gold: ['gold_stone_big'], fish_hut: ['x_fish_hut'], pirate_tower: ['x_pirate_tower'], goblin_hut: ['x_goblin_hut'], gnome_hut: ['x_gnome_hut'], gnome_tower: ['x_gnome_tower'],
   cave_mouth: ['x_cave_mouth'], house: ['bld_blue_house1', 'bld_red_house1'], hut: ['bld_blue_house2', 'bld_red_house2'], tower: ['bld_blue_tower', 'bld_black_tower', 'bld_red_tower'], castle: ['bld_blue_castle', 'bld_red_castle'],
   monastery: ['bld_blue_monastery', 'bld_red_monastery'], barracks: ['bld_blue_barracks', 'bld_red_barracks'], archery: ['bld_blue_archery', 'bld_red_archery'],
+  windmill: ['bld_yellow_tower', 'bld_blue_tower'], barrel: ['prop_barrel'], gold_heap: ['gold_stone_big'], throne: ['prop_throne'], old_tree: ['tree2', 'tree1', 'res_tree'],
 };
-const BIG_DECO = new Set(['house', 'hut', 'tower', 'castle', 'monastery', 'barracks', 'archery', 'fish_hut', 'pirate_tower', 'goblin_hut', 'gnome_tower', 'cave_mouth', 'tree', 'dead_tree']);
+const BIG_DECO = new Set(['house', 'hut', 'tower', 'castle', 'monastery', 'barracks', 'archery', 'fish_hut', 'pirate_tower', 'goblin_hut', 'gnome_tower', 'cave_mouth', 'tree', 'dead_tree', 'windmill', 'gold_heap', 'old_tree']);
 const AVATAR = new Set(['bat', 'bear', 'bee', 'bombfish', 'gnoll', 'gnome', 'goblin', 'imp', 'lizard', 'minotaur', 'panda', 'pig', 'pigrider', 'pshark', 'sgnome', 'shark', 'skull', 'snake', 'spider', 'thief', 'torchgob', 'troll', 'turtle']);
 const ENEMIES: string[] = [...Object.keys(CHARS).filter((c) => c !== 'skull' && c !== 'villager'), ...VARIANTS.map((v) => v.id), 'wing', 'wing_fast', 'wing_elite'];
 function enemyBase(id: string): string {

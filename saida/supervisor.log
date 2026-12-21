@@ -24,3 +24,6 @@ nada novo
 nada novo
 2026-12-21T01:42:47Z supervisor iniciado (pid 397)
 2026-12-21T01:42:48Z iniciando e3-fatorial (principal 66/72, robustez 0/18, custo real US$ 115.3)
+push ok 2c78e3ff72b4aa1cd5f7753e59993eea2a6622b2 (66 resumos)
+2026-12-21T10:23:01Z supervisor iniciado (pid 398)
+2026-12-21T10:23:02Z iniciando e3-fatorial (principal 66/72, robustez 0/18, custo real US$ 115.3)

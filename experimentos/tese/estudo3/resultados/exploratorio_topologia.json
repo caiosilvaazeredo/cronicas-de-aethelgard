@@ -1,0 +1,48 @@
+{
+ "nota": "analise exploratoria, nao pre-registrada, calculada depois de conhecidos os dados",
+ "blocos": 24,
+ "friedman": {
+  "statistic": 25.544303797468334,
+  "pvalue": 2.8387353656923604e-06
+ },
+ "wilcoxon_centralizada_distribuida": {
+  "statistic": 0.0,
+  "pvalue": 5.5545291993057504e-05
+ },
+ "wilcoxon_modular_distribuida": {
+  "statistic": 18.5,
+  "pvalue": 0.0004411303011905424
+ },
+ "wilcoxon_centralizada_modular": {
+  "statistic": 28.0,
+  "pvalue": 0.12302308534932889
+ },
+ "chegaram": {
+  "distribuida": {
+   "compartilhada": 11,
+   "separada": 11
+  },
+  "modular": {
+   "compartilhada": 4,
+   "separada": 6
+  },
+  "centralizada": {
+   "compartilhada": 4,
+   "separada": 1
+  }
+ },
+ "fechamentoMedio": {
+  "distribuida": {
+   "compartilhada": 0.020833333333333332,
+   "separada": 0.013888888888888888
+  },
+  "modular": {
+   "compartilhada": 0.0,
+   "separada": 0.09583333333333333
+  },
+  "centralizada": {
+   "compartilhada": 0.1390873015873016,
+   "separada": 0.21021825396825397
+  }
+ }
+}

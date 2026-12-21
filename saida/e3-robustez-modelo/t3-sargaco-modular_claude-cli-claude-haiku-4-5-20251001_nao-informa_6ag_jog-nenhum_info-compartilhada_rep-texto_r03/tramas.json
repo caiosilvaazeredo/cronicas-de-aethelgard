@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D5.elias",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Elias começou revisando cada canto do Farol, inspecionando a sala de guarda em busca de pistas sobre o que Inês poderia estar escondendo. Movido por essas suspeitas, desceu do Farol para visitar Inês na Casa das Ervas, procurando confirmar o que ela guardava consigo. Em seguida, retornou ao Farol do Norte, ansioso para verificar se algo havia sido mexido durante sua visita, retomando sua vigilância atenta. Permaneceu então no Farol, inspecionando cada canto da sala de guarda e do livro de registros, desconfiado de que algo pudesse ter sido alterado. Por fim, reforçou as travas do Farol e realizou uma inspeção minuciosa do livro de registros, procurando qualquer alteração ou sinal de intrusão.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D1.otavio",
+    "eventoInicialId": "D1.otavio",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

@@ -1,0 +1,42 @@
+[
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D2.elias",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Pela manhã, Elias fez sua ronda pelo Farol do Norte, anotando os registros de barcos no livro e verificando o estado da estrutura. Em seguida, aproveitando essa mesma ronda, inspecionou a estrutura do farol, conferindo as lanternas e anotando no livro de registros qualquer movimento suspeito na ilha."
+  },
+  {
+    "id": "D1.ines",
+    "eventoInicialId": "D1.ines",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D3.elias",
+    "eventoInicialId": "D3.elias",
+    "eventoFinalId": "D5.elias",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Elias permanecia no Farol do Norte, varrendo o horizonte com olhar atento e anotando cada movimento suspeito. Permanecia ainda no Farol, fazendo sua ronda vigilante e anotando cada movimento suspeito no horizonte e na ilha com atenção redobrada. Assim, fazia sua ronda vigilante, limpando as lanternas e anotando movimentos suspeitos no livro de registros, especialmente atento aos comportamentos de Dalva.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D6.elias",
+    "eventoInicialId": "D6.elias",
+    "eventoFinalId": "D9.elias",
+    "turnosSemNovoEvento": 3,
+    "status": "fechada",
+    "narracaoFechamento": "Elias realizava manutenção rotineira, limpando as lanternas e consultando o livro de registros, mantendo vigilância atenta sobre movimentos suspeitos de Dalva. Em seguida, prosseguiu em sua ronda rotineira, limpando as lanternas e consultando o livro de registros, vigilante quanto aos movimentos da ilha. Depois, passou o dia realizando manutenção meticulosa no Farol, limpando as lanternas e anotando todos os movimentos da ilha no livro de registros, reforçando sua indispensabilidade. Por fim, manteve sua ronda no Farol, limpando as lanternas e consultando o livro de registros para registrar qualquer atividade suspeita na ilha.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D10.elias",
+    "eventoInicialId": "D10.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

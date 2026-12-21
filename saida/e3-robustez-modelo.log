@@ -9,3 +9,7 @@ ok t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_
 ok t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.8692)
 ok t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03 (US$ 0.8834)
 ok t3-sargaco-centralizada_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9232)
+ok t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02 (US$ 0.9102)
+ok t3-sargaco-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.8029)
+ok t3-sargaco-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03 (US$ 0.8368)
+ok t3-sargaco-distribuida_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r02 (US$ 0.8658)

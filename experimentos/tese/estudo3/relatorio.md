@@ -10,7 +10,9 @@ Resultados completos:
 - `resultados-robustez-haiku/resultados.json`: as mesmas estatísticas só no
   braço Haiku;
 - `../teoria/resultados/resultados.json`: T1 a T4 da Emenda 2;
-- `resultados/emenda1_causas.json`: a reconstrução prevista na Emenda 1.
+- `resultados/emenda1_causas.json`: a reconstrução prevista na Emenda 1;
+- `resultados/exploratorio_topologia.json`: análise exploratória, não
+  pré-registrada (seção 8).
 
 ## 1. Execução
 
@@ -238,3 +240,62 @@ análise. Saída em `resultados/emenda1_causas.json`.
    prevê a linha única cerca de um dia antes do observado no Estudo 1. Aqui a
    diferença foi maior: no modo compartilhado as médias observadas por célula
    ficaram entre 6,3 e 13,0, contra 4,6 a 4,9 previstas.
+
+## 8. Análise exploratória da topologia (não pré-registrada)
+
+**Status.** Esta análise **não estava no pré-registro**. Foi definida e
+calculada depois de conhecidos os resultados das seções 2 a 4, a partir do
+padrão visto em P1. Não confirma nem refuta nenhuma hipótese registrada e não
+entra na família de Holm. Deve ser lida como geradora de hipóteses para um
+estudo futuro.
+
+**Script e saídas.**
+- Script: `analise/tese/figuras_estudo3.py`.
+- Lê `resultados/resultados.json` e grava `resultados/exploratorio_topologia.json`.
+- Também gera a figura `experimentos/tese/figuras/estudo3_linha_unica.{png,pdf}`.
+
+**Dados.** O braço principal (72 sessões Sonnet), agrupado nos mesmos 24 blocos
+do pré-registro: cenário × informação × representação × repetição. Cada bloco
+tem uma sessão de cada topologia. O desfecho é o dia da linha única, com
+censura em 13.
+
+**Testes.** Friedman entre as três topologias, depois Wilcoxon pareados por
+bloco (bilaterais, sem correção).
+
+| comparação | diferença média (dias) | diferença mediana | blocos a mais / a menos / empatados | estatística | p |
+|---|---|---|---|---|---|
+| Friedman (3 topologias) | | | | χ² = 25,54 | 2,8 × 10⁻⁶ |
+| centralizada − distribuída | 4,83 | 5,5 | 21 / 0 / 3 | W = 0 | 5,6 × 10⁻⁵ |
+| modular − distribuída | 3,46 | 3,5 | 18 / 4 / 2 | W = 18,5 | 0,0004 |
+| centralizada − modular | 1,38 | 0,0 | 10 / 4 / 10 | W = 28 | 0,123 |
+
+Mediana do dia da linha única por topologia: distribuída 7, modular 13,
+centralizada 13.
+
+**Sessões que chegaram à linha única até o dia 12:**
+
+| topologia | compartilhada | separada |
+|---|---|---|
+| distribuída | 11 de 12 | 11 de 12 |
+| modular | 4 de 12 | 6 de 12 |
+| centralizada | 4 de 12 | 1 de 12 |
+
+**Fechamento médio (C/N) por célula:**
+
+| topologia | compartilhada | separada |
+|---|---|---|
+| distribuída | 0,021 | 0,014 |
+| modular | 0,000 | 0,096 |
+| centralizada | 0,139 | 0,210 |
+
+**Leitura descritiva.** A topologia distribuída chegou à linha única mais cedo
+e com mais frequência que as outras duas, nos dois modos de informação. Entre
+centralizada e modular não houve diferença detectável. Esse padrão é o oposto
+da ordem registrada em P1, que previa a centralizada mais rápida.
+
+**Cautelas.**
+1. A comparação foi escolhida depois de ver os dados.
+2. Em 10 dos 24 blocos, centralizada e modular empataram, quase sempre porque
+   as duas foram censuradas em 13. O teste entre elas tem pouca informação.
+3. Para valer como resultado, o padrão precisa de um estudo novo, com a
+   direção "distribuída mais rápida" registrada antes da coleta.

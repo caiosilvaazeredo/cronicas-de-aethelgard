@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D3.heitor",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Heitor conferia o quadro das turmas na Boca da Mina e reforçava as travas do barracão, de olho em quem passasse pela trilha, lembrando-se do que vira Jacira fazer na noite do fogo. Voltou depois a vigiar a trilha da Boca da Mina, observando se Graça se aproximava do barracão, e evitava mencionar o que vira Jacira fazer naquela noite. Em seguida, revisou outra vez o quadro das turmas e trancou de novo o barracão, de olho na trilha caso Graça aparecesse, guardando para si o que vira Jacira fazer na noite do fogo."
+  }
+]

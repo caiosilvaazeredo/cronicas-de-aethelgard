@@ -179,3 +179,28 @@ claude-cli: limite de uso atingido; aguardando 128 min até o reset
 claude-cli: limite de uso atingido; aguardando 128 min até o reset
 claude-cli: limite de uso atingido; aguardando 128 min até o reset
 === retomada automática Mon Dec 21 10:23:02 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-fatorial.json --confirmar --saida saida
+
+Campanha e3-fatorial: 72 sessões (66 já concluídas, 6 pendentes).
+Estimativa para as pendentes: ~534 chamadas de IA (sem contar novas tentativas), ~US$ 3.13.
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r01 (US$ 0.2179)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r01 (US$ 0.5300)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r03 (US$ 0.7451)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-texto_r02 (US$ 0.7894)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r02 (US$ 2.1548)
+ok t3-ferro-distribuida_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-separada_rep-grafo_r03 (US$ 2.1713)
+{
+  "diretorio": "saida/e3-fatorial",
+  "total": 72,
+  "jaConcluidas": 66,
+  "executadas": 6,
+  "falharam": [],
+  "interrompidaPorOrcamento": false,
+  "custoUsd": 6.608508400000001,
+  "estimativa": {
+    "chamadas": 534,
+    "usd": 3.1327200000000004
+  }
+}

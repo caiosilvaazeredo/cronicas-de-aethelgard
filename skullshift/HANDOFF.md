@@ -1040,6 +1040,19 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
   - Paleta: favoritas (clique direito ou ☆) e recentes no topo (`.ed-fav`), Shift+1–9; clicar numa peça
     a escolhe e o próximo clique no mapa a coloca (Esc cancela). Arrastar continua funcionando.
   - E2E: `node scripts/oficina/e2e-onda1.cjs` (servidor em 5175), capturas em `validacao/oficina/`.
+- **Onda 2 (itens 4, 5, 14, 15)**:
+  - Rastro do último teste (`src/editor/trail.ts`): o jogo grava os pés do herói e as mortes quando o
+    editor arma o teste; o editor desenha a linha pontilhada, ✖ nas mortes e ⚑ na vitória (menu Ver).
+    Fica em memória + sessionStorage; mexer nos cenários apaga.
+  - Desafio sem fim (`src/maker/endless.ts`): na aba Baixadas, mínimo de 3 fases, 5 vidas, +1 a cada 5
+    fases; morrer, perder o desafio ou PASSAR FASE custa vida. Recorde em `skullshift.maker.endless.v1`.
+    Sem ouro nem XP; sair por qualquer caminho encerra; R não recomeça durante o desafio.
+  - Favoritar (★) e nota de 1–3 caveiras nas baixadas (só depois de jogar), ordenar por Nota e filtro
+    Favoritas. Nota e favorita não vão no código.
+  - Atualizar compartilhada: o SKS1 leva `props.share = {o, r}` (autor e versão; a versão só sobe quando
+    a fase muda). "Jogar código" compara com `importCheck` e oferece SUBSTITUIR E JOGAR (mantém uid,
+    nota, favorita) ou JOGAR A MINHA. Código sem `share` entra como fase nova.
+  - E2E: `node scripts/oficina/e2e-onda2.cjs`.
 
 ### Capturador da validação (scripts/validar/capturar.cjs)
 

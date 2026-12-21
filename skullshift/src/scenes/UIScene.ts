@@ -1,5 +1,4 @@
 import { flyCoins, rollNumber } from '../ui/juice';
-import { makerReturn } from '../maker/slot';
 import { noTr } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
@@ -297,7 +296,9 @@ export class UIScene extends Phaser.Scene {
 
   /** Linha do desafio (condição de vitória da Oficina) no alto, embaixo dos cenários. */
   private goalTick(): void {
-    const line = this.g?.makerGoalLine?.() ?? null;
+    // Desafio sem fim (vidas e fase) e condição da fase dividem a mesma linha.
+    const parts = [this.g?.makerEndlessLine?.() ?? null, this.g?.makerGoalLine?.() ?? null].filter((l): l is string => !!l);
+    const line = parts.length ? parts.join('   ·   ') : null;
     if (line === null || this.g.split || this.g.victoryInfo) {
       this.goalText?.setVisible(false);
       return;
@@ -328,9 +329,10 @@ export class UIScene extends Phaser.Scene {
 
   /**
    * Desafio da Oficina perdido: faixa escura com o título e o motivo. Com `hold` > 0 some sozinha
-   * (a fase recomeça); com 0 fica, com os botões de repetir e de voltar.
+   * (a fase recomeça); com 0 fica, com os botões de repetir e de voltar (`noAgain`: só o de voltar,
+   * como no fim do desafio sem fim).
    */
-  showGoalFail(title: string, reason: string, hold: number): void {
+  showGoalFail(title: string, reason: string, hold: number, noAgain = false): void {
     const g = this.g;
     const P = VIEW.portrait;
     const y = P ? PORTRAIT.hudH + PORTRAIT.worldH / 2 : VIEW.h / 2 - 40;
@@ -352,7 +354,13 @@ export class UIScene extends Phaser.Scene {
     const by = P ? PORTRAIT.hudH + PORTRAIT.worldH + 200 : 640;
     const sc = P ? 1.5 : 1;
     const again = () => g.restartMatch();
-    const back = () => makerReturn(g);
+    const back = () => g.leaveMaker();
+    if (noAgain) {
+      hotkey(this, pillButton(this, W / 2, by, 'MENU', back, 200, 0xffe066), 'ENTER', PAD.A, back, { padOnly: true })
+        .setScale(sc)
+        .setDepth(DEPTH.hud + 9);
+      return;
+    }
     hotkey(this, pillButton(this, P ? W / 2 : W / 2 - 170, by, 'JOGAR DE NOVO', again, 280, 0xffe066), 'R', PAD.A, again, { padOnly: true })
       .setScale(sc)
       .setDepth(DEPTH.hud + 9);
@@ -401,8 +409,10 @@ export class UIScene extends Phaser.Scene {
       },
       { label: 'MODO FOTO', act: () => this.openPhoto() },
       { label: 'REINICIAR FASE', act: () => g.restartMatch() },
-      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (g.makerUid ? makerReturn(g) : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
+      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
+    // Desafio sem fim: pular a fase custa uma vida (antes de sair).
+    if (g.endless && !g.net) this.pauseRows.splice(this.pauseRows.length - 1, 0, { label: 'PASSAR FASE (−1 VIDA)', act: () => (this.closePause(), g.endlessSkipLevel()) });
     // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo.
     if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => leaveOnline(g) }];
     const last = this.pauseRows.length - 1;
@@ -1120,7 +1130,7 @@ export class UIScene extends Phaser.Scene {
         // Sem clicar: Enter / R no teclado (tratados na fase), A / B no controle.
         const mid = g.midSeries;
         let again: () => unknown = () => (next ? g.nextLevel() : mid ? g.nextRound() : g.restartMatch());
-        let menu: () => unknown = () => (g.makerUid ? makerReturn(g) : g.scene.start('menu', { stage: 'modes' }));
+        let menu: () => unknown = () => (g.makerUid ? g.leaveMaker() : g.scene.start('menu', { stage: 'modes' }));
         const online = g.net ? currentOnline() : null;
         let againBtn: Phaser.GameObjects.Container | undefined;
         if (online) {

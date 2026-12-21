@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, screenOfX, startedAtStart } from './rules';
+import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart } from './rules';
 
 describe('condição de vitória', () => {
   it('sem condição sempre vale', () => {
@@ -110,5 +110,18 @@ describe('teste começado do início', () => {
     expect(startedAtStart(undefined, undefined)).toBe(true);
     expect(startedAtStart([0, 2], undefined)).toBe(false);
     expect(startedAtStart(undefined, [0, 2])).toBe(false);
+  });
+});
+
+describe('custo no desafio sem fim', () => {
+  it('morrer, perder o desafio ou pular custam uma vida', () => {
+    expect(endlessCost('death')).toBe(1);
+    expect(endlessCost('fail')).toBe(1);
+    expect(endlessCost('skip')).toBe(1);
+  });
+  it('falha do desafio por causa de uma morte não cobra duas vezes', () => {
+    expect(endlessCost('fail', true)).toBe(0);
+    expect(endlessCost('death', true)).toBe(1);
+    expect(endlessCost('fail', false)).toBe(1);
   });
 });

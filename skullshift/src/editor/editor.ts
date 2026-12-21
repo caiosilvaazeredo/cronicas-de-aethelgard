@@ -10,7 +10,8 @@
  * As mudanças ficam salvas neste navegador na hora e o jogo passa a usar a fase editada.
  */
 import { LEVELS } from '../game/level';
-import { editMaker, getMaker } from '../maker/store';
+import { editMaker, getMaker, shareEd } from '../maker/store';
+import { clearTrail, lastTrail, trailArm, trailDisarm, trailGrid, trailKey, type TestTrail } from './trail';
 import { setMakerReturn } from '../maker/slot';
 import { BACKDROP_LAYERS, BACKDROP_NAME, backdropOf, type BackdropItem, type BackdropKind } from '../game/backdrop';
 import { CHARS, ITEM_TEXTURE, type ItemId } from '../game/characters';
@@ -214,6 +215,9 @@ const CSS = `
 .ed-prob:hover{border-color:#6c8cc0}
 .ed-prob.erro{border-left:4px solid #ff5a5a}.ed-prob.aviso{border-left:4px solid #ffb84a}.ed-prob.dica{border-left:4px solid #6cb0ff}
 .ed-shot{position:absolute;pointer-events:none;image-rendering:pixelated}
+.ed-trail{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+.ed-trail .die{pointer-events:auto;cursor:help}
+.ed-di:disabled{opacity:.45;cursor:default}.ed-di:disabled:hover{background:none;color:var(--tx)}
 .ed-bd{position:absolute;border:2px dashed rgba(255,230,140,.75);border-radius:6px;background:rgba(255,230,140,.08);cursor:grab;touch-action:none;display:flex;align-items:flex-start;justify-content:center}
 .ed-bd:hover .lb,.ed-bd.sel .lb{display:block}
 .ed-bd:hover{border-color:#ffe066}
@@ -398,6 +402,10 @@ class Editor {
 
   /** Modo Oficina: a fase é uma fase criada pelo jogador (uid), guardada à parte da história. */
   private maker: string | null = null;
+  /** Rastro do último teste desta fase (item 4), se houver. */
+  private trail: TestTrail | null = null;
+  private trailShow = true;
+  private trailItem?: HTMLButtonElement;
 
   constructor(
     private game: Phaser.Game,
@@ -421,6 +429,7 @@ class Editor {
     this.root = document.createElement('div');
     this.root.className = 'ed';
     document.body.appendChild(this.root);
+    trailDisarm();
     this.build();
     this.load(this.idx);
     window.addEventListener('keydown', this.onKey, true);
@@ -558,7 +567,7 @@ class Editor {
         this.render();
       }],
     ]);
-    this.menu(top, 'Ver', [
+    const ver = this.menu(top, 'Ver', [
       ['Aumentar', '+', () => this.setZoom(this.zoom * 1.25)],
       ['Diminuir', '−', () => this.setZoom(this.zoom / 1.25)],
       ['Caber na tela', '0', () => this.fit()],
@@ -569,9 +578,14 @@ class Editor {
         else this.hidden.add('preview');
         this.render();
       }],
+      ['Rastro do último teste', '', () => {
+        this.trailShow = !this.trailShow;
+        this.render();
+      }],
       null,
       ['Painel Biblioteca', '', () => this.root.classList.toggle('nolib')],
     ]);
+    this.trailItem = ver.get('Rastro do último teste');
     this.menu(top, 'Ajuda', [['Atalhos do teclado', '?', () => this.help()]]);
     this.titleEl = document.createElement('div');
     this.titleEl.className = 'ed-title';
@@ -771,7 +785,8 @@ class Editor {
   };
 
   /** Menu suspenso da barra de cima (itens: [nome, atalho, ação] ou null para separador). */
-  private menu(bar: HTMLElement, name: string, items: Array<[string, string, (() => void) | null] | null>): void {
+  private menu(bar: HTMLElement, name: string, items: Array<[string, string, (() => void) | null] | null>): Map<string, HTMLButtonElement> {
+    const out = new Map<string, HTMLButtonElement>();
     const mi = document.createElement('div');
     mi.className = 'ed-mi';
     const b = document.createElement('button');
@@ -802,6 +817,7 @@ class Editor {
       k.className = 'k';
       k.textContent = key;
       r.append(l, k);
+      out.set(label, r);
       r.addEventListener('click', () => {
         mi.classList.remove('open');
         fn();
@@ -820,6 +836,7 @@ class Editor {
     });
     mi.append(b, list);
     bar.appendChild(mi);
+    return out;
   }
 
   /** Nome de cada camada no painel (de cima para baixo, como no Photoshop). */
@@ -1003,6 +1020,8 @@ class Editor {
     this.bdSel = null;
     this.undo = [];
     this.redo = [];
+    this.trail = lastTrail(trailKey(this.def.id, this.maker));
+    this.trailShow = true;
     this.fillLevels();
     this.buildPalette();
     this.fitZoom();
@@ -1326,8 +1345,8 @@ class Editor {
         const sb = (t: string, title: string, fn: () => void, dis = false) => {
           this.btn(hd, t, fn, 'sm', title).disabled = dis;
         };
-        sb('◀', 'Trocar com o cenário da esquerda', () => this.commit(swapScreens(def, this.els, s, -1)), s === 0);
-        sb('▶', 'Trocar com o cenário da direita', () => this.commit(swapScreens(def, this.els, s, 1)), s === real - 1);
+        sb('◀', 'Trocar com o cenário da esquerda', () => (this.dropTrail(), this.commit(swapScreens(def, this.els, s, -1))), s === 0);
+        sb('▶', 'Trocar com o cenário da direita', () => (this.dropTrail(), this.commit(swapScreens(def, this.els, s, 1))), s === real - 1);
         sb('⧉', 'Duplicar este cenário (a cópia entra logo depois)', () => this.structOp(() => insertScreen(def, this.els, s + 1, s)));
         sb('＋', 'Inserir um cenário vazio depois deste', () => this.structOp(() => insertScreen(def, this.els, s + 1)));
         sb('⌫', 'Esvaziar este cenário (fica só o chão)', () => this.commit(clearScreen(this.els, s)));
@@ -1337,6 +1356,7 @@ class Editor {
       w.appendChild(d);
     }
     if (!this.hidden.has('backdrop')) this.backdropItems().forEach((it, i) => w.appendChild(this.bdNode(it, i, n)));
+    this.drawTrail(w, W, H);
     const [gc, dc] = GROUND[def.tiles] ?? GROUND.tilemap;
     for (const e of this.els) {
       const layer = this.layerOf(e.kind);
@@ -1358,6 +1378,80 @@ class Editor {
     this.updateStatus();
     this.renderLayers();
     this.updateDoc();
+  }
+
+  /** Rastro do último teste: linha pontilhada por traço, ✖ nas mortes e bandeira se venceu. */
+  private drawTrail(w: HTMLElement, W: number, H: number): void {
+    const t = this.trail;
+    if (this.trailItem) {
+      const lb = this.trailItem.firstElementChild as HTMLElement | null;
+      if (lb) lb.textContent = `${t && this.trailShow ? '✓ ' : ''}Rastro do último teste`;
+      this.trailItem.disabled = !t;
+      this.trailItem.title = t ? 'Mostra por onde o herói passou e onde morreu no último teste' : 'Sem rastro: teste a fase (T) para ver por onde o herói passou.';
+    }
+    if (!t || !this.trailShow) return;
+    const NS = 'http://www.w3.org/2000/svg';
+    const tp = this.tp();
+    const pt = (x: number, y: number): [number, number] => {
+      const { g, h } = trailGrid(x, y);
+      return [Math.round(g * tp * 10) / 10, Math.round(this.yOf(h) * 10) / 10];
+    };
+    const svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'ed-trail');
+    svg.setAttribute('width', String(W));
+    svg.setAttribute('height', String(H));
+    const sw = Math.max(1.5, 3 * this.zoom);
+    t.runs.forEach((r, i) => {
+      const pts: string[] = [];
+      for (let k = 0; k + 1 < r.length; k += 2) pts.push(pt(r[k], r[k + 1]).join(','));
+      const last = i === t.runs.length - 1;
+      const g = document.createElementNS(NS, 'g');
+      g.setAttribute('opacity', last ? '1' : '0.4');
+      for (const [stroke, width, dash] of [['rgba(0,0,0,.75)', sw + 2.5, ''], ['#fff', sw, `${sw * 2.5} ${sw * 2}`]] as const) {
+        const pl = document.createElementNS(NS, 'polyline');
+        pl.setAttribute('points', pts.join(' '));
+        pl.setAttribute('fill', 'none');
+        pl.setAttribute('stroke', stroke);
+        pl.setAttribute('stroke-width', String(width));
+        pl.setAttribute('stroke-linecap', 'round');
+        pl.setAttribute('stroke-linejoin', 'round');
+        if (dash) pl.setAttribute('stroke-dasharray', dash);
+        g.appendChild(pl);
+      }
+      svg.appendChild(g);
+    });
+    const fs = Math.max(12, 30 * this.zoom);
+    const mark = (x: number, y: number, txt: string, fill: string, title: string, cls = '') => {
+      const [px, py] = pt(x, y);
+      const tx = document.createElementNS(NS, 'text');
+      tx.setAttribute('x', String(px));
+      tx.setAttribute('y', String(py));
+      tx.setAttribute('text-anchor', 'middle');
+      tx.setAttribute('dominant-baseline', 'central');
+      tx.setAttribute('font-size', String(fs));
+      tx.setAttribute('font-weight', '700');
+      tx.setAttribute('fill', fill);
+      tx.setAttribute('stroke', '#000');
+      tx.setAttribute('stroke-width', '1.5');
+      tx.setAttribute('paint-order', 'stroke');
+      if (cls) tx.setAttribute('class', cls);
+      tx.textContent = txt;
+      const ti = document.createElementNS(NS, 'title');
+      ti.textContent = title;
+      tx.appendChild(ti);
+      svg.appendChild(tx);
+    };
+    for (let k = 0; k + 1 < t.deaths.length; k += 2) mark(t.deaths[k], t.deaths[k + 1], '✖', '#ff3b3b', 'Morreu aqui', 'die');
+    const lr = t.runs[t.runs.length - 1];
+    if (t.end === 'win' && lr && lr.length >= 2) mark(lr[lr.length - 2], lr[lr.length - 1] - 40, '⚑', '#7dff8a', 'Venceu aqui');
+    w.appendChild(svg);
+  }
+
+  /** Cenários mudaram de lugar: o rastro ficaria fora do lugar. */
+  private dropTrail(): void {
+    if (!this.trail) return;
+    clearTrail();
+    this.trail = null;
   }
 
   private elNode(e: El, gc: string, dc: string): HTMLElement {
@@ -1991,6 +2085,7 @@ class Editor {
       this.flash(`A fase precisa de pelo menos ${MIN_SCREENS} cenários.`);
       return;
     }
+    this.dropTrail();
     const ed = editableOf(writeElements(r.def, r.els));
     applyEditable(this.def as any, ed);
     this.els = listElements(this.def as any);
@@ -2039,7 +2134,10 @@ class Editor {
       });
       return;
     }
-    const code = await encodeLevel('maker', { ...lv.ed, props: { ...(lv.ed.props ?? {}), name: lv.name } });
+    const ed = shareEd(lv.uid);
+    if (!ed) return;
+    const code = await encodeLevel('maker', ed);
+    const rev = ed.props?.share?.r ?? 1;
     navigator.clipboard?.writeText(code).catch(() => undefined);
     this.modal(`Código de "${lv.name}"`, (b) => {
       const p = document.createElement('p');
@@ -2049,7 +2147,14 @@ class Editor {
       ta.rows = 6;
       ta.readOnly = true;
       ta.value = code;
-      b.append(p, ta);
+      b.append(p);
+      if (rev > 1) {
+        const v = document.createElement('p');
+        v.className = 'ed-hint';
+        v.textContent = `Versão ${rev}: quem já tem a fase recebe o aviso para trocar.`;
+        b.append(v);
+      }
+      b.append(ta);
       setTimeout(() => ta.select(), 0);
     });
   }
@@ -2515,6 +2620,7 @@ class Editor {
       def.storyStart = [s, t];
     }
     const keys = this.paused.filter((k) => k !== 'fade');
+    trailArm(trailKey(this.def.id, this.maker));
     this.close();
     const from = this.game.scene.getScene(keys[0] ?? 'menu');
     setFreePlay(true);

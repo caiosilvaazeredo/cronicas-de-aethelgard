@@ -76,3 +76,26 @@ export function saneTags(v: unknown): string[] | undefined {
   for (const t of v) if (typeof t === 'string' && TAG_IDS.has(t) && !out.includes(t) && out.length < TAGS_MAX) out.push(t);
   return out.length ? out : undefined;
 }
+
+/**
+ * Identidade de uma fase compartilhada (item 15): `o` = uid da fase no navegador do autor, `r` =
+ * versão (sobe quando o autor compartilha depois de mudar a fase). Vai no código SKS1, em
+ * `props.share`; quem baixa usa para achar "a mesma fase" e trocar a antiga pela nova (com aviso).
+ */
+export interface ShareId {
+  o: string;
+  r: number;
+}
+/** Versão máxima (o código não cresce sem fim). */
+export const SHARE_REV_MAX = 99999;
+
+/** Identidade limpa (`o`: 4–40 letras minúsculas/números; `r`: inteiro 1–99999) ou undefined. */
+export function saneShare(v: unknown): ShareId | undefined {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return undefined;
+  const o = v as Record<string, unknown>;
+  if (typeof o.o !== 'string' || !/^[a-z0-9]{4,40}$/.test(o.o)) return undefined;
+  if (typeof o.r !== 'number' || !Number.isFinite(o.r)) return undefined;
+  const r = Math.round(o.r);
+  if (r < 1) return undefined;
+  return { o: o.o, r: Math.min(SHARE_REV_MAX, r) };
+}

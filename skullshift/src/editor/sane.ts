@@ -7,7 +7,7 @@
  * (cenários, chave, porta e presentes do quebra-cabeça) com formato errado recusa a edição inteira.
  */
 import type { Editable, LevelProps } from './model';
-import { saneDesc, saneGoal, saneTags } from './goals';
+import { saneDesc, saneGoal, saneShare, saneTags } from './goals';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -48,8 +48,8 @@ function screen(v: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** Propriedades simples (texto ou sim/não); `goal`, `desc` e `tags` têm limpeza própria. */
-const PROP_TYPES: Record<Exclude<keyof LevelProps, 'goal' | 'desc' | 'tags'>, 'string' | 'boolean'> = {
+/** Propriedades simples (texto ou sim/não); `goal`, `desc`, `tags` e `share` têm limpeza própria. */
+const PROP_TYPES: Record<Exclude<keyof LevelProps, 'goal' | 'desc' | 'tags' | 'share'>, 'string' | 'boolean'> = {
   name: 'string',
   intro: 'string',
   winText: 'string',
@@ -150,6 +150,8 @@ export function saneEditable(ed: unknown): Editable | null {
     if (desc) props.desc = desc;
     const tags = saneTags(ed.props.tags);
     if (tags) props.tags = tags;
+    const share = saneShare(ed.props.share);
+    if (share) props.share = share;
     out.props = props;
   }
   return out as unknown as Editable;

@@ -72,6 +72,14 @@ describe('saneEditable', () => {
     for (const t of ['voo', [], ['nada'], { 0: 'voo' }]) expect(p({ tags: t })).toEqual({});
   });
 
+  it('Oficina: identidade da fase compartilhada (share) limpa; malformada vira ausente', () => {
+    const p = (props: unknown) => saneEditable({ screens: [{ segments: [] }], props })?.props;
+    expect(p({ share: { o: 'mkabc123', r: 3 } })).toEqual({ share: { o: 'mkabc123', r: 3 } });
+    expect(p({ share: { o: 'mkabc123', r: 2.6, x: 1 } })).toEqual({ share: { o: 'mkabc123', r: 3 } });
+    expect(p({ share: { o: 'mkabc123', r: 1e9 } })).toEqual({ share: { o: 'mkabc123', r: 99999 } });
+    for (const sh of [null, 'mk1', { o: 'MK!!', r: 1 }, { o: 'ab', r: 1 }, { o: 'x'.repeat(41), r: 1 }, { o: 'mkabc', r: 0 }, { o: 'mkabc', r: 'um' }, { o: 'mkabc' }, ['mkabc', 1]]) expect(p({ share: sh })).toEqual({});
+  });
+
   it('Oficina: condição, descrição e etiquetas passam por aplicar/ler a fase (e fases sem elas ficam iguais)', () => {
     const def: AnyDef = { id: 't', name: 'T', theme: 'shore', tiles: 'tilemap', screens: [{ segments: [[0, 20]] }] };
     const ed = saneEditable({ screens: [{ segments: [[0, 20]] }], props: { name: 'T', goal: { k: 'kills', n: 3 }, desc: 'Oi', tags: ['curta'] } })!;

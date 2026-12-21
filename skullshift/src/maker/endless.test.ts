@@ -1,0 +1,81 @@
+import { beforeEach, describe, expect, it } from 'vitest';
+import { ENDLESS_KEY, ENDLESS_LIVES, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessLose, endlessPool, endlessRun, endlessSkip, endlessTakeResult, endlessWin } from './endless';
+import { blankLevel } from './store';
+
+const mem = new Map<string, string>();
+(globalThis as unknown as { window: unknown }).window = {
+  localStorage: {
+    getItem: (k: string) => mem.get(k) ?? null,
+    setItem: (k: string, v: string) => void mem.set(k, v),
+    removeItem: (k: string) => void mem.delete(k),
+  },
+};
+
+/** Sorteio previsível. */
+const seq = (...v: number[]) => {
+  let i = 0;
+  return () => v[i++ % v.length];
+};
+
+describe('desafio sem fim', () => {
+  beforeEach(() => {
+    endlessEnd();
+    endlessTakeResult();
+    mem.clear();
+  });
+
+  it('só baixadas entram; menos de 3 não começa', () => {
+    const me = blankLevel('campo', 'Minha');
+    const dl = { ...blankLevel('campo', 'Baixada'), from: 'code' as const };
+    expect(endlessPool([me, dl])).toEqual([dl.uid]);
+    expect(endlessBegin(['a', 'b'])).toBeNull();
+    expect(endlessBegin(['a', 'a', 'b'])).toBeNull();
+    expect(endlessRun()).toBeNull();
+    expect(endlessCurrent()).toBeNull();
+  });
+
+  it('sorteia sem repetir na volta e não repete na virada', () => {
+    const r = endlessBegin(['a', 'b', 'c'], seq(0))!;
+    expect(r.lives).toBe(ENDLESS_LIVES);
+    const seen = [endlessCurrent()];
+    for (let i = 0; i < 2; i++) seen.push(endlessWin(seq(0))!.next);
+    expect([...seen].sort()).toEqual(['a', 'b', 'c']);
+    const next = endlessWin(seq(0))!.next;
+    expect(next).not.toBe(seen[2]);
+  });
+
+  it('vidas: morrer e pular custam uma; vida extra a cada 5; sem vidas acaba', () => {
+    endlessBegin(['a', 'b', 'c'], seq(0.5));
+    for (let i = 0; i < 4; i++) expect(endlessWin()?.bonus).toBe(false);
+    expect(endlessWin()?.bonus).toBe(true);
+    expect(endlessRun()?.lives).toBe(ENDLESS_LIVES + 1);
+    expect(endlessSkip()?.over).toBe(false);
+    expect(endlessRun()?.skipped).toBe(1);
+    for (let i = 0; i < ENDLESS_LIVES - 1; i++) expect(endlessLose()?.over).toBe(false);
+    expect(endlessLose()).toEqual({ lives: 0, over: true });
+    expect(endlessLose()?.lives).toBe(0);
+  });
+
+  it('recorde guardado; resultado para o hub sai uma vez; lixo no armazenamento vira 0', () => {
+    endlessBegin(['a', 'b', 'c']);
+    endlessWin();
+    endlessWin();
+    expect(endlessEnd()).toEqual({ cleared: 2, best: 2, record: true });
+    expect(endlessRun()).toBeNull();
+    expect(endlessTakeResult()).toEqual({ cleared: 2, best: 2, record: true });
+    expect(endlessTakeResult()).toBeNull();
+    endlessBegin(['a', 'b', 'c']);
+    endlessWin();
+    expect(endlessEnd()).toEqual({ cleared: 1, best: 2, record: false });
+    expect(endlessBest()).toBe(2);
+    mem.set(ENDLESS_KEY, '{"best":"muito"}');
+    expect(endlessBest()).toBe(0);
+    mem.set(ENDLESS_KEY, 'não é json');
+    expect(endlessBest()).toBe(0);
+    mem.set(ENDLESS_KEY, '{"best":1e12}');
+    expect(endlessBest()).toBe(9999);
+    expect(endlessWin()).toBeNull();
+    expect(endlessSkip()).toBeNull();
+    expect(endlessEnd()).toBeNull();
+  });
+});

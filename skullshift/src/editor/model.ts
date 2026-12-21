@@ -8,7 +8,7 @@
  */
 
 import { saneEditable } from './sane';
-import type { LevelGoal } from './goals';
+import type { LevelGoal, ShareId } from './goals';
 export type { GoalKind, LevelGoal } from './goals';
 
 export const SCREEN_TILES = 20;
@@ -66,8 +66,10 @@ export interface LevelProps {
   desc?: string;
   /** Oficina: até 2 ids de `MAKER_TAGS`. */
   tags?: string[];
+  /** Oficina: identidade da fase compartilhada (uid do autor + versão). Só existe no código e nas baixadas. */
+  share?: ShareId;
 }
-export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember', 'goal', 'desc', 'tags'] as const;
+export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember', 'goal', 'desc', 'tags', 'share'] as const;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyScreen = Record<string, any>;

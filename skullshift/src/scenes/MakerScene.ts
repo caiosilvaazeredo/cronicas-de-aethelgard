@@ -5,7 +5,9 @@ import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
 import { encodeLevel, decodeLevel } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, getMaker, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, setMakerInfo, type MakerLevel } from '../maker/store';
+import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, importCheck, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
+import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPool, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
+import type { Editable } from '../editor/model';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
 
@@ -60,6 +62,15 @@ const CSS = `
 .mk-stats{font-size:13px;color:#3a4a60;display:flex;flex-wrap:wrap;gap:4px 10px}
 .mk-modal textarea.mk-desc{font:16px/1.35 'Matcha Style',system-ui,sans-serif;min-height:80px;resize:vertical}
 .mk-lbl{font:400 18px/1.1 'Anak Manja PT',system-ui,sans-serif;margin:12px 0 6px}
+.mk-rate{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;min-height:30px}
+.mk-ic{font:18px/1 system-ui,sans-serif;width:30px;height:30px;padding:0;border-radius:9px;border:2px solid transparent;background:transparent;cursor:pointer;color:#10223a;flex:none}
+.mk-ic:hover,.mk-ic:focus-visible{border-color:#10223a;background:#fff;outline:none}
+.mk-ic.fav{color:#d08a00;font-size:22px}
+.mk-ic.sk{filter:grayscale(1);opacity:.3}.mk-ic.sk.on{filter:none;opacity:1}
+.mk-ic:disabled{cursor:default;border-color:transparent;background:transparent}
+.mk-rate .sep{flex:1}
+.mk-sortlbl{color:#fff7dc;text-shadow:0 2px 0 #10223a;font-size:14px;align-self:center}
+.mk-big{font:400 26px/1.1 'Anak Manja PT',system-ui,sans-serif;margin:8px 0}
 .mk-cnt{font-size:13px;color:#3a4a60;text-align:right;margin-top:3px}
 @media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}}
 `;
@@ -69,6 +80,9 @@ export class MakerScene extends Phaser.Scene {
   private tab: 'me' | 'code' = 'me';
   /** Filtro por etiqueta (id de MAKER_TAGS) nas duas abas; null = todas. */
   private tag: string | null = null;
+  /** Aba Baixadas: ordem e filtro de favoritas (só na memória da cena). */
+  private sort: MakerSort = 'recent';
+  private favOnly = false;
 
   constructor() {
     super('maker');
@@ -87,7 +101,12 @@ export class MakerScene extends Phaser.Scene {
     this.root = document.createElement('div');
     this.root.className = 'mk';
     document.body.appendChild(this.root);
+    // Desafio sem fim que saiu por outro caminho: encerra (o recorde fica) e mostra o resumo.
+    if (endlessRun()) endlessEnd();
+    const res = endlessTakeResult();
+    if (res) this.tab = 'code';
     this.render();
+    if (res) this.endlessSummary(res);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !this.root || this.scene.isPaused()) return;
       const m = document.querySelector('.mk-modal');
@@ -126,6 +145,8 @@ export class MakerScene extends Phaser.Scene {
   private render(): void {
     const r = this.root;
     if (!r) return;
+    // Mantém o foco no mesmo botão depois de redesenhar (estrela, caveiras, filtros).
+    const keep = (document.activeElement as HTMLElement | null)?.dataset?.k;
     r.innerHTML = '';
     const h = document.createElement('h1');
     h.textContent = tr('OFICINA DE FASES');
@@ -154,6 +175,12 @@ export class MakerScene extends Phaser.Scene {
     }
     r.appendChild(tabs);
     const mine = all.filter((l) => l.from === this.tab);
+    if (this.tab === 'code') {
+      const eb = document.createElement('div');
+      eb.className = 'mk-bar';
+      this.btn(eb, `∞ ${tr('DESAFIO SEM FIM')}`, () => this.endlessDialog(), 'go').dataset.k = 'endless';
+      r.appendChild(eb);
+    }
     if (!mine.length) {
       const e = document.createElement('div');
       e.className = 'mk-empty';
@@ -168,6 +195,7 @@ export class MakerScene extends Phaser.Scene {
       f.className = `mk-ft${this.tag === t.id ? ' on' : ''}`;
       f.textContent = tr(t.text);
       f.setAttribute('aria-pressed', String(this.tag === t.id));
+      f.dataset.k = `tag-${t.id ?? ''}`;
       f.addEventListener('click', () => {
         this.tag = t.id;
         this.render();
@@ -175,20 +203,155 @@ export class MakerScene extends Phaser.Scene {
       filter.appendChild(f);
     }
     r.appendChild(filter);
-    const list = filterByTag(mine, this.tag);
+    if (this.tab === 'code') r.appendChild(this.sortBar());
+    const byTag = filterByTag(mine, this.tag);
+    const list = this.tab === 'code' ? this.codeList() : byTag;
+    const refocus = () => {
+      const k = keep ? r.querySelector<HTMLElement>(`[data-k="${window.CSS.escape(keep)}"]`) : null;
+      (k ?? (bar.firstElementChild as HTMLButtonElement | null))?.focus();
+    };
     if (!list.length) {
       const e = document.createElement('div');
       e.className = 'mk-empty';
-      e.textContent = tr('Nenhuma fase com esta etiqueta.');
+      e.textContent = this.tab === 'code' && this.favOnly && byTag.length ? tr('Nenhuma fase favorita.') : tr('Nenhuma fase com esta etiqueta.');
       r.appendChild(e);
-      (bar.firstElementChild as HTMLButtonElement)?.focus();
+      refocus();
       return;
     }
     const grid = document.createElement('div');
     grid.className = 'mk-grid';
     for (const lv of list) grid.appendChild(this.card(lv));
     r.appendChild(grid);
-    (bar.firstElementChild as HTMLButtonElement)?.focus();
+    refocus();
+  }
+
+  /** Baixadas com os filtros atuais (etiqueta e favoritas), na ordem escolhida. */
+  private codeList(): MakerLevel[] {
+    const mine = makerLevels().filter((l) => l.from === 'code');
+    return sortMakers(filterFav(filterByTag(mine, this.tag), this.favOnly), this.sort);
+  }
+
+  /** "Ordenar: Recentes | Nota" e o filtro "★ Favoritas" (aba Baixadas). */
+  private sortBar(): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'mk-filter';
+    const lbl = document.createElement('span');
+    lbl.className = 'mk-sortlbl';
+    lbl.textContent = tr('Ordenar:');
+    row.appendChild(lbl);
+    const mk = (text: string, on: boolean, k: string, fn: () => void) => {
+      const f = document.createElement('button');
+      f.className = `mk-ft${on ? ' on' : ''}`;
+      f.textContent = text;
+      f.setAttribute('aria-pressed', String(on));
+      f.dataset.k = k;
+      f.addEventListener('click', () => {
+        fn();
+        this.render();
+      });
+      row.appendChild(f);
+    };
+    mk(tr('Recentes'), this.sort === 'recent', 'sort-recent', () => (this.sort = 'recent'));
+    mk(tr('Nota'), this.sort === 'stars', 'sort-stars', () => (this.sort = 'stars'));
+    const gap = document.createElement('span');
+    gap.style.width = '12px';
+    row.appendChild(gap);
+    mk(`★ ${tr('Favoritas')}`, this.favOnly, 'fav-only', () => (this.favOnly = !this.favOnly));
+    return row;
+  }
+
+  /** Estrela de favorita e nota de 1 a 3 caveiras (só nas baixadas). */
+  private rating(lv: MakerLevel): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'mk-rate';
+    const fav = document.createElement('button');
+    fav.className = 'mk-ic fav';
+    fav.textContent = lv.fav ? '★' : '☆';
+    fav.title = lv.fav ? tr('Favorita') : tr('Favoritar');
+    fav.setAttribute('aria-label', fav.title);
+    fav.setAttribute('aria-pressed', String(!!lv.fav));
+    fav.dataset.k = `fav-${lv.uid}`;
+    fav.addEventListener('click', () => {
+      setMakerFav(lv.uid, !lv.fav);
+      this.render();
+    });
+    const sep = document.createElement('span');
+    sep.className = 'sep';
+    row.append(fav, sep);
+    const played = lv.plays > 0;
+    // Botão desligado não mostra dica em todo navegador: a dica fica também na linha.
+    if (!played) row.title = tr('Jogue a fase para dar nota.');
+    for (let i = 1; i <= 3; i++) {
+      const s = document.createElement('button');
+      s.className = `mk-ic sk${played && (lv.stars ?? 0) >= i ? ' on' : ''}`;
+      s.textContent = '💀';
+      s.title = played ? trf('Sua nota: {0} de 3', i) : tr('Jogue a fase para dar nota.');
+      s.setAttribute('aria-label', s.title);
+      s.setAttribute('aria-pressed', String(played && lv.stars === i));
+      s.dataset.k = `sk${i}-${lv.uid}`;
+      s.disabled = !played;
+      s.addEventListener('click', () => {
+        setMakerStars(lv.uid, lv.stars === i ? 0 : i);
+        this.render();
+      });
+      row.appendChild(s);
+    }
+    return row;
+  }
+
+  private endlessDialog(): void {
+    const pool = endlessPool(this.codeList());
+    const b = this.modal(`∞ ${tr('DESAFIO SEM FIM')}`);
+    const p = document.createElement('p');
+    p.textContent = trf('Fases baixadas em sequência, sorteadas. Você tem {0} vidas: morrer, perder o desafio da fase ou pular custa uma. Vida extra a cada {1} fases.', ENDLESS_LIVES, ENDLESS_BONUS_EVERY);
+    const best = document.createElement('div');
+    best.className = 'mk-lbl';
+    best.textContent = (endlessBest() === 1 ? tr('Recorde: 1 fase') : trf('Recorde: {0} fases', endlessBest()));
+    const cnt = document.createElement('div');
+    cnt.className = 'mk-note';
+    cnt.textContent = (pool.length === 1 ? tr('1 fase no sorteio') : trf('{0} fases no sorteio', pool.length));
+    b.append(p, best, cnt);
+    const few = pool.length < ENDLESS_MIN;
+    if (few) {
+      const w = document.createElement('div');
+      w.className = 'mk-note';
+      w.style.fontWeight = '700';
+      w.textContent = trf('Baixe pelo menos {0} fases para jogar o desafio sem fim.', ENDLESS_MIN);
+      b.appendChild(w);
+    }
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    const cancel = this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+    const go = this.btn(row, `▶ ${tr('COMEÇAR')}`, () => {
+      if (!endlessBegin(pool)) return;
+      const lv = getMaker(endlessCurrent() ?? '');
+      if (!lv) {
+        endlessEnd();
+        endlessTakeResult();
+        return;
+      }
+      b.parentElement?.remove();
+      this.play(lv);
+    }, 'go sm');
+    go.disabled = few;
+    b.appendChild(row);
+    (few ? cancel : go).focus();
+  }
+
+  private endlessSummary(res: EndlessResult): void {
+    const b = this.modal(tr('Fim do desafio'));
+    const c = document.createElement('div');
+    c.className = 'mk-big';
+    c.textContent = trf('Fases vencidas: {0}', res.cleared);
+    const r = document.createElement('div');
+    r.className = 'mk-lbl';
+    r.textContent = res.record ? tr('NOVO RECORDE!') : (res.best === 1 ? tr('Recorde: 1 fase') : trf('Recorde: {0} fases', res.best));
+    b.append(c, r);
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    this.btn(row, `∞ ${tr('DESAFIO SEM FIM')}`, () => this.endlessDialog(), 'sm');
+    this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'go sm').focus();
+    b.appendChild(row);
   }
 
   private card(lv: MakerLevel): HTMLElement {
@@ -227,8 +390,11 @@ export class MakerScene extends Phaser.Scene {
     if (lv.from === 'code') chip(tr('Baixada'), 'dl');
     else if (lv.cleared) chip(`✓ ${tr('Concluída')}`, 'ok');
     else chip(`⚠ ${tr('Falta vencer')}`, 'no');
+    const ver = lv.from === 'me' ? lv.rev ?? 0 : lv.ed.props?.share?.r ?? 0;
+    if (ver > 1) chip(trf('v{0}', ver));
     for (const id of makerTags(lv)) chip(`# ${tr(tagText(id) ?? id)}`, 'tg');
     c.appendChild(chips);
+    if (lv.from === 'code') c.appendChild(this.rating(lv));
     const ss = makerStats(lv);
     const stats = document.createElement('div');
     stats.className = 'mk-stats';
@@ -405,7 +571,12 @@ export class MakerScene extends Phaser.Scene {
     this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
     this.btn(row, `▶ ${tr('GUARDAR E JOGAR')}`, async () => {
       const got = await decodeLevel(ta.value);
-      const lv = got ? importMaker(got.ed) : null;
+      const chk = got ? importCheck(got.ed) : null;
+      if (got && chk && chk.kind !== 'new') {
+        this.versionDialog(chk, got.ed);
+        return;
+      }
+      const lv = got && chk ? importMaker(got.ed) : null;
       if (!lv) {
         note.textContent = tr('Código inválido. Confira se copiou tudo.');
         return;
@@ -418,9 +589,59 @@ export class MakerScene extends Phaser.Scene {
     ta.focus();
   }
 
+  /** O código é de uma fase que já está aqui (item 15): avisar antes de substituir. */
+  private versionDialog(chk: Exclude<ImportCheck, { kind: 'new' }>, ed: Editable): void {
+    const lv = chk.lv;
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    const text = (t: string) => {
+      const p = document.createElement('p');
+      p.textContent = t;
+      return p;
+    };
+    const play = (x: MakerLevel) => {
+      document.querySelector('.mk-modal')?.remove();
+      this.tab = x.from;
+      this.play(x);
+    };
+    let b: HTMLDivElement;
+    let main: HTMLButtonElement;
+    if (chk.kind === 'mine') {
+      b = this.modal(tr('Jogar código'));
+      b.appendChild(text(tr('Esta fase é sua: ela está em Minhas fases.')));
+      main = this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'go sm');
+    } else if (chk.kind === 'update') {
+      b = this.modal(tr('Versão nova'));
+      const oldR = lv.ed.props?.share?.r ?? 1;
+      const newR = ed.props?.share?.r ?? oldR + 1;
+      b.appendChild(text(trf('Você já tem "{0}" (versão {1}). Este código traz a versão {2}.', lv.name, oldR, newR)));
+      b.appendChild(text(tr('A antiga será substituída: o recorde sai; a nota e a favorita ficam.')));
+      const note = document.createElement('div');
+      note.className = 'mk-note';
+      b.appendChild(note);
+      this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+      main = this.btn(row, `▶ ${tr('SUBSTITUIR E JOGAR')}`, () => {
+        const nl = replaceMaker(lv.uid, ed);
+        if (!nl) {
+          note.textContent = tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+          return;
+        }
+        play(nl);
+      }, 'go sm');
+    } else {
+      b = this.modal(tr('Jogar código'));
+      b.appendChild(text(chk.kind === 'same' ? trf('Você já tem esta versão de "{0}".', lv.name) : trf('Este código é de uma versão mais antiga de "{0}" do que a que você tem.', lv.name)));
+      this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+      main = this.btn(row, `▶ ${chk.kind === 'same' ? tr('JOGAR') : tr('JOGAR A MINHA')}`, () => play(lv), 'go sm');
+    }
+    b.appendChild(row);
+    main.focus();
+  }
+
   private async share(lv: MakerLevel): Promise<void> {
     const b = this.modal(tr('Compartilhar'));
-    if (!lv.cleared) {
+    const ed = shareEd(lv.uid);
+    if (!ed) {
       // Prova de conclusão: só vai para os amigos uma fase que dá para vencer.
       const p = document.createElement('p');
       p.textContent = tr('Antes de compartilhar, vença a fase uma vez (prova de conclusão). Assim todo mundo sabe que dá para chegar ao fim.');
@@ -435,7 +656,6 @@ export class MakerScene extends Phaser.Scene {
       b.appendChild(row);
       return;
     }
-    const ed = { ...lv.ed, props: { ...(lv.ed.props ?? {}), name: lv.name } };
     const code = await encodeLevel('maker', ed);
     const p = document.createElement('div');
     p.className = 'mk-note';
@@ -444,6 +664,15 @@ export class MakerScene extends Phaser.Scene {
     ta.value = code;
     ta.readOnly = true;
     b.append(p, ta);
+    const rev = getMaker(lv.uid)?.rev ?? 0;
+    if (lv.from === 'me' && rev > 1) {
+      const v = document.createElement('div');
+      v.className = 'mk-note';
+      v.textContent = trf('Versão {0}: quem já tem esta fase recebe o aviso para trocar pela nova.', rev);
+      b.appendChild(v);
+    }
+    // Rótulo "v{n}" no cartão pode ter mudado.
+    if (lv.from === 'me') this.render();
     const row = document.createElement('div');
     row.className = 'mk-row';
     this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'sm');

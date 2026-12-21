@@ -96,9 +96,11 @@ import { steamPresence, steamSaveNow } from '../game/platform';
 import { makeLockGate } from '../game/backdropart';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
-import { activeMaker, isMakerSlot, makerReturn } from '../maker/slot';
+import { activeMaker, isMakerSlot, makerReturn, mountMaker } from '../maker/slot';
+import { endlessCurrent, endlessEnd, endlessLose, endlessRun, endlessSkip, endlessWin } from '../maker/endless';
+import { trailArmed, trailBegin, trailDeath, trailEnd, trailKey, trailSample } from '../editor/trail';
 import { clearMaker, diedMaker, getMaker, makerGoal, playedMaker } from '../maker/store';
-import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
+import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
 import { goalKey } from '../editor/goals';
 
 type Mode = 'story' | 'versus';
@@ -163,6 +165,14 @@ export class GameScene extends Phaser.Scene {
   players: Fighter[] = [];
   /** Fase da Oficina em jogo (uid) ou null. */
   makerUid: string | null = null;
+  /** Oficina: esta fase está sendo jogada no desafio sem fim. */
+  endless = false;
+  /** Desafio sem fim: a próxima fase sorteada (depois da vitória). */
+  private endlessNext: string | null = null;
+  /** O desafio sem fim acabou nesta partida (a tela de fim só sai pelo MENU). */
+  private endlessOverDone = false;
+  /** Rastro do teste do editor: esta partida grava por onde o herói passou. */
+  private trailOn = false;
   /** Oficina: condição de vitória desta partida (sem condição = só chegar ao fim). */
   goalSt?: GoalState;
   /** Oficina: a partida começou no início guardado (o "Testar daqui" não vale como prova). */
@@ -311,6 +321,13 @@ export class GameScene extends Phaser.Scene {
       // Teste começado no meio não conta como jogada (a vitória também não conta).
       if (this.makerFromStart) playedMaker(this.makerUid);
     }
+    this.endless = !!this.makerUid && endlessCurrent() === this.makerUid;
+    this.endlessOverDone = false;
+    this.endlessNext = null;
+    // Rastro do último teste (o editor armou antes de testar esta fase): cada partida é um traço novo.
+    const tkey = trailKey(LEVELS[this.levelIndex].id, this.makerUid);
+    this.trailOn = this.mode === 'story' && trailArmed() === tkey;
+    if (this.trailOn) trailBegin(tkey);
     this.replay = this.mode === 'versus' ? new ReplayBuffer() : undefined;
     this.replaying = false;
     this.victoryFx = [];
@@ -375,6 +392,8 @@ export class GameScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       this.boss?.destroy();
       setMusicIntensity('normal');
+      // Rastro: saiu no meio (voltou ao editor); não faz nada se a tentativa já acabou.
+      if (this.trailOn) trailEnd('quit');
     });
     // Placas e falas citam o botão do controle do jogador (só com um jogador; no versus, o nome da ação).
     setButtonDevice(this.mode === 'story' && this.devices.length === 1 ? this.devices[0] : undefined);
@@ -636,7 +655,8 @@ export class GameScene extends Phaser.Scene {
 
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
-    kb.on('keydown-R', () => this.ended && !this.net && !this.replaying && (this.midSeries ? this.nextRound() : this.restartMatch()));
+    // No desafio sem fim o R não recomeça (sairia do desafio): segue com CONTINUAR/ENTER ou MENU.
+    kb.on('keydown-R', () => this.ended && !this.net && !this.replaying && !this.endless && !this.endlessOverDone && !endlessRun() && (this.midSeries ? this.nextRound() : this.restartMatch()));
     kb.on('keydown-ENTER', () => {
       if (!this.ended || this.net || this.replaying) return;
       if (this.hasNextLevel) this.nextLevel();
@@ -772,7 +792,8 @@ export class GameScene extends Phaser.Scene {
 
   /** História: volta ao mapa (a próxima fase já foi liberada na vitória). */
   nextLevel(): void {
-    if (this.makerUid) return makerReturn(this);
+    if (this.endless && this.endlessNext) return this.endlessPlay(this.endlessNext);
+    if (this.makerUid) return this.leaveMaker();
     // A última fase do Santuário (ilha central) leva ao epílogo.
     if (LEVELS[this.levelIndex].id === CENTER.levels[CENTER.levels.length - 1]) this.scene.start('vn', { devices: this.devices, epilogue: true });
     else if (LEVELS[this.levelIndex].trial) this.scene.start('village', { devices: this.devices });
@@ -828,6 +849,10 @@ export class GameScene extends Phaser.Scene {
     if (this.goalSt) {
       goalTick(this.goalSt, this.runMs);
       if (this.makerCheckFail()) return;
+    }
+    if (this.trailOn) {
+      const p0 = this.players[0];
+      if (p0?.alive) trailSample(p0.x, p0.feet, time);
     }
 
     this.players.forEach((p, i) => {
@@ -1965,6 +1990,9 @@ export class GameScene extends Phaser.Scene {
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
     if (story && victim === this.players[0] && !LEVELS[this.levelIndex].dungeon) deaths().add(LEVELS[this.levelIndex].id, x, victim.feet, cause);
     if (story && victim === this.players[0] && this.makerUid) diedMaker(this.makerUid, screenOfX(x, W, this.level.screenCount));
+    if (story && victim === this.players[0] && this.trailOn) trailDeath(x, victim.feet);
+    // Desafio sem fim: cada morte custa uma vida; sem vidas, acaba o desafio.
+    if (story && victim === this.players[0] && this.endless && !this.ended && endlessCost('death') && endlessLose()?.over) this.endlessOver();
 
     if (cause === 'water' && this.level.isLava) {
       this.lavaBurn(x, victim);
@@ -3730,15 +3758,15 @@ export class GameScene extends Phaser.Scene {
   private makerEvent(ev: 'death' | 'jump' | 'kill' | 'coin', n = 1): boolean {
     if (!this.goalSt || this.ended) return false;
     goalEvent(this.goalSt, ev, n);
-    return this.makerCheckFail();
+    return this.makerCheckFail(ev === 'death');
   }
 
   /** Oficina: sem morrer / sem pular / tempo limite quebrados → desafio perdido na hora. */
-  private makerCheckFail(): boolean {
+  private makerCheckFail(fromDeath = false): boolean {
     if (!this.goalSt || this.ended) return false;
     const why = goalFailed(this.goalSt);
     if (!why) return false;
-    this.makerFail(tr('DESAFIO PERDIDO'), tr(why), false);
+    this.makerFail(tr('DESAFIO PERDIDO'), tr(why), false, fromDeath);
     return true;
   }
 
@@ -3746,16 +3774,66 @@ export class GameScene extends Phaser.Scene {
    * Oficina: o desafio não foi cumprido. Durante a partida: faixa e a fase recomeça em ~2 s.
    * Na chegada (`atEnd`): tela de falha com repetir/voltar, sem vitória, recorde nem prova.
    */
-  private makerFail(title: string, reason: string, atEnd: boolean): void {
+  private makerFail(title: string, reason: string, atEnd: boolean, fromDeath = false): void {
     this.ended = true;
     this.fighters.forEach((f) => (f.intent = emptyIntent()));
     sfx('death');
+    if (this.trailOn) trailEnd('fail');
+    if (this.endless) {
+      // Desafio sem fim: −1 vida (a falha que veio de uma morte já foi paga) e a fase recomeça
+      // sozinha, também na chegada (sem a tela de repetir). Sem vidas, acaba o desafio.
+      if (endlessCost('fail', fromDeath) && endlessLose()?.over) return this.endlessOver();
+      atEnd = false;
+    }
     if (!atEnd) {
       this.ui?.showGoalFail(title, reason, 2000);
       this.time.delayedCall(2200, () => this.restartMatch());
       return;
     }
     this.ui?.showGoalFail(title, `${reason}${reason ? '\n' : ''}${tr('A prova de conclusão pede a condição cumprida.')}`, 0);
+  }
+
+  /** Desafio sem fim: vidas e número da fase, no alto da tela (null fora do desafio). */
+  makerEndlessLine(): string | null {
+    const r = this.endless ? endlessRun() : null;
+    if (!r) return null;
+    return `♥ ${r.lives}   ·   ${trf('Fase {0}', r.cleared + 1)}`;
+  }
+
+  /** Desafio sem fim: monta a fase sorteada e começa de novo (a mesma volta do hub). */
+  private endlessPlay(uid: string): void {
+    const lv = getMaker(uid);
+    // A baixada sumiu no meio (apagada em outra aba): encerra o desafio e volta.
+    if (!lv) return this.leaveMaker();
+    const idx = mountMaker(lv.uid, lv.ed, lv.name);
+    this.scene.start('loading', { next: 'game', data: { mode: 'story', devices: this.devices, level: idx } });
+  }
+
+  /** Desafio sem fim (pausa): pula a fase por uma vida; sem vidas, acaba. */
+  endlessSkipLevel(): void {
+    if (!this.endless || this.ended) return;
+    const r = endlessSkip();
+    if (!r) return this.leaveMaker();
+    if (r.over || !r.next) return this.endlessOver();
+    this.endlessPlay(r.next);
+  }
+
+  /** Sai da fase da Oficina (desafio sem fim: grava o recorde antes de voltar). */
+  leaveMaker(): void {
+    if (this.endless) endlessEnd();
+    makerReturn(this);
+  }
+
+  /** Desafio sem fim: acabaram as vidas. Grava o recorde na hora e mostra a tela de fim. */
+  private endlessOver(): void {
+    this.ended = true;
+    this.fighters.forEach((f) => (f.intent = emptyIntent()));
+    const r = endlessEnd();
+    this.endless = false;
+    this.endlessOverDone = true;
+    const cleared = r?.cleared ?? 0;
+    const tail = r?.record ? tr('NOVO RECORDE!') : ((r?.best ?? 0) === 1 ? tr('Recorde: 1 fase') : trf('Recorde: {0} fases', r?.best ?? 0));
+    this.time.delayedCall(900, () => this.ui?.showGoalFail(tr('FIM DO DESAFIO'), `${trf('Fases vencidas: {0}', cleared)}\n${tail}`, 0, true));
   }
 
   /** Oficina: linha do desafio no alto da tela (null sem condição). */
@@ -3799,7 +3877,14 @@ export class GameScene extends Phaser.Scene {
       const tag = !this.makerFromStart ? tr('Começou no meio: não vale como prova de conclusão.') : r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
       const g = st?.goal;
       const goalLine = g && r.first ? `\n${trf('Desafio: {0}', trf(goalKey(g.k, g.n ?? 0), g.n ?? 0))}` : '';
-      this.victory(0, tr('FASE CONCLUÍDA!'), `${tag ? `${tag}\n` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}${goalLine}`);
+      let bonus = '';
+      if (this.endless) {
+        // Desafio sem fim: +1 fase; o "continuar" da vitória leva à próxima sorteada.
+        const w = endlessWin();
+        this.endlessNext = w?.next ?? null;
+        if (w?.bonus) bonus = `${tr('+1 VIDA!')}\n`;
+      }
+      this.victory(0, tr('FASE CONCLUÍDA!'), `${bonus}${tag ? `${tag}\n` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}${goalLine}`);
       return;
     }
     // Experiência: cresce com a área; chefe vale o triplo; repetir fase já vencida dá 25%.
@@ -4007,6 +4092,7 @@ export class GameScene extends Phaser.Scene {
   /** Animação de vitória: holofote, comemoração do vencedor, confete, fogos e faixa. */
   private victory(pi: number, title: string, sub: string): void {
     this.ended = true;
+    if (this.trailOn && this.mode === 'story') trailEnd('win');
     const win = this.players[pi];
     this.winner = win;
     this.fighters.forEach((f) => (f.intent = emptyIntent()));

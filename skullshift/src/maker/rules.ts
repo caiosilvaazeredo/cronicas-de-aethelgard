@@ -103,3 +103,14 @@ export function startedAtStart(current: readonly number[] | undefined, saved: re
   if (!current || !saved) return !current && !saved;
   return current.length === saved.length && current.every((v, i) => v === saved[i]);
 }
+
+/** O que fez o jogador perder no desafio sem fim. */
+export type EndlessLoss = 'death' | 'fail' | 'skip';
+
+/**
+ * Vidas que uma perda custa no desafio sem fim: morrer, perder o desafio da fase ou pular custam
+ * uma; a falha do desafio que veio de uma morte ("sem morrer") não cobra de novo (a morte já pagou).
+ */
+export function endlessCost(loss: EndlessLoss, fromDeath = false): 0 | 1 {
+  return loss === 'fail' && fromDeath ? 0 : 1;
+}

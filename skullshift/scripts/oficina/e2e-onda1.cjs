@@ -355,8 +355,17 @@ async function main() {
   const askProof = await p.textContent('.mk-modal');
   check(16, 'fase sem prova pede a prova em vez do código', /FAZER A PROVA/.test(askProof));
   await p.keyboard.press('Escape');
+  // Onda 2 (item 15): o próprio código, no navegador do autor, não vira baixada ("Esta fase é sua").
   await p.click('.mk-bar .mk-b.blue');
   await p.fill('.mk-modal textarea', code);
+  await p.click('.mk-modal .mk-b.go');
+  await sleep(600);
+  check(15, 'colar o próprio código avisa "Esta fase é sua"', /Esta fase é sua/.test(await p.textContent('.mk-modal').catch(() => '')));
+  await p.evaluate(() => document.querySelector('.mk-modal')?.remove());
+  // Para baixar aqui mesmo, o código sem a identidade (como um código de antes da onda 2).
+  const oldCode = await p.evaluate(async (c) => { const t = await import('/src/editor/tools.ts'); const g = await t.decodeLevel(c); delete g.ed.props.share; return t.encodeLevel('maker', g.ed); }, code);
+  await p.click('.mk-bar .mk-b.blue');
+  await p.fill('.mk-modal textarea', oldCode);
   await p.click('.mk-modal .mk-b.go');
   await gameReady(p);
   const hudDl = await p.evaluate(() => window.__skullshift.scene.getScene('game').makerGoalLine());

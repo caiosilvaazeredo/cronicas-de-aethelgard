@@ -74,8 +74,8 @@ Dono = agente responsável pela implementação. Estado: `a fazer`, `em andament
 | 1 | Condições de vitória opcionais: sem morrer, sem pular, derrotar N, pegar N moedas, tempo limite | SMM2 | P1 | oficina-jogo | feito (onda 1) |
 | 2 | Descrição (até 140 letras) e até 2 etiquetas por fase; filtro por etiqueta no hub | SMM2/LBP | P1 | oficina-hub | feito (onda 1) |
 | 3 | Código curto de 9 caracteres para fases guardadas no navegador (o longo continua para levar a outro computador) | SMM2 | P2 | oficina-hub | a fazer |
-| 4 | Rastro do último teste no editor (linha pontilhada por onde o herói passou e onde morreu) | SMM2 | P1 | oficina-editor | a fazer |
-| 5 | Desafio sem fim: fases baixadas em sequência, com vidas, recorde de fases vencidas | SMM2 | P1 | oficina-hub | a fazer |
+| 4 | Rastro do último teste no editor (linha pontilhada por onde o herói passou e onde morreu) | SMM2 | P1 | oficina-editor | feito (onda 2) |
+| 5 | Desafio sem fim: fases baixadas em sequência, com vidas, recorde de fases vencidas | SMM2 | P1 | oficina-hub | feito (onda 2) |
 | 6 | Mundos do criador: até 4 mundos × 5 fases, mapa simples com as fases em ordem | SMM2 | P2 | oficina-hub | a fazer |
 | 7 | Estatísticas por fase: taxa de vitória, recorde, mortes por cenário (onde o jogador mais morre) | SMM2 | P1 | oficina-jogo | feito (onda 1) |
 | 8 | Música e luz por fase (escolher a trilha de uma área, filtro dia/entardecer/noite) | LBP | P2 | oficina-editor | a fazer |
@@ -84,8 +84,8 @@ Dono = agente responsável pela implementação. Estado: `a fazer`, `em andament
 | 11 | Peças recentes e favoritas no topo da paleta; atalhos 1–9 | SMM2 | P1 | oficina-editor | feito (onda 1) |
 | 12 | Combinações: inimigo com asas (voa), inimigo carregando item, baú que solta inimigo | SMM2 | P3 | oficina-jogo | a fazer |
 | 13 | Fantasma do melhor tempo (posições a cada 100 ms, comprimidas) | SMM2 | P3 | oficina-jogo | a fazer |
-| 14 | Favoritar e dar nota (1–3 caveiras) às baixadas; ordenar por nota | LBP | P2 | oficina-hub | a fazer |
-| 15 | Atualizar fase compartilhada mantendo o uid (a baixada antiga é substituída, com aviso) | LBP | P2 | oficina-hub | a fazer |
+| 14 | Favoritar e dar nota (1–3 caveiras) às baixadas; ordenar por nota | LBP | P2 | oficina-hub | feito (onda 2) |
+| 15 | Atualizar fase compartilhada mantendo o uid (a baixada antiga é substituída, com aviso) | LBP | P2 | oficina-hub | feito (onda 2) |
 | 16 | Prova de conclusão também com a condição de vitória cumprida | SMM2 | P1 | oficina-jogo | feito (onda 1) |
 
 Ordem das ondas (o orquestrador segue): **onda 1** = 1, 16, 2, 11, 7; **onda 2** = 4, 5, 14, 15;

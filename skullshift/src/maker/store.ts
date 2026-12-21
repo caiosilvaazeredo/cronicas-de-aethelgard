@@ -1,7 +1,7 @@
 import type { Editable } from '../editor/model';
 import type { LevelGoal } from '../editor/goals';
 import { saneEditable } from '../editor/sane';
-import { saneDesc, saneTags } from '../editor/goals';
+import { SHARE_REV_MAX, saneDesc, saneTags } from '../editor/goals';
 
 /**
  * Oficina de fases (modo de criar e jogar fases, no espírito dos "makers" de plataforma):
@@ -25,6 +25,14 @@ export interface MakerLevel {
   clears: number;
   /** Mortes do jogador por cenário (índice = cenário). Ausente = nenhuma ainda. */
   deathsBy?: number[];
+  /** Baixadas (item 14): favorita neste navegador. */
+  fav?: true;
+  /** Baixadas (item 14): nota própria, 1 a 3 caveiras. Ausente = sem nota. */
+  stars?: 1 | 2 | 3;
+  /** Minhas fases (item 15): última versão compartilhada (vai em `props.share.r`). */
+  rev?: number;
+  /** Minhas fases (item 15): assinatura do que foi compartilhado (muda → a versão sobe). */
+  sharedSig?: string;
   created: number;
   updated: number;
 }
@@ -74,6 +82,11 @@ function saneDeaths(v: unknown, screens: number): { deathsBy?: number[] } {
   return out.some((x) => x > 0) ? { deathsBy: out } : {};
 }
 
+/** Nota 1–3 (inteiro); qualquer outra coisa = sem nota. */
+function saneStars(v: unknown): { stars?: 1 | 2 | 3 } {
+  return v === 1 || v === 2 || v === 3 ? { stars: v } : {};
+}
+
 /** Confere uma fase guardada (ou vinda de fora): formato certo ou nada. */
 export function saneMaker(v: unknown): MakerLevel | null {
   if (!v || typeof v !== 'object') return null;
@@ -92,6 +105,10 @@ export function saneMaker(v: unknown): MakerLevel | null {
     plays: num(o.plays),
     clears: num(o.clears),
     ...saneDeaths(o.deathsBy, ed.screens.length),
+    ...(o.fav === true ? { fav: true as const } : {}),
+    ...saneStars(o.stars),
+    ...(typeof o.rev === 'number' && Number.isInteger(o.rev) && o.rev >= 1 ? { rev: Math.min(SHARE_REV_MAX, o.rev) } : {}),
+    ...(typeof o.sharedSig === 'string' && /^[0-9a-z]{1,16}$/.test(o.sharedSig) ? { sharedSig: o.sharedSig } : {}),
     created: num(o.created, Date.now()),
     updated: num(o.updated, Date.now()),
   };
@@ -140,6 +157,7 @@ function gameplayKey(ed: Editable): string {
   delete props.name;
   delete props.desc;
   delete props.tags;
+  delete props.share;
   return JSON.stringify({ ...ed, props });
 }
 
@@ -257,5 +275,127 @@ export function importMaker(ed: Editable): MakerLevel | null {
   const now = Date.now();
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? 'campo';
   const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: true, plays: 0, clears: 0, created: now, updated: now };
+  return putMaker(lv) ? lv : null;
+}
+
+// ---------- item 14: favoritar e dar nota às baixadas ----------
+
+/** Marca/desmarca como favorita. Falso se a fase não existe ou o armazenamento recusou. */
+export function setMakerFav(uid: string, on: boolean): boolean {
+  const lv = getMaker(uid);
+  if (!lv) return false;
+  if (on) lv.fav = true;
+  else delete lv.fav;
+  return putMaker(lv);
+}
+
+/** Dá nota de 1 a 3 caveiras (0 ou outro valor apaga a nota). */
+export function setMakerStars(uid: string, n: number): boolean {
+  const lv = getMaker(uid);
+  if (!lv) return false;
+  const s = saneStars(n).stars;
+  if (s) lv.stars = s;
+  else delete lv.stars;
+  return putMaker(lv);
+}
+
+export type MakerSort = 'recent' | 'stars';
+
+/**
+ * Ordem da lista do hub. `recent`: mudadas por último primeiro (igual a `makerLevels`).
+ * `stars`: nota maior primeiro (sem nota no fim); empate → favorita primeiro → mais recente.
+ */
+export function sortMakers(list: MakerLevel[], by: MakerSort): MakerLevel[] {
+  const out = [...list];
+  if (by === 'stars') out.sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0) || Number(!!b.fav) - Number(!!a.fav) || b.updated - a.updated);
+  else out.sort((a, b) => b.updated - a.updated);
+  return out;
+}
+
+/** Filtro "só favoritas" (false = todas). */
+export function filterFav(list: MakerLevel[], only: boolean): MakerLevel[] {
+  return only ? list.filter((l) => l.fav) : list;
+}
+
+// ---------- item 15: atualizar fase compartilhada mantendo a identidade ----------
+
+/** Assinatura curta (FNV-1a 32 bits, base 36) de um texto. */
+function sig(text: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < text.length; i++) {
+    h ^= text.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+/**
+ * O que vai no código ao compartilhar (hub e editor chamam isto antes de `encodeLevel`).
+ * Minhas fases: precisa da prova de conclusão; põe o nome e `props.share = { o: uid, r: versão }`;
+ * a versão sobe (e é gravada) só quando a fase mudou desde o último compartilhamento (nome,
+ * descrição e etiquetas contam). Baixadas: passam adiante como vieram (mesma identidade).
+ * Null se a fase não existe ou ainda não tem prova.
+ */
+export function shareEd(uid: string): Editable | null {
+  const lv = getMaker(uid);
+  if (!lv) return null;
+  if (lv.from === 'code') return { ...lv.ed, props: { ...(lv.ed.props ?? {}), name: lv.name } };
+  if (!lv.cleared) return null;
+  const props = { ...(lv.ed.props ?? {}), name: lv.name };
+  delete props.share;
+  const base = { ...lv.ed, props };
+  const s = sig(JSON.stringify(base));
+  if (s !== lv.sharedSig || !lv.rev) {
+    lv.rev = Math.min(SHARE_REV_MAX, (lv.rev ?? 0) + 1);
+    lv.sharedSig = s;
+    putMaker(lv);
+  }
+  return { ...base, props: { ...props, share: { o: lv.uid, r: lv.rev } } };
+}
+
+/**
+ * Antes de guardar um código: já existe "a mesma fase" aqui?
+ * `new` = não (ou código antigo, sem identidade); `mine` = é uma das Minhas fases (não importar);
+ * `update` = baixada com versão mais velha (oferecer substituir); `same` = mesma versão;
+ * `older` = o código é mais velho do que a baixada guardada. Null = código inválido.
+ */
+export type ImportCheck = { kind: 'new' } | { kind: 'mine' | 'update' | 'same' | 'older'; lv: MakerLevel };
+export function importCheck(ed: Editable): ImportCheck | null {
+  const sane = saneEditable(ed);
+  if (!sane) return null;
+  const sh = sane.props?.share;
+  if (!sh) return { kind: 'new' };
+  const list = read();
+  const mine = list.find((l) => l.from === 'me' && l.uid === sh.o);
+  if (mine) return { kind: 'mine', lv: mine };
+  const old = list.find((l) => l.from === 'code' && l.ed.props?.share?.o === sh.o);
+  if (!old) return { kind: 'new' };
+  const r = old.ed.props?.share?.r ?? 0;
+  return { kind: sh.r > r ? 'update' : sh.r === r ? 'same' : 'older', lv: old };
+}
+
+/**
+ * Troca a baixada `uid` pela versão nova do código, mantendo o uid local, a favorita, a nota, as
+ * jogadas, as vitórias e a data de criação. Recorde e mortes por cenário saem (a fase mudou).
+ */
+export function replaceMaker(uid: string, ed: Editable): MakerLevel | null {
+  const old = getMaker(uid);
+  const sane = saneEditable(ed);
+  if (!old || old.from !== 'code' || !sane) return null;
+  const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? old.style;
+  const lv: MakerLevel = {
+    uid: old.uid,
+    name: String(sane.props?.name ?? old.name).slice(0, 40),
+    ed: sane,
+    style: st,
+    from: 'code',
+    cleared: true,
+    plays: old.plays,
+    clears: old.clears,
+    ...(old.fav ? { fav: true as const } : {}),
+    ...(old.stars ? { stars: old.stars } : {}),
+    created: old.created,
+    updated: Date.now(),
+  };
   return putMaker(lv) ? lv : null;
 }

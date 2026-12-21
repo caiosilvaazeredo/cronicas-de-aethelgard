@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { blankLevel, clearMaker, diedMaker, editMaker, filterByTag, getMaker, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, MAKER_KEY, playedMaker, putMaker, removeMaker, saneMaker, setMakerInfo } from './store';
+import { blankLevel, clearMaker, filterFav, importCheck, replaceMaker, setMakerFav, setMakerStars, shareEd, sortMakers, diedMaker, editMaker, filterByTag, getMaker, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, MAKER_KEY, playedMaker, putMaker, removeMaker, saneMaker, setMakerInfo } from './store';
 import { saneEditable } from '../editor/sane';
 
 const mem = new Map<string, string>();
@@ -138,5 +138,110 @@ describe('oficina de fases', () => {
     editMaker(lv.uid, { ...ed2, props: { ...ed2.props, goal: { k: 'nodeath' } } });
     expect(getMaker(lv.uid)?.cleared).toBe(false);
     expect(setMakerInfo('nada', { desc: 'x' })).toBe(false);
+  });
+
+  it('item 14: favoritar e dar nota às baixadas; ordenar por nota; lixo guardado sai', () => {
+    const a = importMaker(blankLevel('campo', 'A').ed)!;
+    const b = importMaker(blankLevel('campo', 'B').ed)!;
+    const c = importMaker(blankLevel('campo', 'C').ed)!;
+    expect(setMakerStars(a.uid, 2)).toBe(true);
+    expect(setMakerStars(b.uid, 3)).toBe(true);
+    expect(setMakerFav(c.uid, true)).toBe(true);
+    expect(getMaker(c.uid)?.fav).toBe(true);
+    expect(sortMakers(makerLevels(), 'stars').map((l) => l.name)).toEqual(['B', 'A', 'C']);
+    expect(filterFav(makerLevels(), true).map((l) => l.name)).toEqual(['C']);
+    expect(filterFav(makerLevels(), false)).toHaveLength(3);
+    setMakerStars(b.uid, 0);
+    expect(getMaker(b.uid)?.stars).toBeUndefined();
+    setMakerStars(a.uid, 7);
+    expect(getMaker(a.uid)?.stars).toBeUndefined();
+    setMakerFav(c.uid, false);
+    expect(getMaker(c.uid)?.fav).toBeUndefined();
+    expect(setMakerFav('nada', true)).toBe(false);
+    expect(saneMaker({ ...a, fav: 'sim', stars: 2.5, rev: -1, sharedSig: '<x>' })).not.toHaveProperty('fav');
+    const z = saneMaker({ ...a, fav: 'sim', stars: 2.5, rev: -1, sharedSig: '<x>' })!;
+    expect(z.stars).toBeUndefined();
+    expect(z.rev).toBeUndefined();
+    expect(z.sharedSig).toBeUndefined();
+    expect(saneMaker({ ...a, fav: true, stars: 3, rev: 4, sharedSig: 'abc1' })).toMatchObject({ fav: true, stars: 3, rev: 4, sharedSig: 'abc1' });
+  });
+
+  it('item 15: compartilhar põe a identidade; a versão sobe só quando a fase muda', () => {
+    const lv = blankLevel('campo', 'Minha');
+    putMaker(lv);
+    expect(shareEd(lv.uid)).toBeNull(); // sem prova de conclusão
+    clearMaker(lv.uid, 1000);
+    const e1 = shareEd(lv.uid)!;
+    expect(e1.props).toMatchObject({ name: 'Minha', share: { o: lv.uid, r: 1 } });
+    expect(shareEd(lv.uid)!.props?.share?.r).toBe(1);
+    setMakerInfo(lv.uid, { desc: 'Nova descrição' });
+    expect(shareEd(lv.uid)!.props?.share?.r).toBe(2);
+    // A identidade não muda a prova de conclusão nem fica guardada na fase do autor.
+    expect(getMaker(lv.uid)?.ed.props?.share).toBeUndefined();
+    expect(getMaker(lv.uid)?.cleared).toBe(true);
+    expect(shareEd('nada')).toBeNull();
+  });
+
+  it('item 15: baixar de novo reconhece a mesma fase; substituir mantém uid, nota e favorita', () => {
+    const mine = blankLevel('campo', 'Original');
+    putMaker(mine);
+    clearMaker(mine.uid, 1000);
+    const v1 = shareEd(mine.uid)!;
+    expect(importCheck(v1)).toMatchObject({ kind: 'mine' });
+    // Outro navegador: só a baixada.
+    mem.clear();
+    expect(importCheck(v1)).toEqual({ kind: 'new' });
+    const got = importMaker(v1)!;
+    setMakerStars(got.uid, 3);
+    setMakerFav(got.uid, true);
+    clearMaker(got.uid, 4000);
+    diedMaker(got.uid, 1);
+    expect(importCheck(v1)).toMatchObject({ kind: 'same', lv: { uid: got.uid } });
+    const v2 = { ...v1, screens: [...v1.screens, { segments: [[0, 20, 0]] }], props: { ...v1.props, name: 'Original 2', share: { o: mine.uid, r: 2 } } };
+    expect(importCheck(v2)).toMatchObject({ kind: 'update', lv: { uid: got.uid } });
+    const old = { ...v1, props: { ...v1.props, share: { o: mine.uid, r: 1 } } };
+    const nw = replaceMaker(got.uid, v2)!;
+    expect(nw).toMatchObject({ uid: got.uid, name: 'Original 2', fav: true, stars: 3, from: 'code', cleared: true, clears: 1 });
+    expect(nw.bestMs).toBeUndefined();
+    expect(nw.deathsBy).toBeUndefined();
+    expect(getMaker(got.uid)?.ed.screens).toHaveLength(4);
+    expect(makerLevels()).toHaveLength(1);
+    expect(importCheck(old)).toMatchObject({ kind: 'older' });
+    // Código antigo (sem identidade) continua entrando como fase nova.
+    expect(importCheck(blankLevel('campo', 'X').ed)).toEqual({ kind: 'new' });
+    expect(importCheck({ screens: [] } as never)).toBeNull();
+    expect(replaceMaker('nada', v2)).toBeNull();
+    // Baixada passada adiante leva a mesma identidade.
+    expect(shareEd(got.uid)!.props?.share).toEqual({ o: mine.uid, r: 2 });
+  });
+
+  it('item 15: a identidade não conta para a prova de conclusão', () => {
+    const lv = blankLevel('campo', 'P');
+    putMaker(lv);
+    clearMaker(lv.uid, 1000);
+    const ed = getMaker(lv.uid)!.ed;
+    editMaker(lv.uid, { ...ed, props: { ...ed.props, share: { o: 'mkzzzz', r: 9 } } });
+    expect(getMaker(lv.uid)?.cleared).toBe(true);
+  });
+
+  it('item 15: baixada de antes da onda 2 (sem share) não é reconhecida; nota e favorita ficam fora do código', () => {
+    const mine = blankLevel('campo', 'Velha');
+    putMaker(mine);
+    clearMaker(mine.uid, 1000);
+    const v1 = shareEd(mine.uid)!;
+    mem.clear();
+    // Baixada guardada por um código antigo (sem identidade): o código novo entra como fase nova.
+    const { share: _drop, ...noShare } = v1.props!;
+    void _drop;
+    const old = importMaker({ ...v1, props: noShare })!;
+    expect(old.ed.props?.share).toBeUndefined();
+    expect(importCheck(v1)).toEqual({ kind: 'new' });
+    // Fase guardada sem os campos novos continua válida e ordena (sem nota no fim).
+    const raw = JSON.parse(mem.get(MAKER_KEY)!);
+    expect(saneMaker(raw[0])).toMatchObject({ uid: old.uid });
+    setMakerStars(old.uid, 2);
+    setMakerFav(old.uid, true);
+    expect(shareEd(old.uid)!.props).not.toHaveProperty('stars');
+    expect(shareEd(old.uid)).not.toHaveProperty('fav');
   });
 });

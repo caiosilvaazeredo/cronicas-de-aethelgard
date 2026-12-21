@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D5.heitor",
+    "turnosSemNovoEvento": 7,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Heitor permanecia na Boca da Mina, verificando as turmas, mas a ansiedade o consumia por dentro, pois sabia que Jacira viria cobrar a dívida. E foi assim que, deixando a Botica para trás, Jacira seguiu até a Boca da Mina com esse propósito: cobrar de Heitor a dívida que havia muito tempo não era paga. Diante disso, Heitor abandonou a Boca da Mina e fugiu para o Mirante, tentando evitar o confronto direto com ela. Mas não pôde fugir por muito tempo: desceu do Mirante e enfrentou Jacira na Boca da Mina, buscando negociar um prazo para o pagamento urgente. Sem conseguir resolver a questão ali, desceu furtivamente até a Casa da Balança, buscando desesperadamente arranjar recursos que o salvassem de Jacira. Foi então que tentou convencer Mirian a lhe emprestar o necessário, apelando à urgência e à solidariedade entre vizinhos. Enquanto isso, Jacira permanecia na Boca da Mina, confrontando Heitor e exigindo o pagamento ou ao menos um prazo para a dívida que há tanto esperava. Por fim, deixou a Boca da Mina e retornou à Botica da Serra, para cuidar de seus medicamentos e da tranquilidade do lugar.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D1.caua",
+    "eventoInicialId": "D1.caua",
+    "eventoFinalId": "D3.caua",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "No Mirante, Cauã observava a estrada, cuidando de seu trabalho enquanto sentia-se protegido pela aliança com Graça. Assim permaneceu, vigiando a estrada que subia e descia da serra, mantendo vigilância sobre a vila. E continuou ali, atento ao caminho, distante dos conflitos que fervilhavam lá embaixo."
+  }
+]

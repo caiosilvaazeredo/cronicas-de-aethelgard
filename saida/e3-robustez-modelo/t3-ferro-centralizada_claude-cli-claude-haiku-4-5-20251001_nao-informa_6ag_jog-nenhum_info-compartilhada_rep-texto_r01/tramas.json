@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.mirian",
+    "eventoInicialId": "D1.mirian",
+    "eventoFinalId": "D2.mirian",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Mirian pesava o minério com precisão nos registros, enquanto pensava discretamente no que guardava escondido na Forja Velha. Por isso, deixou a Balança com uma desculpa e foi até a Forja Velha verificar se seu segredo permanecia bem escondido."
+  },
+  {
+    "id": "D8.leonel",
+    "eventoInicialId": "D8.leonel",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

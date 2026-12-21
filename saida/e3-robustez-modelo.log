@@ -21,3 +21,8 @@ claude-cli: limite de uso atingido; aguardando 228 min até o reset
 claude-cli: limite de uso atingido; aguardando 228 min até o reset
 claude-cli: limite de uso atingido; aguardando 228 min até o reset
 claude-cli: limite de uso atingido; aguardando 227 min até o reset
+=== retomada automática Mon Dec 21 16:34:04 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-robustez-modelo.json --confirmar --saida saida
+

@@ -1,0 +1,217 @@
+{
+  "tramas": {
+    "D1.elias": {
+      "id": "D1.elias",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": null,
+      "absorvidaPor": null,
+      "fundidaPorEventos": [],
+      "absorveu": [
+        {
+          "id": "D1.ines",
+          "dia": 3
+        },
+        {
+          "id": "D1.zuleica",
+          "dia": 9
+        },
+        {
+          "id": "D1.otavio",
+          "dia": 10
+        }
+      ]
+    },
+    "D1.ines": {
+      "id": "D1.ines",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 3,
+      "absorvidaPor": "D1.elias",
+      "fundidaPorEventos": [
+        "D3.elias",
+        "D3.ines"
+      ],
+      "absorveu": []
+    },
+    "D1.otavio": {
+      "id": "D1.otavio",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 10,
+      "absorvidaPor": "D1.elias",
+      "fundidaPorEventos": [
+        "D10.zuleica"
+      ],
+      "absorveu": []
+    },
+    "D1.teo": {
+      "id": "D1.teo",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 4,
+      "absorvidaPor": "D1.zuleica",
+      "fundidaPorEventos": [
+        "D4.teo",
+        "D4.zuleica"
+      ],
+      "absorveu": []
+    },
+    "D1.zuleica": {
+      "id": "D1.zuleica",
+      "nasceuEm": 2,
+      "origem": "nascimento",
+      "fechouEm": null,
+      "fundiuEm": 9,
+      "absorvidaPor": "D1.elias",
+      "fundidaPorEventos": [
+        "D9.teo",
+        "D9.zuleica"
+      ],
+      "absorveu": [
+        {
+          "id": "D1.teo",
+          "dia": 4
+        }
+      ]
+    }
+  },
+  "dias": [
+    {
+      "dia": 1,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 0,
+      "nascidasAcum": 0,
+      "fundidasAcum": 0,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 2,
+      "nascidas": 5,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 5,
+      "nascidasAcum": 5,
+      "fundidasAcum": 0,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 3,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 4,
+      "nascidasAcum": 5,
+      "fundidasAcum": 1,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 4,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 5,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 5,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 5,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 6,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 5,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 7,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 5,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 8,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 3,
+      "nascidasAcum": 5,
+      "fundidasAcum": 2,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 9,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 2,
+      "nascidasAcum": 5,
+      "fundidasAcum": 3,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 10,
+      "nascidas": 0,
+      "fundidas": 1,
+      "fechadas": 0,
+      "abertas": 1,
+      "nascidasAcum": 5,
+      "fundidasAcum": 4,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 11,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 1,
+      "nascidasAcum": 5,
+      "fundidasAcum": 4,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    },
+    {
+      "dia": 12,
+      "nascidas": 0,
+      "fundidas": 0,
+      "fechadas": 0,
+      "abertas": 1,
+      "nascidasAcum": 5,
+      "fundidasAcum": 4,
+      "fechadasAcum": 0,
+      "fundidasAposFecharAcum": 0
+    }
+  ]
+}

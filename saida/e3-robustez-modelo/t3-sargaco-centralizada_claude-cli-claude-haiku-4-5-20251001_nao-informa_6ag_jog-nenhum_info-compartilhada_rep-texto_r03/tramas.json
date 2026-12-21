@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D2.elias",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Ao amanhecer, Elias subiu a escada do Farol para verificar o óleo da lâmpada, registrando no livro as condições do mar e do vento da madrugada. Em seguida, desceu ao depósito do Farol para revistar os suprimentos de óleo e mantimentos, tenso por temer um confronto com Dalva.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D2.teo",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Téo senta em Pedra Alta e varre o horizonte com os olhos, à procura de cardumes e de barcos que se aproximam da ilha. Assim, permanece em Pedra Alta, observando o horizonte com atenção, à procura de cardumes ou barcos que se aproximem."
+  },
+  {
+    "id": "D5.teo",
+    "eventoInicialId": "D5.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

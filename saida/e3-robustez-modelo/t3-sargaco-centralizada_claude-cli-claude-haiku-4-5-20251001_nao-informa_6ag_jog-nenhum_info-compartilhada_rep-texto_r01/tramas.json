@@ -1,0 +1,42 @@
+[
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.ines",
+    "eventoInicialId": "D1.ines",
+    "eventoFinalId": "D2.ines",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Na Casa das Ervas, Ines trabalhava preparando infusões e medicinas, mas permanecia atenta a qualquer barulho que pudesse indicar uma visita. Assim, continuava ali, preparando infusões e esperando pela chegada de Elias Brandão, que há tempos lhe devia uma soma alta em ouro."
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D3.teo",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Teo passou o dia em Pedra Alta, observando atentamente o horizonte, procurando cardumes e sinais de barcos que se aproximassem da ilha. Permaneceu ali, vigilante do horizonte, à procura de cardumes que pudessem indicar uma boa pesca nos próximos dias para a comunidade. E continuou em Pedra Alta, vigilante do horizonte, buscando cardumes que indicassem boa pesca nos próximos dias para a comunidade."
+  },
+  {
+    "id": "D4.teo",
+    "eventoInicialId": "D4.teo",
+    "eventoFinalId": "D6.teo",
+    "turnosSemNovoEvento": 6,
+    "status": "fechada",
+    "narracaoFechamento": "Teo seguia em Pedra Alta, vigiando o horizonte em busca de cardumes e barcos, protegido pelo apoio de Dalva Quilha. Continuava vigilante naquele mesmo posto, observando o horizonte em busca de cardumes e barcos que indicassem boa pesca para a comunidade. E permanecia ali, em Pedra Alta, vigiando o horizonte em busca de cardumes e barcos que se aproximavam, indiferente aos conflitos da vila."
+  },
+  {
+    "id": "D9.teo",
+    "eventoInicialId": "D9.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

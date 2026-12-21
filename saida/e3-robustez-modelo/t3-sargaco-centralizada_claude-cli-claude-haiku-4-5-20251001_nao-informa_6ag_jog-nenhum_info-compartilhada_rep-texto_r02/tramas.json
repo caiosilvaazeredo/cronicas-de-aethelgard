@@ -1,0 +1,50 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": "D2.elias",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Na Ilha do Sargaço, Elias verificava meticulosamente a chama do farol à noite, tentando manter a mente longe de suas preocupações sobre a dívida com Inês. Assim, mantinha-se concentrado nas tarefas do Farol, inspecionando cada detalhe da estrutura para afastar o pensamento de seus apuros.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D2.teo",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Na Pedra Alta, Teo vigiava o mar à procura de movimentos de cardumes, descansado e contente por saber que tinha Dalva como aliada. Assim, continuava a vigiar o mar da Pedra Alta em busca de cardumes, confiante no apoio de Dalva e em sua posição segura."
+  },
+  {
+    "id": "D3.teo",
+    "eventoInicialId": "D3.teo",
+    "eventoFinalId": "D6.teo",
+    "turnosSemNovoEvento": 6,
+    "status": "fechada",
+    "narracaoFechamento": "Teo continuava em Pedra Alta, atento ao mar em busca de cardumes, confiante na aliança com Dalva enquanto mantinha sua vigilância sobre as águas da ilha. Permanecia em Pedra Alta, mantendo vigilância constante sobre o mar em busca de movimentos de cardumes e sinais de barcos que se aproximavam. Permanecia em Pedra Alta vigiando o horizonte em busca de cardumes e barcos que se aproximavam, confiante na aliança com Dalva. Permanecia em Pedra Alta vigiando o horizonte em busca de cardumes e barcos que se aproximavam, confiante na aliança com Dalva."
+  },
+  {
+    "id": "D7.teo",
+    "eventoInicialId": "D7.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 2,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D11.teo",
+    "eventoInicialId": "D11.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

@@ -21,6 +21,8 @@ export class SpeechBubble {
     text: string,
     name: string,
     color: number,
+    /** Fala "de longe" (o Xamã fora de cena): balão no canto de cima, sem rabicho. */
+    private far = false,
   ) {
     const body = noTr(scene.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: '17px', color: '#1d1a2b', lineSpacing: 4, wordWrap: { width: 300 } }))
       .setText(say(text))
@@ -60,8 +62,25 @@ export class SpeechBubble {
       // (Só quando a câmera começa no alto da tela; em retrato e tela dividida o HUD fica fora dela.)
       const cam = scene.cameras.main;
       const minTop = view.y + (cam.y === 0 ? HUD_TOP / cam.zoom : 0);
-      panel.y = Math.round(Math.max(0, minTop - (a.y + y0 - 15)));
-      tail.setVisible(panel.y === 0);
+      if (this.far) {
+        // Canto de cima, logo abaixo do HUD: longe do chão, onde estão o herói e os inimigos.
+        panel.y = Math.round(minTop + 22 - (a.y + y0));
+        tail.setVisible(false);
+        return;
+      }
+      const push = minTop - (a.y + y0 - 15);
+      if (push <= 0) {
+        panel.y = 0;
+        tail.setVisible(true);
+        return;
+      }
+      // Sem espaço acima de quem fala: o balão vai para o lado dele, nunca por cima do próprio falante.
+      tail.setVisible(false);
+      panel.y = Math.round(push);
+      const side = w / 2 + 46;
+      const right = a.x + side + w / 2 + 12 <= view.right;
+      const px = right ? side : -side;
+      panel.x = Math.round(Phaser.Math.Clamp(a.x + px, view.x + half, view.right - half) - a.x);
     };
     this.follow();
     scene.events.on('update', this.follow);
@@ -69,7 +88,11 @@ export class SpeechBubble {
     scene.events.once('shutdown', () => scene.events.off('update', this.follow));
   }
 
+  private closed = false;
+
   close(): void {
+    if (this.closed) return;
+    this.closed = true;
     this.scene.events.off('update', this.follow);
     this.scene.tweens.add({ targets: this.box, alpha: 0, scale: 0.8, duration: 160, onComplete: () => this.box.destroy() });
   }

@@ -153,6 +153,7 @@ export class UIScene extends Phaser.Scene {
       style,
       undefined,
       g.reserveOn ? { labels: g.devices.map((d) => RESERVE_LABEL[d]), drop: (i) => g.dropReserve(i) } : undefined,
+      g.mode === 'story' && !!LEVELS[g.levelIndex]?.shmup,
     );
     g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     this.hud.setScreen(g.screen, g.mode === 'versus' && g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
@@ -175,7 +176,21 @@ export class UIScene extends Phaser.Scene {
     this.mirrored(() => this.bannerFace(text, ms, sub));
   }
 
+  /** Textos do banner na tela (título e frase de abertura), para apagar quando abre uma cena. */
+  private bannerTexts: Phaser.GameObjects.Text[] = [];
+
+  /** Apaga o banner de uma vez: uma cena com balões vai começar e o texto não pode ficar por cima. */
+  clearBanner(): void {
+    for (const t of this.bannerTexts) {
+      if (!t.active) continue;
+      this.tweens.killTweensOf(t);
+      this.tweens.add({ targets: t, alpha: 0, duration: 220, onComplete: () => t.destroy() });
+    }
+    this.bannerTexts = [];
+  }
+
   private bannerFace(text: string, ms: number, sub?: string): void {
+    const maxW = VIEW.portrait ? W - 120 : 1000;
     if (sub) {
       // Frase de abertura (a narrativa da fase), embaixo do nome.
       const st = noTr(this.add
@@ -187,13 +202,18 @@ export class UIScene extends Phaser.Scene {
           stroke: '#10223a',
           strokeThickness: 6,
           align: 'center',
-          wordWrap: { width: VIEW.portrait ? W - 120 : 1000 },
+          // Plaquinha escura translúcida: a frase se lê sobre lanternas, velas e céu claro.
+          backgroundColor: '#10223a66',
+          padding: { x: 14, y: 6 },
         })
         ).setText(say(sub))
         // Ancorada pelo topo: frases de duas linhas crescem para baixo, nunca por cima do título.
         .setOrigin(0.5, 0)
         .setDepth(DEPTH.hud);
-      this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 600, onComplete: () => st.destroy() });
+      // Duas linhas equilibradas (nada de uma palavra sozinha embaixo).
+      if (st.width > maxW) st.setWordWrapWidth(Math.min(maxW, Math.ceil(st.width / 2) + 60));
+      this.bannerTexts.push(st);
+      this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 300, onComplete: () => st.destroy() });
     }
     const t = this.add
       .text(W / 2, this.worldMidY - (VIEW.portrait ? 240 : 230), text, {
@@ -202,11 +222,19 @@ export class UIScene extends Phaser.Scene {
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 10,
+        align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
+    // Título comprido ("Área 3 — Nome longo"): quebra no travessão em vez de encolher (em inglês,
+    // alemão e russo ele passava da largura). A segunda linha cresce para cima, longe da frase.
+    if (t.width > W - 160 && text.includes(' — ')) {
+      t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(this.worldMidY - (VIEW.portrait ? 200 : 198));
+    }
     if (t.width > W - 60) t.setScale((W - 60) / t.width);
-    this.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 500, onComplete: () => t.destroy() });
+    this.bannerTexts = this.bannerTexts.filter((b) => b.active);
+    this.bannerTexts.push(t);
+    this.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 400, onComplete: () => t.destroy() });
   }
 
   /** Badge pequena no canto quando a passiva da aranha dispara. */

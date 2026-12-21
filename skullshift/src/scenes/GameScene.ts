@@ -205,6 +205,8 @@ export class GameScene extends Phaser.Scene {
   private beatsLeft: Beat[] = [];
   private beatQueue: Beat[] = [];
   private beatBusyUntil = 0;
+  /** Fim da faixa PERIGO da entrada do chefe: até lá nenhuma fala abre. */
+  private bossWarnUntil = 0;
   private beatT0 = 0;
   /** Teias fixas no teto (área de cada uma), onde o morcego gruda. */
   private webs: Phaser.Geom.Rectangle[] = [];
@@ -1333,8 +1335,8 @@ export class GameScene extends Phaser.Scene {
     if (!this.beatQueue.length || time < this.beatBusyUntil || this.cutscene || this.ended || this.quip) return;
     const p = this.players[0];
     if (!p || !p.alive) return;
-    // Não fala no meio da entrada do chefe.
-    if (this.bossStarted) return;
+    // Não fala no meio da entrada do chefe (faixa PERIGO); depois a fila volta a andar.
+    if (time < this.bossWarnUntil) return;
     const [, kind, text] = this.beatQueue.shift()!;
     const ms = Math.max(2800, text.length * 58);
     this.beatBusyUntil = time + ms + 900;
@@ -1343,10 +1345,16 @@ export class GameScene extends Phaser.Scene {
       this.memoryFlash(text, ms, kind === 'c');
       return;
     }
-    const view = this.cameras.main.worldView;
+    // Ossian só fala com ele inteiro no quadro (não abre balão para alguém fora da tela).
+    const vw = this.cameras.main.worldView;
+    if (kind !== 'x' && (p.x < vw.x + 30 || p.x > vw.right - 30 || p.feet > vw.bottom || p.feet - 90 < vw.y)) {
+      this.beatQueue.unshift([0, kind, text]);
+      this.beatBusyUntil = time + 400;
+      return;
+    }
     const b =
       kind === 'x'
-        ? new SpeechBubble(this, () => ({ x: this.cameras.main.worldView.right - Math.min(260, view.width * 0.3), y: this.cameras.main.worldView.y + 190 }), text, `${SPEAKER_NAME.shaman} (de longe)`, 0x9b6bf0)
+        ? new SpeechBubble(this, () => ({ x: this.cameras.main.worldView.right - 24, y: this.cameras.main.worldView.y }), text, `${SPEAKER_NAME.shaman} (de longe)`, 0x9b6bf0, true)
         : new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
     this.quip = b;
     this.time.delayedCall(ms, () => {
@@ -2129,6 +2137,9 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => {
         // No modo história, o Xamã murmura algo ao buscar a caveira (pista da lore).
         if (this.mode === 'story') {
+          // O murmúrio não divide a tela com um balão que ficou aberto.
+          this.quip?.close();
+          this.quip = undefined;
           const line = Phaser.Utils.Array.GetRandom(REVIVE_LINES);
           const t = this.add
             .text(x, hoverY - 96, `"${line}"`, { fontFamily: BODY_FONT, fontSize: '18px', color: '#e2d2ff', stroke: '#1d1a2b', strokeThickness: 5, align: 'center', wordWrap: { width: 460 } })
@@ -2594,7 +2605,7 @@ export class GameScene extends Phaser.Scene {
         align: 'center',
         padding: { x: 10, y: 5 },
       })
-      .setOrigin(0.5)
+      .setOrigin(0.5, 1)
       .setDepth(DEPTH.fx + 1)
       .setVisible(false));
     // Item de variante: na cor dela (o "leque" do lagarto azul sai azul).
@@ -2761,7 +2772,9 @@ export class GameScene extends Phaser.Scene {
           it.prompt
             .setText(this.pickPrompt(PICK_LABEL[this.devices[i]], CHARS[char].name))
             .setBackgroundColor(PLAYER_HEX[i])
-            .setPosition(it.sprite.x, it.floor + 46)
+            // Acima da cabeça (e da etiqueta P1) de quem está em cima do item: nunca sobre o chão
+            // nem por cima de uma placa no caminho.
+            .setPosition(it.sprite.x, Math.max(this.cameras.main.worldView.y + 60, it.floor - 150))
             .setVisible(true);
           shown = true;
         }
@@ -2826,6 +2839,8 @@ export class GameScene extends Phaser.Scene {
     const rig = this.add.container(hx + 500, hy - 260, ride.parts).setDepth(DEPTH.fighters - 2).setAlpha(0);
     const bob = this.tweens.add({ targets: ride.parts, y: '+=6', duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     await this.tweenP({ targets: rig, x: hx, y: hy, alpha: 1, duration: 800, ease: 'Sine.easeOut' });
+    // O nome da fase e a frase de abertura saem antes do primeiro balão (nunca texto sobre texto).
+    this.ui?.clearBanner();
     let asShaman = true;
     const say = async (lines: Line[]) => {
       for (const line of lines) {
@@ -3320,6 +3335,11 @@ export class GameScene extends Phaser.Scene {
     const last = this.level.screenCount - 1;
     if (!this.bossStarted && this.screen === last && !this.transitioning && p.alive && p.x > last * W + 220) {
       this.bossStarted = true;
+      // A faixa PERIGO vai cobrir o meio da tela: fecha o balão aberto e segura a fila de falas.
+      this.quip?.close();
+      this.quip = undefined;
+      this.bossWarnUntil = time + 4200;
+      this.beatBusyUntil = Math.max(this.beatBusyUntil, time + 4200);
       const a = last * W;
       // Portão de ferro desce atrás do jogador.
       const gate = this.add.graphics().setDepth(DEPTH.fighters + 1);

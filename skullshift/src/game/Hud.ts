@@ -39,6 +39,8 @@ export class Hud {
     split?: { only: number; x: number; y: number; rotation: number },
     /** Caixa de reserva: tecla mostrada embaixo e o que fazer ao tocar nela. */
     reserve?: { labels: string[]; drop: (player: number) => void },
+    /** Fase de voo: retrato menor no canto, para não ocupar a área por onde se voa. */
+    compact = false,
   ) {
     const before = scene.children.list.length;
     const touchLayout = style === 'top';
@@ -46,19 +48,20 @@ export class Hud {
     const sp = style === 'split';
     this.centeredGo = portrait;
     const pad = portrait ? PORTRAIT.topPad : 0;
-    const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : H - 86;
-    const scale = sp ? 0.46 : touchLayout ? 0.36 : portrait ? 0.72 : 0.62;
-    const fontSize = sp ? '40px' : touchLayout ? '28px' : portrait ? '54px' : '44px';
-    const labelGap = sp ? 80 : touchLayout ? 62 : portrait ? 112 : 96;
+    const small = compact && style === 'bottom';
+    const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : small ? H - 54 : H - 86;
+    const scale = sp ? 0.46 : touchLayout ? 0.36 : portrait ? 0.72 : small ? 0.36 : 0.62;
+    const fontSize = sp ? '40px' : touchLayout ? '28px' : portrait ? '54px' : small ? '28px' : '44px';
+    const labelGap = sp ? 80 : touchLayout ? 62 : portrait ? 112 : small ? 62 : 96;
     players.forEach((p, i) => {
       if (sp && split && i !== split.only) {
         this.slots.push(undefined);
         return;
       }
       const right = i === 1 && !sp;
-      const ax = sp ? 90 : right ? W - (touchLayout ? 58 : portrait ? 104 : 92) : touchLayout ? 58 : portrait ? 104 : 92;
+      const ax = sp ? 90 : right ? W - (touchLayout || small ? 58 : portrait ? 104 : 92) : touchLayout || small ? 58 : portrait ? 104 : 92;
       // Disco na cor do jogador atrás do avatar.
-      const r = sp ? 56 : touchLayout ? 46 : portrait ? 86 : 74;
+      const r = sp ? 56 : touchLayout || small ? 46 : portrait ? 86 : 74;
       const rim = scene.add.circle(ax, y, r + 5, 0x10223a).setScrollFactor(0).setDepth(DEPTH.hud);
       const disc = scene.add.circle(ax, y, r, p.color).setScrollFactor(0).setDepth(DEPTH.hud);
       this.discs.push(rim, disc);
@@ -90,7 +93,7 @@ export class Hud {
       const center = i === Math.floor(screens / 2);
       this.dots.push(
         scene.add
-          .circle(x0 + i * gap, sp ? 44 : portrait ? 34 + pad : 26, (center ? 10 : 8) * (portrait || sp ? 1.5 : 1), 0x10223a, 0.6)
+          .circle(x0 + i * gap, sp ? 44 : portrait ? 34 + pad : 26, (center ? 10 : 8) * (portrait || sp ? 1.5 : 1), 0x10223a, 0.85)
           .setStrokeStyle(3, 0xfff7dc, 0.9)
           .setScrollFactor(0)
           .setDepth(DEPTH.hud),
@@ -100,7 +103,7 @@ export class Hud {
     // Caixa de reserva: uma moldura de madeira (como as placas do jogo) logo depois do nome de
     // cada jogador, na mesma faixa do avatar — nunca no meio da tela (onde ficam os pontos e o MENU).
     if (reserve && !sp) {
-      const size = portrait ? 92 : touchLayout ? 62 : 70;
+      const size = portrait ? 92 : touchLayout || small ? 62 : 70;
       players.forEach((p, i) => {
         const slot = this.slots[i];
         if (!slot) return;
@@ -192,7 +195,7 @@ export class Hud {
   }
 
   setScreen(index: number, color = 0xfff7dc): void {
-    this.dots.forEach((d, i) => d.setFillStyle(i === index ? color : 0x10223a, i === index ? 1 : 0.6));
+    this.dots.forEach((d, i) => d.setFillStyle(i === index ? color : 0x10223a, i === index ? 1 : 0.85));
   }
 
   /** Seta "VAI" de quem tem a vez (versus) ou para onde seguir (história). */

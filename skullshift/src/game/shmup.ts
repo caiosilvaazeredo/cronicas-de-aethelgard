@@ -5,6 +5,7 @@ import { DEPTH, FONT } from '../config';
 import type { Intent } from './controls';
 import { sfx } from './settings';
 import { Px } from '../ui/pixelart';
+import { noTr, tr } from '../i18n';
 import type { BossBar } from './boss';
 
 /** O que a cena do jogo oferece à fase de voo. */
@@ -653,16 +654,22 @@ export class ShmupSystem {
 
   private showHint(): void {
     const s = this.host.scene;
-    const t = s.add
-      .text(
-        this.camX,
-        this.host.top + 70,
-        this.mount.screech
-          ? '↑ ↓ ← →  voar  ·  segure ATACAR (TIRO) para atirar  ·  PEGAR / DEFENDER (GRITO): grito sônico'
-          : '↑ ↓ ← →  voar  ·  segure ATACAR (ou TIRO) para atirar', { fontFamily: FONT, fontSize: '22px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: this.host.halfView() * 2 - 60 } })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.fx + 3);
-    s.tweens.add({ targets: t, alpha: 0, delay: 3500, duration: 600, onComplete: () => t.destroy() });
-    s.events.on('update', () => t.active && t.setX(this.camX));
+    const key = this.mount.screech
+      ? '↑ ↓ ← →  voar  ·  segure ATACAR (TIRO) para atirar  ·  PEGAR / DEFENDER (GRITO): grito sônico'
+      : '↑ ↓ ← →  voar  ·  segure ATACAR (ou TIRO) para atirar';
+    // Linhas curtas numa plaquinha escura no canto: não atravessa a tela por cima dos
+    // inimigos e dos castelos, e some sozinha.
+    const lines = tr(key).split(/\s+·\s+/).join('\n');
+    const t = noTr(s.add.text(0, 0, lines, { fontFamily: FONT, fontSize: '18px', color: '#fff7dc', align: 'left', lineSpacing: 6, backgroundColor: '#10223acc', padding: { x: 14, y: 10 } }))
+      .setOrigin(0, 0)
+      .setDepth(DEPTH.hud - 1);
+    // Canto de cima à esquerda: os inimigos entram pela direita e o retrato do HUD fica embaixo.
+    const place = () => t.active && t.setPosition(this.camX - this.host.halfView() + 24, this.host.top + 56);
+    place();
+    t.setAlpha(0);
+    s.tweens.add({ targets: t, alpha: 1, duration: 250 });
+    s.tweens.add({ targets: t, alpha: 0, delay: 5200, duration: 600, onComplete: () => t.destroy() });
+    s.events.on('update', place);
+    t.once('destroy', () => s.events.off('update', place));
   }
 }

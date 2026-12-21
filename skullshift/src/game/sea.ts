@@ -408,7 +408,7 @@ export class SeaSystem {
   private drawMast(x: number, base: number, height: number): void {
     const s = this.host.scene;
     // Topo nunca sob o HUD; se não há convés embaixo, o mastro desce até a água (não termina no ar).
-    const top = Math.max(78, base - height);
+    const top = Math.max(140, base - height);
     const g0 = this.host.level.groundY(x);
     const foot = g0 != null && g0 >= base - 4 ? Math.min(g0, base) : WATER_Y + 20;
     const d = DEPTH.terrain - 0.4;
@@ -437,7 +437,8 @@ export class SeaSystem {
     // Cesto de gávea e bandeira.
     s.add.image(x, top + 14, 'ship_nest').setOrigin(0.5, 0.5).setDepth(d + 0.03);
     // Mastaréu fino acima do cesto, com a bandeira presa na ponta (antes ela boiava ao lado).
-    const pt = Math.max(40, top - 36);
+    // O topo do mastaréu (e a bandeira) fica abaixo das bolinhas de progresso do HUD.
+    const pt = top - 36;
     const pole = s.add.graphics().setDepth(d + 0.025);
     pole.fillStyle(INK, 1).fillRect(x - 4, pt - 4, 8, top - pt + 8);
     pole.fillStyle(0x8a5a2a, 1).fillRect(x - 2, pt - 2, 4, top - pt + 6);

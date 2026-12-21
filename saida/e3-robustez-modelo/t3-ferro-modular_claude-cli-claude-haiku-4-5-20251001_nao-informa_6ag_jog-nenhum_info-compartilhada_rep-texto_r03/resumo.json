@@ -1,0 +1,160 @@
+{
+  "sessao": "t3-ferro-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r03",
+  "celula": "t3-ferro-modular_claude-cli-claude-haiku-4-5-20251001_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+  "dias": 12,
+  "eventos": 72,
+  "relatos": 30,
+  "tramasSurgidas": 1,
+  "tramasFechadas": 0,
+  "proporcaoTramasFechadas": 0,
+  "curvaTramasAbertas": [
+    0,
+    5,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    2,
+    1,
+    1
+  ],
+  "linhagem": {
+    "nascidas": 5,
+    "cisoes": 0,
+    "fechadasPorEstabilidade": 0,
+    "fundidasAntesDeFechar": 4,
+    "abertasNoFim": 1,
+    "proporcaoFechadasPorEstabilidade": 0,
+    "proporcaoFundidas": 0.8,
+    "fracaoSaidaPorFechamento": 0,
+    "curvaNascidasAcum": [
+      0,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5,
+      5
+    ],
+    "curvaFundidasAcum": [
+      0,
+      0,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      3,
+      4,
+      4
+    ],
+    "curvaFechadasAcum": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "grafo": {
+    "eventos": 72,
+    "ligacoes": 97,
+    "pontes": 13,
+    "pontesDeFusao": 3,
+    "articulacoes": 19,
+    "fracaoPontes": 0.13402061855670103,
+    "distanciaMedia": 1.309278350515464,
+    "ligacoesAlemDe3Dias": 0,
+    "porTipo": {},
+    "forcaMedia": null
+  },
+  "curvaRazaoAmarracao": [
+    0,
+    0.5833333333333334,
+    1.0555555555555556,
+    1.0833333333333333,
+    1.1666666666666667,
+    1.1944444444444444,
+    1.1666666666666667,
+    1.1875,
+    1.1666666666666667,
+    1.25,
+    1.3181818181818181,
+    1.3472222222222223
+  ],
+  "razaoAmarracaoFinal": 1.3472222222222223,
+  "eventosFundadores": 6,
+  "narracoes": 0,
+  "narracoesComFalha": 0,
+  "causadoPor": {
+    "referencias": 97,
+    "arestas": 97,
+    "descartadas": 0
+  },
+  "estrutura": {
+    "chamadasComEsquema": 22,
+    "falhas": 0,
+    "taxaFalha": 0,
+    "tentativasMedias": 1,
+    "porPapel": {
+      "agentes": {
+        "chamadas": 12,
+        "falhas": 0,
+        "taxaFalha": 0
+      },
+      "relatos": {
+        "chamadas": 10,
+        "falhas": 0,
+        "taxaFalha": 0
+      }
+    }
+  },
+  "errosDeChamada": 0,
+  "acoesDescartadas": 0,
+  "causasExcedentes": 0,
+  "agentesSemAcao": 0,
+  "locaisInvalidos": 0,
+  "tokens": {
+    "entrada": 75827,
+    "saida": 134691,
+    "porPapel": {
+      "agentes": {
+        "entrada": 52538,
+        "saida": 101509
+      },
+      "relatos": {
+        "entrada": 23289,
+        "saida": 33182
+      }
+    }
+  },
+  "custoUsd": 0.7280780000000001,
+  "chamadasSemPreco": 0,
+  "chamadasDoCache": 2,
+  "modelosEfetivos": {
+    "agentes": [
+      "claude-haiku-4-5-20251001"
+    ],
+    "relatos": [
+      "claude-haiku-4-5-20251001"
+    ]
+  },
+  "latenciaTotalMs": 859632
+}

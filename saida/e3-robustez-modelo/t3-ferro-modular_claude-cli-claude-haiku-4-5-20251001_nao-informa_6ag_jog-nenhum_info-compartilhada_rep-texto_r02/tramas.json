@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.jacira",
+    "eventoInicialId": "D1.jacira",
+    "eventoFinalId": "D2.jacira",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Jacira deixou a botica e subiu até a forja para procurar Graça, ansiosa por confirmar que a ajuda prometida seria honrada em breve. Em seguida, subiu até a Boca da Mina sob o pretexto de verificar recursos, mas, na verdade, foi para garantir que seu segredo permanecesse bem guardado."
+  }
+]

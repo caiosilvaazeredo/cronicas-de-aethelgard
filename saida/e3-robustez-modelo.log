@@ -1,0 +1,7 @@
+=== retomada automática Mon Dec 21 10:44:21 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e3-robustez-modelo.json --confirmar --saida saida
+
+Campanha e3-robustez-modelo: 18 sessões (0 já concluídas, 18 pendentes).
+Estimativa para as pendentes: ~522 chamadas de IA (sem contar novas tentativas), ~US$ 2.87.

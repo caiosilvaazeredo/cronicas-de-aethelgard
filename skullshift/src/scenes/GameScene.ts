@@ -96,6 +96,8 @@ import { steamPresence, steamSaveNow } from '../game/platform';
 import { makeLockGate } from '../game/backdropart';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
+import { activeMaker, isMakerSlot, makerReturn } from '../maker/slot';
+import { clearMaker, playedMaker } from '../maker/store';
 
 type Mode = 'story' | 'versus';
 
@@ -157,6 +159,8 @@ export class GameScene extends Phaser.Scene {
   devices: DeviceId[] = [];
   level!: Level;
   players: Fighter[] = [];
+  /** Fase da Oficina em jogo (uid) ou null. */
+  makerUid: string | null = null;
   private controllers: Controller[] = [];
   private enemies: Array<{ f: Fighter; ai: EnemyAI; acc?: Array<{ img: Phaser.GameObjects.Image; a: Accessory }> }> = [];
   private hangers: Hanger[] = [];
@@ -289,6 +293,8 @@ export class GameScene extends Phaser.Scene {
     this.perks = (data.loadouts ?? []).map((l) => new Set(l));
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.mode = data.mode ?? 'story';
+    this.makerUid = this.mode === 'story' && isMakerSlot(this.levelIndex) ? activeMaker() : null;
+    if (this.makerUid) playedMaker(this.makerUid);
     this.replay = this.mode === 'versus' ? new ReplayBuffer() : undefined;
     this.replaying = false;
     this.victoryFx = [];
@@ -748,6 +754,7 @@ export class GameScene extends Phaser.Scene {
 
   /** História: volta ao mapa (a próxima fase já foi liberada na vitória). */
   nextLevel(): void {
+    if (this.makerUid) return makerReturn(this);
     // A última fase do Santuário (ilha central) leva ao epílogo.
     if (LEVELS[this.levelIndex].id === CENTER.levels[CENTER.levels.length - 1]) this.scene.start('vn', { devices: this.devices, epilogue: true });
     else if (LEVELS[this.levelIndex].trial) this.scene.start('village', { devices: this.devices });
@@ -3416,6 +3423,7 @@ export class GameScene extends Phaser.Scene {
 
   /** "Ilhas da Maré 3": a área e o número da fase dentro dela. */
   private levelTag(): string {
+    if (this.makerUid) return 'Oficina';
     const a = areaOfLevel(this.levelIndex);
     if (LEVELS[this.levelIndex].trial) return 'Prova de domínio';
     if (!a) return `Fase ${this.levelIndex + 1}`;
@@ -3665,6 +3673,13 @@ export class GameScene extends Phaser.Scene {
     if (!this.ended && !quiet) jingle('win');
     if (this.ended) return;
     const secs = (this.runMs / 1000).toFixed(1);
+    if (this.makerUid) {
+      // Oficina: sem XP nem ouro; vale a prova de conclusão (libera compartilhar) e o recorde.
+      const r = clearMaker(this.makerUid, this.runMs);
+      const tag = r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
+      this.victory(0, tr('FASE CONCLUÍDA!'), `${tag ? `${tag}   ·   ` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}`);
+      return;
+    }
     // Experiência: cresce com a área; chefe vale o triplo; repetir fase já vencida dá 25%.
     const def = LEVELS[this.levelIndex];
     const first = def.secret ? !isSecretDone(def.id) : !isDone(def.id);

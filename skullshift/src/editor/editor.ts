@@ -10,13 +10,15 @@
  * As mudanças ficam salvas neste navegador na hora e o jogo passa a usar a fase editada.
  */
 import { LEVELS } from '../game/level';
+import { editMaker, getMaker } from '../maker/store';
+import { setMakerReturn } from '../maker/slot';
 import { BACKDROP_LAYERS, BACKDROP_NAME, backdropOf, type BackdropItem, type BackdropKind } from '../game/backdrop';
 import { CHARS, ITEM_TEXTURE, type ItemId } from '../game/characters';
 import { VARIANTS } from '../game/variants';
 import { setFreePlay } from '../game/progress';
 import { soloDevices } from '../game/controls';
 import {
-  SCREEN_TILES, addElement, applyEditable, creatable, editableOf, groundAtEl, hasHeight, hasLength, listElements, moveElement, pristineOf, removeElement, resizeElement, screenCount, setField, writeElements, type El, type Kind, type LevelProps,
+  SCREEN_TILES, addElement, applyEditable, creatable, editableOf, groundAtEl, hasHeight, hasLength, listElements, moveElement, pristineOf, removeElement, resizeElement, screenCount, setField, writeElements, type Editable, type El, type Kind, type LevelProps,
 } from './model';
 import { MIN_SCREENS, clearScreen, copyEls, decodeLevel, deleteScreen, encodeLevel, gOf, inRect, insertScreen, moveMany, paintGround, pasteEls, removeMany, shownH, swapScreens, type Clip } from './tools';
 import { checkLevel, type Problem } from './check';
@@ -282,10 +284,12 @@ interface DragState {
 }
 
 /** Volta para o editor depois de "Testar". */
-let testing: { level: number; hadStart: boolean; restoreStart?: [number, number] } | null = null;
+let testing: { level: number; hadStart: boolean; restoreStart?: [number, number]; maker?: string } | null = null;
 let backBtn: HTMLButtonElement | null = null;
 let offBackKey: (() => void) | null = null;
 let current: Editor | null = null;
+/** Oficina: uid da fase que estava sendo testada (para reabrir o editor nela). */
+let testingMaker: string | undefined;
 let clipboard: Clip | null = null;
 
 class Editor {
@@ -324,6 +328,7 @@ class Editor {
   private shotAlpha = 0.75;
   private capturing = false;
   private shotBtn?: HTMLButtonElement;
+  private makerBtn?: HTMLButtonElement;
   private layersEl?: HTMLDivElement;
   private docTab?: HTMLSpanElement;
   private titleEl!: HTMLDivElement;
@@ -347,10 +352,15 @@ class Editor {
   private boxEl?: HTMLDivElement;
   private flashTimer?: number;
 
+  /** Modo Oficina: a fase é uma fase criada pelo jogador (uid), guardada à parte da história. */
+  private maker: string | null = null;
+
   constructor(
     private game: Phaser.Game,
     level?: number,
+    opts?: { maker?: string },
   ) {
+    this.maker = opts?.maker ?? null;
     let last = 0;
     try {
       last = Number(window.localStorage.getItem(LAST) ?? 0) || 0;
@@ -448,7 +458,13 @@ class Editor {
     logo.title = 'Editor de fases';
     top.appendChild(logo);
     const kinds = Object.entries(BACKDROP_NAME) as Array<[BackdropKind, string]>;
-    this.menu(top, 'Arquivo', [
+    if (this.maker)
+      this.menu(top, 'Arquivo', [
+        ['Compartilhar (código)…', '', () => void this.makerShare()],
+        null,
+        ['Voltar à Oficina', 'Esc', () => this.close()],
+      ]);
+    else this.menu(top, 'Arquivo', [
       ['Código da fase…', '', () => void this.shareCode()],
       ['Enviar para o jogo (GitHub)…', '', () => this.githubDialog()],
       null,
@@ -471,9 +487,13 @@ class Editor {
       ['Desmarcar', 'Esc', () => this.selectNone()],
     ]);
     this.menu(top, 'Fase', [
-      ['Fase anterior', 'PgUp', () => this.load(Math.max(0, this.idx - 1))],
-      ['Próxima fase', 'PgDn', () => this.load(Math.min(LEVELS.length - 1, this.idx + 1))],
-      null,
+      ...(this.maker
+        ? []
+        : ([
+            ['Fase anterior', 'PgUp', () => this.load(Math.max(0, this.idx - 1))],
+            ['Próxima fase', 'PgDn', () => this.load(Math.min(LEVELS.length - 1, this.idx + 1))],
+            null,
+          ] as Array<[string, string, () => void] | null>)),
       ['Testar daqui', 'T', () => this.test(true)],
       ['Testar do início', 'Shift+T', () => this.test(false)],
       null,
@@ -518,6 +538,10 @@ class Editor {
     this.levelSel.title = 'Fase';
     this.levelSel.addEventListener('change', () => this.load(Number(this.levelSel.value)));
     top.appendChild(this.levelSel);
+    if (this.maker) {
+      this.levelSel.style.display = 'none';
+      this.makerBtn = this.btn(top, '🔗 Compartilhar', () => void this.makerShare(), 'go', 'Gera o código da fase (precisa vencer a fase antes)');
+    }
     this.btn(top, '✕', () => this.close(), 'flat', 'Sair do editor');
     this.root.appendChild(top);
 
@@ -913,6 +937,7 @@ class Editor {
     this.levelSel.innerHTML = '';
     const shared = sharedEdits();
     LEVELS.forEach((d, i) => {
+      if ((d.id === 'maker' || d.id === 'dungeon_room') && i !== this.idx) return;
       const o = document.createElement('option');
       o.value = String(i);
       o.textContent = `${d.id in this.edits ? '● ' : shared[d.id] ? '☁ ' : ''}${i + 1}. ${d.name} (${d.id})`;
@@ -925,7 +950,7 @@ class Editor {
     this.idx = i;
     this.def = LEVELS[i];
     try {
-      window.localStorage.setItem(LAST, String(i));
+      if (!this.maker && LEVELS[i].id !== 'maker' && LEVELS[i].id !== 'dungeon_room') window.localStorage.setItem(LAST, String(i));
     } catch {
       /* sem armazenamento */
     }
@@ -1743,7 +1768,7 @@ class Editor {
     }
     if (k === '?') return this.help();
     if (k === 'PageUp') return this.load(Math.max(0, this.idx - 1));
-    if (k === 'PageDown') return this.load(Math.min(LEVELS.length - 1, this.idx + 1));
+    if (k === 'PageDown') return this.maker ? undefined : this.load(Math.min(LEVELS.length - 1, this.idx + 1));
     if (k === '+' || k === '=') return this.setZoom(this.zoom * 1.25);
     if (k === '-') return this.setZoom(this.zoom / 1.25);
     if (k === '0') return this.fit();
@@ -1814,20 +1839,68 @@ class Editor {
     this.undo = [];
     this.redo = [];
     this.sel.clear();
-    this.edits[this.def.id] = ed;
-    saveEdits(this.edits);
+    this.persist(ed);
     this.fillLevels();
     this.render();
     this.renderProps();
     this.flash('Cenários mudaram (o desfazer recomeça daqui).');
   }
 
+  /** Guarda a fase: rascunho da história ou, na Oficina, a fase do jogador (pede nova prova). */
+  private persist(ed: Editable): boolean {
+    if (this.maker) {
+      const lv = editMaker(this.maker, ed);
+      this.updateMakerBtn();
+      return !!lv;
+    }
+    this.edits[this.def.id] = ed;
+    return saveEdits(this.edits);
+  }
+
+  private updateMakerBtn(): void {
+    if (!this.makerBtn || !this.maker) return;
+    const ok = !!getMaker(this.maker)?.cleared;
+    this.makerBtn.classList.toggle('go', ok);
+    this.makerBtn.classList.toggle('bad', !ok);
+    this.makerBtn.title = ok ? 'Gera o código para mandar a um amigo' : 'Vença a fase (Testar) para poder compartilhar';
+  }
+
+  /** Oficina: código da fase, só depois da prova de conclusão (vencer a versão atual). */
+  private async makerShare(): Promise<void> {
+    const lv = this.maker ? getMaker(this.maker) : undefined;
+    if (!lv) return;
+    if (!lv.cleared) {
+      this.modal('Falta a prova de conclusão', (b) => {
+        const p = document.createElement('p');
+        p.textContent = 'Para compartilhar, vença esta fase uma vez (▶ Testar do início e chegue ao fim). Qualquer mudança depois pede uma nova prova.';
+        b.appendChild(p);
+        this.btn(b, '⏮ Fazer a prova agora', () => {
+          document.querySelector('.ed-modal')?.remove();
+          this.test(false);
+        }, 'go');
+      });
+      return;
+    }
+    const code = await encodeLevel('maker', { ...lv.ed, props: { ...(lv.ed.props ?? {}), name: lv.name } });
+    navigator.clipboard?.writeText(code).catch(() => undefined);
+    this.modal(`Código de "${lv.name}"`, (b) => {
+      const p = document.createElement('p');
+      p.className = 'ed-hint';
+      p.textContent = `Copiado (${code.length} letras). O amigo abre a Oficina, clica em "Jogar código" e cola.`;
+      const ta = document.createElement('textarea');
+      ta.rows = 6;
+      ta.readOnly = true;
+      ta.value = code;
+      b.append(p, ta);
+      setTimeout(() => ta.select(), 0);
+    });
+  }
+
   private save(): void {
     if (this.shotsOf === this.def.id) this.shotsStale = true;
     const ed = editableOf(writeElements(this.def as any, this.els));
     applyEditable(this.def as any, ed);
-    this.edits[this.def.id] = ed;
-    const ok = saveEdits(this.edits);
+    const ok = this.persist(ed);
     this.fillLevels();
     if (!ok) this.flash('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado). Use Exportar.');
   }
@@ -2286,7 +2359,9 @@ class Editor {
     const from = this.game.scene.getScene(keys[0] ?? 'menu');
     setFreePlay(true);
     for (const k of keys.slice(1)) this.game.scene.stop(k);
-    testing = { level: i, hadStart, restoreStart: here ? restoreStart : undefined };
+    testing = { level: i, hadStart, restoreStart: here ? restoreStart : undefined, ...(this.maker ? { maker: this.maker } : {}) };
+    // Oficina: vencer ou sair da fase volta para o editor (e a vitória vale como prova de conclusão).
+    if (this.maker) setMakerReturn(() => backToEditor(this.game));
     if (!here) testing.hadStart = true; // nada a restaurar
     from.scene.start('loading', { next: 'game', data: { mode: 'story', devices: soloDevices(from), level: i } });
     showBack(this.game);
@@ -2758,8 +2833,7 @@ class Editor {
       const ed = editableOf(writeElements(def, this.els));
       ed.props = { ...(ed.props as LevelProps), [k]: v };
       applyEditable(def, ed);
-      this.edits[def.id] = ed;
-      saveEdits(this.edits);
+      this.persist(ed);
       this.fillLevels();
       this.render();
       this.renderProps();
@@ -2851,6 +2925,12 @@ class Editor {
   }
   private updateStatus(): void {
     if (this.drag) return;
+    if (this.maker) {
+      const lv = getMaker(this.maker);
+      this.msgEl.textContent = `Oficina · ${lv?.name ?? this.def.name} · ${this.els.length} elementos · ${lv?.cleared ? '✓ prova de conclusão feita: pode compartilhar' : '⚠ vença a fase (Testar do início) para poder compartilhar'}`;
+      this.updateMakerBtn();
+      return;
+    }
     const drafts = Object.keys(this.edits).length;
     const id = this.def.id;
     const state = id in this.edits ? (this.edits[id] ? 'rascunho neste navegador (⇪ GitHub para valer no jogo)' : 'volta ao original quando enviar') : sharedEdits()[id] ? 'editada no jogo' : 'original';
@@ -2889,6 +2969,7 @@ function endTest(): number | null {
   const t = testing;
   if (!t) return null;
   testing = null;
+  testingMaker = t.maker;
   hideBack();
   const def = LEVELS[t.level] as any;
   if (!t.hadStart) delete def.storyStart;
@@ -2902,15 +2983,18 @@ function backToEditor(game: Phaser.Game): void {
   // Para tudo o que estiver rodando e volta ao menu; o editor abre por cima dele.
   const scenes = game.scene.getScenes(true).filter((s) => s.scene.key !== 'fade');
   for (const s of scenes.slice(1)) s.scene.stop();
-  const menu = game.scene.getScene('menu');
-  menu.events.once('create', () => setTimeout(() => openEditor(game, level), 50));
-  if (scenes[0]) scenes[0].scene.start('menu');
-  else game.scene.start('menu');
+  const maker = testingMaker;
+  testingMaker = undefined;
+  const host = maker ? 'maker' : 'menu';
+  const hs = game.scene.getScene(host);
+  hs.events.once('create', () => setTimeout(() => openEditor(game, level, maker ? { maker } : undefined), 50));
+  if (scenes[0]) scenes[0].scene.start(host);
+  else game.scene.start(host);
 }
 
 /** Abre o editor por cima do jogo (na fase `level`, ou na última aberta). */
-export function openEditor(game: Phaser.Game, level?: number): void {
+export function openEditor(game: Phaser.Game, level?: number, opts?: { maker?: string }): void {
   if (current) return;
   endTest();
-  current = new Editor(game, level);
+  current = new Editor(game, level, opts);
 }

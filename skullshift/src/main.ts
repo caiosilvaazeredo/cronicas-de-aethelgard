@@ -1,4 +1,5 @@
 import { VillageScene } from './scenes/VillageScene';
+import { MakerScene } from './scenes/MakerScene';
 import { MinigameScene } from './scenes/MinigameScene';
 import { DungeonScene } from './scenes/DungeonScene';
 import { installTransitions, TRANSITION_SCENE } from './ui/transition';
@@ -102,7 +103,7 @@ function boot(): void {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },
-    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, TRANSITION_SCENE],
+    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, MakerScene, TRANSITION_SCENE],
   });
   installTransitions(game);
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;

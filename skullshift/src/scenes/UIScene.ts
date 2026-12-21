@@ -1,4 +1,5 @@
 import { flyCoins, rollNumber } from '../ui/juice';
+import { makerReturn } from '../maker/slot';
 import { noTr } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
@@ -301,7 +302,7 @@ export class UIScene extends Phaser.Scene {
       },
       { label: 'MODO FOTO', act: () => this.openPhoto() },
       { label: 'REINICIAR FASE', act: () => g.restartMatch() },
-      { label: story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
+      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (g.makerUid ? makerReturn(g) : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
     // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo.
     if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => leaveOnline(g) }];
@@ -1019,7 +1020,7 @@ export class UIScene extends Phaser.Scene {
         // Sem clicar: Enter / R no teclado (tratados na fase), A / B no controle.
         const mid = g.midSeries;
         let again: () => unknown = () => (next ? g.nextLevel() : mid ? g.nextRound() : g.restartMatch());
-        let menu: () => unknown = () => g.scene.start('menu', { stage: 'modes' });
+        let menu: () => unknown = () => (g.makerUid ? makerReturn(g) : g.scene.start('menu', { stage: 'modes' }));
         const online = g.net ? currentOnline() : null;
         let againBtn: Phaser.GameObjects.Container | undefined;
         if (online) {

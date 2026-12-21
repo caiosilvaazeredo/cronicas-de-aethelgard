@@ -22,6 +22,7 @@ const OPTIONS = [
   { label: 'VERSUS  ·  2 jogadores', mode: 'versus' },
   { label: 'ONLINE  ·  com um amigo', mode: 'online' },
   { label: 'LIVRE  ·  testes', mode: 'free' },
+  { label: 'OFICINA DE FASES', mode: 'maker' },
   { label: 'EDITOR DE FASES', mode: 'editor' },
   { label: 'CONFIGURAÇÕES', mode: 'settings' },
 ] as const;
@@ -614,6 +615,10 @@ export class MenuScene extends Phaser.Scene {
     if (mode === 'editor') {
       // Editor de fases: abre por cima do menu (carregado só agora).
       void import('../editor/editor').then((m) => m.openEditor(this.game));
+      return;
+    }
+    if (mode === 'maker') {
+      this.scene.start('maker');
       return;
     }
     if (mode === 'settings') {

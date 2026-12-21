@@ -1007,3 +1007,14 @@ para depois. O que entrou:
   **📷 Prévia do jogo** (tecla P) que abre a fase por trás do editor, fotografa cada cenário com
   a câmera do jogo (sem herói e interface) e mostra a foto por baixo dos elementos, com
   transparência ajustável. `def.backdrop` passa por `editableOf`/`applyEditable` e `sane.ts`.
+
+## Oficina de fases (dezembro de 2026)
+
+Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O hub é DOM (como o editor), com abas Minhas fases / Baixadas.
+
+- **Gravação**: `src/maker/store.ts`, chave `skullshift.maker.v1`, até 60 fases. Cada `MakerLevel` guarda o `Editable` do editor, estilo, `cleared` (prova de conclusão), melhor tempo, jogadas e vitórias. `editMaker` zera `cleared` quando a fase muda de verdade.
+- **Slot**: `src/maker/slot.ts` empurra um nível `secret` no fim de `LEVELS` (`MAKER_SLOT`), como a dungeon. `mountMaker` aplica o `Editable` nele. `makerReturn(scene)` volta para a Oficina, ou para o editor quando a partida é um teste (`setMakerReturn`).
+- **Jogo**: `GameScene.makerUid` liga o modo; a vitória chama `clearMaker` e mostra tempo e mortes, sem XP nem moedas, com `setFreePlay(true)`. A pausa e a vitória do `UIScene` voltam pela `makerReturn`.
+- **Editor**: `openEditor(game, idx, { maker: uid })` esconde a troca de fase, salva por `persist()` → `editMaker` e troca o arquivo de fases por "Compartilhar (código)" / "Voltar à Oficina".
+- **Código**: `encodeLevel('maker', ed)` (SKS1-); "Jogar código" passa por `saneEditable` e entra como baixada.
+- Testes em `src/maker/store.test.ts`.

@@ -2118,7 +2118,7 @@ export const LEVEL_LOGRIVER: LevelDef = {
     planks: [[2, 12, 2, 0]],
   },
   screens: [
-    { segments: [[0, 6, 0], [12, 8, 0]], deco: [[2, 'tree']], enemies: [[16, 'sgnome']] },
+    { segments: [[0, 6, 0], [12, 8, 0]], deco: [[2, 'tree']], enemies: [[16, 'sgnome']], sign: [4, 'Toras boiam.\nTábua rachada afunda!'] },
     { segments: [[0, 3, 0], [9, 3, 1], [16, 4, 0]], enemies: [[10, 'sgnome_red']] },
     { segments: [[0, 4, 0], [14, 6, 0]], enemies: [[17, 'sgnome_moss']] },
     { segments: [[0, 5, 0], [11, 2, 1], [17, 3, 0]], enemies: [[18, 'sgnome']] },
@@ -2176,11 +2176,11 @@ export const LEVEL_GNOMEVILLAGE: LevelDef = {
   winText: 'A vila se rendeu!',
   clearToAdvance: true,
   screens: [
-    { segments: [[0, 20, 0]], floats: [[6, 3, 3]], deco: [[2, 'house'], [14, 'house']], enemies: [[9, 'sgnome'], [16, 'sgnome_red']] },
-    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[3, 'house']], enemies: [[10, 'sgnome_moss'], [16, 'goblin']] },
+    { segments: [[0, 20, 0]], floats: [[8, 3, 3]], deco: [[5, 'house'], [15, 'house']], enemies: [[11, 'sgnome'], [17, 'sgnome_red']] },
+    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[3, 'house']], enemies: [[10, 'sgnome_moss'], [16, 'sgnome']] },
     { segments: [[0, 20, 0]], deco: [[6, 'tower'], [15, 'house']], enemies: [[11, 'sgnome_elder']] },
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'house']], enemies: [[9, 'sgnome_red'], [12, 'sgnome'], [17, 'sgnome_moss']] },
-    { segments: [[0, 20, 0]], deco: [[4, 'house'], [16, 'tower']], enemies: [[8, 'sgnome_elder'], [13, 'sgnome_red'], [16, 'goblin']] },
+    { segments: [[0, 20, 0]], deco: [[4, 'house'], [16, 'tower']], enemies: [[7, 'sgnome_elder'], [12, 'sgnome_red'], [18, 'sgnome']] },
   ],
 };
 
@@ -2253,7 +2253,7 @@ export const LEVEL_CAVEIN: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 20, 0]], deco: [[2, 'gold']], enemies: [[17, 'torchgob']] },
+    { segments: [[0, 20, 0]], deco: [[2, 'gold']], enemies: [[17, 'torchgob']], sign: [5, 'Poeira caindo do teto:\na pedra vem logo atrás!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[18, 'torchgob_miner']] },
     { segments: [[0, 4, 0], [6, 8, 0], [16, 4, 0]], floats: [[4, 2, 2], [14, 2, 2]], enemies: [[17, 'torchgob_blue']] },
     { segments: [[0, 20, 0]], floats: [[6, 3, 3], [12, 3, 3]], enemies: [[18, 'torchgob']] },
@@ -2268,7 +2268,7 @@ export const LEVEL_DARKMINE: LevelDef = {
   intro: 'As tochas da galeria se apagaram. Acenda-as; as 3 grandes abrem a saída.',
   winText: 'A galeria se iluminou!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob']] },
+    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob']], sign: [6, 'Acenda as tochas.\nAs 3 GRANDES\nabrem a saída.'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[10, 'bat'], [16, 'torchgob_blue']] },
     { segments: [[0, 5, 0], [7, 3, 2], [12, 8, 0]], floats: [[10, 2, 3]], enemies: [[15, 'torchgob_miner']] },
     { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'spider'], [16, 'torchgob']] },
@@ -2340,7 +2340,7 @@ export const LEVEL_DYNAMITE: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[12, 'torchgob_miner'], [17, 'torchgob']] },
+    { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'torchgob_miner']], sign: [5, 'Bomba em arco:\nsaia da sombra!'] },
     { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 1]], enemies: [[11, 'torchgob_miner']] },
     { segments: [[0, 5, 0], [5, 3, 2], [8, 12, 0]], floats: [[14, 2, 3]], enemies: [[10, 'torchgob_miner'], [17, 'torchgob_blue']] },
     { segments: [[0, 6, 0], [8, 12, 0]], enemies: [[11, 'torchgob_miner'], [16, 'torchgob_miner']] },
@@ -2816,8 +2816,8 @@ export const LEVEL_CLOUDCASTLE: LevelDef = {
     { segments: [[0, 20, 0]], deco: [[6, 'tower'], [15, 'tower']], enemies: [[11, 'bee_storm']] },
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'tower']], enemies: [[9, 'imp'], [12, 'bee_ember'], [17, 'imp']] },
     // Misturando poderes: abismo largo (morcego voa) e muralha (aranha escala).
-    { segments: [[0, 6, 0], [17, 3, 0]], storyItems: [[3, 'wing']], enemies: [[18, 'imp']], sign: [4, 'Abismo largo:\nvoe com as asas!'] },
-    { segments: [[0, 8, 0], [8, 12, 5]], storyItems: [[4, 'web']], deco: [[16, 'tower']], enemies: [[13, 'imp']], sign: [5, 'Muralha: escale\ncom a aranha!'] },
+    { segments: [[0, 6, 0], [17, 3, 0]], storyItems: [[4, 'wing']], enemies: [[18, 'imp']], sign: [1, 'Abismo largo:\nvoe com as asas!'] },
+    { segments: [[0, 8, 0], [8, 12, 5]], storyItems: [[5, 'web']], deco: [[16, 'tower']], enemies: [[13, 'imp']], sign: [1, 'Muralha: escale\ncom a aranha!'] },
     { segments: [[0, 20, 0]], deco: [[4, 'tower'], [16, 'tower']], enemies: [[8, 'bee_storm'], [13, 'imp'], [16, 'bee_ember']] },
   ],
 };
@@ -3632,6 +3632,8 @@ export class Level {
     return [...this.blds.map(([a, b]) => [a - 120, b + 120] as [number, number]), ...this.signXs.map((x) => [x - 90, x + 90] as [number, number])];
   }
   private readonly signXs: number[] = [];
+  /** Centro de cada placa (a galeria escura acende uma luz em cima delas). */
+  readonly signSpots: Array<{ x: number; y: number }> = [];
 
   /** Conjunto de tiles do terreno (dá a cor das escadas). */
   get tilesKey(): string {
@@ -4659,13 +4661,25 @@ export class Level {
   /** Placa de madeira em pixel art (poste, tábuas com veio e pregos) com a dica escrita. */
   private addSign(x: number, ground: number, text: string): void {
     const s = this.scene;
-    this.signXs.push(x);
     // A ação vira o botão do controle em uso ("segure [ESPAÇO]...").
     const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: '14px', color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 }))
       .setText(say(text))
       .setOrigin(0.5);
     const w = Math.ceil((label.width + 24) / 4) * 4;
     const h = Math.ceil((label.height + 16) / 4) * 4;
+    // Longe do ponto onde o herói nasce: o corpo e a etiqueta P1 tapavam o texto da placa logo na
+    // chegada. A placa anda para a direita (ou, sem chão lá, para a esquerda).
+    const [ss, st] = this.def.storyStart;
+    const spawnX = this.tileX(ss, st);
+    const clear = 110 + w / 2;
+    if (Math.abs(x - spawnX) < clear) {
+      const opts = [spawnX + clear, spawnX - clear].filter((nx) => nx > w / 2 + 8 && nx < this.width - w / 2 && this.groundY(nx) !== null);
+      const nx = opts.find((v) => this.groundY(v) === ground) ?? opts[0];
+      if (nx !== undefined) {
+        x = nx;
+        ground = this.groundY(x) ?? ground;
+      }
+    }
     // Não tampa prédio (nem a porta): vai para o lado mais perto, no mesmo chão.
     for (let tries = 0; tries < 3; tries++) {
       const hit = this.blds.find(([a, b]) => x + w / 2 + 10 > a && x - w / 2 - 10 < b);
@@ -4691,6 +4705,8 @@ export class Level {
     for (const px of [-w / 2 + 6, w / 2 - 10]) g.fillStyle(0xd8d0c0).fillRect(px, -46 - h + 6, 4, 4);
     label.setPosition(0, -46 - h / 2 + 1);
     s.add.container(x, ground, [g, label]).setDepth(DEPTH.deco);
+    this.signXs.push(x);
+    this.signSpots.push({ x, y: ground - 46 - h / 2 });
   }
 
   /**

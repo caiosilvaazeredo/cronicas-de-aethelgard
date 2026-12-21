@@ -27,13 +27,17 @@ export function makeFieldArt(scene: Phaser.Scene): void {
   lg.disc(9, 9, 2, 0xc89a5a);
   lg.outline(INK);
   lg.toTexture(scene, 'log_roll', 3);
-  // Tora boiando (plataforma no rio).
-  const lf = new Px(21, 10);
-  lf.rect(0, 1, 21, 8, 0x8a5a2a);
-  lf.rect(0, 1, 21, 2, 0xb07a40);
-  lf.rect(2, 4, 6, 1, 0x6a4020);
-  lf.rect(12, 6, 6, 1, 0x6a4020);
-  lf.disc(20, 5, 3, 0xc89a5a);
+  // Tora boiando (plataforma no rio): tronco redondo, casca escura com sulcos e o corte da ponta
+  // mostrando os anéis (bem diferente da tábua clara e rachada, que afunda).
+  const lf = new Px(23, 12);
+  lf.rect(3, 1, 17, 10, 0x6a4020);
+  lf.disc(3, 6, 5, 0x6a4020);
+  lf.rect(3, 2, 17, 2, 0x9a6232);
+  lf.rect(3, 9, 17, 1, 0x4a2a14);
+  for (const [x, y] of [[5, 5], [9, 7], [13, 4], [16, 7], [7, 3]]) lf.rect(x, y, 3, 1, 0x4a2a14);
+  lf.disc(19, 6, 5, 0xc89a5a);
+  lf.disc(19, 6, 3, 0xa0703a);
+  lf.disc(19, 6, 1, 0xd8b070);
   lf.outline(INK);
   lf.toTexture(scene, 'log_float', 3);
   // Meteoro (rocha em brasa com rastro).

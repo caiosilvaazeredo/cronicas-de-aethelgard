@@ -559,6 +559,7 @@ export class GameScene extends Phaser.Scene {
             moveTo: (x, feet, checkpoint) => this.teleport(x, feet, checkpoint),
             win: (sub) => this.storyWin(sub),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
+            lights: () => this.enemies.filter((e) => e.f.alive && (e.f.def.base ?? e.f.def.id) === 'torchgob').map((e) => ({ x: e.f.x, y: e.f.feet - 50 })),
           },
           def.haunt,
         );

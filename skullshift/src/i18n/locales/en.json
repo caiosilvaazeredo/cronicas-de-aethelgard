@@ -2695,5 +2695,11 @@
 "DEFESA: segure o botão.\nATACAR bem na hora\ndo golpe: CONTRA!": "GUARD: hold the button.\nATTACK right as the blow\nlands: PARRY!",
 "Bigorna do Minotauro": "Minotaur's Anvil",
 "Chapéu roxo. Eu já vi essa cor antes... só não lembro onde.": "A purple hat. I've seen that color before... I just can't remember where.",
-"Os gnomos tingem tudo com amora. Vai.": "Gnomes dye everything with blackberries. Go."
+"Os gnomos tingem tudo com amora. Vai.": "Gnomes dye everything with blackberries. Go.",
+"Toras boiam.\nTábua rachada afunda!": "Logs float.\nCracked planks sink!",
+"Poeira caindo do teto:\na pedra vem logo atrás!": "Dust falling from the ceiling:\na rock is right behind it!",
+"Acenda as tochas.\nAs 3 GRANDES\nabrem a saída.": "Light the torches.\nThe 3 BIG ones\nopen the exit.",
+"Bomba em arco:\nsaia da sombra!": "Arcing bomb:\nget out of its shadow!",
+"TOCHAS GRANDES {0}/{1}": "BIG TORCHES {0}/{1}",
+"VELAS GRANDES {0}/{1}": "BIG CANDLES {0}/{1}"
 }

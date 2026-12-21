@@ -114,12 +114,14 @@ export function makeSeaArt(scene: Phaser.Scene): void {
   }
   wp.outline(INK);
   wp.toTexture(scene, 'web_plank', 3);
-  // Tábua solta.
-  const plank = new Px(21, 5);
-  plank.rect(0, 0, 21, 5, 0x9a6a3a);
-  plank.rect(0, 0, 21, 1, 0xc89a6a);
-  plank.set(4, 2, 0x5a3a1a);
-  plank.set(16, 2, 0x5a3a1a);
+  // Tábua solta (afunda): madeira clara e lisa, com uma rachadura no meio e pregos soltos.
+  const plank = new Px(23, 7);
+  plank.rect(1, 1, 21, 5, 0xd8b078);
+  plank.rect(1, 1, 21, 1, 0xf0d098);
+  plank.rect(1, 5, 21, 1, 0xa87a48);
+  for (const [x, y] of [[9, 2], [10, 3], [11, 3], [12, 4], [13, 4], [11, 2]]) plank.set(x, y, 0x5a3a1a);
+  plank.set(3, 3, 0x6a6a7a);
+  plank.set(19, 3, 0x6a6a7a);
   plank.outline(INK);
   plank.toTexture(scene, 'plank', 3);
 }

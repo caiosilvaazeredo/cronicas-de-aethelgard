@@ -3,6 +3,7 @@ import { BODY_FONT, DEPTH, FLOOR_Y, FONT, TILE, W } from '../config';
 import type { Fighter } from './Fighter';
 import type { DoorDef, HauntDef, Level } from './level';
 import { sfx } from './settings';
+import { noTr, trf } from '../i18n';
 
 /** O que a cena do jogo oferece para as casas assombradas. */
 export interface HauntHost {
@@ -15,6 +16,8 @@ export interface HauntHost {
   moveTo(x: number, feet: number, checkpoint: boolean): void;
   win(sub: string): void;
   popText(x: number, y: number, text: string, color: string): void;
+  /** Luzes que andam (goblins com tocha vivos), para abrir círculos na escuridão. */
+  lights?(): Array<{ x: number; y: number }>;
 }
 
 const topOf = (h = 0) => FLOOR_Y - h * TILE;
@@ -52,6 +55,8 @@ export class HauntSystem {
   private crumbles: Array<Tile & { touchedAt: number; fallen: boolean; backAt: number }> = [];
   private candles: Array<{ x: number; y: number; big: boolean; lit: boolean; sprite: Phaser.GameObjects.Sprite }> = [];
   private dark?: Phaser.GameObjects.RenderTexture;
+  /** Contador das tochas grandes no alto da tela (galeria escura). */
+  private bigCount?: Phaser.GameObjects.Text;
   private brush?: Phaser.GameObjects.Image;
   private prevAttack = false;
 
@@ -368,8 +373,29 @@ export class HauntSystem {
     const torch = (p.def.base ?? p.def.id) === 'torchgob';
     const talk = (this.host.scene as unknown as { cutscene?: boolean }).cutscene;
     if (p.alive || p.reviving) hole(p.x, p.feet - 50, (talk ? 360 : torch ? 300 : PLAYER_LIGHT) + flick);
-    for (const c of this.candles) if (c.lit) hole(c.x, c.y - 50, (c.big ? 260 : 180) + flick);
+    for (const c of this.candles) {
+      if (c.lit) hole(c.x, c.y - 50, (c.big ? 260 : 180) + flick);
+      // Tocha grande apagada: um brilho fraco que pulsa, para se distinguir das pequenas no escuro.
+      else if (c.big) hole(c.x, c.y - 50, 46 + Math.sin(time / 260) * 10);
+    }
     for (const d of this.doors) if (d.def.exit) hole(d.x, d.floor - 60, 70);
+    // As placas têm luz própria (a regra precisa ser lida no escuro).
+    for (const sg of this.host.level.signSpots) hole(sg.x, sg.y, 120);
+    // Goblin com tocha ilumina em volta dele.
+    for (const l of this.host.lights?.() ?? []) hole(l.x, l.y, 100 + flick);
+    this.updateBigCount();
+  }
+
+  private updateBigCount(): void {
+    const total = this.candles.filter((c) => c.big).length;
+    if (!total) return;
+    const lit = this.candles.filter((c) => c.big && c.lit).length;
+    if (!this.bigCount) {
+      this.bigCount = noTr(this.host.scene.add.text(24, 64, '', { fontFamily: FONT, fontSize: '20px', color: '#ffd166', stroke: '#1d1a2b', strokeThickness: 6 }))
+        .setScrollFactor(0)
+        .setDepth(DEPTH.hud - 1);
+    }
+    this.bigCount.setText(trf(this.def.torches ? 'TOCHAS GRANDES {0}/{1}' : 'VELAS GRANDES {0}/{1}', String(lit), String(total))).setColor(lit >= total ? '#9fe8a0' : '#ffd166');
   }
 
   /** Esconde a escuridão (o Xamã conversando no prólogo precisa ser visto). */
@@ -378,6 +404,7 @@ export class HauntSystem {
   }
 
   destroy(): void {
+    this.bigCount?.destroy();
     this.dark?.destroy();
     this.brush?.destroy();
   }

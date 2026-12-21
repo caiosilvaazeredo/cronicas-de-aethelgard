@@ -3653,6 +3653,56 @@ export class Level {
    * Tablado de madeira de uma plataforma flutuante, com esteios descendo até o chão (ou até
    * sumirem na água/no abismo), atrás do terreno. Devolve as peças do desenho.
    */
+  /**
+   * Verga do navio presa a alguma coisa: cabos até o mastro mais próximo (enxárcia) ou, sem mastro
+   * perto, um esteio de madeira até o convés ou a água. Nada de tábua solta no céu.
+   */
+  private shipRigging(start: number, n: number, top: number): void {
+    const s = this.scene;
+    const xa = start * TILE + 6;
+    const xb = (start + n) * TILE - 6;
+    const cx = (xa + xb) / 2;
+    const masts = (this.def.sea?.masts ?? []).map(([sc, t, h, height]) => {
+      const x = this.tileX(sc, t);
+      const base = topOf(h);
+      return { x, top: Math.max(140, base - height * TILE) };
+    });
+    const near = masts.filter((m) => Math.abs(m.x - cx) < 760).sort((p, q) => Math.abs(p.x - cx) - Math.abs(q.x - cx))[0];
+    const g = s.add.graphics().setDepth(DEPTH.terrain - 0.3);
+    const rope = (ax: number, ay: number, bx: number, by: number) => {
+      g.lineStyle(4, INK_C, 1).lineBetween(ax, ay, bx, by);
+      g.lineStyle(2, 0xc8a46a, 1).lineBetween(ax, ay, bx, by);
+    };
+    if (near && near.top + 20 < top) {
+      // Duas enxárcias das pontas da verga até o mastro, logo abaixo do cesto de gávea.
+      const my = near.top + 34;
+      const side = near.x < cx ? 10 : -10;
+      rope(xa, top - 6, near.x + side, my);
+      rope(xb, top - 6, near.x + side, my);
+      return;
+    }
+    // Esteio: um ou dois postes até o convés (ou até sumir na água), com cabo cruzado.
+    const xs = n <= 2 ? [cx] : [xa + 10, xb - 10];
+    const feet: Array<[number, number]> = [];
+    for (const x of xs) {
+      const gy = this.groundY(x);
+      if (gy != null && gy < top + 30) continue;
+      const y1 = gy ?? WATER_Y + 40;
+      feet.push([x, y1]);
+      g.fillStyle(INK_C, 1).fillRect(x - 7, top + 6, 14, y1 - top);
+      g.fillStyle(0x8a5a2a, 1).fillRect(x - 5, top + 6, 10, y1 - top);
+      g.fillStyle(0xb07c44, 1).fillRect(x - 5, top + 6, 3, y1 - top);
+      for (let y = top + 40; y < y1; y += 70) g.fillStyle(INK_C, 1).fillRect(x - 7, y, 14, 3);
+    }
+    if (feet.length === 2) {
+      const yb = Math.min(feet[0][1], feet[1][1], top + 180) - 8;
+      rope(feet[0][0], top + 14, feet[1][0], yb);
+      rope(feet[1][0], top + 14, feet[0][0], yb);
+    }
+    // Sem chão embaixo, o esteio entra na água por trás dela.
+    if (feet.some(([x]) => this.groundY(x) == null)) g.setDepth(DEPTH.water - 0.05);
+  }
+
   private woodFloat(start: number, n: number, top: number): Phaser.GameObjects.Image[] {
     const s = this.scene;
     makeFloatPlank(s);
@@ -4419,6 +4469,7 @@ export class Level {
         makeShipArt(s);
         s.add.tileSprite(start * TILE, top - 8, n * TILE, 16, 'ship_beam').setOrigin(0).setDepth(DEPTH.terrain);
         s.add.graphics().setDepth(DEPTH.terrain).fillStyle(INK_C, 1).fillRect(start * TILE - 2, top - 10, n * TILE + 4, 2).fillRect(start * TILE - 2, top + 8, n * TILE + 4, 2).fillRect(start * TILE - 2, top - 10, 2, 20).fillRect((start + n) * TILE, top - 10, 2, 20);
+        this.shipRigging(start, n, top);
       } else {
         // Tablado de madeira com esteios até o chão (nada de torrão de terra flutuando).
         for (const o of this.woodFloat(start, n, top)) this.reg(Math.min(start + n - 1, Math.max(start, Math.floor(o.x / TILE))), o);
@@ -4598,36 +4649,40 @@ export class Level {
    */
   private enchantedCloud(start: number, n: number, top: number, bottom: number): void {
     const s = this.scene;
-    // No Céu de Brasa, as nuvens encantadas ficam em tons de brasa.
-    const EMBER: Record<number, number> = { 0xb27cff: 0xff5a2a, 0xb9a6ee: 0xe8907a, 0xf4eeff: 0xffe8d8, 0xd7c8ff: 0xffc8b0, 0x9b6bf0: 0xd84a3a, 0xa86bff: 0xd84a2a, 0xe3c8ff: 0xffd0a0 };
-    const c = (col: number) => (this.def.ember ? (EMBER[col] ?? col) : col);
+    // Nuvem jogável no estilo do pacote: contorno escuro, pufes por cima, sombra em faixas por
+    // baixo. No Céu de Brasa, em tons de salmão e brasa; no Reino das Asas, lilás.
+    const pal = this.def.ember
+      ? { light: 0xfff0e4, base: 0xffc8a8, shade: 0xf0906a, deep: 0xc0503a, spark: [0xffd0a0, 0xff8a4a, 0xfff7dc] }
+      : { light: 0xffffff, base: 0xece2ff, shade: 0xc4b2f2, deep: 0x8f78d8, spark: [0xd9b3ff, 0xfff7dc, 0xb27cff] };
+    const INK = 0x1d1a2b;
     const x0 = start * TILE;
     const w = n * TILE;
     const g = s.add.graphics().setDepth(DEPTH.terrain);
     const hgt = bottom - top;
-    g.fillStyle(c(0xb27cff), 0.22).fillRoundedRect(x0 - 8, top - 18, w + 16, hgt + 30, 26);
-    g.fillStyle(c(0xb9a6ee), 1).fillRoundedRect(x0, top - 6, w, hgt + 6, 20);
-    g.fillStyle(c(0xf4eeff), 1).fillRoundedRect(x0 + 3, top - 10, w - 6, hgt - 4, 18);
-    // Bordas fofas em cima e embaixo.
-    for (let x = x0 + 16; x <= x0 + w - 16; x += 24) {
-      g.fillStyle(0xffffff, 1).fillCircle(x, top - 6, 13 + ((x / 24) % 2) * 3);
-      g.fillStyle(c(0xd7c8ff), 1).fillCircle(x + 6, bottom - 4, 12);
+    const tops: Array<[number, number]> = [];
+    for (let x = x0 + 14; x <= x0 + w - 14; x += 22) tops.push([x, 12 + ((x / 22) % 3) * 3]);
+    const bots: number[] = [];
+    for (let x = x0 + 18; x <= x0 + w - 18; x += 26) bots.push(x);
+    // Silhueta escura (contorno de 3 px em volta de tudo).
+    g.fillStyle(INK, 1).fillRoundedRect(x0 - 3, top - 9, w + 6, hgt + 12, 16);
+    for (const [x, r] of tops) g.fillCircle(x, top - 4, r + 3);
+    for (const x of bots) g.fillCircle(x, bottom - 2, 13);
+    // Corpo, sombra de baixo e pufes claros em cima.
+    for (const x of bots) g.fillStyle(pal.deep, 1).fillCircle(x, bottom - 2, 10);
+    g.fillStyle(pal.base, 1).fillRoundedRect(x0, top - 6, w, hgt + 6, 14);
+    g.fillStyle(pal.shade, 1).fillRect(x0 + 4, top + hgt * 0.55, w - 8, hgt * 0.45 - 2);
+    g.fillStyle(pal.deep, 1).fillRect(x0 + 8, bottom - 8, w - 16, 4);
+    for (const [x, r] of tops) {
+      g.fillStyle(pal.base, 1).fillCircle(x, top - 4, r);
+      g.fillStyle(pal.light, 1).fillCircle(x - 3, top - 7, r - 5);
     }
-    g.lineStyle(3, c(0x9b6bf0), 0.9).strokeRoundedRect(x0, top - 14, w, hgt + 10, 20);
-    g.lineStyle(2, 0xffffff, 0.9).lineBetween(x0 + 14, top - 2, x0 + w - 14, top - 2);
-    // Vira imagem (área ocupada, com folga para as bordas fofas).
+    // Miolo com alguns tufos de sombra (textura de nuvem, sem desenho geométrico).
+    for (let x = x0 + 30; x <= x0 + w - 30; x += 58) {
+      const y = top + Math.min(hgt * 0.35, 26) + ((x / 58) % 2) * 8;
+      g.fillStyle(pal.shade, 1).fillCircle(x, y, 5).fillCircle(x + 7, y + 2, 4);
+    }
+    // Vira imagem (área ocupada, com folga para os pufes).
     bakeGfx(g, x0 - 30, top - 40, w + 60, hgt + 80);
-    // Runas do Xamã no meio da nuvem, pulsando.
-    const runes = s.add.graphics().setDepth(DEPTH.terrain + 0.1);
-    const ry = top + Math.min(hgt * 0.45, 40);
-    // Runas redondas e espaçadas (anel com ponto): triângulos de ponta para cima liam como espinhos.
-    for (let x = x0 + 48; x <= x0 + w - 40; x += 96) {
-      runes.lineStyle(2, c(0xa86bff), 0.8).strokeCircle(x, ry + 2, 6);
-      runes.fillStyle(c(0xe3c8ff), 1).fillCircle(x, ry + 2, 2);
-      runes.lineStyle(2, c(0xa86bff), 0.6).lineBetween(x - 12, ry + 2, x - 8, ry + 2).lineBetween(x + 8, ry + 2, x + 12, ry + 2);
-    }
-    cullArea(runes, x0, ry - 14, w, 28);
-    s.tweens.add({ targets: runes, alpha: { from: 1, to: 0.35 }, duration: 900 + start * 13, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     // Faíscas mágicas subindo do topo (pausam fora da tela).
     const sparks = s.add
       .particles(0, 0, 'spark', {
@@ -4635,10 +4690,10 @@ export class Level {
         y: top - 4,
         speedY: { min: -40, max: -20 },
         lifespan: 1200,
-        scale: { start: 0.22, end: 0 },
-        alpha: { start: 0.9, end: 0 },
-        tint: [0xd9b3ff, 0xfff7dc, 0xb27cff],
-        frequency: Math.max(120, 900 / n),
+        scale: { start: 0.2, end: 0 },
+        alpha: { start: 0.8, end: 0 },
+        tint: pal.spark,
+        frequency: Math.max(160, 1200 / n),
       })
       .setDepth(DEPTH.deco);
     cullArea(sparks, x0, top - 60, w, 70);

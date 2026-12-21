@@ -41,11 +41,15 @@ export function makeFieldArt(scene: Phaser.Scene): void {
   lf.outline(INK);
   lf.toTexture(scene, 'log_float', 3);
   // Meteoro (rocha em brasa com rastro).
-  const met = new Px(16, 16);
-  met.disc(9, 9, 6, 0x4a2a2a);
-  met.disc(9, 9, 4, 0xd84a2a);
-  met.disc(8, 8, 2, 0xffe066);
-  for (let k = 0; k < 4; k++) met.set(2 + k, 2 + k, k % 2 ? 0xff7a1a : 0xffe066);
+  // Cai reto: a rocha embaixo e a cauda de fogo para cima.
+  const met = new Px(17, 22);
+  for (let y = 1; y < 13; y++) {
+    const w = Math.max(1, Math.round((y / 12) * 5));
+    met.rect(8 - w, y, w * 2 + 1, 1, y < 5 ? 0xffe066 : y < 9 ? 0xff9a2a : 0xe8502a);
+  }
+  met.disc(8, 15, 5, 0x4a2a2a);
+  met.disc(8, 15, 3, 0xd84a2a);
+  met.disc(7, 14, 1, 0xffe066);
   met.outline(INK);
   met.toTexture(scene, 'meteor', 3);
   // Nuvem de brasa (se desfaz ao pisar).

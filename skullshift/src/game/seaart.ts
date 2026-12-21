@@ -105,12 +105,13 @@ export function makeSeaArt(scene: Phaser.Scene): void {
   obs.set(15, 3, 0x9a7aff);
   obs.outline(INK);
   obs.toTexture(scene, 'obsidian_plank', 3);
-  // Fio de teia esticado (ponte que se rompe).
-  const wp = new Px(21, 5);
-  for (let x = 0; x < 21; x++) {
-    wp.set(x, 1 + (x % 7 === 3 ? 1 : 0), 0xe8e8f0);
-    wp.set(x, 3, 0xc8c8d8);
-    if (x % 4 === 0) wp.rect(x, 1, 1, 3, 0xffffff);
+  // Fio de teia esticado (ponte que se rompe): dois cordões grossos com nós, contorno escuro.
+  const wp = new Px(23, 8);
+  for (let x = 1; x < 22; x++) {
+    const sag = x > 5 && x < 17 ? 1 : 0;
+    wp.set(x, 2 + sag, 0xf4f4fa);
+    wp.set(x, 5 + sag, 0xd0d0e0);
+    if (x % 5 === 1) wp.rect(x, 2 + sag, 1, 4, 0xffffff);
   }
   wp.outline(INK);
   wp.toTexture(scene, 'web_plank', 3);

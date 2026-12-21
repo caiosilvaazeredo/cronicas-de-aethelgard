@@ -2419,8 +2419,8 @@ export class GameScene extends Phaser.Scene {
       thread.clear();
       const len = spider.y - 30 - web.y;
       if (len <= 0) return;
-      thread.fillStyle(0x1d1a2b, 1).fillRect(Math.round(spider.x) - 2, web.y, 4, len);
-      thread.fillStyle(0xeef6f8, 1).fillRect(Math.round(spider.x) - 1, web.y, 2, len);
+      thread.fillStyle(0x1d1a2b, 1).fillRect(Math.round(spider.x) - 3, web.y, 6, len);
+      thread.fillStyle(0xeef6f8, 1).fillRect(Math.round(spider.x) - 1, web.y, 3, len);
     };
     const strands = this.add.graphics().setDepth(DEPTH.fighters + 2);
     const cocoon = this.add.image(bx, by, 'cocoon').setDepth(DEPTH.fighters + 1).setAlpha(0).setScale(0.4);
@@ -2561,8 +2561,8 @@ export class GameScene extends Phaser.Scene {
       if (h.state === 'hang') {
         // Fio em pixel art: contorno escuro + seda clara.
         const tx = Math.round(f.x);
-        h.thread.fillStyle(0x1d1a2b, 1).fillRect(tx - 2, 60, 4, f.feet - f.def.head - 50);
-        h.thread.fillStyle(0xeef6f8, 1).fillRect(tx - 1, 60, 2, f.feet - f.def.head - 50);
+        h.thread.fillStyle(0x1d1a2b, 1).fillRect(tx - 3, 60, 6, f.feet - f.def.head - 50);
+        h.thread.fillStyle(0xeef6f8, 1).fillRect(tx - 1, 60, 3, f.feet - f.def.head - 50);
         // Alguém passou por baixo? Salta em cima dele.
         const target = this.players.find((p) => p.alive && Math.abs(p.x - f.x) < 110 && p.feet > f.feet + 60);
         if (target) {
@@ -3259,13 +3259,27 @@ export class GameScene extends Phaser.Scene {
       const x0 = sc * W + tile * TILE;
       const x1 = x0 + w * TILE;
       this.winds.push([x0, x1]);
-      this.add.rectangle(x0, -200, x1 - x0, 900, 0xdff6ff, 0.12).setOrigin(0).setDepth(DEPTH.deco);
+      // Corrente de vento: só um véu fraco perto do chão, que some ao subir (nada de faixa lisa
+      // atravessando o HUD), uma grade de respiro com contorno no chão e riscos pixelados subindo.
+      const ground = this.level.groundY((x0 + x1) / 2);
+      // Sobre um vão, o véu começa na água (e não há grade de respiro no ar).
+      const gy = ground ?? WATER_Y;
+      const veil = this.add.graphics().setDepth(DEPTH.deco);
+      for (let k = 0; k < 8; k++) {
+        const y = gy - (k + 1) * 46;
+        if (y < 150) break;
+        veil.fillStyle(0xdff6ff, 0.14 - k * 0.016).fillRect(x0 + 6, y, x1 - x0 - 12, 46);
+      }
+      const vent = this.add.graphics().setDepth(DEPTH.deco + 0.4).setVisible(ground != null);
+      vent.fillStyle(0x1d1a2b, 1).fillRect(x0 + 2, gy - 12, x1 - x0 - 4, 14);
+      vent.fillStyle(0x7a8aa0, 1).fillRect(x0 + 6, gy - 9, x1 - x0 - 12, 8);
+      for (let x = x0 + 12; x < x1 - 10; x += 12) vent.fillStyle(0x1d1a2b, 1).fillRect(x, gy - 9, 3, 8);
       this.add
         .particles(0, 0, 'streak', {
           x: { min: x0 + 8, max: x1 - 8 },
-          y: { min: 520, max: 620 },
+          y: { min: 440, max: 520 },
           speedY: { min: -520, max: -380 },
-          lifespan: 1300,
+          lifespan: 900,
           scaleX: 0.25,
           scaleY: { start: 1.4, end: 0.6 },
           rotate: 90,
@@ -3342,13 +3356,12 @@ export class GameScene extends Phaser.Scene {
       this.bossWarnUntil = time + 4200;
       this.beatBusyUntil = Math.max(this.beatBusyUntil, time + 4200);
       const a = last * W;
-      // Portão de ferro desce atrás do jogador.
-      const gate = this.add.graphics().setDepth(DEPTH.fighters + 1);
-      gate.fillStyle(0x1d1a2b).fillRect(-22, -560, 44, 560);
-      for (let k = -16; k <= 16; k += 10) gate.fillStyle(0x6c7385).fillRect(k - 3, -560, 6, 560);
-      for (let y = -540; y < 0; y += 70) gate.fillStyle(0x4c5262).fillRect(-20, y, 40, 8);
-      gate.setPosition(a + 24, FLOOR_Y - 600);
-      this.tweens.add({ targets: gate, y: FLOOR_Y, duration: 420, ease: 'Bounce.easeOut' });
+      // Portão desce atrás do jogador: a mesma paliçada em pixel art das barreiras, em ferro.
+      makeLockGate(this);
+      const gx = a + 34;
+      const gGround = this.level.groundY(gx) ?? FLOOR_Y;
+      const gate = this.add.image(gx, gGround - 600, 'lock_gate').setOrigin(0.5, 1).setTint(0xa8b0c4).setDepth(DEPTH.fighters + 1);
+      this.tweens.add({ targets: gate, y: gGround + 4, duration: 420, ease: 'Bounce.easeOut' });
       this.cameras.main.shake(200, 0.006);
       this.checkpointX = a + 160;
       const host = {

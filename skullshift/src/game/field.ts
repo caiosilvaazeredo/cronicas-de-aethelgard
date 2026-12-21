@@ -77,11 +77,19 @@ export class FieldSystem {
     for (const [sc, t, h, every, offset] of def.geysers ?? []) {
       const x = host.level.tileX(sc, t);
       const floor = FLOOR_Y - h * TILE;
-      // Boca do gêiser: uma rachadura brilhante no chão.
+      // Boca do gêiser: duas pedras de basalto com a rachadura brilhando entre elas (o jato sai
+      // das pedras, como diz a fala da fase).
       const mouth = s.add.graphics().setDepth(DEPTH.deco + 0.6);
+      for (const side of [-1, 1]) {
+        const rx = x + side * 26;
+        mouth.fillStyle(0x1d1a2b, 1).fillRoundedRect(rx - 16, floor - 22, 32, 26, 8);
+        mouth.fillStyle(0x4a3a3a, 1).fillRoundedRect(rx - 13, floor - 19, 26, 21, 6);
+        mouth.fillStyle(0x6a5050, 1).fillRect(rx - 10, floor - 17, 12, 4);
+        mouth.fillStyle(0xd84a2a, 1).fillRect(rx - side * 10 - 2, floor - 8, 4, 8);
+      }
       mouth.fillStyle(0x1d1a2b, 1).fillEllipse(x, floor + 2, 46, 12);
-      mouth.fillStyle(0xff6a1a, 1).fillEllipse(x, floor + 2, 36, 7);
-      bakeGfx(mouth, x - 25, floor - 6, 50, 16);
+      mouth.fillStyle(0xff6a1a, 1).fillEllipse(x, floor + 2, 30, 7);
+      bakeGfx(mouth, x - 48, floor - 26, 96, 34);
       const g = s.add.graphics().setDepth(DEPTH.fighters + 0.3);
       this.geysers.push({ x, floor, every, next: now + 1500 + (offset ?? 0), state: 'idle', at: 0, g });
     }
@@ -125,10 +133,18 @@ export class FieldSystem {
       }
       if (!f.warned && time > f.next - 700) {
         f.warned = true;
-        // Poeirinha caindo do teto avisa onde a pedra vai cair.
-        for (let i = 0; i < 4; i++) {
-          const d = s.add.image(f.x + Phaser.Math.Between(-16, 16), 20, 'spark').setTint(0xc8b8a0).setScale(0.25).setDepth(DEPTH.fx);
+        // Aviso de onde a pedra vai cair: poeira do teto na caverna, fagulhas laranja grandes no
+        // céu de meteoros. Nos dois casos, uma sombra cresce no chão até a pedra chegar.
+        const meteor = this.def.fallTex === 'meteor';
+        for (let i = 0; i < (meteor ? 6 : 4); i++) {
+          const d = s.add.image(f.x + Phaser.Math.Between(-16, 16), 20, 'spark').setTint(meteor ? 0xffb040 : 0xc8b8a0).setScale(meteor ? 0.45 : 0.25).setDepth(DEPTH.fx);
           s.tweens.add({ targets: d, y: 160 + i * 20, alpha: 0, duration: 650, onComplete: () => d.destroy() });
+        }
+        const gy = lvl.groundY(f.x);
+        if (gy != null) {
+          const sh = s.add.ellipse(f.x, gy - 2, 70, 14, meteor ? 0x6a1a0a : 0x1d1a2b, 0.45).setDepth(DEPTH.deco + 0.7).setScale(0.2);
+          if (meteor) sh.setStrokeStyle(2, 0xffb040, 0.9);
+          s.tweens.add({ targets: sh, scale: 1, duration: 700, ease: 'Quad.easeIn', onComplete: () => s.tweens.add({ targets: sh, alpha: 0, duration: 250, onComplete: () => sh.destroy() }) });
         }
       }
       if (time > f.next) {
@@ -141,7 +157,8 @@ export class FieldSystem {
       const prev = r.img.y;
       r.vy += 1600 * dt;
       r.img.y += r.vy * dt;
-      r.img.angle += 200 * dt;
+      // A pedra gira; o meteoro não (o rastro de fogo dele fica sempre para cima).
+      if (this.def.fallTex !== 'meteor') r.img.angle += 200 * dt;
       const land = lvl.landingY(r.img.x, prev + 24, r.img.y + 24);
       if (land !== null || r.img.y > 800) {
         r.dead = true;
@@ -186,10 +203,16 @@ export class FieldSystem {
         const t = (time - gy.at) / 1100;
         const h = H * Math.min(1, t * 5) * (t > 0.8 ? (1 - t) * 5 : 1);
         g.clear();
-        for (const [w, c] of [[44, 0xd84a2a], [32, 0xff7a1a], [18, 0xffe066]] as const) {
-          const wob = Math.sin(time / 40 + w) * 4;
-          g.fillStyle(c, 1).fillRect(gy.x - w / 2 + wob, gy.floor - h, w, h);
-          g.fillStyle(c, 1).fillTriangle(gy.x - w / 2 + wob, gy.floor - h, gy.x + w / 2 + wob, gy.floor - h, gy.x + wob, gy.floor - h - w * 0.8);
+        // Coluna em pixel art: fatias de 8 px com borda ondulada, contorno escuro e três cores.
+        const layers = [[50, 0x1d1a2b], [44, 0xd84a2a], [32, 0xff7a1a], [16, 0xffe066]] as const;
+        for (const [w, c] of layers) {
+          g.fillStyle(c, 1);
+          for (let y = 0; y < h; y += 8) {
+            const wob = Math.round(Math.sin(time / 70 + y / 18) * 3);
+            const taper = y > h - 40 ? Math.round((y - (h - 40)) * 0.45) : 0;
+            const ww = Math.max(4, w - taper * 2);
+            g.fillRect(Math.round(gy.x - ww / 2 + wob), Math.round(gy.floor - y - 8), ww, 8);
+          }
         }
         if (Math.random() < 0.3) {
           const e = s.add.image(gy.x + Phaser.Math.Between(-14, 14), gy.floor - h, 'spark').setTint(0xffb040).setScale(0.3).setDepth(DEPTH.fx);

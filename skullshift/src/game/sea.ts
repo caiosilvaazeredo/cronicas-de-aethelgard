@@ -70,7 +70,7 @@ export class SeaSystem {
   private warned = false;
   private levers: Lever[] = [];
   private crates: Array<{ x: number; w: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; phase: number }> = [];
-  private planks: Array<{ x: number; w: number; top: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; state: 'up' | 'shaking' | 'down'; at: number }> = [];
+  private planks: Array<{ x: number; w: number; top: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; state: 'up' | 'shaking' | 'down'; at: number; ties?: Phaser.GameObjects.Graphics }> = [];
   private cannons: Array<{ x: number; y: number; dir: number; every: number; next: number; img: Phaser.GameObjects.Image }> = [];
   private balls: Array<{ img: Phaser.GameObjects.Image; vx: number; vy: number; life: number }> = [];
   private jellies: Array<{ sprite: Phaser.GameObjects.Sprite; top: number; bottom: number; t: number }> = [];
@@ -122,7 +122,18 @@ export class SeaSystem {
       const zone = this.ledge(x, top, w);
       const imgs: Phaser.GameObjects.Image[] = [];
       for (let k = 0; k < n; k++) imgs.push(s.add.image(x - w / 2 + k * TILE, top - 2, def.plankTex ?? 'plank').setOrigin(0, 0).setDepth(DEPTH.terrain + 0.4));
-      this.planks.push({ x, w, top, zone, imgs, state: 'up', at: 0 });
+      // Ponte de teia: fios grossos das pontas até o teto da caverna (ela fica pendurada, não solta
+      // no ar). Os fios arrebentam junto com a ponte e voltam com ela.
+      let ties: Phaser.GameObjects.Graphics | undefined;
+      if (def.plankTex === 'web_plank') {
+        ties = s.add.graphics().setDepth(DEPTH.terrain + 0.35);
+        const ty = Math.max(24, top - 300);
+        for (const [ax, bx] of [[x - w / 2 + 4, x - w / 2 - 70], [x + w / 2 - 4, x + w / 2 + 70], [x - w / 4, x - w / 4 - 20], [x + w / 4, x + w / 4 + 20]]) {
+          ties.lineStyle(5, 0x1d1a2b, 1).lineBetween(ax, top + 4, bx, ty);
+          ties.lineStyle(2, 0xe8e8f0, 1).lineBetween(ax, top + 4, bx, ty);
+        }
+      }
+      this.planks.push({ x, w, top, zone, imgs, state: 'up', at: 0, ties });
     }
     for (const [sc, t, h, dir, every, offset] of def.cannons ?? []) {
       const x = X(sc, t);
@@ -291,12 +302,13 @@ export class SeaSystem {
           (pl.zone.body as Phaser.Physics.Arcade.StaticBody).enable = false;
           sfx('hit');
           this.host.scene.tweens.add({ targets: pl.imgs, y: '+=90', alpha: 0, duration: 600, ease: 'Quad.easeIn' });
+          if (pl.ties) this.host.scene.tweens.add({ targets: pl.ties, alpha: 0, duration: 200 });
         }
       } else if (pl.state === 'down' && time - pl.at > 3200) {
         pl.state = 'up';
         (pl.zone.body as Phaser.Physics.Arcade.StaticBody).enable = true;
         pl.imgs.forEach((img, k) => img.setPosition(pl.x - pl.w / 2 + k * TILE, pl.top - 2).setAlpha(0));
-        this.host.scene.tweens.add({ targets: pl.imgs, alpha: 1, duration: 300 });
+        this.host.scene.tweens.add({ targets: pl.ties ? [...pl.imgs, pl.ties] : pl.imgs, alpha: 1, duration: 300 });
       } else if (pl.state === 'up') {
         const bob = Math.round(Math.sin(time / 600 + pl.x) * 1.5);
         pl.imgs.forEach((img) => img.setY(pl.top - 2 + bob));

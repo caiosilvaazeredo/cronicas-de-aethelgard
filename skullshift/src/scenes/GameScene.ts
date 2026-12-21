@@ -1355,7 +1355,7 @@ export class GameScene extends Phaser.Scene {
     }
     const b =
       kind === 'x'
-        ? new SpeechBubble(this, () => ({ x: this.cameras.main.worldView.right - 24, y: this.cameras.main.worldView.y }), text, `${SPEAKER_NAME.shaman} (de longe)`, 0x9b6bf0, true)
+        ? new SpeechBubble(this, () => ({ x: this.cameras.main.worldView.right - 24, y: this.cameras.main.worldView.y + (this.bossStarted ? 130 : 0) }), text, trf('{0} (de longe)', tr(SPEAKER_NAME.shaman)), 0x9b6bf0, true)
         : new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
     this.quip = b;
     this.time.delayedCall(ms, () => {

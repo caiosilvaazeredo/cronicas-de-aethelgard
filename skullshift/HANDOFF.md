@@ -1018,3 +1018,20 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
 - **Editor**: `openEditor(game, idx, { maker: uid })` esconde a troca de fase, salva por `persist()` → `editMaker` e troca o arquivo de fases por "Compartilhar (código)" / "Voltar à Oficina".
 - **Código**: `encodeLevel('maker', ed)` (SKS1-); "Jogar código" passa por `saneEditable` e entra como baixada.
 - Testes em `src/maker/store.test.ts`.
+
+### Evoluir a Oficina (sistema multiagente)
+
+- Auditoria de Super Mario Maker 2 e LittleBigPlanet, limites e backlog priorizado em
+  `docs/oficina/REFERENCIAS.md` (16 itens, 4 ondas; a coluna Estado é atualizada a cada onda).
+- Orquestração: skill `.claude/skills/evoluir-oficina/SKILL.md` (na raiz do repositório). Agentes:
+  `oficina-arquiteto` (plano + contrato em model/sane/store), `oficina-editor`, `oficina-jogo`,
+  `oficina-hub` (um dono por arquivo, em paralelo), `oficina-traducao`, `oficina-testador`
+  (unitários + e2e Playwright) e `oficina-revisor` (aprova ou devolve). Planos em `docs/oficina/planos/`.
+- Traduções: `scripts/i18n/retext.py` troca/acrescenta um texto PT-BR no código e nos 11 idiomas.
+
+### Capturador da validação (scripts/validar/capturar.cjs)
+
+- Espera o prólogo acabar (`cutscene`), tira a foto sem o pisca da invencibilidade, espera o chefe
+  entrar no último cenário das fases com chefe, nunca teleporta para cima de um vão e dá 90 quadros
+  por cenário.
+

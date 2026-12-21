@@ -76,7 +76,7 @@ Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 - [x] Barreira das fases "limpe a área": coluna de tochas trocada por portão de paliçada (makeLockGate em backdropart.ts), pedido do usuário.
 - [x] Editor no estilo PhotoCraft (pedido do usuario, repo storytold/photocraft): menus, barra de opcoes, ferramentas na vertical, aba do documento, paineis Propriedades e Camadas, barra de status.
 - [x] Oficina de fases (modo estilo construtor de fases): src/maker/store.ts (lista no localStorage), src/maker/slot.ts (slot de runtime MAKER_SLOT), src/scenes/MakerScene.ts (hub DOM), editor com opts {maker}. Compartilhar exige vencer a fase (prova de conclusao).
-- [~] Antes de regravar os trailers: rodar a validacao multiagente (skill validar-fases) nas 30 fases dos trailers (lista em clips.cjs/clips2.cjs + treasury) e corrigir os achados bloqueantes. Relatorio em skullshift/validacao/RELATORIO.md (fora do git).
+- [x] Antes de regravar os trailers: rodar a validacao multiagente (skill validar-fases) nas 30 fases dos trailers (lista em clips.cjs/clips2.cjs + treasury) e corrigir os achados bloqueantes. Relatorio em skullshift/validacao/RELATORIO.md (fora do git). Os 92 problemas foram corrigidos (commits d177923 a 6f5f2fe e o do capturador); recaptura em ingles conferida.
 - [x] Bandeira pirata dos mastros presa num mastaréu; plataformas flutuantes viraram tablados de madeira com esteios (woodFloat em level.ts, makeFloatPlank em backdropart.ts). Regra: nunca desenhar chão de terra flutuando.
 
 ## Continuação automática
@@ -84,3 +84,5 @@ Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 Uma tarefa agendada abre uma sessão nova a cada 5 horas com a instrução de ler este arquivo e continuar.
 Se o último commit da branch tiver menos de 90 minutos, outra sessão provavelmente está trabalhando: não faça nada.
 Quando todos os itens estiverem [x], escreva "TUDO CONCLUIDO" no topo deste arquivo; as próximas execuções param.
+- [ ] Oficina: sistema multiagente `evoluir-oficina` (skill em .claude/skills, 7 agentes oficina-* em .claude/agents, backlog em skullshift/docs/oficina/REFERENCIAS.md). Rodar as ondas 1 a 4 e marcar o estado de cada item no backlog.
+

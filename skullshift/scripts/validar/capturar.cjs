@@ -67,6 +67,12 @@ if (!area && !only && !todas) { console.error('Diga quais fases: --area <id>, --
     const n0 = erros.length;
     await p.evaluate((lv) => { const g = window.__skullshift; g.scene.getScenes(false).forEach((s) => s.scene.key !== 'game' && (s.scene.isActive() || s.scene.isPaused()) && s.scene.stop()); g.scene.start('game', { mode: 'story', devices: ['kb-full'], level: lv }); }, d.i);
     await passo(70);
+    // Prólogo/demonstração (p_vila e afins): espera a cena roteirizada acabar antes de seguir.
+    for (let t = 0; t < 40; t++) {
+      const cena = await p.evaluate(() => !!window.__skullshift.scene.getScene('game')?.cutscene);
+      if (!cena) break;
+      await passo(30);
+    }
     // c0: entrada da fase (título, introdução, primeiras falas).
     await p.screenshot({ path: path.join(dir, 'c0_entrada.jpg'), type: 'jpeg', quality: 88 });
     const telas = await p.evaluate(() => window.__skullshift.scene.getScene('game')?.level?.screenCount ?? 0);
@@ -83,11 +89,17 @@ if (!area && !only && !todas) { console.error('Diga quais fases: --area <id>, --
         // inimigos dos cenários anteriores para a câmera poder seguir.
         const x = k * 1280 + 640;
         // Chão mais perto do meio do cenário (sem chão no meio: procura dos lados).
+        // Nunca cai num vão: só aceita chão firme dos dois lados do pé.
         let gx = x; let gy = null;
-        for (const d of [0, 64, -64, 128, -128, 256, -256, 384, -384]) { const v = s.level.groundY?.(x + d); if (v != null) { gx = x + d; gy = v; break; } }
+        const firme = (xx) => { const v = s.level.groundY?.(xx); return v != null && s.level.groundY?.(xx - 24) === v && s.level.groundY?.(xx + 24) === v ? v : null; };
+        for (const d of [0, 64, -64, 128, -128, 192, -192, 256, -256, 384, -384, 512, -512]) { const v = firme(x + d); if (v != null) { gx = x + d; gy = v; break; } }
         pl.body.reset(gx, (gy ?? 300) - 60);
       }, k);
-      await passo(45);
+      await passo(90);
+      // Último cenário de fase com chefe: espera o chefe entrar na arena.
+      if (k === Math.max(1, telas) - 1 && d.flags.includes('boss')) await passo(240);
+      // Sem pisca-pisca da invencibilidade na foto (o herói "sumia" nas capturas).
+      await p.evaluate(() => { const pl = window.__skullshift.scene.getScene('game')?.players?.[0]; pl?.sprite?.setAlpha(1).setVisible(true); });
       // Confere se o herói chegou ao cenário (barreira, transição): senão avisa no dossiê.
       const onde = await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); return s?.players?.[0] ? s.level.screenOf(s.players[0].x) : -1; });
       if (onde !== k) erros.push(`captura c${k + 1}: o herói ficou no cenário ${onde}, não no ${k}`);

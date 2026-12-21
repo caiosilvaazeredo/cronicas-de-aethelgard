@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { say } from './buttons';
-import { noTr } from '../i18n';
+import { noTr, tr } from '../i18n';
 import { BODY_FONT, DEPTH, FONT } from '../config';
 
 const INK = 0x1d1a2b;
@@ -42,7 +42,8 @@ export class SpeechBubble {
       tail.fillStyle(0xe8d9a8, 1).fillRect(-8 + i * 2, y0 + h + i * 4 - (i === 0 ? 4 : 0), 16 - i * 4, i === 0 ? 8 : 4);
     }
     body.setPosition(0, y0 + h - 12);
-    const tag = scene.add.text(x0 + 12, y0 - 2, name.toUpperCase(), { fontFamily: FONT, fontSize: '15px', color: '#ffffff' }).setOrigin(0, 0.5);
+    // Traduz o nome antes de pôr em maiúsculas (em maiúsculas a chave de tradução não bate).
+    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: '15px', color: '#ffffff' })).setOrigin(0, 0.5);
     const plate = scene.add.graphics();
     plate.fillStyle(INK, 1).fillRect(tag.x - 8, tag.y - 13, tag.width + 16, 26);
     plate.fillStyle(color, 1).fillRect(tag.x - 6, tag.y - 11, tag.width + 12, 22);
@@ -64,7 +65,9 @@ export class SpeechBubble {
       const minTop = view.y + (cam.y === 0 ? HUD_TOP / cam.zoom : 0);
       if (this.far) {
         // Canto de cima, logo abaixo do HUD: longe do chão, onde estão o herói e os inimigos.
-        panel.y = Math.round(minTop + 22 - (a.y + y0));
+        // Inteiro dentro da tela (sem o limite do rabicho) e abaixo de onde pedirem (barra do chefe).
+        panel.x = Math.round(view.right - half - 8 - a.x);
+        panel.y = Math.round(Math.max(minTop + 22, a.y) - (a.y + y0));
         tail.setVisible(false);
         return;
       }

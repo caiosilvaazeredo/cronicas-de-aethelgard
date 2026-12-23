@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": "D7.graca",
+    "turnosSemNovoEvento": 5,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Graça mantinha a forja acesa e seguia nos consertos do dia, mas, antes de mais nada, mandou um recado a Heitor cobrando a ajuda que ele prometera, sem mencionar o que guardava na mina. Como a resposta não veio, deixou um aprendiz cuidando da forja e subiu até a Boca da Mina, para checar se o que escondia ali ainda estava seguro. Novamente sem notícias de Heitor, desceu da Boca da Mina até a Forja Velha, reacendeu o fogo e decidiu enviar um segundo recado, agora mais duro, cobrando a ajuda prometida. Como também esse recado ficou sem resposta, subiu de novo à Boca da Mina, disposta a cobrá-lo cara a cara e, de passagem, verificar se o que escondia ali continuava intacto. Cansada de ver seus recados ignorados, desceu da Boca da Mina até a Botica da Serra, na esperança de encontrar Heitor face a face e cobrar dele a ajuda prometida. Não o encontrando na botica, voltou à Forja Velha, reacendeu o fogo e cuidou do que era seu, ainda confiando que ele viria cumprir a promessa. E, sem notícias dele, subiu mais uma vez à Boca da Mina, para checar se o que escondia ali seguia intacto, ainda confiando, apesar de tudo, que Heitor haveria de cumprir o que prometera."
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

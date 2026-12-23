@@ -1,0 +1,13 @@
+{
+ "blocosEstudo3": 12,
+ "mediasEstudo3": {
+  "distribuida": 6.083333333333333,
+  "centralizada": 9.666666666666666,
+  "modular": 11.0
+ },
+ "reps": 5000,
+ "efeitoInteiro": 1.0,
+ "meioEfeito": 0.9974,
+ "umQuartoDoEfeito": 0.3062,
+ "umDecimoDoEfeito": 0.1334
+}

@@ -1,0 +1,3288 @@
+[
+ {
+  "id": "t4-ferro-centralizada-a07",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 7,
+  "bloco": "ferro-a07",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a07",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4029,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 7,
+  "bloco": "ferro-a07",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a07",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.333,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 7,
+  "bloco": "ferro-a07",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a13",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 13,
+  "bloco": "sargaco-a13",
+  "tipos": [
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a13",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4584,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 13,
+  "bloco": "sargaco-a13",
+  "tipos": [
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a13",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 13,
+  "bloco": "sargaco-a13",
+  "tipos": [
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a18",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 18,
+  "bloco": "ferro-a18",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a18",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3709,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 18,
+  "bloco": "ferro-a18",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a18",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4665,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja",
+   "mina",
+   "patio"
+  ],
+  "atribuicao": 18,
+  "bloco": "ferro-a18",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a02",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5024,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "salga"
+  ],
+  "atribuicao": 2,
+  "bloco": "sargaco-a02",
+  "tipos": [
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a02",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 2,
+  "bloco": "sargaco-a02",
+  "tipos": [
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a02",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 2,
+  "bloco": "sargaco-a02",
+  "tipos": [
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a01",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3934,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "enseada",
+   "pedra-alta"
+  ],
+  "atribuicao": 1,
+  "bloco": "sargaco-a01",
+  "tipos": [
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a01",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.502,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 1,
+  "bloco": "sargaco-a01",
+  "tipos": [
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a01",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3522,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 1,
+  "bloco": "sargaco-a01",
+  "tipos": [
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a10",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5354,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 10,
+  "bloco": "sargaco-a10",
+  "tipos": [
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a10",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 10,
+  "bloco": "sargaco-a10",
+  "tipos": [
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a10",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4755,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 10,
+  "bloco": "sargaco-a10",
+  "tipos": [
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a13",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.333,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 13,
+  "bloco": "ferro-a13",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a13",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 13,
+  "bloco": "ferro-a13",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a13",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4401,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja",
+   "mina",
+   "patio"
+  ],
+  "atribuicao": 13,
+  "bloco": "ferro-a13",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a08",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 8,
+  "bloco": "ferro-a08",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a08",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 8,
+  "bloco": "ferro-a08",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a08",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4625,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 8,
+  "bloco": "ferro-a08",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a11",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4596,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "enseada",
+   "salga"
+  ],
+  "atribuicao": 11,
+  "bloco": "sargaco-a11",
+  "tipos": [
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a11",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.382,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 11,
+  "bloco": "sargaco-a11",
+  "tipos": [
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a11",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3684,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 11,
+  "bloco": "sargaco-a11",
+  "tipos": [
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a07",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 7,
+  "bloco": "sargaco-a07",
+  "tipos": [
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a07",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 7,
+  "bloco": "sargaco-a07",
+  "tipos": [
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a07",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4665,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "farol",
+   "salga"
+  ],
+  "atribuicao": 7,
+  "bloco": "sargaco-a07",
+  "tipos": [
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a06",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5024,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "patio"
+  ],
+  "atribuicao": 6,
+  "bloco": "ferro-a06",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a06",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 6,
+  "bloco": "ferro-a06",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a06",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 6,
+  "bloco": "ferro-a06",
+  "tipos": [
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a05",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4507,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 5,
+  "bloco": "sargaco-a05",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a05",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 5,
+  "bloco": "sargaco-a05",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a05",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4755,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 5,
+  "bloco": "sargaco-a05",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a12",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 12,
+  "bloco": "ferro-a12",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a12",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 12,
+  "bloco": "ferro-a12",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a12",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5354,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "botica",
+   "mina"
+  ],
+  "atribuicao": 12,
+  "bloco": "ferro-a12",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a18",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3217,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "pedra-alta"
+  ],
+  "atribuicao": 18,
+  "bloco": "sargaco-a18",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a18",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5858,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 18,
+  "bloco": "sargaco-a18",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a18",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4029,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "pedra-alta",
+   "salga"
+  ],
+  "atribuicao": 18,
+  "bloco": "sargaco-a18",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a15",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 15,
+  "bloco": "sargaco-a15",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a15",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2098,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "farol"
+  ],
+  "atribuicao": 15,
+  "bloco": "sargaco-a15",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a15",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4599,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "enseada",
+   "farol"
+  ],
+  "atribuicao": 15,
+  "bloco": "sargaco-a15",
+  "tipos": [
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a20",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4755,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 20,
+  "bloco": "ferro-a20",
+  "tipos": [
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a20",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 20,
+  "bloco": "ferro-a20",
+  "tipos": [
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a20",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5354,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 20,
+  "bloco": "ferro-a20",
+  "tipos": [
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a06",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3625,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 6,
+  "bloco": "sargaco-a06",
+  "tipos": [
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a06",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 6,
+  "bloco": "sargaco-a06",
+  "tipos": [
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a06",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4387,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "casa-ervas",
+   "enseada"
+  ],
+  "atribuicao": 6,
+  "bloco": "sargaco-a06",
+  "tipos": [
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a01",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.382,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 1,
+  "bloco": "ferro-a01",
+  "tipos": [
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a01",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 1,
+  "bloco": "ferro-a01",
+  "tipos": [
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a01",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5068,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "forja",
+   "mina"
+  ],
+  "atribuicao": 1,
+  "bloco": "ferro-a01",
+  "tipos": [
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a19",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2098,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem"
+  ],
+  "atribuicao": 19,
+  "bloco": "sargaco-a19",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a19",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4599,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "pedra-alta",
+   "salga"
+  ],
+  "atribuicao": 19,
+  "bloco": "sargaco-a19",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a19",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.502,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 19,
+  "bloco": "sargaco-a19",
+  "tipos": [
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a14",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3648,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 14,
+  "bloco": "ferro-a14",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a14",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 14,
+  "bloco": "ferro-a14",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a14",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.408,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 14,
+  "bloco": "ferro-a14",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a21",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 21,
+  "bloco": "sargaco-a21",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a21",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4625,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "casa-ervas",
+   "enseada"
+  ],
+  "atribuicao": 21,
+  "bloco": "sargaco-a21",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a21",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 21,
+  "bloco": "sargaco-a21",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a11",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4755,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 11,
+  "bloco": "ferro-a11",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a11",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 11,
+  "bloco": "ferro-a11",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a11",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4109,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "mirante",
+   "patio"
+  ],
+  "atribuicao": 11,
+  "bloco": "ferro-a11",
+  "tipos": [
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a19",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 19,
+  "bloco": "ferro-a19",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a19",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4109,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "forja",
+   "mirante"
+  ],
+  "atribuicao": 19,
+  "bloco": "ferro-a19",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a19",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 19,
+  "bloco": "ferro-a19",
+  "tipos": [
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a03",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3217,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mirante"
+  ],
+  "atribuicao": 3,
+  "bloco": "ferro-a03",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a03",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4401,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 3,
+  "bloco": "ferro-a03",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a03",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 3,
+  "bloco": "ferro-a03",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a08",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4665,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "farol",
+   "salga"
+  ],
+  "atribuicao": 8,
+  "bloco": "sargaco-a08",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a08",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 8,
+  "bloco": "sargaco-a08",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a08",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3709,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 8,
+  "bloco": "sargaco-a08",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a10",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 10,
+  "bloco": "ferro-a10",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a10",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4665,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 10,
+  "bloco": "ferro-a10",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a10",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 10,
+  "bloco": "ferro-a10",
+  "tipos": [
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a16",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 16,
+  "bloco": "sargaco-a16",
+  "tipos": [
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a16",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4538,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "enseada",
+   "farol"
+  ],
+  "atribuicao": 16,
+  "bloco": "sargaco-a16",
+  "tipos": [
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a16",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.333,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 16,
+  "bloco": "sargaco-a16",
+  "tipos": [
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a03",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 3,
+  "bloco": "sargaco-a03",
+  "tipos": [
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a03",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.408,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "pedra-alta",
+   "salga"
+  ],
+  "atribuicao": 3,
+  "bloco": "sargaco-a03",
+  "tipos": [
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a03",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3574,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 3,
+  "bloco": "sargaco-a03",
+  "tipos": [
+   "protecao",
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a02",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.502,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 2,
+  "bloco": "ferro-a02",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a02",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3171,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 2,
+  "bloco": "ferro-a02",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a02",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4374,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "mina",
+   "mirante",
+   "patio"
+  ],
+  "atribuicao": 2,
+  "bloco": "ferro-a02",
+  "tipos": [
+   "suspeita",
+   "rivalidade",
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a21",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.382,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 21,
+  "bloco": "ferro-a21",
+  "tipos": [
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a21",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3684,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 21,
+  "bloco": "ferro-a21",
+  "tipos": [
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a21",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4596,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 21,
+  "bloco": "ferro-a21",
+  "tipos": [
+   "divida",
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a14",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 14,
+  "bloco": "sargaco-a14",
+  "tipos": [
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a14",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3252,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 14,
+  "bloco": "sargaco-a14",
+  "tipos": [
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a14",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4909,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "enseada",
+   "farol"
+  ],
+  "atribuicao": 14,
+  "bloco": "sargaco-a14",
+  "tipos": [
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a09",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3217,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mirante"
+  ],
+  "atribuicao": 9,
+  "bloco": "ferro-a09",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a09",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 9,
+  "bloco": "ferro-a09",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a09",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.459,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mirante",
+   "patio"
+  ],
+  "atribuicao": 9,
+  "bloco": "ferro-a09",
+  "tipos": [
+   "protecao",
+   "rivalidade",
+   "divida",
+   "negocio",
+   "testemunha",
+   "promessa",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a09",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4109,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "pedra-alta",
+   "salga"
+  ],
+  "atribuicao": 9,
+  "bloco": "sargaco-a09",
+  "tipos": [
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a09",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 9,
+  "bloco": "sargaco-a09",
+  "tipos": [
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a09",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 9,
+  "bloco": "sargaco-a09",
+  "tipos": [
+   "rivalidade",
+   "suspeita",
+   "divida",
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a04",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 4,
+  "bloco": "sargaco-a04",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a04",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 4,
+  "bloco": "sargaco-a04",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a04",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4507,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "casa-ervas",
+   "salga"
+  ],
+  "atribuicao": 4,
+  "bloco": "sargaco-a04",
+  "tipos": [
+   "promessa",
+   "suspeita",
+   "rivalidade",
+   "negocio",
+   "divida",
+   "testemunha",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a15",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 15,
+  "bloco": "ferro-a15",
+  "tipos": [
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a15",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4245,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "forja",
+   "patio"
+  ],
+  "atribuicao": 15,
+  "bloco": "ferro-a15",
+  "tipos": [
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a15",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 15,
+  "bloco": "ferro-a15",
+  "tipos": [
+   "protecao",
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a17",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3877,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 17,
+  "bloco": "sargaco-a17",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a17",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3269,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol",
+   "pedra-alta"
+  ],
+  "atribuicao": 17,
+  "bloco": "sargaco-a17",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a17",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4596,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "enseada",
+   "farol",
+   "salga"
+  ],
+  "atribuicao": 17,
+  "bloco": "sargaco-a17",
+  "tipos": [
+   "suspeita",
+   "protecao",
+   "rivalidade",
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a17",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.3252,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 17,
+  "bloco": "ferro-a17",
+  "tipos": [
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a17",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 17,
+  "bloco": "ferro-a17",
+  "tipos": [
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a17",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4909,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina",
+   "patio"
+  ],
+  "atribuicao": 17,
+  "bloco": "ferro-a17",
+  "tipos": [
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao",
+   "suspeita"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a04",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4245,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja",
+   "mirante",
+   "patio"
+  ],
+  "atribuicao": 4,
+  "bloco": "ferro-a04",
+  "tipos": [
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a04",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.502,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 4,
+  "bloco": "ferro-a04",
+  "tipos": [
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a04",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 4,
+  "bloco": "ferro-a04",
+  "tipos": [
+   "divida",
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a20",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 20,
+  "bloco": "sargaco-a20",
+  "tipos": [
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a20",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.5068,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "enseada",
+   "pedra-alta"
+  ],
+  "atribuicao": 20,
+  "bloco": "sargaco-a20",
+  "tipos": [
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a20",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 20,
+  "bloco": "sargaco-a20",
+  "tipos": [
+   "promessa",
+   "divida",
+   "negocio",
+   "testemunha",
+   "suspeita",
+   "protecao",
+   "rivalidade"
+  ]
+ },
+ {
+  "id": "t4-sargaco-modular-a12",
+  "cenario": "sargaco",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.227,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "armazem",
+   "farol"
+  ],
+  "atribuicao": 12,
+  "bloco": "sargaco-a12",
+  "tipos": [
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-centralizada-a12",
+  "cenario": "sargaco",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3873,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "salga"
+  ],
+  "atribuicao": 12,
+  "bloco": "sargaco-a12",
+  "tipos": [
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-sargaco-distribuida-a12",
+  "cenario": "sargaco",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4245,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "casa-ervas",
+   "enseada",
+   "salga"
+  ],
+  "atribuicao": 12,
+  "bloco": "sargaco-a12",
+  "tipos": [
+   "promessa",
+   "testemunha",
+   "negocio",
+   "protecao",
+   "rivalidade",
+   "suspeita",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a16",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4584,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "botica",
+   "mina",
+   "mirante"
+  ],
+  "atribuicao": 16,
+  "bloco": "ferro-a16",
+  "tipos": [
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a16",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2117,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 16,
+  "bloco": "ferro-a16",
+  "tipos": [
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a16",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.3964,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 16,
+  "bloco": "ferro-a16",
+  "tipos": [
+   "suspeita",
+   "testemunha",
+   "rivalidade",
+   "promessa",
+   "negocio",
+   "divida",
+   "protecao"
+  ]
+ },
+ {
+  "id": "t4-ferro-centralizada-a05",
+  "cenario": "ferro",
+  "tipo": "centralizada",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4755,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.8,
+  "distanciaMedia": 1.5333,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "forja"
+  ],
+  "atribuicao": 5,
+  "bloco": "ferro-a05",
+  "tipos": [
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-modular-a05",
+  "cenario": "ferro",
+  "tipo": "modular",
+  "lambda2Agentes": 0.4384,
+  "lambda2Heterogeneo": 0.2258,
+  "modularidade": 0.3571,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.8,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "mina"
+  ],
+  "atribuicao": 5,
+  "bloco": "ferro-a05",
+  "tipos": [
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida"
+  ]
+ },
+ {
+  "id": "t4-ferro-distribuida-a05",
+  "cenario": "ferro",
+  "tipo": "distribuida",
+  "lambda2Agentes": 1.0,
+  "lambda2Heterogeneo": 0.4584,
+  "modularidade": 0.1224,
+  "centralizacaoGrau": 0.2,
+  "distanciaMedia": 1.6667,
+  "arestasAgentes": 7,
+  "lugaresDeAncora": [
+   "balanca",
+   "botica",
+   "mirante"
+  ],
+  "atribuicao": 5,
+  "bloco": "ferro-a05",
+  "tipos": [
+   "protecao",
+   "testemunha",
+   "promessa",
+   "negocio",
+   "suspeita",
+   "rivalidade",
+   "divida"
+  ]
+ }
+]

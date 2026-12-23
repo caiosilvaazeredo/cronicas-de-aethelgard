@@ -1,0 +1,224 @@
+{
+  "id": "t4-ferro-modular-a13",
+  "nome": "Vila do Ferro",
+  "descricao": "A Vila do Ferro cresceu em volta de uma mina na serra de Aethelgard. O minério desce em carroças uma vez por semana; com ele descem as notícias, e sobem as dívidas.",
+  "locais": [
+    {
+      "id": "forja",
+      "nome": "Forja Velha",
+      "descricao": "Oficina quente e escura, onde se consertam ferramentas e se ouvem todas as conversas da vila."
+    },
+    {
+      "id": "mina",
+      "nome": "Boca da Mina",
+      "descricao": "Entrada da galeria, com o barracão do capataz e o quadro das turmas."
+    },
+    {
+      "id": "botica",
+      "nome": "Botica da Serra",
+      "descricao": "Sala estreita de vidros e pós, onde se tratam tosses, cortes e segredos."
+    },
+    {
+      "id": "patio",
+      "nome": "Pátio das Carroças",
+      "descricao": "Terreiro de terra batida onde as carroças são carregadas e os animais descansam."
+    },
+    {
+      "id": "balanca",
+      "nome": "Casa da Balança",
+      "descricao": "Prédio de pedra onde o minério é pesado, registrado e guardado até descer a serra."
+    },
+    {
+      "id": "mirante",
+      "nome": "Mirante da Serra",
+      "descricao": "Curva alta da estrada, de onde se vê quem sobe e quem desce."
+    }
+  ],
+  "faccoes": [],
+  "agentes": [
+    {
+      "id": "graca",
+      "nome": "Graça Bigorna",
+      "faccao": null,
+      "papel": "dona da forja",
+      "objetivo": "cuidar da Forja Velha e não deixar que nada lhe falte",
+      "segredo": "viu Heitor Lume sair da Boca da Mina na noite em que o fogo começou",
+      "localInicial": "forja",
+      "crencas": [
+        "também guarda na Boca da Mina algo que ninguém pode encontrar"
+      ]
+    },
+    {
+      "id": "heitor",
+      "nome": "Heitor Lume",
+      "faccao": null,
+      "papel": "capataz da mina",
+      "objetivo": "cuidar da Boca da Mina e não deixar que nada lhe falte",
+      "segredo": null,
+      "localInicial": "mina",
+      "crencas": [
+        "alguém sabe que esteve na Boca da Mina naquela noite",
+        "Jacira Pó lhe prometeu ajuda e vai cumprir"
+      ]
+    },
+    {
+      "id": "jacira",
+      "nome": "Jacira Pó",
+      "faccao": null,
+      "papel": "boticária",
+      "objetivo": "comprar de Leonel Carreta as pepitas da veia nova, que estão no Mirante da Serra",
+      "segredo": "prometeu ajudar Heitor Lume e não tem intenção de cumprir",
+      "localInicial": "botica",
+      "crencas": [
+        "Graça Bigorna esconde alguma coisa na Boca da Mina"
+      ]
+    },
+    {
+      "id": "leonel",
+      "nome": "Leonel Carreta",
+      "faccao": null,
+      "papel": "dono das carroças",
+      "objetivo": "cuidar do Pátio das Carroças e não deixar que nada lhe falte",
+      "segredo": "acoberta Mirian Selo diante de toda a vila",
+      "localInicial": "patio",
+      "crencas": [
+        "Cauã Picareta vai tentar fugir da dívida",
+        "Jacira Pó pagaria bem para ficar com as pepitas da veia nova"
+      ]
+    },
+    {
+      "id": "mirian",
+      "nome": "Mirian Selo",
+      "faccao": null,
+      "papel": "escrivã da balança",
+      "objetivo": "tomar o lugar de Cauã Picareta como mineiro novato",
+      "segredo": null,
+      "localInicial": "balanca",
+      "crencas": [
+        "Leonel Carreta está do seu lado"
+      ]
+    },
+    {
+      "id": "caua",
+      "nome": "Cauã Picareta",
+      "faccao": null,
+      "papel": "mineiro novato",
+      "objetivo": "cuidar do Mirante da Serra e não deixar que nada lhe falte",
+      "segredo": "deve uma soma alta a Leonel Carreta e está com o pagamento atrasado",
+      "localInicial": "mirante",
+      "crencas": [
+        "Mirian Selo quer o seu lugar"
+      ]
+    }
+  ],
+  "variantes": {
+    "6": [
+      "graca",
+      "heitor",
+      "jacira",
+      "leonel",
+      "mirian",
+      "caua"
+    ]
+  },
+  "grafo": {
+    "arestas": [
+      {
+        "de": "graca",
+        "rel": "testemunha",
+        "para": "heitor",
+        "onde": "mina",
+        "visivelPara": [
+          "graca"
+        ],
+        "posicao": 0
+      },
+      {
+        "de": "heitor",
+        "rel": "promessa",
+        "para": "jacira",
+        "visivelPara": [
+          "heitor",
+          "jacira"
+        ],
+        "posicao": 1
+      },
+      {
+        "de": "jacira",
+        "rel": "suspeita",
+        "para": "graca",
+        "onde": "mina",
+        "visivelPara": [
+          "jacira"
+        ],
+        "posicao": 2
+      },
+      {
+        "de": "leonel",
+        "rel": "protecao",
+        "para": "mirian",
+        "visivelPara": [
+          "leonel",
+          "mirian"
+        ],
+        "posicao": 3
+      },
+      {
+        "de": "mirian",
+        "rel": "rivalidade",
+        "para": "caua",
+        "visivelPara": [
+          "mirian",
+          "caua"
+        ],
+        "posicao": 4
+      },
+      {
+        "de": "caua",
+        "rel": "divida",
+        "para": "leonel",
+        "visivelPara": [
+          "caua",
+          "leonel"
+        ],
+        "posicao": 5
+      },
+      {
+        "de": "jacira",
+        "rel": "negocio",
+        "para": "leonel",
+        "onde": "mirante",
+        "visivelPara": [
+          "jacira",
+          "leonel"
+        ],
+        "posicao": 6
+      }
+    ]
+  },
+  "topologia": {
+    "cenario": "ferro",
+    "tipo": "modular",
+    "lambda2Agentes": 0.4384,
+    "lambda2Heterogeneo": 0.333,
+    "modularidade": 0.3571,
+    "centralizacaoGrau": 0.2,
+    "distanciaMedia": 1.8,
+    "arestasAgentes": 7,
+    "lugaresDeAncora": [
+      "mina",
+      "mirante"
+    ],
+    "atribuicao": 13,
+    "bloco": "ferro-a13",
+    "tipos": [
+      "testemunha",
+      "promessa",
+      "suspeita",
+      "protecao",
+      "rivalidade",
+      "divida",
+      "negocio"
+    ]
+  }
+}

@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.zuleica",
+    "eventoInicialId": "D1.zuleica",
+    "eventoFinalId": "D2.zuleica",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Zuleica subiu até a Pedra Alta para vigiar os cardumes no lugar de Téo, tentando mostrar que merecia o posto dele. Assim, permaneceu ali, atenta aos cardumes e aos barcos com redobrado cuidado, buscando provar, cada vez mais, que era digna de ocupar o lugar de Téo."
+  }
+]

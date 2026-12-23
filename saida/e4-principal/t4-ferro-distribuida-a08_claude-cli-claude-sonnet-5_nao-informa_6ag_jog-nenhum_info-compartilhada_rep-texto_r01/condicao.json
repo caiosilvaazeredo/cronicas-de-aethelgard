@@ -1,0 +1,39 @@
+{
+  "mundo": "t4-ferro-distribuida-a08",
+  "numAgentes": 6,
+  "estadoTramas": "nao-informa",
+  "jogador": "nenhum",
+  "controle": false,
+  "modelos": {
+    "agentes": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "jogador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    },
+    "curador": {
+      "provedor": "claude-cli",
+      "modelo": "claude-sonnet-5"
+    }
+  },
+  "informacao": "compartilhada",
+  "representacao": "texto",
+  "dias": 12,
+  "temperatura": 0.7,
+  "limiarEstabilidade": 3,
+  "janelaDias": 3,
+  "id": "t4-ferro-distribuida-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+  "celula": "t4-ferro-distribuida-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+  "repeticao": 1,
+  "semente": 801,
+  "agentesAtivos": [
+    "graca",
+    "heitor",
+    "jacira",
+    "leonel",
+    "mirian",
+    "caua"
+  ]
+}

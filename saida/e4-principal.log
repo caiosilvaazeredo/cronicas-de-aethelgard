@@ -1,0 +1,8 @@
+=== retomada automática Wed Dec 23 17:34:30 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e4-principal.json --confirmar --saida saida
+
+Campanha e4-principal: 126 sessões (0 já concluídas, 126 pendentes).
+Estimativa para as pendentes: ~3654 chamadas de IA (sem contar novas tentativas), ~US$ 50.36.
+AVISO: pre-registro.md mudou desde o início da campanha; a versão atual foi copiada para saida/e4-principal/pre-registro-2026-12-23.md.

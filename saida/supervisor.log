@@ -60,3 +60,10 @@ push ok 63026e11fd558daf4bd496afb057236ec8d41891 (90 resumos)
 push ok f96c63bc96b822ff00a003d20d3e737e963ee30e (90 resumos)
 2026-12-23T17:33:36Z supervisor iniciado (pid 589)
 2026-12-23T17:33:36Z coleta completa: principal 72/72, robustez 18/18, custo real US$ 136.88
+error: RPC failed; curl 56 GnuTLS recv error (-110): The TLS connection was non-properly terminated.
+send-pack: unexpected disconnect while reading sideband packet
+fatal: the remote end hung up unexpectedly
+fatal: unable to access 'https://github.com/caiosilvaazeredo/cronicas-de-aethelgard/': Failed to connect to 127.0.0.1 port 35519 after 0 ms: Couldn't connect to server
+fatal: unable to access 'https://github.com/caiosilvaazeredo/cronicas-de-aethelgard/': Failed to connect to 127.0.0.1 port 35519 after 0 ms: Couldn't connect to server
+fatal: unable to access 'https://github.com/caiosilvaazeredo/cronicas-de-aethelgard/': Failed to connect to 127.0.0.1 port 35519 after 0 ms: Couldn't connect to server
+fatal: unable to access 'https://github.com/caiosilvaazeredo/cronicas-de-aethelgard/': Failed to connect to 127.0.0.1 port 35519 after 0 ms: Couldn't connect to server

@@ -239,3 +239,7 @@ cuja validação humana ainda está pendente.
 ## Emendas
 
 (nenhuma)
+
+Registro, sem mudança de desenho: em 2026-12-23, antes da primeira sessão paga,
+Caio Azeredo confirmou o tamanho (126 sessões, 42 blocos, uma sessão por mundo)
+e a regra do lugar (o lugar pertence à aresta, não ao tipo).

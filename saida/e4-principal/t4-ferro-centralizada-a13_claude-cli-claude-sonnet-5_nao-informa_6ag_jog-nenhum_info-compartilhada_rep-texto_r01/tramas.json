@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D4.heitor",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Na Boca da Mina, Heitor organizava as turmas no quadro, evitando falar da dívida e observando de relance quem subia a estrada vindo da botica. Terminada a organização das turmas, passou a negociar discretamente a venda de ferramentas extras, na esperança de juntar dinheiro e quitar a dívida com Jacira. Em seguida, desceu ao Pátio das Carroças para fechar com um carroceiro a venda das ferramentas, correndo para reunir o dinheiro antes que Jacira viesse cobrar. Fechado o negócio no pátio, subiu correndo de volta à Boca da Mina para entregar a Jacira parte do pagamento, tentando aliviar a pressão antes que ela cobrasse mais."
+  },
+  {
+    "id": "D1.leonel",
+    "eventoInicialId": "D1.leonel",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

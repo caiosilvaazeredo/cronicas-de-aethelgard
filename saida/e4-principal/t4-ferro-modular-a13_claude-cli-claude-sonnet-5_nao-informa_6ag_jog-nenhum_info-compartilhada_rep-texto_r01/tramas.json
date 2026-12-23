@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": "D3.graca",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Na forja de Vila do Ferro, Graça martela uma ferramenta, evitando os olhos de quem entra, temendo que alguém pergunte sobre a noite do fogo na mina. Por isso, bate o ferro com mais força do que precisa, abafando o barulho de passos e evitando qualquer pergunta sobre a noite do incêndio. E assim, martela o ferro com força redobrada, mantendo os olhos baixos sempre que passos se aproximam da forja, temendo que perguntem sobre a noite do fogo."
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

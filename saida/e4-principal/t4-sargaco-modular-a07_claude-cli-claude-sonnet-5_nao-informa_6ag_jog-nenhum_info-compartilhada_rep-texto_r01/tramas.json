@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D9.otavio",
+    "eventoInicialId": "D9.otavio",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 2,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

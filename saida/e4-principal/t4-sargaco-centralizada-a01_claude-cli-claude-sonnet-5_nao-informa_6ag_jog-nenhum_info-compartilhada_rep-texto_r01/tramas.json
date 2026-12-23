@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D4.teo",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Téo deixou a Pedra Alta e seguiu até o Galpão da Salga para verificar se o que escondia ali continuava intocado, cuidando para não ser notado por Dalva. Satisfeito ao constatar que seu esconderijo permanecia intacto, voltou à Pedra Alta para retomar a vigia dos cardumes e dos barcos que se aproximavam. Lá, enquanto vigiava os cardumes e o horizonte, olhava de longe para o telhado do Galpão, tomado pela inquietação. Incapaz de conter essa inquietação, desceu mais uma vez da Pedra Alta até o Galpão da Salga para conferir, outra vez, se seu esconderijo seguia intocado."
+  }
+]

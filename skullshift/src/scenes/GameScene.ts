@@ -93,7 +93,11 @@ import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
 import { MerchantBoss } from '../game/merchantboss';
 import { steamPresence, steamSaveNow } from '../game/platform';
-import { makeLockGate } from '../game/backdropart';
+import { makeFloatPlank, makeLockGate } from '../game/backdropart';
+import { AreaTriggers } from '../game/areatrigger';
+import { levelTriggers } from '../editor/triggers';
+import { LIGHTS, levelMood } from '../editor/mood';
+import { worldCurrent, worldEnd, worldLine, worldWin } from '../maker/worlds';
 import { charsIn, finishActions, finishBeasts, prepareLazy, queueActions, queueBeasts } from '../game/lazytex';
 import { levelArt } from '../game/warm';
 import { activeMaker, isMakerSlot, makerReturn, mountMaker } from '../maker/slot';
@@ -171,6 +175,14 @@ export class GameScene extends Phaser.Scene {
   private endlessNext: string | null = null;
   /** O desafio sem fim acabou nesta partida (a tela de fim só sai pelo MENU). */
   private endlessOverDone = false;
+  /** Mundo do criador (item 6): esta fase é a da vez num mundo (o desafio sem fim tem precedência). */
+  worldRun = false;
+  /** Mundo: uid da próxima fase depois da vitória (null = acabou ou ainda não venceu). */
+  worldNext: string | null = null;
+  /** Mundo: a fase já foi vencida (a partida andou; R não recomeça mais a mesma). */
+  private worldWon = false;
+  /** Oficina (item 10): gatilhos de área desta partida. */
+  private areaTriggers?: AreaTriggers;
   /** Rastro do teste do editor: esta partida grava por onde o herói passou. */
   private trailOn = false;
   /** Oficina: condição de vitória desta partida (sem condição = só chegar ao fim). */
@@ -324,6 +336,10 @@ export class GameScene extends Phaser.Scene {
     this.endless = !!this.makerUid && endlessCurrent() === this.makerUid;
     this.endlessOverDone = false;
     this.endlessNext = null;
+    this.worldRun = !!this.makerUid && !this.endless && worldCurrent() === this.makerUid;
+    this.worldNext = null;
+    this.worldWon = false;
+    this.areaTriggers = undefined;
     // Rastro do último teste (o editor armou antes de testar esta fase): cada partida é um traço novo.
     const tkey = trailKey(LEVELS[this.levelIndex].id, this.makerUid);
     this.trailOn = this.mode === 'story' && trailArmed() === tkey;
@@ -424,9 +440,12 @@ export class GameScene extends Phaser.Scene {
       this.reserves = [r && r in ITEM_TO_CHAR ? r : undefined];
     } else this.reserves = [undefined, undefined];
     // Trilha: tema da área (voo tem o seu; versus, o duelo).
+    const moodMusic = levelMood(def as unknown as Record<string, unknown>).music;
     if (this.mode !== 'story') playMusic('versus');
     else if (def.shmup) playMusic('flight', def.id);
     else if (def.village) playMusic('pradaria' as Track, def.village.kind === 'arena' ? 'dungeon' : 'vila');
+    // Oficina (item 8): a trilha que o criador escolheu (fora de voo, vila e dungeon).
+    else if (!def.dungeon && moodMusic) playMusic(moodMusic as Track, def.id);
     else playMusic(((def.dungeon ? getRun()?.area : undefined) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.levelIndex)?.id ?? 'mare') as Track, def.dungeon ? 'dungeon' : def.id);
     this.physics.world.setBounds(0, -400, this.level.width, H + 800);
     this.physics.world.setBoundsCollision(true, true, false, false);
@@ -582,6 +601,8 @@ export class GameScene extends Phaser.Scene {
           def.chase,
         );
       if (def.winds) this.setupWinds(def.winds);
+      this.setupAreaTriggers(def as unknown as Record<string, unknown>);
+      if (!def.shmup) this.setupLight(def as unknown as Record<string, unknown>);
       if (def.haunt) {
         this.haunt = new HauntSystem(
           {
@@ -656,7 +677,7 @@ export class GameScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
     // No desafio sem fim o R não recomeça (sairia do desafio): segue com CONTINUAR/ENTER ou MENU.
-    kb.on('keydown-R', () => this.ended && !this.net && !this.replaying && !this.endless && !this.endlessOverDone && !endlessRun() && (this.midSeries ? this.nextRound() : this.restartMatch()));
+    kb.on('keydown-R', () => this.ended && !this.net && !this.replaying && !this.endless && !this.endlessOverDone && !endlessRun() && !this.worldWon && (this.midSeries ? this.nextRound() : this.restartMatch()));
     kb.on('keydown-ENTER', () => {
       if (!this.ended || this.net || this.replaying) return;
       if (this.hasNextLevel) this.nextLevel();
@@ -793,6 +814,7 @@ export class GameScene extends Phaser.Scene {
   /** História: volta ao mapa (a próxima fase já foi liberada na vitória). */
   nextLevel(): void {
     if (this.endless && this.endlessNext) return this.endlessPlay(this.endlessNext);
+    if (this.worldRun && this.worldNext) return this.endlessPlay(this.worldNext);
     if (this.makerUid) return this.leaveMaker();
     // A última fase do Santuário (ilha central) leva ao epílogo.
     if (LEVELS[this.levelIndex].id === CENTER.levels[CENTER.levels.length - 1]) this.scene.start('vn', { devices: this.devices, epilogue: true });
@@ -922,6 +944,7 @@ export class GameScene extends Phaser.Scene {
     this.updateBossArena(time, dt);
     this.escape?.update(time, dt);
     this.puzzle?.update(time, dt);
+    if (!this.ended) this.areaTriggers?.update();
     this.secrets?.update(time, dt);
     this.sea?.update(time, dt);
     this.field?.update(time, dt);
@@ -3299,15 +3322,52 @@ export class GameScene extends Phaser.Scene {
     if (LEVELS[this.levelIndex].shmupBoss === 'imp' || LEVELS[this.levelIndex].shmupDay) return; // voo de dia
     // Noite: céu escurecido e estrelas piscando.
     this.add.rectangle(0, -400, W, H + 800, 0x0b1030, 0.55).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.clouds + 0.5);
+    this.nightSky(DEPTH.clouds + 0.6);
+  }
+
+  /** Céu da noite: 40 estrelas piscando e a lua, presos à tela na horizontal (voo e luz da Oficina). */
+  private nightSky(depth: number): void {
     const rng = new Phaser.Math.RandomDataGenerator(['night']);
     for (let i = 0; i < 40; i++) {
-      const st = this.add.image(rng.between(0, W), rng.between(20, 420), 'spark').setScale(rng.realInRange(0.15, 0.3)).setTint(0xfff7dc).setScrollFactor(0, 1).setDepth(DEPTH.clouds + 0.6);
+      const st = this.add.image(rng.between(0, W), rng.between(20, 420), 'spark').setScale(rng.realInRange(0.15, 0.3)).setTint(0xfff7dc).setScrollFactor(0, 1).setDepth(depth);
       this.tweens.add({ targets: st, alpha: 0.2, duration: rng.between(500, 1400), yoyo: true, repeat: -1 });
     }
-    const moon = this.add.graphics().setScrollFactor(0, 1).setDepth(DEPTH.clouds + 0.6);
+    const moon = this.add.graphics().setScrollFactor(0, 1).setDepth(depth);
     moon.fillStyle(0xfff7dc, 0.18).fillCircle(W - 220, 150, 90);
     moon.fillStyle(0xf4f0d0, 1).fillCircle(W - 220, 150, 56);
     moon.fillStyle(0xd8d0b0, 1).fillCircle(W - 238, 136, 10).fillCircle(W - 200, 170, 7);
+  }
+
+  /**
+   * Luz da fase (item 8 da Oficina): véu de cor por cima do cenário e dos lutadores (abaixo dos
+   * textos do jogo e do HUD, que é outra cena). Grande e preso à câmera: cobre a tela com qualquer
+   * zoom (retrato, tela dividida). Noite: as estrelas e a lua do voo, no céu.
+   */
+  private setupLight(def: Record<string, unknown>): void {
+    const l = LIGHTS[levelMood(def).light];
+    if (l.color === undefined) return;
+    this.add.rectangle(W / 2, H / 2, W * 6, H * 6, l.color, l.alpha ?? 0.3).setScrollFactor(0).setDepth(DEPTH.fx + 1);
+    if (l.stars) this.nightSky(DEPTH.clouds + 0.6);
+  }
+
+  /** Gatilhos de área (item 10): só o jogador 0 dispara; recomeçar a fase cria tudo de novo. */
+  private setupAreaTriggers(def: Record<string, unknown>): void {
+    const list = levelTriggers(def);
+    if (!list.length) return;
+    makeLockGate(this);
+    makeFloatPlank(this);
+    const known = (id: string) => (id in CHARS && id !== 'skull' && id !== 'villager') || !!variantOf(id) || id === 'wing' || id === 'wing_fast' || id === 'wing_elite';
+    this.areaTriggers = new AreaTriggers(
+      {
+        scene: this,
+        level: this.level,
+        player: () => this.players[0],
+        spawnEnemy: (id, x, feet) => void this.spawnEnemy((known(id) ? id : 'goblin') as EnemyId, x, feet),
+        sign: (text) => this.ui?.signText(text, 3000),
+        sfx: (k) => sfx(k),
+      },
+      list,
+    );
   }
 
   /** Correntes de vento: colunas translúcidas com riscos subindo. */
@@ -3800,7 +3860,19 @@ export class GameScene extends Phaser.Scene {
     return `♥ ${r.lives}   ·   ${trf('Fase {0}', r.cleared + 1)}`;
   }
 
-  /** Desafio sem fim: monta a fase sorteada e começa de novo (a mesma volta do hub). */
+  /** Mundo do criador: nome e "Fase i de n", no alto da tela (null fora de um mundo). */
+  makerWorldLine(): string | null {
+    const l = this.worldRun && !this.worldWon ? worldLine() : null;
+    if (!l) return null;
+    return `${l.name}   ·   ${trf('Fase {0} de {1}', l.at, l.of)}`;
+  }
+
+  /** Mundo: a vitória leva a outra fase do mundo (o botão vira PRÓXIMA FASE). */
+  get worldHasNext(): boolean {
+    return this.worldRun && !!this.worldNext;
+  }
+
+  /** Desafio sem fim (ou mundo): monta a fase sorteada e começa de novo (a mesma volta do hub). */
   private endlessPlay(uid: string): void {
     const lv = getMaker(uid);
     // A baixada sumiu no meio (apagada em outra aba): encerra o desafio e volta.
@@ -3821,6 +3893,7 @@ export class GameScene extends Phaser.Scene {
   /** Sai da fase da Oficina (desafio sem fim: grava o recorde antes de voltar). */
   leaveMaker(): void {
     if (this.endless) endlessEnd();
+    if (this.worldRun) worldEnd();
     makerReturn(this);
   }
 
@@ -3883,6 +3956,12 @@ export class GameScene extends Phaser.Scene {
         const w = endlessWin();
         this.endlessNext = w?.next ?? null;
         if (w?.bonus) bonus = `${tr('+1 VIDA!')}\n`;
+      } else if (this.worldRun) {
+        // Mundo do criador: anda para a próxima fase (o progresso grava ao vencer a da frente).
+        const w = worldWin();
+        this.worldWon = true;
+        this.worldNext = w.next;
+        if (w.done) bonus = `${tr('MUNDO COMPLETO!')}\n`;
       }
       this.victory(0, tr('FASE CONCLUÍDA!'), `${bonus}${tag ? `${tag}\n` : ''}${trf('Tempo: {0}s', secs)}   ·   ${trf('Mortes: {0}', this.deaths)}${goalLine}`);
       return;

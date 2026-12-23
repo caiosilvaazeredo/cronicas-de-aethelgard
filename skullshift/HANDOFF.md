@@ -1053,6 +1053,21 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
     a fase muda). "Jogar código" compara com `importCheck` e oferece SUBSTITUIR E JOGAR (mantém uid,
     nota, favorita) ou JOGAR A MINHA. Código sem `share` entra como fase nova.
   - E2E: `node scripts/oficina/e2e-onda2.cjs`.
+- **Onda 3 (itens 3, 6, 8, 9, 10)**:
+  - Código curto (`src/maker/shortcode.ts`): 9 caracteres (XXX-XXX-XXX, sem 0/O/1/I), hash do código
+    longo num índice local `skullshift.maker.short.v1`. Só vale no mesmo navegador (os textos avisam);
+    "Jogar código" aceita os dois.
+  - Mundos do criador (`src/maker/worlds.ts`, `skullshift.maker.worlds.v1`): até 4 mundos × 5 fases, aba
+    Mundos no hub com mapa ✓ ▶ 🔒; a partida fica em memória como o desafio sem fim (não se misturam),
+    PRÓXIMA FASE na vitória, R não tira do mundo.
+  - Música e luz (`src/editor/mood.ts`): `props.music` (trilha de uma área) e `props.light`
+    (dia/entardecer/noite); o véu fica abaixo do HUD; só no modo história, fora do voo. Não pede nova prova.
+  - Bolsa de trechos (`src/editor/bag.ts`, `skullshift.editor.bag.v1`): Shift+B guarda a seleção (B é o
+    pincel de chão), aba 🎒 Bolsa na biblioteca. Colar (inclusive Ctrl+V) descarta peças de sistemas que a
+    fase não tem e avisa.
+  - Gatilho de área (`src/editor/triggers.ts`, `src/game/areatrigger.ts`): peça `trigger` só na Oficina,
+    até 12 por fase, ações portão/ponte/inimigos/placa, alvo relativo à zona; dispara uma vez por partida.
+  - E2E: `node scripts/oficina/e2e-onda3.cjs`.
 
 ### Capturador da validação (scripts/validar/capturar.cjs)
 

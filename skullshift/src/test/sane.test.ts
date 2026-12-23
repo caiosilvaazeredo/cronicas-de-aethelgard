@@ -90,6 +90,58 @@ describe('saneEditable', () => {
     expect(def.desc).toBeUndefined();
     expect(def.tags).toBeUndefined();
   });
+
+  it('Oficina: trilha e luz limpas; desconhecido e "dia" viram ausente', () => {
+    const p = (props: unknown) => saneEditable({ screens: [{ segments: [] }], props })?.props;
+    expect(p({ music: 'forja', light: 'night' })).toEqual({ music: 'forja', light: 'night' });
+    expect(p({ light: 'dusk' })).toEqual({ light: 'dusk' });
+    for (const m of ['menu', 'boss', 'xyz', 3, null, ['mare']]) expect(p({ music: m })).toEqual({});
+    for (const l of ['day', 'noite', 1, {}, null]) expect(p({ light: l })).toEqual({});
+  });
+
+  it('Oficina: gatilhos de área limpos (malformado sai, limites, campos de outra ação saem)', () => {
+    const t = (triggers: unknown, screens = 2) => saneEditable({ screens: Array.from({ length: screens }, () => ({ segments: [] })), triggers })?.triggers;
+    expect(t([{ screen: 0, tile: 3, h: 0, n: 2, a: 'gate', dx: 5, th: 0, w: 3 }])).toEqual([{ screen: 0, tile: 3, h: 0, n: 2, a: 'gate', dx: 5, th: 0, w: 3 }]);
+    // Limites: largura dentro do cenário, alvo e altura com teto, w da ação.
+    expect(t([{ screen: 1, tile: 18, h: 50, n: 9, a: 'bridge', dx: 999, th: -9, w: 99, e: ['goblin'], t: 'x' }])).toEqual([{ screen: 1, tile: 18, h: 9, n: 2, a: 'bridge', dx: 40, th: -2, w: 10 }]);
+    // Sem w → padrão; placa sem alvo; inimigos até 3 e ids estranhos saem.
+    expect(t([{ screen: 0, tile: 0, a: 'gate' }])).toEqual([{ screen: 0, tile: 0, h: 0, n: 1, a: 'gate', dx: 4, th: 0, w: 3 }]);
+    expect(t([{ screen: 0, tile: 1, n: 1, a: 'sign', dx: 3, t: '  Olá\n  mundo  ' }])).toEqual([{ screen: 0, tile: 1, h: 0, n: 1, a: 'sign', t: 'Olá mundo' }]);
+    expect(t([{ screen: 0, tile: 1, a: 'foes', e: ['bat', 'X!', 7, 'goblin', 'pig', 'troll'] }])?.[0].e).toEqual(['bat', 'goblin', 'pig']);
+    // Recusados: ação desconhecida, cenário fora da fase, placa sem texto, inimigos sem id válido.
+    expect(t([{ screen: 0, tile: 0, a: 'boom' }, { screen: 5, tile: 0, a: 'gate' }, { screen: 0, tile: 0, a: 'sign', t: '  ' }, { screen: 0, tile: 0, a: 'foes', e: [] }, null, 'x', { screen: 'a', tile: 0, a: 'gate' }])).toEqual([]);
+    expect(saneEditable({ screens: [{ segments: [] }], triggers: 'x' })?.triggers).toBeUndefined();
+    // Teto de 12 por fase.
+    expect(t(Array.from({ length: 30 }, () => ({ screen: 0, tile: 0, a: 'gate' })))?.length).toBe(12);
+  });
+
+  it('Oficina: gatilhos, trilha e luz passam por aplicar/ler a fase (e fases sem eles ficam iguais)', () => {
+    const def: AnyDef = { id: 'maker', name: 'T', theme: 'shore', tiles: 'tilemap', screens: [{ segments: [[0, 20]] }] };
+    const trig = { screen: 0, tile: 2, h: 0, n: 2, a: 'gate', dx: 4, th: 0, w: 3 };
+    model.applyEditable(def, saneEditable({ screens: [{ segments: [[0, 20]] }], triggers: [trig], props: { name: 'T', music: 'minas', light: 'dusk' } })!);
+    expect(def.triggers).toEqual([trig]);
+    expect(model.editableOf(def)).toMatchObject({ triggers: [trig], props: { music: 'minas', light: 'dusk' } });
+    const els = model.listElements(def);
+    const el = els.find((e) => e.kind === 'trigger')!;
+    expect(el).toMatchObject({ screen: 0, tile: 2, h: 0, len: 2 });
+    const moved = model.writeElements(def, model.moveElement(def, els, el.id, 25, 1));
+    // Uma fase de 1 cenário: o tile global 25 fica no cenário 0, tile 5.
+    expect(moved.triggers).toEqual([{ ...trig, tile: 5, h: 1 }]);
+    model.applyEditable(def, saneEditable({ screens: [{ segments: [[0, 20]] }], props: { name: 'T' } })!);
+    expect(def.triggers).toBeUndefined();
+    expect(def.music).toBeUndefined();
+    expect(def.light).toBeUndefined();
+  });
+
+  it('Oficina: gatilho só aparece na paleta da Oficina e nasce limpo', () => {
+    expect(model.creatable({ id: 'maker', screens: [{}] })).toContain('trigger');
+    expect(model.creatable({ id: 'beach', screens: [{}] })).not.toContain('trigger');
+    const d: AnyDef = { id: 'maker', screens: [{ segments: [[0, 20]] }, { segments: [[0, 20]] }] };
+    const r = model.addElement(d, model.listElements(d), 'trigger', 23, 0, 'bridge');
+    const out = model.writeElements(d, r.els);
+    expect(saneEditable({ screens: out.screens, triggers: out.triggers })?.triggers).toEqual(out.triggers);
+    expect(out.triggers[0]).toMatchObject({ screen: 1, tile: 3, a: 'bridge', w: 4 });
+  });
 });
 
 /** Troca um valor qualquer da edição por lixo (número, texto, null, lista, objeto, NaN...). */

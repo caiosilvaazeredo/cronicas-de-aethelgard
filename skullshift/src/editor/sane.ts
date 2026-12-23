@@ -8,6 +8,8 @@
  */
 import type { Editable, LevelProps } from './model';
 import { saneDesc, saneGoal, saneShare, saneTags } from './goals';
+import { saneLight, saneMusic } from './mood';
+import { saneTriggers } from './triggers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -48,8 +50,8 @@ function screen(v: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** Propriedades simples (texto ou sim/não); `goal`, `desc`, `tags` e `share` têm limpeza própria. */
-const PROP_TYPES: Record<Exclude<keyof LevelProps, 'goal' | 'desc' | 'tags' | 'share'>, 'string' | 'boolean'> = {
+/** Propriedades simples (texto ou sim/não); `goal`, `desc`, `tags`, `share`, `music` e `light` têm limpeza própria. */
+const PROP_TYPES: Record<Exclude<keyof LevelProps, 'goal' | 'desc' | 'tags' | 'share' | 'music' | 'light'>, 'string' | 'boolean'> = {
   name: 'string',
   intro: 'string',
   winText: 'string',
@@ -127,6 +129,9 @@ export function saneEditable(ed: unknown): Editable | null {
     if (!h) return null;
     out.haunt = h;
   }
+  // Oficina: gatilhos de área (o que está malformado sai; lista vazia fica vazia).
+  const triggers = saneTriggers(ed.triggers, n);
+  if (triggers) out.triggers = triggers;
   if (ed.arena !== undefined) {
     const a = screen(ed.arena);
     if (a) out.arena = a;
@@ -152,6 +157,11 @@ export function saneEditable(ed: unknown): Editable | null {
     if (tags) props.tags = tags;
     const share = saneShare(ed.props.share);
     if (share) props.share = share;
+    // Oficina: trilha e luz (id desconhecido vira ausente; "dia" é o padrão e não é guardado).
+    const music = saneMusic(ed.props.music);
+    if (music) props.music = music;
+    const light = saneLight(ed.props.light);
+    if (light) props.light = light;
     out.props = props;
   }
   return out as unknown as Editable;

@@ -176,6 +176,40 @@ export class UIScene extends Phaser.Scene {
     this.mirrored(() => this.bannerFace(text, ms, sub));
   }
 
+  /**
+   * Placa do gatilho de área (Oficina): o texto do criador (sem tradução) na plaquinha escura da
+   * frase de abertura, no alto do mundo; some em `ms`. Uma placa nova tira a anterior.
+   */
+  signText(text: string, ms: number): void {
+    this.signFaces.forEach((f) => f.active && f.destroy());
+    this.signFaces = [];
+    this.mirrored(() => {
+      const P = VIEW.portrait;
+      const maxW = P ? W - 120 : 1000;
+      const t = noTr(
+        this.add.text(W / 2, this.worldMidY - (P ? 175 : 192), text, {
+          fontFamily: BODY_FONT,
+          fontSize: P ? '40px' : '26px',
+          color: '#fff7dc',
+          stroke: '#10223a',
+          strokeThickness: 6,
+          align: 'center',
+          backgroundColor: '#10223a99',
+          padding: { x: 16, y: 8 },
+        }),
+      )
+        .setOrigin(0.5, 0)
+        .setDepth(DEPTH.hud)
+        .setAlpha(0);
+      if (t.width > maxW) t.setWordWrapWidth(Math.min(maxW, Math.ceil(t.width / 2) + 60));
+      this.signFaces.push(t);
+      this.tweens.add({ targets: t, alpha: 1, duration: 180 });
+      this.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 300, onComplete: () => t.destroy() });
+    });
+  }
+
+  private signFaces: Phaser.GameObjects.Text[] = [];
+
   /** Textos do banner na tela (título e frase de abertura), para apagar quando abre uma cena. */
   private bannerTexts: Phaser.GameObjects.Text[] = [];
 
@@ -296,8 +330,8 @@ export class UIScene extends Phaser.Scene {
 
   /** Linha do desafio (condição de vitória da Oficina) no alto, embaixo dos cenários. */
   private goalTick(): void {
-    // Desafio sem fim (vidas e fase) e condição da fase dividem a mesma linha.
-    const parts = [this.g?.makerEndlessLine?.() ?? null, this.g?.makerGoalLine?.() ?? null].filter((l): l is string => !!l);
+    // Desafio sem fim (vidas e fase) ou mundo (nome e fase) e condição da fase dividem a mesma linha.
+    const parts = [this.g?.makerEndlessLine?.() ?? null, this.g?.makerWorldLine?.() ?? null, this.g?.makerGoalLine?.() ?? null].filter((l): l is string => !!l);
     const line = parts.length ? parts.join('   ·   ') : null;
     if (line === null || this.g.split || this.g.victoryInfo) {
       this.goalText?.setVisible(false);
@@ -1141,7 +1175,7 @@ export class UIScene extends Phaser.Scene {
           };
           menu = () => leaveOnline(g);
         }
-        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
+        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next && g.worldHasNext ? 'PRÓXIMA FASE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.

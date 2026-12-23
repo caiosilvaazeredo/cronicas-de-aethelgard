@@ -89,6 +89,26 @@ describe('regras do verificador', () => {
     const enemies = Array.from({ length: 9 }, (_, i) => [2 + i * 2, 'goblin']);
     expect(has(lvl([{ segments: [[0, 20, 0]], enemies }]), 'dica', 'com 9 inimigos')).toBe(true);
   });
+  it('10) gatilho com alvo fora da fase', () => {
+    const t = (dx: number) => lvl([{ segments: [[0, 20, 0]] }, { segments: [[0, 20, 0]] }], { triggers: [{ screen: 1, tile: 5, h: 0, n: 2, a: 'foes', dx, th: 0, e: ['goblin'] }] });
+    expect(has(t(4), 'aviso', 'alvo fora da fase')).toBe(false);
+    expect(has(t(30), 'aviso', 'alvo fora da fase')).toBe(true);
+    expect(has(t(-30), 'aviso', 'alvo fora da fase')).toBe(true);
+  });
+  it('10) portão antes da zona fecha o caminho; depois dela, não', () => {
+    const t = (dx: number) => lvl([{ segments: [[0, 20, 0]] }], { triggers: [{ screen: 0, tile: 8, h: 0, n: 2, a: 'gate', dx, th: 0, w: 3 }] });
+    expect(has(t(-3), 'aviso', 'Portão fecha o caminho')).toBe(true);
+    expect(has(t(4), 'aviso', 'Portão fecha o caminho')).toBe(false);
+    // Placa não tem alvo: nenhum aviso.
+    const s = lvl([{ segments: [[0, 20, 0]] }], { triggers: [{ screen: 0, tile: 8, h: 0, n: 2, a: 'sign', t: 'Oi' }] });
+    expect(run(s).some((p) => p.msg.includes('Gatilho') || p.msg.includes('Portão'))).toBe(false);
+  });
+  it('10) ponte de gatilho conta como caminho por cima do vão', () => {
+    const gap = (more: Record<string, unknown> = {}) => lvl([{ segments: [[0, 5, 0], [14, 6, 0]] }], more);
+    expect(has(gap(), 'erro', 'não é alcançável')).toBe(true);
+    const br = gap({ triggers: [{ screen: 0, tile: 2, h: 0, n: 2, a: 'bridge', dx: 3, th: 0, w: 9 }] });
+    expect(has(br, 'erro', 'não é alcançável')).toBe(false);
+  });
   it('erros vêm antes dos avisos, e avisos antes das dicas', () => {
     const enemies = Array.from({ length: 9 }, (_, i) => [2 + i * 2, 'goblin']);
     const p = run(lvl([{ segments: [[5, 15, 0]], enemies, floats: [[8, 3, 7]] }]));

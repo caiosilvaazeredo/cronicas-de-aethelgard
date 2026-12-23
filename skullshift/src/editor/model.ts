@@ -9,7 +9,11 @@
 
 import { saneEditable } from './sane';
 import type { LevelGoal, ShareId } from './goals';
+import type { LightKind } from './mood';
+import { newTrigger, type TriggerAct, type TriggerDef } from './triggers';
 export type { GoalKind, LevelGoal } from './goals';
+export type { LightKind } from './mood';
+export type { TriggerAct, TriggerDef } from './triggers';
 
 export const SCREEN_TILES = 20;
 
@@ -17,7 +21,8 @@ export type Kind =
   | 'seg' | 'float' | 'deco' | 'enemy' | 'story' | 'versus' | 'hanger' | 'sign'
   | 'start' | 'vstart' | 'secret' | 'wind'
   | 'key' | 'door' | 'gift' | 'ladder' | 'spring' | 'switch' | 'block' | 'stone' | 'tree' | 'sheep' | 'crab'
-  | 'hdoor' | 'hkey' | 'lever' | 'ghost' | 'crumble' | 'candle';
+  | 'hdoor' | 'hkey' | 'lever' | 'ghost' | 'crumble' | 'candle'
+  | 'trigger';
 
 export interface Pos {
   screen: number;
@@ -46,6 +51,8 @@ export interface Editable {
   arena?: AnyScreen;
   /** Fundo da fase (nuvens, colinas, árvores...) posicionado à mão no editor. */
   backdrop?: Array<{ k: string; x: number; y: number; f: number; s?: number; v?: number }>;
+  /** Oficina (item 10): gatilhos de área, com o alvo de cada um (ver `triggers.ts`). */
+  triggers?: TriggerDef[];
   /** Propriedades da fase (nome, frase de abertura, tema, tiles, vitória, regras). */
   props?: LevelProps;
 }
@@ -68,8 +75,12 @@ export interface LevelProps {
   tags?: string[];
   /** Oficina: identidade da fase compartilhada (uid do autor + versão). Só existe no código e nas baixadas. */
   share?: ShareId;
+  /** Trilha de uma área (id de `MAKER_MUSIC` em `mood.ts`). Sem ela, a trilha de sempre. */
+  music?: string;
+  /** Filtro de luz (`dusk` | `night`; sem ele, dia). */
+  light?: LightKind;
 }
-export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember', 'goal', 'desc', 'tags', 'share'] as const;
+export const PROP_KEYS = ['name', 'intro', 'winText', 'theme', 'tiles', 'clearToAdvance', 'swamp', 'ember', 'goal', 'desc', 'tags', 'share', 'music', 'light'] as const;
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyScreen = Record<string, any>;
@@ -165,6 +176,7 @@ const ADAPTERS: Adapter[] = [
   obj('ghost', ['haunt', 'ghostFloors'], 'n'),
   obj('crumble', ['haunt', 'crumbles'], 'n'),
   obj('candle', ['haunt', 'candles']),
+  obj('trigger', ['triggers'], 'n'),
 ];
 /** Elementos que existem uma vez só (não são lista). */
 const SINGLE = new Set<Kind>(['key', 'door', 'hkey']);
@@ -365,6 +377,8 @@ function newData(kind: Kind, variant?: string): unknown {
       return { screen: 0, tile: 0, h: 0 };
     case 'secret':
       return { id: variant ?? 'retro', at: [0, 0, 0] };
+    case 'trigger':
+      return newTrigger((variant as TriggerAct | undefined) ?? 'gate');
     default:
       return [0, 0, 0];
   }
@@ -376,6 +390,8 @@ export function creatable(def: AnyDef): Kind[] {
   if (!def.secretItem) k.push('secret');
   if (def.puzzle) k.push('gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab');
   if (def.haunt) k.push('hdoor', 'lever', 'ghost', 'crumble', 'candle');
+  // Gatilho de área: só na Oficina (o jogo respeita em qualquer fase, mas a campanha não usa).
+  if (def.id === 'maker') k.push('trigger');
   return k;
 }
 
@@ -415,6 +431,7 @@ export function editableOf(def: AnyDef): Editable {
   if (def.secretItem) e.secretItem = clone(def.secretItem);
   if (def.puzzle) e.puzzle = clone(def.puzzle);
   if (def.haunt) e.haunt = clone(def.haunt);
+  if (def.triggers) e.triggers = clone(def.triggers);
   if (def.boss?.arena) e.arena = clone(def.boss.arena);
   if (def.backdrop) e.backdrop = clone(def.backdrop);
   const props: LevelProps = {};
@@ -426,7 +443,7 @@ export function editableOf(def: AnyDef): Editable {
 /** Põe a parte editável dentro da fase (muda o próprio objeto: todo o jogo passa a ver a fase nova). */
 export function applyEditable(def: AnyDef, e: Editable): void {
   def.screens = clone(e.screens);
-  for (const k of ['storyStart', 'versusStart', 'winds', 'secretItem', 'puzzle', 'haunt'] as const) {
+  for (const k of ['storyStart', 'versusStart', 'winds', 'secretItem', 'puzzle', 'haunt', 'triggers'] as const) {
     if (e[k] !== undefined) def[k] = clone(e[k]);
     else delete def[k];
   }

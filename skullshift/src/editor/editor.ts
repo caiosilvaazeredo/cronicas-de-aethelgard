@@ -26,10 +26,15 @@ import {
 } from './tools';
 import { GOALS, GOAL_KINDS, goalKey, saneGoal, type GoalKind } from './goals';
 import { tr, trf } from '../i18n';
-import { checkLevel, type Problem } from './check';
+import { checkLevel, triggerOf, type Problem } from './check';
 import { saneEditable } from './sane';
 import { loadEdits, saveEdits, savePublished, sharedEdits } from './store';
 import { DEFAULT_TARGET, layerEdits, publishDrafts, publishPlan, type RepoTarget } from './github';
+import { currentTrack, playMusic, stopMusic, type Track } from '../game/music';
+import { areaOfLevel } from '../game/areas';
+import { LIGHTS, LIGHT_KINDS, MAKER_MUSIC, saneLight, saneMusic, type LightKind } from './mood';
+import { BAG_MAX, bagAdd, bagRemove, bagRename, clipWidth, loadBag, saveBag, type BagItem } from './bag';
+import { TRIGGER_ACTS, TRIGGER_ACT_KINDS, TRIGGER_DX_MAX, TRIGGER_FOES_MAX, TRIGGER_MAX, TRIGGER_TALL, TRIGGER_TEXT_MAX, saneTrigger, triggerSpots, type TriggerAct, type TriggerDef } from './triggers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type Def = (typeof LEVELS)[number];
@@ -43,11 +48,16 @@ const KIND_NAME: Record<Kind, string> = {
   start: 'Início da história', vstart: 'Início do versus', secret: 'Item secreto', wind: 'Vento',
   key: 'Chave', door: 'Porta', gift: 'Presente', ladder: 'Escada', spring: 'Mola', switch: 'Alavanca de cor', block: 'Bloco colorido', stone: 'Pedra de ouro', tree: 'Árvore (machado)', sheep: 'Ovelha', crab: 'Caranguejo',
   hdoor: 'Porta (casa assombrada)', hkey: 'Chave (casa assombrada)', lever: 'Alavanca', ghost: 'Piso-fantasma', crumble: 'Piso falso', candle: 'Vela',
+  trigger: 'Gatilho de área',
 };
 const KIND_ICON: Partial<Record<Kind, string>> = {
   hanger: '🕷️', sign: '🪧', start: '🚩', vstart: '🎮', secret: '🎞️', key: '🔑', door: '🚪', gift: '🎁', ladder: '🪜', spring: '🌀', switch: '🔀', block: '🟥', stone: '🪨', tree: '🌲', sheep: '🐑', crab: '🦀',
-  hdoor: '🚪', hkey: '🗝️', lever: '🎚️', candle: '🕯️', wind: '💨',
+  hdoor: '🚪', hkey: '🗝️', lever: '🎚️', candle: '🕯️', wind: '💨', trigger: '⚡',
 };
+/** Ícone de cada ação do gatilho de área (paleta e zona no mapa). */
+const TRIGGER_ICON: Record<TriggerAct, string> = { gate: '🧱', bridge: '🌉', foes: '👾', sign: '💬' };
+/** Peças que só existem com um sistema da fase (quebra-cabeça, casa assombrada, Oficina): colar fora dele não vale. */
+const SYSTEM_KINDS = new Set<Kind>(['gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab', 'hdoor', 'lever', 'ghost', 'crumble', 'candle', 'trigger']);
 const ITEMS: ItemId[] = ['bone', 'harpoon', 'spear', 'crest', 'web', 'wing', 'torch', 'honey', 'ember', 'acorn', 'horn'];
 const ITEM_ICON: Record<ItemId, string> = { bone: '🦴', harpoon: '🔱', spear: '🗡️', crest: '🛡️', web: '🕸️', wing: '🪽', torch: '🔥', honey: '🍯', ember: '✨', acorn: '🌰', horn: '📯' };
 const ITEM_NAME: Record<ItemId, string> = { bone: 'Osso', harpoon: 'Arpão', spear: 'Lança', crest: 'Crista', web: 'Teia', wing: 'Asa', torch: 'Tocha', honey: 'Mel', ember: 'Brasa', acorn: 'Bolota', horn: 'Chifre' };
@@ -238,6 +248,25 @@ const CSS = `
 .ed-modal textarea{width:100%;font:11px monospace;background:#0f141c;color:#e8eef6;border:1px solid #3a4860;border-radius:6px;padding:6px}
 .ed-modal .ed-btn{background:#2a3546;border:1px solid #3a4860;border-radius:7px;padding:5px 10px;cursor:pointer;color:#e8eef6}
 .ed-modal .ed-btn.go{background:#2f7d4f;border-color:#3f9a64}
+.ed-row{display:flex;gap:6px;align-items:center}.ed-row select{flex:1;min-width:0}
+.ed-veil{position:absolute;inset:0;pointer-events:none;z-index:4}
+.ed-star{position:absolute;width:3px;height:3px;background:#fff;pointer-events:none;animation:edtw 2.2s ease-in-out infinite alternate}
+@keyframes edtw{from{opacity:.25}to{opacity:1}}
+.ed-trig{border:2px dashed rgba(255,213,74,.85);background:rgba(255,213,74,.13);border-radius:4px}
+.ed-trig .tz{position:absolute;left:4px;top:2px;font-size:11px;white-space:nowrap;color:#ffe9a8;text-shadow:0 1px 2px #000;pointer-events:none}
+.ed-tgt{position:absolute;border:2px dashed rgba(255,255,255,.8);background:rgba(255,255,255,.12);border-radius:3px;cursor:move;display:flex;align-items:flex-end;justify-content:center;gap:2px}
+.ed-tgt.gate{background:repeating-linear-gradient(0deg,rgba(150,150,160,.45) 0 10px,rgba(110,110,120,.45) 10px 12px)}
+.ed-tgt.bridge{background:rgba(190,140,90,.3)}
+.ed-tgt img{height:100%;object-fit:contain;opacity:.6;image-rendering:pixelated;pointer-events:none}
+.ed-tgt .ic{font-size:var(--fs);opacity:.7;pointer-events:none}
+.ed-tline{position:absolute;height:0;border-top:2px dotted rgba(255,213,74,.9);transform-origin:0 0;pointer-events:none}
+.ed-ph .tab.btn{cursor:pointer}.ed-ph .tab.btn:hover{color:#fff}
+.ed-bag{display:flex;flex-direction:column;gap:6px}
+.ed-bagi{display:flex;gap:6px;align-items:center;background:#262626;border:1px solid #3a3a3a;border-radius:6px;padding:5px;cursor:pointer}
+.ed-bagi:hover{border-color:var(--ac)}.ed-bagi.armed{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac) inset}
+.ed-bagi canvas{width:64px;height:30px;flex:none;background:#1a2433;border-radius:3px;image-rendering:pixelated}
+.ed-bagi .nm{flex:1;min-width:0;display:flex;flex-direction:column}
+.ed-bagi .nm b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ed-bagi .nm small{color:var(--mut);font-size:11px}
 .ed-back{position:fixed;left:50%;top:8px;transform:translateX(-50%);z-index:99998;background:#2a3546;color:#fff;border:2px solid #ffd54a;border-radius:999px;padding:6px 14px;font:600 13px system-ui,sans-serif;cursor:pointer;box-shadow:0 3px 12px rgba(0,0,0,.5);opacity:.9}
 .ed-back:hover{opacity:1}
 @media (max-width:820px){
@@ -308,7 +337,7 @@ const TOOLS: Array<[Tool, string, string, string]> = [
 ];
 
 interface DragState {
-  mode: 'move' | 'left' | 'right' | 'new' | 'box' | 'paint' | 'erase' | 'pan';
+  mode: 'move' | 'left' | 'right' | 'new' | 'box' | 'paint' | 'erase' | 'pan' | 'target';
   id?: number;
   kind?: Kind;
   variant?: string;
@@ -406,6 +435,17 @@ class Editor {
   private trail: TestTrail | null = null;
   private trailShow = true;
   private trailItem?: HTMLButtonElement;
+  /** Bolsa de trechos (item 9): trechos guardados neste navegador e o escolhido para colar. */
+  private bag: BagItem[] = loadBag();
+  private bagArmed: string | null = null;
+  /** Aba da biblioteca: peças ou bolsa. */
+  private libTab: 'pal' | 'bag' = 'pal';
+  private libTabs: HTMLSpanElement[] = [];
+  /** Gatilho (id) esperando o clique no mapa que define o alvo. */
+  private pickTarget: number | null = null;
+  /** Ouvindo uma trilha (▶ nas propriedades): a trilha que tocava antes, para voltar a ela. */
+  private hearing: { id: string; prev?: Track } | null = null;
+  private hearBtn?: HTMLButtonElement;
 
   constructor(
     private game: Phaser.Game,
@@ -466,6 +506,7 @@ class Editor {
     window.removeEventListener('pointercancel', this.onUp);
     window.removeEventListener('resize', this.onResize);
     document.removeEventListener('pointerdown', this.closeMenus, true);
+    this.stopHearing();
     this.root.remove();
     document.querySelector('.ed-modal')?.remove();
     document.querySelector('.ed-ghost')?.remove();
@@ -534,6 +575,7 @@ class Editor {
       null,
       ['Copiar', 'Ctrl+C', () => this.copy()],
       ['Colar', 'Ctrl+V', () => this.paste()],
+      ['Guardar na bolsa…', 'Shift+B', () => this.bagSave()],
       ['Apagar', 'Delete', () => (this.bdSel !== null && !this.sel.size ? this.removeBackdrop(this.bdSel) : this.remove())],
       null,
       ['Selecionar tudo', 'Ctrl+A', () => this.selectAll()],
@@ -679,7 +721,15 @@ class Editor {
     lib.className = 'ed-lib';
     const lh = document.createElement('div');
     lh.className = 'ed-ph';
-    lh.innerHTML = '<span class="tab on">Biblioteca</span>';
+    this.libTabs = (['pal', 'bag'] as const).map((k) => {
+      const t = document.createElement('span');
+      t.className = `tab btn${this.libTab === k ? ' on' : ''}`;
+      t.textContent = k === 'pal' ? 'Biblioteca' : '🎒 Bolsa';
+      t.title = k === 'pal' ? 'Peças para arrastar' : 'Trechos guardados (Shift+B guarda a seleção)';
+      t.addEventListener('click', () => this.setLibTab(k));
+      lh.appendChild(t);
+      return t;
+    });
     lib.appendChild(lh);
     this.pal = document.createElement('div');
     this.pal.className = 'ed-pal';
@@ -1123,6 +1173,14 @@ class Editor {
       { kind: 'hdoor', icon: '🚪', name: 'Porta' }, { kind: 'lever', icon: '🎚️', name: 'Alavanca' }, { kind: 'ghost', icon: '👻', name: 'Piso-fantasma' },
       { kind: 'crumble', icon: '🧱', name: 'Piso falso' }, { kind: 'candle', icon: '🕯️', name: 'Vela' },
     ]);
+    // Oficina: gatilho de área, uma peça por ação (a ação é a variante).
+    group('Gatilhos', TRIGGER_ACT_KINDS.map((a) => ({ kind: 'trigger' as Kind, variant: a, icon: TRIGGER_ICON[a], name: TRIGGER_ACTS[a].text })));
+    if (this.libTab === 'bag') {
+      p.innerHTML = '';
+      this.palTop = undefined;
+      this.renderBag();
+      return;
+    }
     this.palTop = document.createElement('div');
     this.palTop.className = 'ed-fav';
     p.appendChild(this.palTop);
@@ -1227,6 +1285,7 @@ class Editor {
   /** Escolhe uma peça (clique na paleta ou Shift+1…9): o próximo clique no mapa a coloca. */
   private arm(key: string | null): void {
     this.armed = key && this.palItems.has(key) ? key : null;
+    if (this.armed) this.bagArmed = null;
     this.pal.querySelectorAll('.ed-pi.armed').forEach((x) => x.classList.remove('armed'));
     if (!this.armed) return;
     this.pal.querySelectorAll<HTMLElement>('.ed-pi').forEach((x) => x.dataset.key === this.armed && x.classList.add('armed'));
@@ -1236,6 +1295,10 @@ class Editor {
 
   /** Coloca uma peça nova no mapa (soltar da paleta ou clique com peça escolhida). */
   private placeNew(kind: Kind, variant: string | undefined, p: { g: number; h: number }): boolean {
+    if (kind === 'trigger' && this.els.filter((e) => e.kind === 'trigger').length >= TRIGGER_MAX) {
+      this.flash(`No máximo ${TRIGGER_MAX} gatilhos por fase.`);
+      return false;
+    }
     const r = addElement(this.def as any, this.els, kind, p.g - 0.5, kind === 'seg' ? 0 : Math.round(p.h), variant);
     if (r.id < 0) {
       this.flash(kind === 'sign' ? 'Esse cenário já tem uma placa.' : 'Não dá para pôr isso aqui.');
@@ -1369,6 +1432,30 @@ class Editor {
       }
       w.appendChild(node);
     }
+    // Véu da luz da fase (item 8), como no jogo: some junto com a prévia.
+    const light = LIGHTS[(saneLight(def.light) ?? 'day') as LightKind];
+    if (light.color !== undefined && !this.hidden.has('preview')) {
+      const v = document.createElement('div');
+      v.className = 'ed-veil';
+      const c = light.color;
+      v.style.background = `rgba(${(c >> 16) & 255},${(c >> 8) & 255},${c & 255},${light.alpha ?? 0.3})`;
+      if (light.stars) {
+        // Estrelas fixas (mesmo lugar a cada desenho), no alto do céu.
+        const rnd = (k: number) => {
+          const x = Math.sin(k * 12.9898) * 43758.5453;
+          return x - Math.floor(x);
+        };
+        const sky = this.yOf(4);
+        for (let k = 0; k < n * 14; k++) {
+          const st = document.createElement('div');
+          st.className = 'ed-star';
+          const sz = rnd(k + 0.7) < 0.3 ? 3 : 2;
+          st.style.cssText = `left:${Math.round(rnd(k + 0.1) * W)}px;top:${Math.round(rnd(k + 0.4) * sky)}px;width:${sz}px;height:${sz}px;animation-delay:${(rnd(k + 0.9) * 2.2).toFixed(2)}s`;
+          v.appendChild(st);
+        }
+      }
+      w.appendChild(v);
+    }
     if (this.shotBtn) {
       const has = this.shotsOf === def.id && this.shots.length > 0;
       this.shotBtn.textContent = this.capturing ? '📷 Fotografando…' : has && this.shotsStale ? '📷 Prévia (atualizar)' : '📷 Prévia do jogo';
@@ -1500,6 +1587,9 @@ class Editor {
       ic.textContent = '💨 vento';
       ic.style.cssText = 'text-align:center;margin-top:30%;font-size:12px;pointer-events:none';
       d.appendChild(ic);
+    } else if (e.kind === 'trigger') {
+      this.triggerNode(d, e, place);
+      handles();
     } else if (e.kind === 'ghost' || e.kind === 'crumble') {
       d.classList.add('ed-range');
       d.style.background = e.kind === 'ghost' ? 'rgba(170,140,255,.45)' : 'rgba(200,120,80,.55)';
@@ -1674,6 +1764,7 @@ class Editor {
   private onElDown(ev: PointerEvent, e: El): void {
     if ((ev.target as HTMLElement).classList.contains('ed-hd')) return;
     if (this.tool !== 'move' || this.spaceDown || ev.button === 1) return; // o mapa cuida
+    if (ev.button === 0 && this.mapPick(ev, this.at(ev))) return;
     const layer = this.layerOf(e.kind);
     if (this.autoLayer && layer !== this.activeLayer) return; // fora da camada ativa: o mapa cuida (laço)
     if (layer !== this.activeLayer) {
@@ -1716,6 +1807,7 @@ class Editor {
       this.world.querySelectorAll('.ed-bd.sel').forEach((x) => x.classList.remove('sel'));
     }
     const p = this.at(ev);
+    if (ev.button === 0 && !this.spaceDown && this.tool === 'move' && this.mapPick(ev, p)) return;
     if (this.armed && ev.button === 0 && !this.spaceDown && this.tool === 'move' && !t.closest('.ed-el')) {
       ev.preventDefault();
       const it = this.palItems.get(this.armed);
@@ -1878,6 +1970,13 @@ class Editor {
   private dragResult(ev: PointerEvent, dr: DragState): El[] {
     const p = this.at(ev);
     const o = dr.orig!;
+    if (dr.mode === 'target') {
+      // Alvo do gatilho: muda o deslocamento (dx) e a altura (th); a zona fica onde está.
+      const d0 = o.data as TriggerDef;
+      const dx = Math.max(-TRIGGER_DX_MAX, Math.min(TRIGGER_DX_MAX, (d0.dx ?? 0) + Math.round(p.g - dr.g0)));
+      const th = Math.max(-2, Math.min(9, (d0.th ?? 0) + Math.round(p.h - dr.h0)));
+      return setField(setField(this.els, o.id, 'dx', dx), o.id, 'th', th);
+    }
     if (dr.mode === 'move') {
       const dg = Math.round(p.g - dr.g0);
       const dh = Math.round(p.h - dr.h0);
@@ -1957,6 +2056,13 @@ class Editor {
     // O jogo por baixo não recebe nada enquanto o editor está aberto.
     ev.stopPropagation();
     if (typing) {
+      // Enter num campo de janela que pede um nome (bolsa): confirma.
+      const t0 = ev.target as HTMLElement;
+      if (ev.key === 'Enter' && t0.dataset.enter !== undefined) {
+        ev.preventDefault();
+        (t0.closest('.ed-modal')?.querySelector('.ed-btn.go') as HTMLButtonElement | null)?.click();
+        return;
+      }
       if (ev.key === 'Escape') {
         const t = ev.target as HTMLElement;
         if (t.closest('.ed-modal')) t.closest('.ed-modal')!.remove();
@@ -1996,7 +2102,13 @@ class Editor {
     }
     if (k === 'Escape') {
       // Não fecha o editor (fácil demais de apertar sem querer): tira a seleção e volta a mover.
-      if (this.armed) {
+      if (this.pickTarget !== null) {
+        this.pickTarget = null;
+        this.flash('Escolha do alvo cancelada.');
+      } else if (this.bagArmed) {
+        this.armBag(null);
+        this.updateStatus();
+      } else if (this.armed) {
         this.arm(null);
         this.updateStatus();
       } else if (this.sel.size) this.selectNone();
@@ -2025,8 +2137,10 @@ class Editor {
     if (k === '-') return this.setZoom(this.zoom / 1.25);
     if (k === '0') return this.fit();
     if (lk === 't') return this.test(!ev.shiftKey);
+    if (lk === 'b' && ev.shiftKey) return this.bagSave();
     if (lk === 'f') {
       ev.preventDefault();
+      if (this.libTab !== 'pal') this.setLibTab('pal');
       (this.pal.querySelector('input') as HTMLInputElement)?.focus();
       return;
     }
@@ -2231,11 +2345,28 @@ class Editor {
     }
     if (!clip?.items?.length) return this.flash('Nada copiado ainda.');
     const g = at ?? Math.max(0, Math.floor(this.hover.g));
-    const r = pasteEls(this.def as any, this.els, clip, g, 0);
-    if (!r.ids.length) return this.flash('Não deu para colar aqui.');
+    const r = pasteEls(this.def as any, this.els, this.fitClip(clip), g, 0);
+    if (!r.ids.length) return this.flash(clip.items.length ? 'Essas peças não cabem nesta fase (ou não dá para colar aqui).' : 'Não deu para colar aqui.');
     this.commit(r.els);
     this.sel = new Set(r.ids);
     this.refreshSel();
+    this.flash(`${r.ids.length} peça(s) coladas.${r.ids.length < clip.items.length ? ' Algumas peças não cabem nesta fase.' : ''}`);
+  }
+
+  /**
+   * Só o que esta fase aceita: peças de um sistema que ela não tem (quebra-cabeça, casa
+   * assombrada, gatilho fora da Oficina) ficam de fora, e os gatilhos até o máximo da fase.
+   */
+  private fitClip(clip: Clip): Clip {
+    const can = new Set(creatable(this.def as any));
+    let room = TRIGGER_MAX - this.els.filter((e) => e.kind === 'trigger').length;
+    return {
+      items: clip.items.filter((it) => {
+        if (SYSTEM_KINDS.has(it.kind) && !can.has(it.kind)) return false;
+        if (it.kind === 'trigger') return room-- > 0;
+        return true;
+      }),
+    };
   }
 
   /** Copia a seleção para logo depois dela. */
@@ -2266,6 +2397,7 @@ class Editor {
     for (const id of this.sel) this.world.querySelector(`[data-id="${id}"]`)?.classList.add('sel');
     this.drawMini();
     this.renderProps();
+    if (this.libTab === 'bag') this.buildPalette();
   }
 
   /** Vai até um elemento (ou um tile) e pisca. */
@@ -2331,6 +2463,7 @@ class Editor {
         ['Ctrl+C · X · V', 'Copiar · recortar · colar no lugar do mouse (vale entre fases)'],
         ['Ctrl+D · Ctrl+A', 'Duplicar ao lado · selecionar tudo'],
         ['Delete', 'Apagar a seleção'],
+        ['Shift+B', 'Guardar a seleção na bolsa (aba 🎒 Bolsa: clique num trecho e depois no mapa para colar)'],
         ['Ctrl+Z · Ctrl+Y', 'Desfazer · refazer'],
         ['Ctrl+roda · + · − · 0', 'Zoom · caber a altura'],
         ['T · Shift+T', 'Testar daqui · testar do início'],
@@ -2737,8 +2870,8 @@ class Editor {
     }
     if (this.autoLayer && this.activeLayer !== 'backdrop') d.style.pointerEvents = 'none';
     d.addEventListener('pointerdown', (ev) => {
-      // Com uma peça da paleta escolhida, o clique segue para o mapa e coloca a peça.
-      if (this.armed && ev.button === 0) return;
+      // Com peça da paleta, trecho da bolsa ou escolha de alvo, o clique segue para o mapa.
+      if ((this.armed || this.bagArmed || this.pickTarget !== null) && ev.button === 0) return;
       ev.preventDefault();
       ev.stopPropagation();
       this.sel.clear();
@@ -3003,6 +3136,9 @@ class Editor {
       case 'candle':
         f.check('Vela grande (abre a saída)', !!d.big, (b) => field('big', b || undefined));
         break;
+      case 'trigger':
+        this.triggerProps(e, f);
+        break;
       default:
         break;
     }
@@ -3018,6 +3154,7 @@ class Editor {
       this.btn(acts, '🗑 Apagar', () => this.remove(), 'warn', 'Delete');
       if (e.kind !== 'sign' && e.kind !== 'secret') this.btn(acts, '⧉ Duplicar', () => this.duplicate(), '', 'Ctrl+D');
       this.btn(acts, '⎘ Copiar', () => this.copy(), '', 'Ctrl+C');
+      this.btn(acts, '🎒 Guardar na bolsa', () => this.bagSave(), '', 'Shift+B');
     }
     this.btn(acts, 'OK', () => this.selectNone());
     p.appendChild(acts);
@@ -3054,6 +3191,7 @@ class Editor {
     this.btn(acts, '🗑 Apagar todos', () => this.remove(), 'warn', 'Delete');
     this.btn(acts, '⧉ Duplicar ao lado', () => this.duplicate(), '', 'Ctrl+D');
     this.btn(acts, '⎘ Copiar', () => this.copy(), '', 'Ctrl+C');
+    this.btn(acts, '🎒 Guardar na bolsa', () => this.bagSave(), '', 'Shift+B');
     this.btn(acts, 'OK', () => this.selectNone());
     p.appendChild(acts);
   }
@@ -3114,6 +3252,19 @@ class Editor {
     f.check('Limpar o cenário para avançar', !!def.clearToAdvance, (b) => setProp('clearToAdvance', b));
     f.check('Água do pântano', !!def.swamp, (b) => setProp('swamp', b));
     f.check('Céu de brasa', !!def.ember, (b) => setProp('ember', b));
+    // Música e luz (item 8): a trilha de uma área do jogo e o véu de dia/entardecer/noite.
+    f.sel('Música', saneMusic(def.music) ?? '', [['', 'Da área (padrão)'], ...MAKER_MUSIC.map((m) => [m.id, tr(m.text)] as [string, string])], (v) => {
+      setProp('music', saneMusic(v));
+      if (this.hearing) this.hear(v);
+    });
+    const ms = p.lastElementChild as HTMLSelectElement;
+    const row = document.createElement('div');
+    row.className = 'ed-row';
+    ms.replaceWith(row);
+    row.appendChild(ms);
+    this.hearBtn = this.btn(row, '▶', () => (this.hearing ? this.stopHearing() : this.hear(ms.value)), 'sm');
+    this.syncHear();
+    f.sel('Luz', saneLight(def.light) ?? 'day', LIGHT_KINDS.map((k) => [k, LIGHTS[k].text] as [string, string]), (v) => setProp('light', saneLight(v)));
     if (this.maker) {
       // Condição de vitória (só na Oficina). As opções usam o texto do jogo, como o jogador vai ler.
       const goal = saneGoal(def.goal);
@@ -3146,6 +3297,327 @@ class Editor {
       <p><b>Testar daqui</b> (<kbd>T</kbd>) joga a partir do cenário na tela; <kbd>F2</kbd> ou o botão no alto voltam ao editor.</p>
       <p>Tudo é salvo neste navegador. <b>Código</b> manda uma fase para alguém; <b>Exportar</b> guarda todas. <kbd>?</kbd> mostra todos os atalhos.</p>`;
     p.appendChild(help);
+  }
+
+  // ---------- música (item 8) ----------
+
+  /** Toca a trilha escolhida (vazio = a da área, como o jogo escolhe) para ouvir no editor. */
+  private hear(id: string): void {
+    const def = this.def as any;
+    const track = (saneMusic(id) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.idx)?.id ?? 'mare') as Track;
+    if (!this.hearing) this.hearing = { id, prev: currentTrack() };
+    else this.hearing.id = id;
+    playMusic(track, def.id);
+    this.syncHear();
+  }
+  /** Para de ouvir e volta à trilha que tocava antes de abrir o editor. */
+  private stopHearing(): void {
+    const h = this.hearing;
+    if (!h) return;
+    this.hearing = null;
+    if (h.prev) playMusic(h.prev);
+    else stopMusic();
+    this.syncHear();
+  }
+  private syncHear(): void {
+    const b = this.hearBtn;
+    if (!b || !b.isConnected) return;
+    b.textContent = this.hearing ? '■' : '▶';
+    b.title = this.hearing ? 'Parar de ouvir' : 'Ouvir a trilha';
+  }
+
+  // ---------- bolsa de trechos (item 9) ----------
+
+  private setLibTab(k: 'pal' | 'bag'): void {
+    this.libTab = k;
+    this.libTabs.forEach((t, i) => t.classList.toggle('on', (i === 0 ? 'pal' : 'bag') === k));
+    this.root.classList.remove('nolib');
+    this.pal.scrollTop = 0;
+    this.buildPalette();
+  }
+
+  /** Escolhe um trecho da bolsa: o próximo clique no mapa cola ali (Esc cancela). */
+  private armBag(id: string | null): void {
+    const it = id ? this.bag.find((b) => b.id === id) : undefined;
+    this.bagArmed = it ? it.id : null;
+    if (it) {
+      this.arm(null);
+      this.pickTarget = null;
+      if (this.tool !== 'move') this.setTool('move');
+      this.flash(`“${it.name}”: clique no mapa para colar (Esc cancela).`);
+    }
+    this.pal.querySelectorAll<HTMLElement>('.ed-bagi').forEach((x) => x.classList.toggle('armed', x.dataset.id === this.bagArmed));
+  }
+
+  /** Clique no mapa que escolhe o alvo de um gatilho ou cola o trecho da bolsa. Verdadeiro se usou o clique. */
+  private mapPick(ev: PointerEvent, p: { g: number; h: number; inside: boolean }): boolean {
+    if (this.pickTarget === null && !this.bagArmed) return false;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (this.pickTarget !== null) {
+      const id = this.pickTarget;
+      this.pickTarget = null;
+      const e = this.els.find((x) => x.id === id && x.kind === 'trigger');
+      if (!e || !p.inside) return true;
+      const dx = Math.max(-TRIGGER_DX_MAX, Math.min(TRIGGER_DX_MAX, Math.floor(p.g) - gOf(e)));
+      const th = Math.max(-2, Math.min(9, Math.floor(p.h)));
+      this.commit(setField(setField(this.els, id, 'dx', dx), id, 'th', th));
+      this.selectOnly(id);
+      this.flash('Alvo do gatilho escolhido.');
+      return true;
+    }
+    const it = this.bag.find((b) => b.id === this.bagArmed);
+    this.armBag(null);
+    if (it && p.inside) this.paste(Math.max(0, Math.floor(p.g)), it.clip);
+    return true;
+  }
+
+  /** Janela que pede um nome (Enter confirma). */
+  private askName(title: string, value: string, ok: string, done: (name: string) => void): void {
+    const m = this.modal(title, (b) => {
+      const l = document.createElement('label');
+      l.textContent = 'Nome';
+      const i = document.createElement('input');
+      i.type = 'text';
+      i.className = 'gh';
+      i.maxLength = 24;
+      i.value = value;
+      i.dataset.enter = '';
+      b.append(l, i);
+      setTimeout(() => i.select(), 0);
+    });
+    const acts = m.querySelector('.ed-modal>div>div:last-child') as HTMLElement;
+    const go = this.btn(acts, ok, () => {
+      const v = (m.querySelector('input') as HTMLInputElement).value;
+      m.remove();
+      done(v);
+    }, 'go');
+    acts.prepend(go);
+  }
+
+  /** Guarda a seleção na bolsa, com nome (botão 🎒 e Shift+B). */
+  private bagSave(): void {
+    if (!this.sel.size) return this.flash('Escolha algo no mapa para guardar na bolsa.');
+    const clip = copyEls(this.els, [...this.sel]);
+    if (!clip.items.length) return this.flash('O início da fase não vai para a bolsa.');
+    if (this.bag.length >= BAG_MAX) return this.flash(`A bolsa está cheia (${BAG_MAX}). Apague um trecho.`);
+    this.askName('Guardar na bolsa', `Trecho ${this.bag.length + 1}`, '🎒 Guardar', (name) => {
+      const r = bagAdd(this.bag, name, clip);
+      if (!r.ok) return this.flash(r.reason === 'full' ? `A bolsa está cheia (${BAG_MAX}). Apague um trecho.` : r.reason === 'big' ? 'Trecho grande demais para a bolsa.' : 'Nada nesta seleção vai para a bolsa.');
+      this.bag = r.bag;
+      this.flash(saveBag(this.bag) ? 'Trecho guardado na bolsa.' : 'Não deu para guardar neste navegador (armazenamento cheio ou bloqueado).');
+      if (this.libTab === 'bag') this.buildPalette();
+    });
+  }
+
+  private bagChanged(next: BagItem[], msg: string): void {
+    this.bag = next;
+    if (this.bagArmed && !next.some((b) => b.id === this.bagArmed)) this.bagArmed = null;
+    this.flash(saveBag(next) ? msg : 'Não deu para guardar neste navegador (armazenamento cheio ou bloqueado).');
+    if (this.libTab === 'bag') this.buildPalette();
+  }
+
+  /** Aba Bolsa: trechos guardados (nome, peças, miniatura); clicar escolhe para colar. */
+  private renderBag(): void {
+    const p = this.pal;
+    const sc = p.scrollTop;
+    const h = document.createElement('div');
+    h.className = 'ed-grp';
+    h.textContent = `Bolsa de trechos (${this.bag.length}/${BAG_MAX})`;
+    p.appendChild(h);
+    const save = this.btn(p, '🎒 Guardar na bolsa', () => this.bagSave(), 'go', 'Guarda a seleção com um nome (Shift+B)');
+    save.disabled = !this.sel.size;
+    save.style.width = '100%';
+    const tip = document.createElement('p');
+    tip.className = 'ed-hint';
+    tip.textContent = this.bag.length
+      ? 'Clique num trecho e depois no mapa para colar (Esc cancela). Fica neste navegador e vale para qualquer fase.'
+      : 'A bolsa está vazia. Selecione peças no mapa e guarde aqui para colar em qualquer fase, em outro dia.';
+    p.appendChild(tip);
+    const list = document.createElement('div');
+    list.className = 'ed-bag';
+    for (const it of this.bag) {
+      const row = document.createElement('div');
+      row.className = `ed-bagi${this.bagArmed === it.id ? ' armed' : ''}`;
+      row.dataset.id = it.id;
+      const w = clipWidth(it.clip);
+      row.title = `${it.name} · ${it.clip.items.length} peça(s) · ${w} tile(s) de largura`;
+      row.appendChild(this.bagThumb(it));
+      const nm = document.createElement('div');
+      nm.className = 'nm';
+      const b = document.createElement('b');
+      b.textContent = it.name;
+      const sm = document.createElement('small');
+      sm.textContent = `${it.clip.items.length} peça(s) · ${w} tile(s)`;
+      nm.append(b, sm);
+      row.appendChild(nm);
+      const ren = this.btn(row, '✎', () => undefined, 'sm flat', 'Renomear');
+      const del = this.btn(row, '🗑', () => undefined, 'sm flat', 'Apagar da bolsa');
+      ren.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        this.askName('Renomear trecho', it.name, 'Renomear', (name) => this.bagChanged(bagRename(this.bag, it.id, name), 'Trecho renomeado.'));
+      });
+      del.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        if (window.confirm(`Apagar “${it.name}” da bolsa?`)) this.bagChanged(bagRemove(this.bag, it.id), 'Trecho apagado da bolsa.');
+      });
+      row.addEventListener('click', () => this.armBag(this.bagArmed === it.id ? null : it.id));
+      list.appendChild(row);
+    }
+    p.appendChild(list);
+    p.scrollTop = sc;
+  }
+
+  /** Miniatura simples de um trecho: chão, plataformas e pontos coloridos. */
+  private bagThumb(it: BagItem): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 60;
+    const x = c.getContext('2d');
+    if (!x) return c;
+    const w = Math.max(6, clipWidth(it.clip));
+    const tw = c.width / w;
+    const th = c.height / (H_TOP - H_BOT);
+    const y = (h: number) => (H_TOP - h) * th;
+    for (const i of it.clip.items) {
+      const len = i.len ?? 1;
+      if (i.kind === 'seg') {
+        x.fillStyle = '#8a5a3a';
+        x.fillRect(i.dg * tw, y(i.h), len * tw, c.height - y(i.h));
+        x.fillStyle = '#7cc456';
+        x.fillRect(i.dg * tw, y(i.h), len * tw, 3);
+      } else if (i.kind === 'float' || i.kind === 'ghost' || i.kind === 'crumble') {
+        x.fillStyle = i.kind === 'float' ? '#7cc456' : '#b090ff';
+        x.fillRect(i.dg * tw, y(i.h), len * tw, 4);
+      } else if (i.kind === 'trigger' || i.kind === 'wind') {
+        x.fillStyle = i.kind === 'trigger' ? 'rgba(255,213,74,.45)' : 'rgba(200,240,255,.3)';
+        x.fillRect(i.dg * tw, y(i.h + TRIGGER_TALL), len * tw, TRIGGER_TALL * th);
+      } else {
+        x.fillStyle = i.kind === 'enemy' ? '#ff6a6a' : i.kind === 'deco' ? '#6ad27a' : '#ffd54a';
+        x.fillRect(i.dg * tw + tw / 2 - 3, y(i.h) - 7, 6, 6);
+      }
+    }
+    return c;
+  }
+
+  // ---------- gatilho de área (item 10) ----------
+
+  /** Zona tracejada (largura n, altura TRIGGER_TALL), o fantasma do alvo e a linha até ele. */
+  private triggerNode(d: HTMLElement, e: El, place: (l: number, t: number, w: number, h: number) => void): void {
+    const tp = this.tp();
+    const t = triggerOf(e);
+    const act = TRIGGER_ACTS[t.a] ?? TRIGGER_ACTS.gate;
+    const top = this.yOf(e.h + TRIGGER_TALL);
+    const zw = (e.len ?? 1) * tp;
+    const zh = this.yOf(e.h) - top;
+    d.classList.add('ed-trig');
+    place(gOf(e) * tp, top, zw, zh);
+    d.title = `Gatilho de área: ${act.text}. Dispara uma vez quando o herói entra na faixa.`;
+    const lb = document.createElement('div');
+    lb.className = 'tz';
+    lb.textContent = this.zoom >= 0.35 ? `${TRIGGER_ICON[t.a] ?? '⚡'} ${act.text}${t.a === 'sign' && t.t ? `: “${t.t}”` : ''}` : (TRIGGER_ICON[t.a] ?? '⚡');
+    d.appendChild(lb);
+    const tg = triggerSpots(t).target;
+    if (!tg) return;
+    const ghost = document.createElement('div');
+    ghost.className = `ed-tgt ${t.a}`;
+    let gw = tp;
+    let gh = tp;
+    if (t.a === 'gate') gh = (t.w ?? 3) * tp;
+    else if (t.a === 'bridge') {
+      gw = (t.w ?? 4) * tp;
+      gh = tp * 0.5;
+    } else {
+      const ids = t.e?.length ? t.e : ['goblin'];
+      gw = ids.length * tp;
+      for (const id of ids) {
+        const a = this.enemyArt(id);
+        if (a) this.img(ghost, a, '👾', tp * 0.9);
+        else this.icon(ghost, '👾', tp * 0.9);
+      }
+    }
+    const gx = (tg.g - gOf(e)) * tp;
+    const gy = (t.a === 'bridge' ? this.yOf(tg.h) : this.yOf(tg.h) - gh) - top;
+    Object.assign(ghost.style, { left: `${gx}px`, top: `${gy}px`, width: `${gw}px`, height: `${gh}px` });
+    ghost.title = `Alvo: ${act.text.toLowerCase()} · arraste para mudar o lugar`;
+    ghost.addEventListener('pointerdown', (ev) => this.onTargetDown(ev, e));
+    const [x1, y1, x2, y2] = [zw / 2, zh / 2, gx + gw / 2, gy + gh / 2];
+    const line = document.createElement('div');
+    line.className = 'ed-tline';
+    Object.assign(line.style, { left: `${x1}px`, top: `${y1}px`, width: `${Math.hypot(x2 - x1, y2 - y1)}px`, transform: `rotate(${Math.atan2(y2 - y1, x2 - x1)}rad)` });
+    d.append(line, ghost);
+  }
+
+  /** Arrastar o fantasma do alvo muda dx/th do gatilho. */
+  private onTargetDown(ev: PointerEvent, e: El): void {
+    if (this.tool !== 'move' || this.spaceDown || ev.button !== 0) return;
+    ev.preventDefault();
+    ev.stopPropagation();
+    if (this.mapPick(ev, this.at(ev))) return;
+    if (this.sel.size !== 1 || !this.sel.has(e.id)) this.selectOnly(e.id);
+    const p = this.at(ev);
+    this.drag = { mode: 'target', id: e.id, startX: ev.clientX, startY: ev.clientY, g0: p.g, h0: p.h, orig: e, moved: false };
+  }
+
+  /** Painel do gatilho: ação, tamanho do portão/ponte, inimigos, texto da placa e o alvo. */
+  private triggerProps(e: El, f: ReturnType<Editor['form']>): void {
+    const def = this.def as any;
+    const t = triggerOf(e);
+    const set = (patch: Partial<TriggerDef>) => {
+      const nd = saneTrigger({ ...t, ...patch }, screenCount(def));
+      if (!nd) {
+        this.flash(t.a === 'sign' || patch.a === 'sign' ? 'A placa precisa de um texto.' : 'Escolha pelo menos um inimigo.');
+        this.renderProps();
+        return;
+      }
+      this.commit(this.els.map((x) => (x.id === e.id ? { ...x, data: nd } : x)));
+    };
+    f.sel('Ação', t.a, TRIGGER_ACT_KINDS.map((a) => [a, TRIGGER_ACTS[a].text] as [string, string]), (v) => {
+      const a = v as TriggerAct;
+      // Trocar a ação mantém a zona e o alvo; o resto volta ao padrão da ação nova.
+      set({ a, w: TRIGGER_ACTS[a].wDef, dx: t.dx ?? 4, th: t.th ?? 0, e: t.e ?? ['goblin'], t: t.t ?? 'Cuidado!' });
+    });
+    const A = TRIGGER_ACTS[t.a];
+    if (A.wMin !== undefined && A.wMax !== undefined)
+      f.num(`${t.a === 'gate' ? 'Altura do portão' : 'Comprimento da ponte'} (${A.wMin}–${A.wMax})`, t.w ?? A.wDef ?? A.wMin, A.wMin, A.wMax, (w) => set({ w }));
+    if (t.a === 'foes') {
+      const ids = t.e ?? [];
+      const opts = ENEMIES.map((id) => [id, enemyName(id)] as [string, string]);
+      for (let i = 0; i < Math.min(TRIGGER_FOES_MAX, ids.length + 1); i++)
+        f.sel(i === 0 ? `Inimigos (até ${TRIGGER_FOES_MAX})` : '', ids[i] ?? '', i === 0 ? opts : [['', '(nenhum)'], ...opts], (v) => {
+          const list = [...ids];
+          if (v) list[i] = v;
+          else list.splice(i, 1);
+          set({ e: list.filter(Boolean) });
+        });
+    }
+    if (t.a === 'sign') {
+      f.text(`Texto (até ${TRIGGER_TEXT_MAX} letras)`, t.t ?? '', (v) => set({ t: v }), true);
+      (this.props.lastElementChild as HTMLTextAreaElement).maxLength = TRIGGER_TEXT_MAX;
+    }
+    const tg = triggerSpots(t).target;
+    const hint = document.createElement('div');
+    hint.className = 'ed-hint';
+    if (tg) {
+      const s = Math.floor(tg.g / SCREEN_TILES);
+      hint.textContent = `Alvo: cenário ${s + 1}, tile ${tg.g - s * SCREEN_TILES}, altura ${tg.h}. Arraste o fantasma no mapa ou use Escolher alvo.`;
+      this.props.appendChild(hint);
+      const b = this.btn(this.props, '🎯 Escolher alvo', () => {
+        this.bagArmed = null;
+        this.arm(null);
+        this.pickTarget = e.id;
+        this.flash('Clique no mapa onde fica o alvo (Esc cancela).');
+      }, '', 'O próximo clique no mapa define o alvo');
+      b.style.marginTop = '6px';
+    } else {
+      hint.textContent = 'A placa aparece no alto da tela quando o herói entra na faixa.';
+      this.props.appendChild(hint);
+    }
+    const tip = document.createElement('div');
+    tip.className = 'ed-hint';
+    tip.style.marginTop = '6px';
+    tip.textContent = 'Dispara uma vez por partida (morrer não rearma). Mudar o gatilho pede nova prova.';
+    this.props.appendChild(tip);
   }
 
   /** Campos de formulário. */

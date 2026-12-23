@@ -151,13 +151,15 @@ export function blankLevel(styleId: string, name: string): MakerLevel {
   return { uid: newUid(), name, ed, style: st.id, from: 'me', cleared: false, plays: 0, clears: 0, created: now, updated: now };
 }
 
-/** A fase sem o que não muda o jogo (nome, descrição, etiquetas): base da prova de conclusão. */
+/** A fase sem o que não muda o jogo (nome, descrição, etiquetas, trilha, luz): base da prova de conclusão. */
 function gameplayKey(ed: Editable): string {
   const props = { ...(ed.props ?? {}) };
   delete props.name;
   delete props.desc;
   delete props.tags;
   delete props.share;
+  delete props.music;
+  delete props.light;
   return JSON.stringify({ ...ed, props });
 }
 
@@ -183,7 +185,7 @@ export function setMakerInfo(uid: string, info: { desc?: string; tags?: string[]
   return putMaker(lv);
 }
 
-/** O editor mudou a fase: guarda e pede nova prova de conclusão (nome, descrição e etiquetas não contam). */
+/** O editor mudou a fase: guarda e pede nova prova de conclusão (nome, descrição, etiquetas, trilha e luz não contam). */
 export function editMaker(uid: string, ed: Editable): MakerLevel | undefined {
   const lv = getMaker(uid);
   if (!lv) return undefined;

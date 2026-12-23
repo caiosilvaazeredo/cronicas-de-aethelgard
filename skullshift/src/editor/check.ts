@@ -7,6 +7,7 @@
 import { SCREEN_TILES, groundAtEl, screenCount, type El } from './model';
 import { gOf, shownH } from './tools';
 import { CHARS, ITEM_TO_CHAR, type ItemId } from '../game/characters';
+import { triggerSpots, type TriggerDef } from './triggers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyDef = Record<string, any>;
@@ -69,6 +70,11 @@ interface Surf {
   id?: number;
 }
 
+/** Gatilho com a posição do elemento (a do editor vale mais que a guardada no dado). */
+export function triggerOf(e: El): TriggerDef {
+  return { ...(e.data as TriggerDef), screen: e.screen, tile: e.tile, h: e.h, n: e.len ?? (e.data as TriggerDef).n ?? 1 };
+}
+
 /** Superfícies onde se pisa (px; y para cima é negativo, como no jogo). */
 function surfaces(els: El[]): Surf[] {
   const s: Surf[] = [];
@@ -76,6 +82,14 @@ function surfaces(els: El[]): Surf[] {
     if (e.kind !== 'seg' && e.kind !== 'float' && e.kind !== 'ghost' && e.kind !== 'block' && e.kind !== 'crumble') continue;
     const x0 = gOf(e) * T;
     s.push({ x0, x1: x0 + (e.len ?? 1) * T, y: top(e.h), id: e.id, wall: e.kind === 'seg' });
+  }
+  // Ponte de gatilho (item 10): conta como plataforma (aparece quando o herói passa pela zona).
+  for (const e of els) {
+    if (e.kind !== 'trigger') continue;
+    const t = triggerOf(e);
+    const tg = triggerSpots(t).target;
+    if (t.a !== 'bridge' || !tg) continue;
+    s.push({ x0: tg.g * T, x1: (tg.g + (t.w ?? 1)) * T, y: top(tg.h) });
   }
   for (const e of els.filter((x) => x.kind === 'tree')) {
     const len = (e.data as number[])[3] ?? 3;
@@ -226,6 +240,16 @@ export function checkLevel(def: AnyDef, els: El[]): { problems: Problem[]; unrea
   for (let s = 0; s < n; s++) {
     const c = els.filter((e) => e.kind === 'enemy' && e.screen === s).length;
     if (c > 8) P.push({ level: 'dica', msg: `Cenário ${s + 1} com ${c} inimigos: pode ficar pesado no celular.`, g: s * SCREEN_TILES });
+  }
+  // 10) Gatilhos de área: alvo fora da fase; portão antes da zona (o herói não chega ao gatilho).
+  for (const e of els) {
+    if (e.kind !== 'trigger') continue;
+    const t = triggerOf(e);
+    const { g0, target } = triggerSpots(t);
+    if (!target) continue;
+    const where = `cenário ${e.screen + 1}, tile ${e.tile}`;
+    if (target.g < 0 || target.g >= real * SCREEN_TILES) P.push({ level: 'aviso', msg: `Gatilho com alvo fora da fase (${where}).`, id: e.id });
+    else if (t.a === 'gate' && target.g < g0) P.push({ level: 'aviso', msg: `Portão fecha o caminho sem gatilho antes dele (${where}): o herói não chega à zona.`, id: e.id });
   }
   const order: Record<Level, number> = { erro: 0, aviso: 1, dica: 2 };
   return { problems: P.sort((a, b) => order[a.level] - order[b.level]), unreachable };

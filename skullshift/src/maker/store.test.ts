@@ -140,6 +140,18 @@ describe('oficina de fases', () => {
     expect(setMakerInfo('nada', { desc: 'x' })).toBe(false);
   });
 
+  it('onda 3: trilha e luz não pedem nova prova; gatilho de área pede', () => {
+    const lv = blankLevel('campo', 'F');
+    putMaker(lv);
+    clearMaker(lv.uid, 1000);
+    const ed = getMaker(lv.uid)!.ed;
+    editMaker(lv.uid, { ...ed, props: { ...ed.props, music: 'forja', light: 'night' } });
+    expect(getMaker(lv.uid)).toMatchObject({ cleared: true, ed: { props: { music: 'forja', light: 'night' } } });
+    const ed2 = getMaker(lv.uid)!.ed;
+    editMaker(lv.uid, { ...ed2, triggers: [{ screen: 0, tile: 2, h: 0, n: 2, a: 'gate', dx: 4, th: 0, w: 3 }] });
+    expect(getMaker(lv.uid)?.cleared).toBe(false);
+  });
+
   it('item 14: favoritar e dar nota às baixadas; ordenar por nota; lixo guardado sai', () => {
     const a = importMaker(blankLevel('campo', 'A').ed)!;
     const b = importMaker(blankLevel('campo', 'B').ed)!;

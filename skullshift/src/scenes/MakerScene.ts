@@ -10,6 +10,8 @@ import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessB
 import type { Editable } from '../editor/model';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
+import { formatShort, looksShort, resolveShort, shortFor, shortOf } from '../maker/shortcode';
+import { WORLDS_MAX, WORLD_LEVELS_MAX, WORLD_NAME_MAX, readWorlds, worldAdd, worldBegin, worldCurrent, worldDone, worldEnd, worldOpen, worldRemove, worldRename, worldRun, worldSetLevels, worldTakeResult, writeWorlds, type MakerWorld } from '../maker/worlds';
 
 /**
  * Oficina de fases: criar, editar, vencer (prova de conclusão) e compartilhar fases por código,
@@ -72,12 +74,26 @@ const CSS = `
 .mk-sortlbl{color:#fff7dc;text-shadow:0 2px 0 #10223a;font-size:14px;align-self:center}
 .mk-big{font:400 26px/1.1 'Anak Manja PT',system-ui,sans-serif;margin:8px 0}
 .mk-cnt{font-size:13px;color:#3a4a60;text-align:right;margin-top:3px}
+.mk-short{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.mk-short .mk-big{font-family:monospace;font-weight:700;letter-spacing:.12em;user-select:all}
+.mk-wgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:14px;width:min(1120px,100%)}
+.mk-map{display:flex;align-items:center;justify-content:center;padding:10px 4px;background:#cfe8ff;border:3px solid #10223a;border-radius:12px;min-height:76px}
+.mk-path{flex:1 1 14px;min-width:6px;max-width:34px;border-top:4px dotted #10223a;opacity:.6}
+.mk-path.ok{opacity:1;border-top-color:#2a8a3a}
+.mk-mk{position:relative;flex:none;width:50px;height:50px;border-radius:50%;border:4px solid #10223a;background:#fff;font:400 22px/1 'Anak Manja PT',system-ui,sans-serif;color:#10223a;cursor:pointer;padding:0;box-shadow:0 3px 0 #10223a}
+.mk-mk.won{background:#b8f0a0}.mk-mk.open{background:#ffe066}.mk-mk.lock{background:#d8dce4;cursor:default;box-shadow:none}
+.mk-mk:focus-visible,.mk-mk:not(:disabled):hover{outline:3px solid #ffb020;outline-offset:2px}
+.mk-mk i{position:absolute;right:-8px;bottom:-6px;font:14px/1 system-ui,sans-serif;font-style:normal;background:#fff7dc;border:2px solid #10223a;border-radius:999px;padding:2px 3px}
+.mk-pick{display:flex;align-items:center;gap:6px;padding:5px 7px;border:2px solid #10223a;border-radius:10px;background:#fff;margin:4px 0}
+.mk-pick .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mk-pick .n{font:400 18px/1 'Anak Manja PT',system-ui,sans-serif;width:22px;text-align:center}
+.mk-warn{font-size:14px;font-weight:700;color:#a03a00;margin:6px 0}
 @media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}}
 `;
 
 export class MakerScene extends Phaser.Scene {
   private root?: HTMLDivElement;
-  private tab: 'me' | 'code' = 'me';
+  private tab: 'me' | 'code' | 'worlds' = 'me';
   /** Filtro por etiqueta (id de MAKER_TAGS) nas duas abas; null = todas. */
   private tag: string | null = null;
   /** Aba Baixadas: ordem e filtro de favoritas (só na memória da cena). */
@@ -105,8 +121,13 @@ export class MakerScene extends Phaser.Scene {
     if (endlessRun()) endlessEnd();
     const res = endlessTakeResult();
     if (res) this.tab = 'code';
+    // Mundo que saiu (pausa, fim ou outro caminho): encerra e mostra até onde chegou.
+    if (worldRun()) worldEnd();
+    const wres = worldTakeResult();
+    if (wres) this.tab = 'worlds';
     this.render();
     if (res) this.endlessSummary(res);
+    else if (wres) this.worldSummary(wres);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !this.root || this.scene.isPaused()) return;
       const m = document.querySelector('.mk-modal');
@@ -163,10 +184,11 @@ export class MakerScene extends Phaser.Scene {
     const all = makerLevels();
     const tabs = document.createElement('div');
     tabs.className = 'mk-tabs';
-    for (const [k, n] of [['me', tr('Minhas fases')], ['code', tr('Baixadas')]] as const) {
+    const worlds = this.worlds();
+    for (const [k, n] of [['me', tr('Minhas fases')], ['code', tr('Baixadas')], ['worlds', tr('Mundos')]] as const) {
       const t = document.createElement('button');
       t.className = `mk-tab${this.tab === k ? ' on' : ''}`;
-      t.textContent = `${n} (${all.filter((l) => l.from === k).length})`;
+      t.textContent = `${n} (${k === 'worlds' ? worlds.length : all.filter((l) => l.from === k).length})`;
       t.addEventListener('click', () => {
         this.tab = k;
         this.render();
@@ -174,6 +196,12 @@ export class MakerScene extends Phaser.Scene {
       tabs.appendChild(t);
     }
     r.appendChild(tabs);
+    if (this.tab === 'worlds') {
+      this.renderWorlds(r, worlds);
+      const k = keep ? r.querySelector<HTMLElement>(`[data-k="${window.CSS.escape(keep)}"]`) : null;
+      (k ?? (bar.firstElementChild as HTMLButtonElement | null))?.focus();
+      return;
+    }
     const mine = all.filter((l) => l.from === this.tab);
     if (this.tab === 'code') {
       const eb = document.createElement('div');
@@ -410,6 +438,8 @@ export class MakerScene extends Phaser.Scene {
     }
     if (ss.bestMs !== undefined) stat(`⏱ ${trf('Recorde: {0}s', (ss.bestMs / 1000).toFixed(1))}`);
     if (ss.deadliest) stat(`☠ ${trf('Mais mortes: cenário {0} ({1})', ss.deadliest.screen + 1, ss.deadliest.deaths)}`);
+    const sc = shortOf(lv.uid);
+    if (sc) stat(`#${formatShort(sc)}`);
     c.appendChild(stats);
     const acts = document.createElement('div');
     acts.className = 'mk-acts';
@@ -420,6 +450,289 @@ export class MakerScene extends Phaser.Scene {
     this.btn(acts, '🗑', () => this.confirmDelete(lv), 'red sm').title = tr('Apagar');
     c.appendChild(acts);
     return c;
+  }
+
+  // ---------- item 6: mundos do criador ----------
+
+  /** Mundos guardados (fases apagadas já saem pelo saneamento). */
+  private worlds(): MakerWorld[] {
+    return readWorlds((u) => !!getMaker(u));
+  }
+
+  private saveWorlds(list: MakerWorld[], note?: HTMLElement): boolean {
+    if (writeWorlds(list)) return true;
+    if (note) note.textContent = tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+    return false;
+  }
+
+  private renderWorlds(r: HTMLElement, list: MakerWorld[]): void {
+    const bar = document.createElement('div');
+    bar.className = 'mk-bar';
+    const add = this.btn(bar, `＋ ${tr('NOVO MUNDO')}`, () => {
+      const cur = this.worlds();
+      const got = worldAdd(cur, trf('Mundo {0}', cur.length + 1));
+      if (!got || !this.saveWorlds(got.list)) return;
+      this.render();
+      this.worldLevelsDialog(got.world.id);
+    }, 'go');
+    add.dataset.k = 'world-new';
+    add.disabled = list.length >= WORLDS_MAX;
+    r.appendChild(bar);
+    const note = document.createElement('div');
+    note.className = 'mk-sortlbl';
+    note.style.marginBottom = '12px';
+    note.textContent = tr('Mundos ficam só neste navegador.');
+    r.appendChild(note);
+    if (!list.length) {
+      const e = document.createElement('div');
+      e.className = 'mk-empty';
+      e.textContent = tr('Nenhum mundo ainda. Junte até 5 fases numa campanha.');
+      r.appendChild(e);
+      return;
+    }
+    const grid = document.createElement('div');
+    grid.className = 'mk-wgrid';
+    for (const w of list) grid.appendChild(this.worldCard(w));
+    r.appendChild(grid);
+  }
+
+  private worldCard(w: MakerWorld): HTMLElement {
+    const c = document.createElement('div');
+    c.className = 'mk-card';
+    const nm = document.createElement('div');
+    nm.className = 'nm';
+    nm.textContent = w.name;
+    c.appendChild(nm);
+    const n = w.levels.length;
+    if (n) {
+      // Mapa: marcos ligados por trilha pontilhada (✓ vencida, ▶ aberta, 🔒 fechada).
+      const map = document.createElement('div');
+      map.className = 'mk-map';
+      w.levels.forEach((uid, i) => {
+        if (i > 0) {
+          const path = document.createElement('span');
+          path.className = `mk-path${i <= w.won ? ' ok' : ''}`;
+          map.appendChild(path);
+        }
+        const lv = getMaker(uid);
+        const won = i < w.won;
+        const open = worldOpen(w, i);
+        const m = document.createElement('button');
+        m.className = `mk-mk ${won ? 'won' : open ? 'open' : 'lock'}`;
+        m.textContent = String(i + 1);
+        const ic = document.createElement('i');
+        ic.textContent = won ? '✓' : open ? '▶' : '🔒';
+        m.appendChild(ic);
+        m.title = `${trf('Fase {0} de {1}', i + 1, n)}: ${lv?.name ?? ''}`;
+        m.setAttribute('aria-label', m.title);
+        m.dataset.k = `wm-${w.id}-${i}`;
+        m.disabled = !open;
+        m.addEventListener('click', () => this.playWorld(w.id, i));
+        map.appendChild(m);
+      });
+      c.appendChild(map);
+    } else {
+      const e = document.createElement('div');
+      e.className = 'ds';
+      e.textContent = tr('Este mundo ainda não tem fases.');
+      c.appendChild(e);
+    }
+    const chips = document.createElement('div');
+    chips.className = 'mk-chips';
+    const chip = document.createElement('span');
+    chip.className = `mk-chip${worldDone(w) ? ' ok' : ''}`;
+    chip.textContent = worldDone(w) ? `✓ ${tr('MUNDO COMPLETO!')}` : trf('{0}/{1} vencidas', w.won, n);
+    chips.appendChild(chip);
+    c.appendChild(chips);
+    const acts = document.createElement('div');
+    acts.className = 'mk-acts';
+    const go = this.btn(acts, `▶ ${tr('JOGAR')}`, () => this.playWorld(w.id, worldDone(w) ? 0 : Math.min(w.won, n - 1)), 'go sm');
+    go.disabled = !n;
+    go.dataset.k = `wp-${w.id}`;
+    this.btn(acts, `☰ ${tr('Fases')}`, () => this.worldLevelsDialog(w.id), 'blue sm').dataset.k = `wl-${w.id}`;
+    this.btn(acts, `✎ ${tr('Renomear')}`, () => this.worldRenameDialog(w), 'sm').dataset.k = `wr-${w.id}`;
+    const del = this.btn(acts, '🗑', () => this.worldDeleteDialog(w), 'red sm');
+    del.title = tr('Apagar');
+    del.setAttribute('aria-label', del.title);
+    c.appendChild(acts);
+    return c;
+  }
+
+  /** Começa o mundo na fase `i` (precisa estar aberta). */
+  private playWorld(id: string, i: number): void {
+    const w = this.worlds().find((x) => x.id === id);
+    if (!w || !worldBegin(w, i)) return;
+    const lv = getMaker(worldCurrent() ?? '');
+    if (!lv) {
+      worldEnd();
+      worldTakeResult();
+      this.render();
+      return;
+    }
+    this.play(lv);
+  }
+
+  /** Escolher até 5 fases (minhas e baixadas) e a ordem delas. */
+  private worldLevelsDialog(id: string): void {
+    const w = this.worlds().find((x) => x.id === id);
+    if (!w) return;
+    const all = makerLevels();
+    const pick = [...w.levels];
+    const b = this.modal(`${tr('Fases do mundo')}: ${w.name}`);
+    const p = document.createElement('div');
+    p.className = 'mk-note';
+    p.textContent = trf('Escolha até {0} fases, na ordem em que serão jogadas.', WORLD_LEVELS_MAX);
+    const sel = document.createElement('div');
+    const warn = document.createElement('div');
+    warn.className = 'mk-warn';
+    const l2 = document.createElement('div');
+    l2.className = 'mk-lbl';
+    l2.textContent = tr('Fases');
+    const pool = document.createElement('div');
+    const note = document.createElement('div');
+    note.className = 'mk-note';
+    b.append(p, sel, warn, l2, pool, note);
+    const styleOf = (lv: MakerLevel) => {
+      const st = MAKER_STYLES.find((s) => s.id === lv.style);
+      return `${st ? tr(st.name) : ''}${lv.from === 'code' ? ` · ${tr('Baixada')}` : ''}`;
+    };
+    const iconBtn = (parent: HTMLElement, text: string, label: string, k: string, fn: () => void, off = false) => {
+      const x = document.createElement('button');
+      x.className = 'mk-ic';
+      x.textContent = text;
+      x.title = label;
+      x.setAttribute('aria-label', label);
+      x.dataset.k = k;
+      x.disabled = off;
+      x.addEventListener('click', () => {
+        fn();
+        draw(k);
+      });
+      parent.appendChild(x);
+    };
+    const draw = (focus?: string) => {
+      sel.innerHTML = '';
+      pool.innerHTML = '';
+      pick.forEach((uid, i) => {
+        const lv = all.find((l) => l.uid === uid);
+        const row = document.createElement('div');
+        row.className = 'mk-pick';
+        const n = document.createElement('span');
+        n.className = 'n';
+        n.textContent = String(i + 1);
+        const t = document.createElement('span');
+        t.className = 't';
+        t.textContent = lv ? `${lv.name} — ${styleOf(lv)}` : '?';
+        row.append(n, t);
+        iconBtn(row, '↑', tr('Subir'), `up-${uid}`, () => pick.splice(i - 1, 0, ...pick.splice(i, 1)), i === 0);
+        iconBtn(row, '↓', tr('Descer'), `dn-${uid}`, () => pick.splice(i + 1, 0, ...pick.splice(i, 1)), i === pick.length - 1);
+        iconBtn(row, '✕', tr('Tirar'), `rm-${uid}`, () => pick.splice(i, 1));
+        sel.appendChild(row);
+      });
+      if (!pick.length) {
+        const e = document.createElement('div');
+        e.className = 'mk-note';
+        e.textContent = tr('Este mundo ainda não tem fases.');
+        sel.appendChild(e);
+      }
+      const full = pick.length >= WORLD_LEVELS_MAX;
+      for (const lv of all) {
+        if (pick.includes(lv.uid)) continue;
+        const row = document.createElement('div');
+        row.className = 'mk-pick';
+        const t = document.createElement('span');
+        t.className = 't';
+        t.textContent = `${lv.name} — ${styleOf(lv)}`;
+        row.appendChild(t);
+        iconBtn(row, '＋', tr('Pôr no mundo'), `add-${lv.uid}`, () => pick.push(lv.uid), full);
+        pool.appendChild(row);
+      }
+      if (!all.length) {
+        const e = document.createElement('div');
+        e.className = 'mk-note';
+        e.textContent = tr('Nenhuma fase ainda. Crie a primeira!');
+        pool.appendChild(e);
+      }
+      // Mesmo critério de worldSetLevels: mudou a ordem das já vencidas → progresso zera.
+      const lose = w.won > 0 && !w.levels.slice(0, w.won).every((u, i) => pick[i] === u);
+      warn.textContent = lose ? tr('Mudar a ordem das fases já vencidas apaga o progresso do mundo.') : '';
+      const f = focus ? b.querySelector<HTMLElement>(`[data-k="${window.CSS.escape(focus)}"]:not(:disabled)`) : null;
+      (f ?? save).focus();
+    };
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+    const save = this.btn(row, `✓ ${tr('Salvar')}`, () => {
+      if (!this.saveWorlds(worldSetLevels(this.worlds(), id, pick), note)) return;
+      b.parentElement?.remove();
+      this.render();
+    }, 'go sm');
+    b.appendChild(row);
+    draw();
+  }
+
+  private worldRenameDialog(w: MakerWorld): void {
+    const b = this.modal(tr('Renomear'));
+    const name = document.createElement('input');
+    name.maxLength = WORLD_NAME_MAX;
+    name.value = w.name;
+    const note = document.createElement('div');
+    note.className = 'mk-note';
+    b.append(name, note);
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    const ok = () => {
+      if (!this.saveWorlds(worldRename(this.worlds(), w.id, name.value), note)) return;
+      b.parentElement?.remove();
+      this.render();
+    };
+    name.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      e.stopPropagation();
+      ok();
+    });
+    this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
+    this.btn(row, `✓ ${tr('Salvar')}`, ok, 'go sm');
+    b.appendChild(row);
+    name.focus();
+    name.select();
+  }
+
+  private worldDeleteDialog(w: MakerWorld): void {
+    const b = this.modal(tr('Apagar mundo?'));
+    const p = document.createElement('p');
+    p.textContent = trf('"{0}" some deste navegador. As fases continuam guardadas.', w.name);
+    const note = document.createElement('div');
+    note.className = 'mk-note';
+    b.append(p, note);
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm').focus();
+    this.btn(row, `🗑 ${tr('APAGAR')}`, () => {
+      if (!this.saveWorlds(worldRemove(this.worlds(), w.id), note)) return;
+      b.parentElement?.remove();
+      this.render();
+    }, 'red sm');
+    b.appendChild(row);
+  }
+
+  /** Volta de um mundo: completo ou até onde chegou. */
+  private worldSummary(res: { id: string; name: string; done: boolean; reached: number }): void {
+    const b = this.modal(res.name);
+    const c = document.createElement('div');
+    c.className = 'mk-big';
+    if (res.done) c.textContent = tr('MUNDO COMPLETO!');
+    else {
+      const n = this.worlds().find((x) => x.id === res.id)?.levels.length ?? 0;
+      const at = res.reached + 1;
+      c.textContent = trf('Você chegou à fase {0} de {1}.', at, Math.max(n, at));
+    }
+    b.appendChild(c);
+    const row = document.createElement('div');
+    row.className = 'mk-row';
+    this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'go sm').focus();
+    b.appendChild(row);
   }
 
   private modal(title: string): HTMLDivElement {
@@ -562,14 +875,27 @@ export class MakerScene extends Phaser.Scene {
     const b = this.modal(tr('Jogar código'));
     const note = document.createElement('div');
     note.className = 'mk-note';
-    note.textContent = tr('Cole o código que um amigo mandou (começa com SKS1-).');
+    note.textContent = tr('Cole o código de um amigo (SKS1-…) ou digite um código curto deste navegador.');
     const ta = document.createElement('textarea');
-    ta.placeholder = 'SKS1-…';
+    ta.placeholder = tr('SKS1-… ou ABC-DEF-GHJ');
     b.append(note, ta);
     const row = document.createElement('div');
     row.className = 'mk-row';
     this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
     this.btn(row, `▶ ${tr('GUARDAR E JOGAR')}`, async () => {
+      if (looksShort(ta.value)) {
+        // Código curto: só um apelido local para uma fase já guardada aqui.
+        const uid = resolveShort(ta.value, (u) => !!getMaker(u));
+        const lv = uid ? getMaker(uid) : undefined;
+        if (!lv) {
+          note.textContent = tr('Código curto não encontrado neste navegador. Ele só vale onde foi criado; de outro computador, use o código longo (SKS1-).');
+          return;
+        }
+        b.parentElement?.remove();
+        this.tab = lv.from;
+        this.play(lv);
+        return;
+      }
       const got = await decodeLevel(ta.value);
       const chk = got ? importCheck(got.ed) : null;
       if (got && chk && chk.kind !== 'new') {
@@ -664,6 +990,26 @@ export class MakerScene extends Phaser.Scene {
     ta.value = code;
     ta.readOnly = true;
     b.append(p, ta);
+    const sc = shortFor(lv.uid, code);
+    if (sc) {
+      const shown = formatShort(sc);
+      const l = document.createElement('div');
+      l.className = 'mk-lbl';
+      l.textContent = tr('Código curto');
+      const line = document.createElement('div');
+      line.className = 'mk-short';
+      const big = document.createElement('div');
+      big.className = 'mk-big';
+      big.textContent = shown;
+      line.appendChild(big);
+      const cs = this.btn(line, `⎘ ${tr('COPIAR')}`, () => {
+        void navigator.clipboard?.writeText(shown).then(() => (cs.textContent = `✓ ${tr('COPIADO')}`)).catch(() => undefined);
+      }, 'sm');
+      const w = document.createElement('div');
+      w.className = 'mk-note';
+      w.textContent = tr('Este código curto só funciona neste navegador. Para levar a fase a outro computador, use o código longo.');
+      b.append(l, line, w);
+    }
     const rev = getMaker(lv.uid)?.rev ?? 0;
     if (lv.from === 'me' && rev > 1) {
       const v = document.createElement('div');

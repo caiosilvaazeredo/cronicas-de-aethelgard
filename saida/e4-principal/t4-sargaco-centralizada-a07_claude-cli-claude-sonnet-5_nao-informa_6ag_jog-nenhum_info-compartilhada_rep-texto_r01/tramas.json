@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.otavio",
+    "eventoInicialId": "D1.otavio",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

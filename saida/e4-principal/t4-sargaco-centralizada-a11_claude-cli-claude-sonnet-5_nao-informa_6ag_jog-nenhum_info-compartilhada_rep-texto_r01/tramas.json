@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D4.teo",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "No alto da Pedra Alta, Téo vigiava o mar, confiante de que Dalva estava ao seu lado caso algo desse errado. Por causa dessa confiança, desceu até o Galpão da Salga para falar com ela e confirmar que Dalva ainda estava ao seu lado. Tranquilo quanto à lealdade dela, Téo subiu de volta à Pedra Alta para retomar a vigia dos cardumes e dos barcos que se aproximavam. Assim, tranquilo quanto à lealdade de Dalva, seguiu vigiando do alto da Pedra Alta os cardumes e os barcos que se aproximavam.</narracao>\n</invoke>\n"
+  }
+]

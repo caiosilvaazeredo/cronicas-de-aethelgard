@@ -1,0 +1,223 @@
+{
+  "id": "t4-sargaco-distribuida-a01",
+  "nome": "Ilha do Sargaço",
+  "descricao": "A Ilha do Sargaço é uma vila de pescadores de Aethelgard, isolada por correntes frias. O peixe salgado é vendido aos barcos que passam duas vezes por mês; o resto do tempo, a ilha só tem a si mesma.",
+  "locais": [
+    {
+      "id": "salga",
+      "nome": "Galpão da Salga",
+      "descricao": "Galpão de tábuas onde o peixe é aberto, salgado e empilhado em barris."
+    },
+    {
+      "id": "farol",
+      "nome": "Farol do Norte",
+      "descricao": "Torre de pedra no rochedo, com uma sala de guarda e um livro de registros dos barcos."
+    },
+    {
+      "id": "casa-ervas",
+      "nome": "Casa das Ervas",
+      "descricao": "Casebre cheio de raízes secas, onde a ilha vai buscar remédio e conselho."
+    },
+    {
+      "id": "enseada",
+      "nome": "Enseada dos Barcos",
+      "descricao": "Praia de cascalho onde os barcos são puxados para a areia e consertados."
+    },
+    {
+      "id": "armazem",
+      "nome": "Armazém Comunal",
+      "descricao": "Depósito de pedra onde se guardam o sal, as redes de reserva e a parte de cada família."
+    },
+    {
+      "id": "pedra-alta",
+      "nome": "Pedra Alta",
+      "descricao": "Rochedo no sul da ilha, onde se vigiam os cardumes e os barcos que chegam."
+    }
+  ],
+  "faccoes": [],
+  "agentes": [
+    {
+      "id": "dalva",
+      "nome": "Dalva Quilha",
+      "faccao": null,
+      "papel": "dona da salga",
+      "objetivo": "comprar de Otávio Rede os barris de peixe da última safra, que estão na Enseada dos Barcos",
+      "segredo": "deve uma soma alta a Elias Brandão e está com o pagamento atrasado",
+      "localInicial": "salga",
+      "crencas": [
+        "Téo Arraia quer o seu lugar"
+      ]
+    },
+    {
+      "id": "elias",
+      "nome": "Elias Brandão",
+      "faccao": null,
+      "papel": "mestre do farol",
+      "objetivo": "cuidar do Farol do Norte e não deixar que nada lhe falte",
+      "segredo": "viu Inês Corvina sair da Casa das Ervas na noite em que o fogo começou",
+      "localInicial": "farol",
+      "crencas": [
+        "Dalva Quilha vai tentar fugir da dívida"
+      ]
+    },
+    {
+      "id": "ines",
+      "nome": "Inês Corvina",
+      "faccao": null,
+      "papel": "curandeira",
+      "objetivo": "cuidar da Casa das Ervas e não deixar que nada lhe falte",
+      "segredo": "acoberta Otávio Rede diante de toda a vila",
+      "localInicial": "casa-ervas",
+      "crencas": [
+        "alguém sabe que esteve na Casa das Ervas naquela noite"
+      ]
+    },
+    {
+      "id": "otavio",
+      "nome": "Otávio Rede",
+      "faccao": null,
+      "papel": "dono do maior barco",
+      "objetivo": "cuidar da Enseada dos Barcos e não deixar que nada lhe falte",
+      "segredo": null,
+      "localInicial": "enseada",
+      "crencas": [
+        "Inês Corvina está do seu lado",
+        "Zuleica Mar lhe prometeu ajuda e vai cumprir",
+        "Dalva Quilha pagaria bem para ficar com os barris de peixe da última safra"
+      ]
+    },
+    {
+      "id": "zuleica",
+      "nome": "Zuleica Mar",
+      "faccao": null,
+      "papel": "guardiã do armazém comunal",
+      "objetivo": "cuidar do Armazém Comunal e não deixar que nada lhe falte",
+      "segredo": "prometeu ajudar Otávio Rede e não tem intenção de cumprir",
+      "localInicial": "armazem",
+      "crencas": [
+        "Téo Arraia esconde alguma coisa na Pedra Alta"
+      ]
+    },
+    {
+      "id": "teo",
+      "nome": "Téo Arraia",
+      "faccao": null,
+      "papel": "jovem pescador",
+      "objetivo": "tomar o lugar de Dalva Quilha como dona da salga",
+      "segredo": "guarda na Pedra Alta algo que ninguém pode encontrar",
+      "localInicial": "pedra-alta",
+      "crencas": []
+    }
+  ],
+  "variantes": {
+    "6": [
+      "dalva",
+      "elias",
+      "ines",
+      "otavio",
+      "zuleica",
+      "teo"
+    ]
+  },
+  "grafo": {
+    "arestas": [
+      {
+        "de": "dalva",
+        "rel": "divida",
+        "para": "elias",
+        "visivelPara": [
+          "dalva",
+          "elias"
+        ],
+        "posicao": 0
+      },
+      {
+        "de": "elias",
+        "rel": "testemunha",
+        "para": "ines",
+        "onde": "casa-ervas",
+        "visivelPara": [
+          "elias"
+        ],
+        "posicao": 1
+      },
+      {
+        "de": "ines",
+        "rel": "protecao",
+        "para": "otavio",
+        "visivelPara": [
+          "ines",
+          "otavio"
+        ],
+        "posicao": 2
+      },
+      {
+        "de": "otavio",
+        "rel": "promessa",
+        "para": "zuleica",
+        "visivelPara": [
+          "otavio",
+          "zuleica"
+        ],
+        "posicao": 3
+      },
+      {
+        "de": "zuleica",
+        "rel": "suspeita",
+        "para": "teo",
+        "onde": "pedra-alta",
+        "visivelPara": [
+          "zuleica"
+        ],
+        "posicao": 4
+      },
+      {
+        "de": "teo",
+        "rel": "rivalidade",
+        "para": "dalva",
+        "visivelPara": [
+          "teo",
+          "dalva"
+        ],
+        "posicao": 5
+      },
+      {
+        "de": "dalva",
+        "rel": "negocio",
+        "para": "otavio",
+        "onde": "enseada",
+        "visivelPara": [
+          "dalva",
+          "otavio"
+        ],
+        "posicao": 6
+      }
+    ]
+  },
+  "topologia": {
+    "cenario": "sargaco",
+    "tipo": "distribuida",
+    "lambda2Agentes": 1.0,
+    "lambda2Heterogeneo": 0.3934,
+    "modularidade": 0.1224,
+    "centralizacaoGrau": 0.2,
+    "distanciaMedia": 1.6667,
+    "arestasAgentes": 7,
+    "lugaresDeAncora": [
+      "casa-ervas",
+      "enseada",
+      "pedra-alta"
+    ],
+    "atribuicao": 1,
+    "bloco": "sargaco-a01",
+    "tipos": [
+      "divida",
+      "testemunha",
+      "protecao",
+      "promessa",
+      "suspeita",
+      "rivalidade",
+      "negocio"
+    ]
+  }
+}

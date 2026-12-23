@@ -10,6 +10,7 @@ import type { Editable, LevelProps } from './model';
 import { saneDesc, saneGoal, saneShare, saneTags } from './goals';
 import { saneLight, saneMusic } from './mood';
 import { saneTriggers } from './triggers';
+import { saneChests, saneFoe } from './combos';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 const isObj = (v: unknown): v is Record<string, any> => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -42,7 +43,8 @@ function screen(v: unknown): Record<string, unknown> | null {
   if (floats) out.floats = floats;
   for (const k of ['deco', 'enemies', 'storyItems', 'versusItems'] as const) {
     const l = list(v[k], named);
-    if (l) out[k] = l;
+    // Inimigos (item 12): asas e item carregado limpos; combinação sem sentido sai (o inimigo fica).
+    if (l) out[k] = k === 'enemies' ? l.map((t) => saneFoe(t as unknown[])) : l;
   }
   const hangers = list(v.hangers, num);
   if (hangers) out.hangers = hangers;
@@ -132,6 +134,9 @@ export function saneEditable(ed: unknown): Editable | null {
   // Oficina: gatilhos de área (o que está malformado sai; lista vazia fica vazia).
   const triggers = saneTriggers(ed.triggers, n);
   if (triggers) out.triggers = triggers;
+  // Oficina: baús com inimigo (item 12).
+  const chests = saneChests(ed.chests, n);
+  if (chests) out.chests = chests;
   if (ed.arena !== undefined) {
     const a = screen(ed.arena);
     if (a) out.arena = a;

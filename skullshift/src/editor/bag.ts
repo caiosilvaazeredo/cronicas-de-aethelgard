@@ -38,7 +38,7 @@ export interface BagItem {
 const KINDS = new Set<Kind>([
   'seg', 'float', 'deco', 'enemy', 'story', 'versus', 'hanger', 'sign', 'secret', 'wind',
   'gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab',
-  'hdoor', 'lever', 'ghost', 'crumble', 'candle', 'trigger',
+  'hdoor', 'lever', 'ghost', 'crumble', 'candle', 'trigger', 'chest',
 ]);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);

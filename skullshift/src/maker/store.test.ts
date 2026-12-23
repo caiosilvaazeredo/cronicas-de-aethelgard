@@ -257,3 +257,37 @@ describe('oficina de fases', () => {
     expect(shareEd(old.uid)).not.toHaveProperty('fav');
   });
 });
+
+describe('item 13: fantasma do recorde', () => {
+  beforeEach(() => mem.clear());
+  const G = 'G11AAAA';
+
+  it('só o recorde válido grava o fantasma; editar a fase apaga', () => {
+    const lv = blankLevel('campo', 'G');
+    putMaker(lv);
+    clearMaker(lv.uid, 5000, false, G);
+    expect(getMaker(lv.uid)?.ghost).toBeUndefined();
+    clearMaker(lv.uid, 5000, true, G);
+    expect(getMaker(lv.uid)?.ghost).toBe(G);
+    clearMaker(lv.uid, 6000, true, 'G11CCCC');
+    expect(getMaker(lv.uid)?.ghost).toBe(G);
+    clearMaker(lv.uid, 4000, true, 'lixo');
+    expect(getMaker(lv.uid)).toMatchObject({ bestMs: 4000 });
+    expect(getMaker(lv.uid)?.ghost).toBeUndefined();
+    clearMaker(lv.uid, 3000, true, G);
+    const ed = getMaker(lv.uid)!.ed;
+    editMaker(lv.uid, { ...ed, props: { ...ed.props, light: 'night' } });
+    expect(getMaker(lv.uid)?.ghost).toBe(G);
+    editMaker(lv.uid, { ...ed, screens: [...ed.screens, { segments: [[0, 20, 0]] }] });
+    expect(getMaker(lv.uid)?.ghost).toBeUndefined();
+  });
+
+  it('saneamento: fantasma estragado ou sem recorde sai; não vai no código', () => {
+    const lv = blankLevel('campo', 'H');
+    expect(saneMaker({ ...lv, bestMs: 100, ghost: G })?.ghost).toBe(G);
+    expect(saneMaker({ ...lv, bestMs: 100, ghost: 'G1?' })?.ghost).toBeUndefined();
+    expect(saneMaker({ ...lv, ghost: G })?.ghost).toBeUndefined();
+    putMaker({ ...lv, cleared: true, bestMs: 100, ghost: G });
+    expect(JSON.stringify(shareEd(lv.uid))).not.toContain(G);
+  });
+});

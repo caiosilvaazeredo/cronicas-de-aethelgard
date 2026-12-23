@@ -11,9 +11,11 @@ import { saneEditable } from './sane';
 import type { LevelGoal, ShareId } from './goals';
 import type { LightKind } from './mood';
 import { newTrigger, type TriggerAct, type TriggerDef } from './triggers';
+import { newChest, type ChestDef } from './combos';
 export type { GoalKind, LevelGoal } from './goals';
 export type { LightKind } from './mood';
 export type { TriggerAct, TriggerDef } from './triggers';
+export type { ChestDef } from './combos';
 
 export const SCREEN_TILES = 20;
 
@@ -22,7 +24,7 @@ export type Kind =
   | 'start' | 'vstart' | 'secret' | 'wind'
   | 'key' | 'door' | 'gift' | 'ladder' | 'spring' | 'switch' | 'block' | 'stone' | 'tree' | 'sheep' | 'crab'
   | 'hdoor' | 'hkey' | 'lever' | 'ghost' | 'crumble' | 'candle'
-  | 'trigger';
+  | 'trigger' | 'chest';
 
 export interface Pos {
   screen: number;
@@ -53,6 +55,8 @@ export interface Editable {
   backdrop?: Array<{ k: string; x: number; y: number; f: number; s?: number; v?: number }>;
   /** Oficina (item 10): gatilhos de área, com o alvo de cada um (ver `triggers.ts`). */
   triggers?: TriggerDef[];
+  /** Oficina (item 12): baús que soltam um inimigo ao abrir (ver `combos.ts`). */
+  chests?: ChestDef[];
   /** Propriedades da fase (nome, frase de abertura, tema, tiles, vitória, regras). */
   props?: LevelProps;
 }
@@ -177,6 +181,7 @@ const ADAPTERS: Adapter[] = [
   obj('crumble', ['haunt', 'crumbles'], 'n'),
   obj('candle', ['haunt', 'candles']),
   obj('trigger', ['triggers'], 'n'),
+  obj('chest', ['chests']),
 ];
 /** Elementos que existem uma vez só (não são lista). */
 const SINGLE = new Set<Kind>(['key', 'door', 'hkey']);
@@ -379,6 +384,8 @@ function newData(kind: Kind, variant?: string): unknown {
       return { id: variant ?? 'retro', at: [0, 0, 0] };
     case 'trigger':
       return newTrigger((variant as TriggerAct | undefined) ?? 'gate');
+    case 'chest':
+      return newChest(variant);
     default:
       return [0, 0, 0];
   }
@@ -391,7 +398,8 @@ export function creatable(def: AnyDef): Kind[] {
   if (def.puzzle) k.push('gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab');
   if (def.haunt) k.push('hdoor', 'lever', 'ghost', 'crumble', 'candle');
   // Gatilho de área: só na Oficina (o jogo respeita em qualquer fase, mas a campanha não usa).
-  if (def.id === 'maker') k.push('trigger');
+  // Baú com inimigo (item 12): também só na Oficina.
+  if (def.id === 'maker') k.push('trigger', 'chest');
   return k;
 }
 
@@ -432,6 +440,7 @@ export function editableOf(def: AnyDef): Editable {
   if (def.puzzle) e.puzzle = clone(def.puzzle);
   if (def.haunt) e.haunt = clone(def.haunt);
   if (def.triggers) e.triggers = clone(def.triggers);
+  if (def.chests) e.chests = clone(def.chests);
   if (def.boss?.arena) e.arena = clone(def.boss.arena);
   if (def.backdrop) e.backdrop = clone(def.backdrop);
   const props: LevelProps = {};
@@ -443,7 +452,7 @@ export function editableOf(def: AnyDef): Editable {
 /** Põe a parte editável dentro da fase (muda o próprio objeto: todo o jogo passa a ver a fase nova). */
 export function applyEditable(def: AnyDef, e: Editable): void {
   def.screens = clone(e.screens);
-  for (const k of ['storyStart', 'versusStart', 'winds', 'secretItem', 'puzzle', 'haunt', 'triggers'] as const) {
+  for (const k of ['storyStart', 'versusStart', 'winds', 'secretItem', 'puzzle', 'haunt', 'triggers', 'chests'] as const) {
     if (e[k] !== undefined) def[k] = clone(e[k]);
     else delete def[k];
   }

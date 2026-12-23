@@ -114,3 +114,46 @@ export function makeProps(scene: Phaser.Scene): void {
   chest(scene);
   throne(scene);
 }
+
+/**
+ * Combinações da Oficina (item 12): asinha do inimigo voador (`combo_wing`, aponta para a esquerda;
+ * a do outro lado é espelhada), e o baú em duas partes (`chest_base`, `chest_lid`) para a tampa
+ * subir ao abrir. Mesmas cores do `prop_chest`; o fundo do baú aberto mostra o interior escuro.
+ */
+export function makeComboArt(scene: Phaser.Scene): void {
+  if (!scene.textures.exists('combo_wing')) {
+    const p = new Px(12, 9);
+    const W0 = 0xf4f0e6;
+    const W1 = 0xc8c0d8;
+    p.rect(6, 1, 5, 2, W0);
+    p.rect(3, 2, 8, 2, W0);
+    p.rect(1, 4, 10, 2, W0);
+    p.rect(2, 6, 4, 1, W1);
+    p.rect(6, 6, 4, 1, W0);
+    for (const x of [2, 5, 8]) p.set(x, 5, W1);
+    p.rect(9, 1, 2, 5, 0xffffff);
+    p.outline(INK);
+    p.toTexture(scene, 'combo_wing', 3);
+  }
+  if (!scene.textures.exists('chest_base')) {
+    const p = new Px(20, 10);
+    p.rect(1, 0, 18, 9, 0x8a5a2a);
+    p.rect(2, 0, 16, 2, 0x2a1810);
+    p.rect(1, 2, 18, 1, 0x5a3416);
+    for (const x of [3, 15]) p.rect(x, 0, 2, 9, 0xb08a30);
+    p.rect(8, 2, 4, 3, 0xd8b040);
+    p.set(9, 3, INK);
+    p.outline(INK);
+    p.toTexture(scene, 'chest_base', 3);
+  }
+  if (!scene.textures.exists('chest_lid')) {
+    const p = new Px(20, 7);
+    p.rect(1, 1, 18, 5, 0x9a6a36);
+    p.rect(2, 0, 16, 1, 0xb8844a);
+    for (const x of [3, 15]) p.rect(x, 0, 2, 6, 0xb08a30);
+    p.rect(8, 4, 4, 2, 0xd8b040);
+    p.rect(2, 1, 3, 1, 0xffe08a);
+    p.outline(INK);
+    p.toTexture(scene, 'chest_lid', 3);
+  }
+}

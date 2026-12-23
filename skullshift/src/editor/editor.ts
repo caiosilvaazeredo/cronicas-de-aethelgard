@@ -34,6 +34,8 @@ import { currentTrack, playMusic, stopMusic, type Track } from '../game/music';
 import { areaOfLevel } from '../game/areas';
 import { LIGHTS, LIGHT_KINDS, MAKER_MUSIC, saneLight, saneMusic, type LightKind } from './mood';
 import { BAG_MAX, bagAdd, bagRemove, bagRename, clipWidth, loadBag, saveBag, type BagItem } from './bag';
+import { CARRY_ITEMS, CHEST_MAX, saneChest, saneFoe, wingsOk, wingsWhy, type ChestDef } from './combos';
+import { Px } from '../ui/pixelart';
 import { TRIGGER_ACTS, TRIGGER_ACT_KINDS, TRIGGER_DX_MAX, TRIGGER_FOES_MAX, TRIGGER_MAX, TRIGGER_TALL, TRIGGER_TEXT_MAX, saneTrigger, triggerSpots, type TriggerAct, type TriggerDef } from './triggers';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -48,16 +50,16 @@ const KIND_NAME: Record<Kind, string> = {
   start: 'Início da história', vstart: 'Início do versus', secret: 'Item secreto', wind: 'Vento',
   key: 'Chave', door: 'Porta', gift: 'Presente', ladder: 'Escada', spring: 'Mola', switch: 'Alavanca de cor', block: 'Bloco colorido', stone: 'Pedra de ouro', tree: 'Árvore (machado)', sheep: 'Ovelha', crab: 'Caranguejo',
   hdoor: 'Porta (casa assombrada)', hkey: 'Chave (casa assombrada)', lever: 'Alavanca', ghost: 'Piso-fantasma', crumble: 'Piso falso', candle: 'Vela',
-  trigger: 'Gatilho de área',
+  trigger: 'Gatilho de área', chest: 'Baú com inimigo',
 };
 const KIND_ICON: Partial<Record<Kind, string>> = {
   hanger: '🕷️', sign: '🪧', start: '🚩', vstart: '🎮', secret: '🎞️', key: '🔑', door: '🚪', gift: '🎁', ladder: '🪜', spring: '🌀', switch: '🔀', block: '🟥', stone: '🪨', tree: '🌲', sheep: '🐑', crab: '🦀',
-  hdoor: '🚪', hkey: '🗝️', lever: '🎚️', candle: '🕯️', wind: '💨', trigger: '⚡',
+  hdoor: '🚪', hkey: '🗝️', lever: '🎚️', candle: '🕯️', wind: '💨', trigger: '⚡', chest: '🧰',
 };
 /** Ícone de cada ação do gatilho de área (paleta e zona no mapa). */
 const TRIGGER_ICON: Record<TriggerAct, string> = { gate: '🧱', bridge: '🌉', foes: '👾', sign: '💬' };
 /** Peças que só existem com um sistema da fase (quebra-cabeça, casa assombrada, Oficina): colar fora dele não vale. */
-const SYSTEM_KINDS = new Set<Kind>(['gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab', 'hdoor', 'lever', 'ghost', 'crumble', 'candle', 'trigger']);
+const SYSTEM_KINDS = new Set<Kind>(['gift', 'ladder', 'spring', 'switch', 'block', 'stone', 'tree', 'sheep', 'crab', 'hdoor', 'lever', 'ghost', 'crumble', 'candle', 'trigger', 'chest']);
 const ITEMS: ItemId[] = ['bone', 'harpoon', 'spear', 'crest', 'web', 'wing', 'torch', 'honey', 'ember', 'acorn', 'horn'];
 const ITEM_ICON: Record<ItemId, string> = { bone: '🦴', harpoon: '🔱', spear: '🗡️', crest: '🛡️', web: '🕸️', wing: '🪽', torch: '🔥', honey: '🍯', ember: '✨', acorn: '🌰', horn: '📯' };
 const ITEM_NAME: Record<ItemId, string> = { bone: 'Osso', harpoon: 'Arpão', spear: 'Lança', crest: 'Crista', web: 'Teia', wing: 'Asa', torch: 'Tocha', honey: 'Mel', ember: 'Brasa', acorn: 'Bolota', horn: 'Chifre' };
@@ -85,6 +87,32 @@ function enemyBase(id: string): string {
   return AVATAR.has(b) ? b : AVATAR.has(id) ? id : '';
 }
 const enemyName = (id: string) => (CHARS as any)[id]?.name ?? (VARIANTS.find((v) => v.id === id) as any)?.name ?? id.replace(/_/g, ' ');
+
+/** Combinações (item 12): a tupla do inimigo `id` passa por `saneFoe` (asas/carrega recusados saem). */
+function foeFix(els: El[], id: number): El[] {
+  return els.map((x) => (x.id === id && x.kind === 'enemy' && Array.isArray(x.data) ? { ...x, data: saneFoe(x.data) } : x));
+}
+/** Asinha em pixel art (lado esquerdo; o direito é espelhado no CSS). Feita uma vez. */
+let WING_URL: string | null = null;
+function wingArt(): string {
+  if (WING_URL) return WING_URL;
+  const px = new Px(10, 8);
+  const W = 0xf4efe2;
+  const S = 0xc2b8a3;
+  px.rect(6, 1, 3, 1, W);
+  px.rect(4, 2, 5, 1, W);
+  px.rect(1, 3, 8, 1, W);
+  px.rect(2, 4, 7, 1, S);
+  px.rect(3, 5, 5, 1, S);
+  px.rect(5, 6, 3, 1, S);
+  px.outline(0x2a2230);
+  const c = document.createElement('canvas');
+  c.width = px.w * 3;
+  c.height = px.h * 3;
+  const ctx = c.getContext('2d');
+  if (ctx) px.draw(ctx, 0, 0, 3);
+  return (WING_URL = c.toDataURL());
+}
 
 const TILESETS: Array<[string, string]> = [
   ['tilemap', 'Grama'], ['tiles_sand', 'Areia'], ['tiles_ship', 'Navio'], ['tiles_prairie', 'Pradaria'], ['tiles_forest', 'Bosque'], ['tiles_swamp', 'Pântano'],
@@ -217,6 +245,9 @@ const CSS = `
 .ed-pt{display:flex;flex-direction:column;align-items:center;justify-content:flex-end}
 .ed-pt .ic{font-size:var(--fs);line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6));pointer-events:none}
 .ed-pt img{max-width:100%;max-height:100%;object-fit:contain;object-position:bottom;image-rendering:pixelated;filter:drop-shadow(0 1px 1px rgba(0,0,0,.6));pointer-events:none}
+.ed-pt .ed-wing{position:absolute;top:8%;width:46%;max-width:none;max-height:none;pointer-events:none}.ed-pt .ed-wing.l{right:72%}.ed-pt .ed-wing.r{left:72%;transform:scaleX(-1)}
+.ed-pt .ed-carry{position:absolute;bottom:92%;left:50%;transform:translateX(-50%);width:42%;height:42%;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.ed-pt .ed-carry img{width:100%;height:100%}
 .ed-pt .lb{position:absolute;top:100%;left:50%;transform:translateX(-50%);font-size:10px;white-space:nowrap;background:rgba(0,0,0,.55);padding:0 4px;border-radius:3px;pointer-events:none;max-width:170px;overflow:hidden;text-overflow:ellipsis}
 .ed-thread{position:absolute;width:1px;background:rgba(255,255,255,.6);pointer-events:none}
 .ed-box{position:absolute;border:2px dashed #ffd54a;background:rgba(255,213,74,.12);pointer-events:none;z-index:8}
@@ -1175,6 +1206,8 @@ class Editor {
     ]);
     // Oficina: gatilho de área, uma peça por ação (a ação é a variante).
     group('Gatilhos', TRIGGER_ACT_KINDS.map((a) => ({ kind: 'trigger' as Kind, variant: a, icon: TRIGGER_ICON[a], name: TRIGGER_ACTS[a].text })));
+    // Oficina (item 12): peças que levam outra junto (o baú solta um inimigo; a variante é o inimigo).
+    group('Combinações', [{ kind: 'chest' as Kind, variant: 'goblin', icon: '🧰', img: this.tex(['prop_chest']), name: 'Baú com inimigo' }]);
     if (this.libTab === 'bag') {
       p.innerHTML = '';
       this.palTop = undefined;
@@ -1297,6 +1330,10 @@ class Editor {
   private placeNew(kind: Kind, variant: string | undefined, p: { g: number; h: number }): boolean {
     if (kind === 'trigger' && this.els.filter((e) => e.kind === 'trigger').length >= TRIGGER_MAX) {
       this.flash(`No máximo ${TRIGGER_MAX} gatilhos por fase.`);
+      return false;
+    }
+    if (kind === 'chest' && this.els.filter((e) => e.kind === 'chest').length >= CHEST_MAX) {
+      this.flash(`No máximo ${CHEST_MAX} baús por fase.`);
       return false;
     }
     const r = addElement(this.def as any, this.els, kind, p.g - 0.5, kind === 'seg' ? 0 : Math.round(p.h), variant);
@@ -1624,11 +1661,28 @@ class Editor {
       let img: string | null | undefined;
       let name = KIND_NAME[e.kind];
       const data = e.data as any;
+      let wings = false;
+      let lift = 0;
+      let carry: ItemId | undefined;
       if (e.kind === 'enemy') {
         img = this.enemyArt(data[1]);
         icon = '👾';
         name = enemyName(data[1]);
         sz = tp * 1.3;
+        if (data[2] === 1) {
+          wings = true;
+          lift = 1.5;
+          name += ' com asas';
+        }
+        if (data[3]) {
+          carry = data[3] as ItemId;
+          name += ` · carrega ${ITEM_NAME[carry] ?? carry}`;
+        }
+      } else if (e.kind === 'chest') {
+        const c = data as ChestDef;
+        img = this.tex(['prop_chest']);
+        name = `Baú: ${enemyName(c.e)}${c.w ? ' com asas' : ''}`;
+        sz = tp * 0.95;
       } else if (e.kind === 'story' || e.kind === 'versus') {
         icon = ITEM_ICON[data[1] as ItemId] ?? '❔';
         img = this.itemArt(data[1]);
@@ -1658,9 +1712,33 @@ class Editor {
         name = 'Vela grande';
       }
       d.classList.add('ed-pt');
-      place(x + (tp - sz) / 2, this.yOf(h) - sz, sz, sz);
+      place(x + (tp - sz) / 2, this.yOf(h + lift) - sz, sz, sz);
       if (img) this.img(d, img, icon, sz);
       else this.icon(d, icon, sz);
+      if (wings) {
+        for (const side of ['l', 'r']) {
+          const w = document.createElement('img');
+          w.className = `ed-wing ${side}`;
+          w.src = wingArt();
+          w.draggable = false;
+          d.appendChild(w);
+        }
+      }
+      if (carry) {
+        const c = document.createElement('div');
+        c.className = 'ed-carry';
+        const art = this.itemArt(carry);
+        if (art) {
+          const im = document.createElement('img');
+          im.src = art;
+          im.draggable = false;
+          c.appendChild(im);
+        } else {
+          c.textContent = ITEM_ICON[carry] ?? '❔';
+          c.style.fontSize = `${sz * 0.35}px`;
+        }
+        d.appendChild(c);
+      }
       this.label(d, name);
     }
     d.addEventListener('pointerdown', (ev) => this.onElDown(ev, e));
@@ -2360,13 +2438,21 @@ class Editor {
   private fitClip(clip: Clip): Clip {
     const can = new Set(creatable(this.def as any));
     let room = TRIGGER_MAX - this.els.filter((e) => e.kind === 'trigger').length;
-    return {
-      items: clip.items.filter((it) => {
-        if (SYSTEM_KINDS.has(it.kind) && !can.has(it.kind)) return false;
-        if (it.kind === 'trigger') return room-- > 0;
-        return true;
-      }),
-    };
+    let chests = CHEST_MAX - this.els.filter((e) => e.kind === 'chest').length;
+    const out: Clip['items'] = [];
+    for (const it of clip.items) {
+      if (SYSTEM_KINDS.has(it.kind) && !can.has(it.kind)) continue;
+      if (it.kind === 'trigger' && room-- <= 0) continue;
+      if (it.kind === 'chest') {
+        // O baú vem com a combinação (inimigo e asas), limpa de novo; a posição o colar refaz.
+        const c = chests-- > 0 ? saneChest({ ...(it.data as object), screen: 0 }) : null;
+        if (c) out.push({ ...it, data: c });
+        continue;
+      }
+      // Inimigo: asas/carrega viajam na tupla (o que não vale sai).
+      out.push(it.kind === 'enemy' && Array.isArray(it.data) ? { ...it, data: saneFoe(it.data) } : it);
+    }
+    return { items: out };
   }
 
   /** Copia a seleção para logo depois dela. */
@@ -3089,9 +3175,36 @@ class Editor {
     if (hasLength(e.kind)) f.num('Tamanho (tiles)', e.len ?? 1, 1, SCREEN_TILES, (l) => this.commit(resizeElement(this.els, e.id, e.tile, l)));
     const d = e.data as any;
     switch (e.kind) {
-      case 'enemy':
-        f.sel('Inimigo', d[1], ENEMIES.map((id) => [id, `${enemyName(id)} (${id})`]), (v) => field(1, v));
+      case 'enemy': {
+        const foe = (key: number, v: unknown) => this.commit(foeFix(setField(this.els, e.id, key, v), e.id));
+        f.sel('Inimigo', d[1], ENEMIES.map((id) => [id, `${enemyName(id)} (${id})`]), (v) => foe(1, v));
+        // Combinações (item 12): só a Oficina cria (o jogo respeita em qualquer fase).
+        if (def.id === 'maker') {
+          const ck = f.check('Com asas', d[2] === 1, (b) => foe(2, b ? 1 : 0));
+          if (!wingsOk(d[1])) {
+            ck.disabled = true;
+            ck.parentElement!.title = wingsWhy(d[1]);
+            ck.parentElement!.append(` (${wingsWhy(d[1])})`);
+          }
+          f.sel('Carrega', typeof d[3] === 'string' ? d[3] : '', [['', 'Nada'], ...CARRY_ITEMS.map((id) => [id, ITEM_NAME[id] ?? id] as [string, string])], (v) => foe(3, v || undefined));
+        }
         break;
+      }
+      case 'chest': {
+        const c = d as ChestDef;
+        const set = (patch: Partial<ChestDef>) => {
+          const nc = saneChest({ ...c, ...patch }, n);
+          if (nc) this.commit(this.els.map((x) => (x.id === e.id ? { ...x, data: nc } : x)));
+        };
+        f.sel('Inimigo', c.e, ENEMIES.map((id) => [id, `${enemyName(id)} (${id})`]), (v) => set({ e: v }));
+        const ck = f.check('Sai com asas', c.w === 1, (b) => set({ w: b ? 1 : undefined }));
+        if (!wingsOk(c.e)) {
+          ck.disabled = true;
+          ck.parentElement!.title = wingsWhy(c.e);
+          ck.parentElement!.append(` (${wingsWhy(c.e)})`);
+        }
+        break;
+      }
       case 'story':
       case 'versus':
         f.sel('Item', d[1], ITEMS.map((id) => [id, ITEM_NAME[id]]), (v) => field(1, v));
@@ -3182,7 +3295,7 @@ class Editor {
       this.form(p).sel('Trocar todos os inimigos por', '', [['', '(escolha)'], ...ENEMIES.map((id) => [id, enemyName(id)] as [string, string])], (v) => {
         if (!v) return;
         let out = this.els;
-        for (const e of enemies) out = setField(out, e.id, 1, v);
+        for (const e of enemies) out = foeFix(setField(out, e.id, 1, v), e.id);
         this.commit(out);
       });
     }
@@ -3675,6 +3788,7 @@ class Editor {
         c.addEventListener('change', () => set(c.checked));
         l.append(c, document.createTextNode(label));
         p.appendChild(l);
+        return c;
       },
     };
   }

@@ -1068,6 +1068,16 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
   - Gatilho de área (`src/editor/triggers.ts`, `src/game/areatrigger.ts`): peça `trigger` só na Oficina,
     até 12 por fase, ações portão/ponte/inimigos/placa, alvo relativo à zona; dispara uma vez por partida.
   - E2E: `node scripts/oficina/e2e-onda3.cjs`.
+- **Onda 4 (itens 12, 13; backlog completo)**:
+  - Combinações (`src/editor/combos.ts`, `src/game/combo.ts`): inimigo `[tile, id, asas?, carrega?]`;
+    asas recusadas para quem já voa, bicho de água, quem cava e os grandes (lista fixa em combos.ts —
+    variante grande nova entra nela). O voador paira ~1,5 tile sobre o chão onde nasceu, desce perto do
+    herói, e o primeiro golpe derruba as asas. O item carregado cai ao derrotá-lo. Baú (`Editable.chests`,
+    até 12, só na Oficina) abre ao encostar e solta o inimigo uma vez por partida.
+  - Fantasma do recorde (`src/maker/ghost.ts`): amostra a cada 100 ms, até 8000 letras por fase, em
+    `MakerLevel.ghost` (fora do SKS1 e das baixadas). Grava na vitória do início com recorde e condição
+    cumprida; editar a fase apaga. Selo 👻 no cartão. A Oficina saiu do contra-relógio da campanha.
+  - E2E: `node scripts/oficina/e2e-onda4.cjs`.
 
 ### Capturador da validação (scripts/validar/capturar.cjs)
 

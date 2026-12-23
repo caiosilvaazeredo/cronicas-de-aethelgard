@@ -5,7 +5,7 @@ import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
 import { encodeLevel, decodeLevel } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, importCheck, importMaker, makerDesc, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
+import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, importCheck, importMaker, makerDesc, makerGhost, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
 import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPool, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
 import type { Editable } from '../editor/model';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
@@ -437,6 +437,14 @@ export class MakerScene extends Phaser.Scene {
       stat(trf('Vitórias: {0}%', Math.round(ss.rate * 100)));
     }
     if (ss.bestMs !== undefined) stat(`⏱ ${trf('Recorde: {0}s', (ss.bestMs / 1000).toFixed(1))}`);
+    if (makerGhost(lv)) {
+      // Item 13: selo do fantasma do recorde (só o emoji; o texto vai no title/aria-label).
+      const g = document.createElement('span');
+      g.textContent = '👻';
+      g.title = tr('Fantasma do recorde');
+      g.setAttribute('aria-label', g.title);
+      stats.appendChild(g);
+    }
     if (ss.deadliest) stat(`☠ ${trf('Mais mortes: cenário {0} ({1})', ss.deadliest.screen + 1, ss.deadliest.deaths)}`);
     const sc = shortOf(lv.uid);
     if (sc) stat(`#${formatShort(sc)}`);

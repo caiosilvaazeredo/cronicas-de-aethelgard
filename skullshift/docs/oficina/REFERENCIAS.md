@@ -82,8 +82,8 @@ Dono = agente responsável pela implementação. Estado: `a fazer`, `em andament
 | 9 | Bolsa de trechos: guardar um trecho selecionado e colar em qualquer fase | LBP | P2 | oficina-editor | feito (onda 3) |
 | 10 | Gatilho de área: ao entrar, abre porta / liga ponte / solta inimigos / mostra placa | LBP | P2 | oficina-jogo | feito (onda 3) |
 | 11 | Peças recentes e favoritas no topo da paleta; atalhos 1–9 | SMM2 | P1 | oficina-editor | feito (onda 1) |
-| 12 | Combinações: inimigo com asas (voa), inimigo carregando item, baú que solta inimigo | SMM2 | P3 | oficina-jogo | a fazer |
-| 13 | Fantasma do melhor tempo (posições a cada 100 ms, comprimidas) | SMM2 | P3 | oficina-jogo | a fazer |
+| 12 | Combinações: inimigo com asas (voa), inimigo carregando item, baú que solta inimigo | SMM2 | P3 | oficina-jogo | feito (onda 4) |
+| 13 | Fantasma do melhor tempo (posições a cada 100 ms, comprimidas) | SMM2 | P3 | oficina-jogo | feito (onda 4) |
 | 14 | Favoritar e dar nota (1–3 caveiras) às baixadas; ordenar por nota | LBP | P2 | oficina-hub | feito (onda 2) |
 | 15 | Atualizar fase compartilhada mantendo o uid (a baixada antiga é substituída, com aviso) | LBP | P2 | oficina-hub | feito (onda 2) |
 | 16 | Prova de conclusão também com a condição de vitória cumprida | SMM2 | P1 | oficina-jogo | feito (onda 1) |

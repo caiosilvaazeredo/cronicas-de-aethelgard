@@ -2,6 +2,7 @@ import type { Editable } from '../editor/model';
 import type { LevelGoal } from '../editor/goals';
 import { saneEditable } from '../editor/sane';
 import { SHARE_REV_MAX, saneDesc, saneTags } from '../editor/goals';
+import { saneGhost } from './ghost';
 
 /**
  * Oficina de fases (modo de criar e jogar fases, no espírito dos "makers" de plataforma):
@@ -21,6 +22,8 @@ export interface MakerLevel {
   /** O autor venceu a versão atual? (obrigatório para compartilhar) */
   cleared: boolean;
   bestMs?: number;
+  /** Item 13: fantasma do recorde (`ghost.ts`, comprimido). Só existe com `bestMs`; não vai no código. */
+  ghost?: string;
   plays: number;
   clears: number;
   /** Mortes do jogador por cenário (índice = cenário). Ausente = nenhuma ainda. */
@@ -102,6 +105,7 @@ export function saneMaker(v: unknown): MakerLevel | null {
     from: o.from === 'code' ? 'code' : 'me',
     cleared: o.cleared === true,
     ...(typeof o.bestMs === 'number' && Number.isFinite(o.bestMs) ? { bestMs: o.bestMs } : {}),
+    ...(typeof o.bestMs === 'number' && Number.isFinite(o.bestMs) && saneGhost(o.ghost) ? { ghost: o.ghost as string } : {}),
     plays: num(o.plays),
     clears: num(o.clears),
     ...saneDeaths(o.deathsBy, ed.screens.length),
@@ -199,6 +203,8 @@ export function editMaker(uid: string, ed: Editable): MakerLevel | undefined {
   if (!same) {
     lv.cleared = false;
     lv.updated = Date.now();
+    // O fantasma andaria por uma fase que não existe mais (o recorde fica, como antes).
+    delete lv.ghost;
   }
   putMaker(lv);
   return lv;
@@ -206,18 +212,29 @@ export function editMaker(uid: string, ed: Editable): MakerLevel | undefined {
 
 /**
  * Venceu a fase: conta, guarda o melhor tempo e libera o compartilhamento. Devolve se é recorde.
- * Com `goalOk` falso (chegou ao fim sem cumprir a condição de vitória) não conta nada: nem vitória,
- * nem recorde, nem prova de conclusão.
+ * Com `goalOk` falso (chegou ao fim sem cumprir a condição de vitória, ou começou no meio) não conta
+ * nada: nem vitória, nem recorde, nem prova de conclusão, nem fantasma.
+ * `ghost` (item 13, de `GhostRec.encode()`): guardado só se for recorde; recorde sem fantasma válido
+ * apaga o fantasma antigo (ele não é mais o melhor caminho).
  */
-export function clearMaker(uid: string, ms: number, goalOk = true): { first: boolean; record: boolean } {
+export function clearMaker(uid: string, ms: number, goalOk = true, ghost?: string | null): { first: boolean; record: boolean } {
   const lv = getMaker(uid);
   if (!lv || !goalOk) return { first: false, record: false };
   const first = !lv.cleared;
   const record = lv.bestMs === undefined || ms < lv.bestMs;
   lv.cleared = true;
   lv.clears += 1;
-  if (record) lv.bestMs = Math.round(ms);
-  putMaker(lv);
+  if (record) {
+    lv.bestMs = Math.round(ms);
+    const g = saneGhost(ghost);
+    if (g) lv.ghost = g;
+    else delete lv.ghost;
+  }
+  // Sem espaço para o fantasma: grava o resto sem ele.
+  if (!putMaker(lv) && lv.ghost) {
+    delete lv.ghost;
+    putMaker(lv);
+  }
   return { first, record };
 }
 
@@ -247,6 +264,11 @@ export function makerStats(lv: MakerLevel): { plays: number; clears: number; rat
   });
   const rate = lv.plays > 0 ? Math.min(1, lv.clears / lv.plays) : null;
   return { plays: lv.plays, clears: lv.clears, rate, ...(lv.bestMs !== undefined ? { bestMs: lv.bestMs } : {}), deadliest };
+}
+
+/** Fantasma do recorde da fase (item 13), ou undefined. */
+export function makerGhost(lv: MakerLevel): string | undefined {
+  return lv.bestMs !== undefined ? lv.ghost : undefined;
 }
 
 /** Condição de vitória da fase (já limpa pelo saneamento), se houver. */

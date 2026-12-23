@@ -103,7 +103,11 @@ import { levelArt } from '../game/warm';
 import { activeMaker, isMakerSlot, makerReturn, mountMaker } from '../maker/slot';
 import { endlessCurrent, endlessEnd, endlessLose, endlessRun, endlessSkip, endlessWin } from '../maker/endless';
 import { trailArmed, trailBegin, trailDeath, trailEnd, trailKey, trailSample } from '../editor/trail';
-import { clearMaker, diedMaker, getMaker, makerGoal, playedMaker } from '../maker/store';
+import { clearMaker, diedMaker, getMaker, makerGhost, makerGoal, playedMaker } from '../maker/store';
+import { GhostRec, decodeGhost, ghostPos, type Ghost } from '../maker/ghost';
+import { foeCombo, levelChests } from '../editor/combos';
+import { carryDropX, chestNear, hoverFeet, hoverVy, WING_SWOOP_DX } from '../game/combo';
+import { makeComboArt } from '../game/propart';
 import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
 import { goalKey } from '../editor/goals';
 
@@ -190,7 +194,21 @@ export class GameScene extends Phaser.Scene {
   /** Oficina: a partida começou no início guardado (o "Testar daqui" não vale como prova). */
   private makerFromStart = true;
   private controllers: Controller[] = [];
-  private enemies: Array<{ f: Fighter; ai: EnemyAI; acc?: Array<{ img: Phaser.GameObjects.Image; a: Accessory }> }> = [];
+  private enemies: Array<{
+    f: Fighter;
+    ai: EnemyAI;
+    acc?: Array<{ img: Phaser.GameObjects.Image; a: Accessory }>;
+    /** Oficina (item 12): voa até levar o primeiro golpe (`base` = chão onde nasceu). */
+    wing?: { base: number; phase: number; l: Phaser.GameObjects.Image; r: Phaser.GameObjects.Image };
+    /** Oficina (item 12): item que cai quando ele for derrotado. */
+    carry?: { kind: ItemId; img: Phaser.GameObjects.Image };
+  }> = [];
+  /** Oficina (item 12): baús que soltam um inimigo ao abrir (uma vez por partida). */
+  private chests: Array<{ x: number; feet: number; e: string; w: boolean; base: Phaser.GameObjects.Image; lid: Phaser.GameObjects.Image; open: boolean }> = [];
+  /** Oficina (item 13): gravador do caminho desta partida (só começando do início). */
+  private makerRec?: GhostRec;
+  /** Oficina (item 13): fantasma do recorde da fase refazendo o caminho. */
+  private makerGhostRun?: { spr: Phaser.GameObjects.Sprite; g: Ghost; lastX: number; gone: boolean };
   private hangers: Hanger[] = [];
   /** Cena de conversa: o jogo congela enquanto os balões aparecem. */
   private cutscene = false;
@@ -352,6 +370,7 @@ export class GameScene extends Phaser.Scene {
     this.players = [];
     this.controllers = [];
     this.enemies = [];
+    this.chests = [];
     this.hangers = [];
     this.webs = [];
     this.items = [];
@@ -463,7 +482,8 @@ export class GameScene extends Phaser.Scene {
       this.addPlayer(new Fighter(this, x, ground(x), 'skull', 0, this.nameOf(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
       this.checkpointX = x;
       def.screens.forEach((s, si) => {
-        for (const [t, rawChar] of s.enemies ?? []) {
+        for (const tup of s.enemies ?? []) {
+          const [t, rawChar] = tup;
           const ex = this.level.tileX(si, t);
           const char = this.resolveWing(rawChar);
           // Inimigo que o jogo não conhece (fase editada à mão ou código estragado): fica de fora.
@@ -477,6 +497,8 @@ export class GameScene extends Phaser.Scene {
           if (def.haunt && def.theme === 'haunted') f.sprite.setTint(0xc8b8ff);
           this.enemies.push({ f, ai: new EnemyAI(f, () => this.players[0], this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
           this.dungeonArmor(f);
+          const combo = foeCombo(tup as readonly unknown[]);
+          if (combo.wings || combo.carry) this.setupCombo(this.enemies[this.enemies.length - 1], combo.wings, combo.carry, ground(ex));
         }
         for (const [t, kind, h] of s.storyItems ?? []) if (ITEM_TEXTURE[kind]) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
       });
@@ -602,6 +624,7 @@ export class GameScene extends Phaser.Scene {
         );
       if (def.winds) this.setupWinds(def.winds);
       this.setupAreaTriggers(def as unknown as Record<string, unknown>);
+      this.setupChests(def as unknown as Record<string, unknown>);
       if (!def.shmup) this.setupLight(def as unknown as Record<string, unknown>);
       if (def.haunt) {
         this.haunt = new HauntSystem(
@@ -911,6 +934,7 @@ export class GameScene extends Phaser.Scene {
 
     this.fighters.forEach((f) => f.update(delta));
     this.updateAccessories();
+    this.updateCombos();
     this.level.update(time, delta);
 
     if (this.mode === 'story') this.updateStoryScreens();
@@ -945,6 +969,7 @@ export class GameScene extends Phaser.Scene {
     this.escape?.update(time, dt);
     this.puzzle?.update(time, dt);
     if (!this.ended) this.areaTriggers?.update();
+    if (this.chests.length) this.updateChests();
     this.secrets?.update(time, dt);
     this.sea?.update(time, dt);
     this.field?.update(time, dt);
@@ -1971,6 +1996,7 @@ export class GameScene extends Phaser.Scene {
       // Dungeon: nível alto (ou a bênção da Fúria) tira mais de uma camada por golpe.
       const power = killer && this.players.includes(killer) ? (LEVELS[this.levelIndex].dungeon?.power ?? 1) : 1;
       victim.armor -= power;
+      this.dropWings(victim);
       if (victim.armor < 0) {
         victim.armor = 0;
         return this.killFighter(victim, killer, cause);
@@ -2033,11 +2059,24 @@ export class GameScene extends Phaser.Scene {
     }
     const dropY = this.level.landingY(x, victim.feet - 40, victim.feet + 4);
     if (dropped && dropY !== null) this.spawnItem(x, dropped, false, 0, undefined, dropY, victim.def.base ? victim.def.id : undefined);
+    // Oficina (item 12): o item que ele carregava cai onde foi derrotado (além do item de sempre).
+    const carried = this.enemies.find((e) => e.f === victim)?.carry;
+    if (carried && cause === 'hit') {
+      const cx = carryDropX(x, victim.facing, !!(dropped && dropY !== null));
+      const cy = this.level.landingY(cx, victim.feet - 40, victim.feet + 4) ?? this.level.landingY(x, victim.feet - 40, victim.feet + 4) ?? this.level.groundY(cx);
+      if (cy !== null) this.spawnItem(cx, carried.kind, false, 0, undefined, cy);
+    }
 
     const pi = this.players.indexOf(victim);
     if (pi === -1) {
       this.time.delayedCall(victim.deathMs, () => {
-        for (const e of this.enemies) if (e.f === victim) e.acc?.forEach(({ img }) => img.destroy());
+        for (const e of this.enemies) {
+          if (e.f !== victim) continue;
+          e.acc?.forEach(({ img }) => img.destroy());
+          e.carry?.img.destroy();
+          e.wing?.l.destroy();
+          e.wing?.r.destroy();
+        }
         this.enemies = this.enemies.filter((e) => e.f !== victim);
         victim.destroy();
       });
@@ -3350,19 +3389,110 @@ export class GameScene extends Phaser.Scene {
     if (l.stars) this.nightSky(DEPTH.clouds + 0.6);
   }
 
+  /** Id de inimigo que o jogo conhece (o resto vira goblin): gatilhos e baús da Oficina. */
+  private knownFoe(id: string): EnemyId {
+    const ok = (id in CHARS && id !== 'skull' && id !== 'villager') || !!variantOf(id) || id === 'wing' || id === 'wing_fast' || id === 'wing_elite';
+    return (ok ? id : 'goblin') as EnemyId;
+  }
+
+  /**
+   * Combinações (item 12): asas (o corpo perde a gravidade e paira; o 1º golpe gasta a camada extra
+   * de armadura e derruba as asas) e item carregado (pequeno, sobre a cabeça; cai ao derrotá-lo).
+   */
+  private setupCombo(e: GameScene['enemies'][number], wings: boolean, carry?: ItemId, groundFeet?: number): void {
+    const f = e.f;
+    // Chão real onde ele nasceu (logo após criar, `f.feet` ainda não assentou no chão).
+    const floor = groundFeet ?? this.level.groundY(f.x) ?? FLOOR_Y;
+    makeComboArt(this);
+    if (wings && !e.wing) {
+      const d = DEPTH.fighters - 0.1;
+      e.wing = { base: floor, phase: Math.random() * 2, l: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setDepth(d), r: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setFlipX(true).setDepth(d) };
+      e.wing.r.setOrigin(0, 0.7);
+      f.armor += 1;
+      f.body.setAllowGravity(false);
+      // A IA só anda onde há chão na altura dos pés: voando, todo passo é seguro.
+      const air = Object.create(this.level) as Level;
+      air.groundY = () => f.feet;
+      e.ai = new EnemyAI(f, () => this.players[0], air, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
+    }
+    if (carry && !e.carry) e.carry = { kind: carry, img: this.add.image(f.x, f.feet, ITEM_TEXTURE[carry], 0).setScale(0.6).setDepth(DEPTH.fighters + 0.3) };
+  }
+
+  /** Primeiro golpe num voador: as asas caem (penas) e ele volta a andar no chão. */
+  private dropWings(f: Fighter): void {
+    const e = this.enemies.find((x) => x.f === f);
+    const w = e?.wing;
+    if (!e || !w) return;
+    e.wing = undefined;
+    for (const img of [w.l, w.r]) {
+      this.tweens.add({ targets: img, y: img.y + 70, angle: img === w.l ? -50 : 50, alpha: 0, duration: 600, ease: 'Quad.easeIn', onComplete: () => img.destroy() });
+    }
+    this.smokeBurst(f.x, f.feet - f.def.head * 0.6, 0xf4f0e6, 0.6);
+    f.body.setAllowGravity(true);
+    e.ai = new EnemyAI(f, () => this.players[0], this.level, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
+  }
+
+  /** Voo, asinhas batendo e item carregado seguindo o inimigo (chamado a cada quadro). */
+  private updateCombos(): void {
+    const now = this.time.now;
+    const p0 = this.players[0];
+    for (const e of this.enemies) {
+      const f = e.f;
+      if (e.wing) {
+        const w = e.wing;
+        if (f.alive) {
+          const swoop = !!p0?.alive && Math.abs(p0.x - f.x) < WING_SWOOP_DX && f.intent.move === 0;
+          f.body.setVelocityY(hoverVy(f.feet, hoverFeet(w.base, this.level.groundY(f.x), now, w.phase, swoop)));
+        }
+        const flap = 0.55 + 0.45 * Math.abs(Math.sin(now / 90 + w.phase));
+        const y = f.feet - f.def.head * 0.75;
+        const vis = f.alive && f.sprite.visible;
+        w.l.setPosition(f.x - 10, y).setScale(1, flap).setVisible(vis).setAlpha(f.sprite.alpha);
+        w.r.setPosition(f.x + 10, y).setScale(1, flap).setVisible(vis).setAlpha(f.sprite.alpha);
+      }
+      if (e.carry) e.carry.img.setPosition(f.x, f.feet - f.def.head - 22).setVisible(f.alive && f.sprite.visible).setAlpha(f.sprite.alpha);
+    }
+  }
+
+  /** Baús (item 12): o herói encosta, a tampa sobe e sai o inimigo (uma vez por partida). */
+  private setupChests(def: Record<string, unknown>): void {
+    const list = levelChests(def);
+    if (!list.length) return;
+    makeComboArt(this);
+    for (const c of list) {
+      const x = this.level.tileX(c.screen, c.tile);
+      const feet = FLOOR_Y - c.h * TILE;
+      const base = this.add.image(x, feet + 2, 'chest_base').setOrigin(0.5, 1).setDepth(DEPTH.items - 0.1);
+      const lid = this.add.image(x, feet + 2 - base.height, 'chest_lid').setOrigin(0.5, 1).setDepth(DEPTH.items - 0.05);
+      this.chests.push({ x, feet, e: c.e, w: !!c.w, base, lid, open: false });
+    }
+  }
+
+  private updateChests(): void {
+    const p = this.players[0];
+    if (!p?.alive || this.ended || this.cutscene) return;
+    for (const c of this.chests) {
+      if (c.open || !chestNear(p.x, p.feet, c.x, c.feet)) continue;
+      c.open = true;
+      this.tweens.add({ targets: c.lid, y: c.lid.y - 46, angle: -28, alpha: 0, duration: 520, ease: 'Quad.easeOut' });
+      this.smokeBurst(c.x, c.feet, 0xd8b040, 0.8);
+      sfx('clack');
+      this.spawnEnemy(this.knownFoe(c.e), c.x, c.feet, c.w);
+    }
+  }
+
   /** Gatilhos de área (item 10): só o jogador 0 dispara; recomeçar a fase cria tudo de novo. */
   private setupAreaTriggers(def: Record<string, unknown>): void {
     const list = levelTriggers(def);
     if (!list.length) return;
     makeLockGate(this);
     makeFloatPlank(this);
-    const known = (id: string) => (id in CHARS && id !== 'skull' && id !== 'villager') || !!variantOf(id) || id === 'wing' || id === 'wing_fast' || id === 'wing_elite';
     this.areaTriggers = new AreaTriggers(
       {
         scene: this,
         level: this.level,
         player: () => this.players[0],
-        spawnEnemy: (id, x, feet) => void this.spawnEnemy((known(id) ? id : 'goblin') as EnemyId, x, feet),
+        spawnEnemy: (id, x, feet) => void this.spawnEnemy(this.knownFoe(id), x, feet),
         sign: (text) => this.ui?.signText(text, 3000),
         sfx: (k) => sfx(k),
       },
@@ -3798,8 +3928,8 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  /** Inimigo criado no meio da fase (filhotes da Aranha-Rainha). */
-  private spawnEnemy(char: EnemyId, x: number, feet: number): Fighter {
+  /** Inimigo criado no meio da fase (filhotes da Aranha-Rainha, gatilhos e baús da Oficina; `wings`: sai voando). */
+  private spawnEnemy(char: EnemyId, x: number, feet: number, wings = false): Fighter {
     char = this.resolveWing(char);
     const f = new Fighter(this, x, feet, char as CharId, 1, 'enemy');
     f.facing = -1;
@@ -3807,6 +3937,7 @@ export class GameScene extends Phaser.Scene {
     this.physics.add.collider(f.sprite, this.level.ground);
     this.enemies.push({ f, ai: new EnemyAI(f, () => this.players[0], this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
     this.dungeonArmor(f);
+    if (wings) this.setupCombo(this.enemies[this.enemies.length - 1], true, undefined, feet);
     this.smokeBurst(x, feet, 0x8a6ad0, 0.7);
     return f;
   }
@@ -3946,7 +4077,7 @@ export class GameScene extends Phaser.Scene {
         this.makerFail(tr('DESAFIO NÃO CUMPRIDO'), miss ? trf(miss.text, miss.n) : why ? tr(why) : '', true);
         return;
       }
-      const r = clearMaker(this.makerUid, this.runMs, this.makerFromStart);
+      const r = clearMaker(this.makerUid, this.runMs, this.makerFromStart, this.makerRec?.encode());
       const tag = !this.makerFromStart ? tr('Começou no meio: não vale como prova de conclusão.') : r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
       const g = st?.goal;
       const goalLine = g && r.first ? `\n${trf('Desafio: {0}', trf(goalKey(g.k, g.n ?? 0), g.n ?? 0))}` : '';
@@ -4219,13 +4350,15 @@ export class GameScene extends Phaser.Scene {
   /** Fases com contra-relógio: as de atravessar (sem chefe, voo, vila, dungeon, prova ou casa assombrada). */
   get trialEligible(): boolean {
     const d = LEVELS[this.levelIndex];
-    return this.mode === 'story' && !this.net && !d.boss && !d.shmup && !d.dungeon && !d.village && !d.trial && !d.haunt && !d.finale;
+    // Oficina: fora (todas as fases dela dividiriam o recorde do id `maker`); ela tem o próprio fantasma.
+    return this.mode === 'story' && !this.net && !this.makerUid && !d.boss && !d.shmup && !d.dungeon && !d.village && !d.trial && !d.haunt && !d.finale;
   }
 
   private setupTrial(): void {
     this.runMs = 0;
     this.ghostRec = [];
     this.ghost = undefined;
+    this.setupMakerGhost();
     if (!this.trialEligible || !settings().timeTrial) return;
     const best = trialBook().best(LEVELS[this.levelIndex].id);
     if (best?.ghost?.length) {
@@ -4241,10 +4374,51 @@ export class GameScene extends Phaser.Scene {
     this.time.addEvent({ delay: 100, loop: true, callback: tick });
   }
 
+  /**
+   * Oficina (item 13): grava o caminho desta partida (só começando do início: o "Testar daqui" não
+   * vale) e mostra o fantasma do recorde da fase. No desafio sem fim o fantasma não aparece (a fase
+   * é sorteada e a corrida é contra as vidas), mas a vitória ainda pode gravar um novo.
+   */
+  private setupMakerGhost(): void {
+    this.makerRec = undefined;
+    this.makerGhostRun = undefined;
+    if (!this.makerUid || !this.makerFromStart) return;
+    this.makerRec = new GhostRec();
+    if (this.endless) return;
+    const lv = getMaker(this.makerUid);
+    const g = lv ? decodeGhost(makerGhost(lv)) : null;
+    const q = g ? ghostPos(g, 0) : null;
+    if (!g || !q) return;
+    const spr = this.add.sprite(q.x, q.y, 'skull_idle').setAlpha(0.4).setTint(0x9fe8ff).setDepth(DEPTH.fighters - 0.5);
+    if (this.anims.exists('skull_idle')) spr.play('skull_idle');
+    this.makerGhostRun = { spr, g, lastX: q.x, gone: false };
+  }
+
+  private makerGhostTick(): void {
+    const p = this.players[0];
+    if (this.makerRec && p?.alive) this.makerRec.tick(p.sprite.x, p.sprite.y, this.runMs);
+    const gh = this.makerGhostRun;
+    if (!gh || gh.gone) return;
+    const q = ghostPos(gh.g, this.runMs);
+    if (!q) return;
+    if (q.done) {
+      gh.gone = true;
+      this.tweens.add({ targets: gh.spr, alpha: 0, duration: 300, onComplete: () => gh.spr.destroy() });
+      return;
+    }
+    const moving = Math.abs(q.x - gh.lastX) > 0.5;
+    gh.lastX = q.x;
+    const anim = moving ? 'skull_run' : 'skull_idle';
+    if (gh.spr.anims.currentAnim?.key !== anim && this.anims.exists(anim)) gh.spr.play(anim);
+    gh.spr.setPosition(q.x, q.y);
+    if (moving) gh.spr.setFlipX(q.dir < 0);
+  }
+
   /** Conta o tempo, grava o caminho (para virar fantasma) e move o fantasma do recorde. */
   private trialTick(delta: number): void {
     if (this.ended) return;
     this.runMs += delta;
+    this.makerGhostTick();
     if (!this.trialEligible) return;
     const p = this.players[0];
     while (p && this.ghostRec.length * GHOST_STEP_MS <= this.runMs && this.ghostRec.length < 9000) {

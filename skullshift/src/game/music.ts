@@ -481,6 +481,11 @@ function introOf(bars: Bar[]): Bar[] {
 
 let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
+/** Saída das vinhetas: fora do duckGain (a trilha abaixa, a vinheta não) e com volume próprio. */
+let jingleGain: GainNode | null = null;
+/** Instrumentos só das vinhetas (harpa, flauta, piano), ligados ao jingleGain. */
+const jinst: Partial<Record<Inst, Soundfont>> = {};
+const jloaded = new Set<Inst>();
 let lowpass: BiquadFilterNode | null = null;
 const inst: Partial<Record<Inst, Soundfont>> = {};
 /** Instrumentos que já terminaram de baixar (os solistas de cada mundo baixam só quando precisam). */
@@ -556,6 +561,11 @@ function musicVol(): number {
   const s = settings();
   return (s.master / 10) * (s.music / 10);
 }
+/** Volume das vinhetas: quem zera só a música ainda ouve a vitória pelo volume dos efeitos. */
+function jingleVol(): number {
+  const s = settings();
+  return (s.master / 10) * (Math.max(s.music, s.sfx) / 10);
+}
 
 function setup(a: AudioContext): void {
   if (bus) return;
@@ -569,6 +579,18 @@ function setup(a: AudioContext): void {
   lp.Q.value = 0.4;
   lowpass = lp;
   duckGain.connect(bus).connect(lp).connect(a.destination);
+  // Vinhetas: direto no passa-baixa, sem passar pelo duckGain nem pelo volume da música.
+  jingleGain = a.createGain();
+  jingleGain.gain.value = jingleVol();
+  jingleGain.connect(lp);
+  for (const i of ['harp', 'flute', 'piano'] as Inst[]) {
+    const [name, volume] = SF[i];
+    const sf = new Soundfont(a, { instrumentUrl: `./assets/sf/${name}-mp3.js`, destination: jingleGain, volume });
+    jinst[i] = sf;
+    sf.load.then(() => jloaded.add(i)).catch(() => {
+      /* sem amostra: a vinheta usa a flauta */
+    });
+  }
   ctx = a;
   void Promise.all((['guitar', 'harp', 'flute', 'ocarina', 'piano'] as Inst[]).map(want))
     .then(() => {
@@ -702,14 +724,30 @@ export function stopMusic(): void {
 
 export const currentTrack = (): Track | undefined => (pending ?? current)?.track;
 
+/** Abaixamento em curso (relógio de áudio): até quando e até que nível. */
+let duckUntil = 0;
+let duckTo = 1;
+
+/**
+ * Junta um abaixamento novo ao que já está em curso: nunca encurta nem sobe um abaixamento maior
+ * (o lampejo de memória pede dois seguidos; vale o mais longo e o mais fundo).
+ */
+export function __duckPlan(now: number, ms: number, to: number, until: number, prevTo: number): { until: number; to: number } {
+  const active = until > now;
+  return { until: Math.max(now + ms / 1000, active ? until : 0), to: active ? Math.min(to, prevTo) : to };
+}
+
 /** Abaixa a música por um instante (lembranças, vitória) e volta, sem parar. */
 export function duckMusic(ms: number, to = 0.3): void {
   const a = audio();
   if (!a || !duckGain) return;
+  const plan = __duckPlan(a.currentTime, ms, to, duckUntil, duckTo);
+  duckUntil = plan.until;
+  duckTo = plan.to;
   const g = duckGain.gain;
   g.cancelScheduledValues(a.currentTime);
-  g.setTargetAtTime(to, a.currentTime, 0.12);
-  g.setTargetAtTime(1, a.currentTime + ms / 1000, 0.5);
+  g.setTargetAtTime(plan.to, a.currentTime, 0.12);
+  g.setTargetAtTime(1, plan.until, 0.5);
 }
 
 type JNote = { inst: Inst; midi: number; at: number; len: number; vel: number };
@@ -752,18 +790,20 @@ function keyNow(): { pc: number; minor: boolean } {
   return st ? { pc: st.root % 12, minor: st.mode[2] === 3 } : { pc: 0, minor: false };
 }
 
+/** Toca as vinhetas nos instrumentos próprios (fora do duckGain), no volume cheio das vinhetas. */
 function playNotes(a: AudioContext, notes: JNote[], t: number): void {
+  jingleGain?.gain.setTargetAtTime(jingleVol(), a.currentTime, 0.02);
   for (const n of notes) {
-    const who: Inst = loaded.has(n.inst) ? n.inst : 'flute';
-    inst[who]?.start({ note: n.midi, time: t + n.at, duration: n.len, velocity: n.vel, decayTime: DECAY[who] ?? 0.4 });
+    const who: Inst = jloaded.has(n.inst) ? n.inst : 'flute';
+    jinst[who]?.start({ note: n.midi, time: t + n.at, duration: n.len, velocity: n.vel, decayTime: DECAY[who] ?? 0.4 });
   }
 }
 
 /** Toca o tema da memória por cima da música (que abaixa um pouco). */
 export function memoryTheme(): void {
   const a = audio();
-  if (!a || !ready || musicVol() <= 0) return;
-  duckMusic(5200, 0.35);
+  if (!a || !ready || jingleVol() <= 0) return;
+  duckMusic(5800, 0.35);
   const k = keyNow();
   playNotes(a, memoryNotes(k.pc), a.currentTime + 0.08);
 }
@@ -771,7 +811,7 @@ export function memoryTheme(): void {
 /** Vinhetas curtas por cima da música (que só abaixa), no tom dela: vitória, selo, derrota, lembrança. */
 export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
   const a = audio();
-  if (!a || !ready || musicVol() <= 0) return;
+  if (!a || !ready || jingleVol() <= 0) return;
   if (kind === 'flash') return memoryTheme();
   duckMusic(kind === 'seal' ? 2600 : 1500, 0.2);
   const k = keyNow();

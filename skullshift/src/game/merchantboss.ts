@@ -298,7 +298,8 @@ export class MerchantBoss extends Boss {
   }
 
   protected onPlayerDied(): void {
-    for (const g of this.gang) if (g.alive) g.sprite.setVisible(false);
+    this.dismissMinions(this.gang);
+    this.gang = [];
     this.reveal();
   }
 }

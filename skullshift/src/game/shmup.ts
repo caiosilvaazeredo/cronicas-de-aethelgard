@@ -123,6 +123,20 @@ interface BossDef {
   crown: boolean;
 }
 
+/** Aviso antes do bote do chefe de voo (s). */
+export const BOSS_DASH_WINDUP = 0.45;
+
+/**
+ * Vida do chefe de voo. A montaria morcego (tiro triplo a cada 190 ms, ~15,8 acertos/s) derrubava
+ * o Diabrete em ~4 s; na rota do morcego a vida sobe para a luta durar 15 s ou mais de tiro
+ * contínuo (240 ÷ 15,8 ≈ 15 s; 300 ÷ 15,8 ≈ 19 s). Rota da abelha (ferrão a cada 260 ms,
+ * ~3,8 acertos/s) fica como era: Diabrete 40 (~10 s), Rei dos Morcegos 60 (~16 s).
+ */
+export function shmupBossHp(boss: 'imp' | 'king', pact: 'bat' | 'bee'): number {
+  if (pact === 'bee') return boss === 'imp' ? 40 : 60;
+  return boss === 'imp' ? 240 : 300;
+}
+
 const BOSSES: Record<'imp' | 'bee' | 'bat', BossDef> = {
   imp: { key: 'imp_idle', scale: 3, hp: 40, name: 'DIABRETE GIGANTE', title: 'Senhor dos Céus', color: 0xe05a2a, shot: 0xff7a1a, patterns: 4, crown: false },
   bee: { key: 'king_bee_idle', scale: 2.1, hp: 90, name: 'REI DAS ABELHAS', title: 'Soberano da Colmeia', color: 0xb0306a, shot: 0xffd36b, patterns: 4, crown: false },
@@ -375,7 +389,7 @@ export class ShmupSystem {
   // ---------- chefe: Diabrete Gigante ----------
 
   private bossSpawned = false;
-  private boss?: { def: BossDef; sprite: Phaser.GameObjects.Sprite; crown?: Phaser.GameObjects.Image; hp: number; max: number; t: number; next: number; k: number; dashing: number; hurt: number; dying: boolean };
+  private boss?: { def: BossDef; sprite: Phaser.GameObjects.Sprite; crown?: Phaser.GameObjects.Image; hp: number; max: number; t: number; next: number; k: number; dashing: number; windup: number; hurt: number; dying: boolean };
 
   private spawnBoss(): void {
     const s = this.host.scene;
@@ -384,9 +398,8 @@ export class ShmupSystem {
     const def = BOSSES[this.host.boss === 'king' ? this.enemy : 'imp'];
     const sprite = s.add.sprite(this.right + 200, (this.host.top + this.host.bottom) / 2, def.key).setScale(def.scale).setFlipX(true).setDepth(DEPTH.fighters).play(def.key);
     const crown = def.crown ? s.add.image(sprite.x, sprite.y, 'queen_crown').setAlpha(0).setScale(1.3).setDepth(DEPTH.fighters + 0.1) : undefined;
-    // O morcego bate muito mais forte: o Diabrete aguenta mais quando ele é o aliado.
-    const hp = def === BOSSES.imp && !this.hard ? 60 : def.hp;
-    this.boss = { def, sprite, crown, hp, max: hp, t: 0, next: s.time.now + 2200, k: 0, dashing: 0, hurt: 0, dying: false };
+    const hp = shmupBossHp(def === BOSSES.imp ? 'imp' : 'king', this.host.pact);
+    this.boss = { def, sprite, crown, hp, max: hp, t: 0, next: s.time.now + 2200, k: 0, dashing: 0, windup: 0, hurt: 0, dying: false };
     s.cameras.main.shake(400, 0.006);
     sfx('boss');
     this.host.bar?.()?.bossWarning();
@@ -403,7 +416,16 @@ export class ShmupSystem {
     b.t += dt;
     const homeX = this.right - 200;
     // Entra pela direita e flutua; no bote avança até o jogador e volta.
-    if (b.dashing > 0) {
+    if (b.windup > 0) {
+      // Aviso do bote: recua um pouco piscando em vermelho; depois avança.
+      b.windup -= dt;
+      b.sprite.x += 140 * dt;
+      if (b.windup > 0) b.sprite.setTint(Math.floor(time / 70) % 2 ? 0xff5c5c : 0xffffff);
+      else {
+        b.sprite.clearTint();
+        b.dashing = 0.9;
+      }
+    } else if (b.dashing > 0) {
       b.dashing -= dt;
       b.sprite.x += -900 * dt;
       if (b.dashing <= 0) b.sprite.x = Math.max(b.sprite.x, this.left + 200);
@@ -413,7 +435,7 @@ export class ShmupSystem {
     b.crown?.setPosition(b.sprite.x - 8, b.sprite.y - 30 * b.def.scale);
     // Padrões por parte da vida (barra em 3): parte I e II têm ataques próprios; na III, todos e
     // mais rápidos.
-    if (time >= b.next && b.dashing <= 0 && this.alive) {
+    if (time >= b.next && b.dashing <= 0 && b.windup <= 0 && this.alive) {
       const stage = stageOf(b.hp, b.max);
       const angry = stage >= 2;
       b.next = time + (angry ? 1500 : 2200) * (this.hard ? 0.85 : 1);
@@ -430,7 +452,8 @@ export class ShmupSystem {
             shoot(Phaser.Math.Angle.Between(b.sprite.x, b.sprite.y, this.x, this.y), 480);
           });
       } else if (k === 2) {
-        b.dashing = 0.9;
+        // Bote em duas etapas: 450 ms de aviso ("!", recuo, piscar) e só então a investida.
+        b.windup = BOSS_DASH_WINDUP;
         this.host.popText(b.sprite.x, b.sprite.y - 140, '!', '#ff5c5c');
       } else if (k === 3) {
         const y = Phaser.Math.Between(this.host.top + 60, this.host.bottom - 60);

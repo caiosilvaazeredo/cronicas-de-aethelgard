@@ -18,6 +18,21 @@ const BODY_H = 50;
 const CROUCH_SPEED = 120;
 /** O segundo pulo (no ar) é um pouco mais fraco. */
 const DOUBLE_JUMP = 0.88;
+/** Pulo variável: soltar PULAR subindo corta a velocidade para esta (px/s). Segurado = pulo cheio. */
+export const JUMP_CUT_V = 230;
+/** Coyote: ainda dá o pulo do chão até este tempo depois de sair da borda (ms). */
+export const COYOTE_MS = 100;
+/** Buffer: um PULAR apertado no ar até este tempo antes de pousar pula ao tocar o chão (ms). */
+export const JUMP_BUFFER_MS = 120;
+
+/**
+ * Velocidade vertical depois do corte do pulo variável: só corta quem ainda sobe mais rápido
+ * que JUMP_CUT_V e já soltou o botão.
+ */
+export function cutJumpVy(vy: number, held: boolean): number {
+  return !held && vy < -JUMP_CUT_V ? -JUMP_CUT_V : vy;
+}
+
 /** Janela do contra-golpe (apertar ATAQUE no instante do golpe), em ms. */
 const PARRY_MS = 170;
 /** Pique: multiplicador de velocidade. */
@@ -70,6 +85,13 @@ export class Fighter {
   private stunUntil = 0;
   private stars: Phaser.GameObjects.Image[] = [];
   private jumps = 0;
+  /** Pulo do jogador que ainda pode ser cortado ao soltar PULAR (não vale para truques, molas etc.). */
+  private jumpCut = false;
+  /** vy do quadro anterior durante o pulo cortável (subiu de repente = impulso de fora: mola, escada). */
+  private jumpCutVy = 0;
+  /** Último instante no chão (coyote) e último PULAR que não deu em nada (buffer). */
+  private groundAt = -Infinity;
+  private jumpBufferAt = -Infinity;
   private lastDust = 0;
   /** Voo do morcego: tempo restante (ms) até tocar o chão de novo. */
   private flightLeft = 0;
@@ -387,7 +409,18 @@ export class Fighter {
     this.applySquash(now);
     if (grounded && this.body.velocity.y >= 0) {
       this.jumps = 0;
+      this.groundAt = now;
       if (d.fly) this.flightLeft = d.fly;
+    }
+    // Pulo variável (só jogadores): soltou PULAR ainda subindo → o pulo fica curto.
+    // A gravidade só aumenta vy; se vy caiu, foi um impulso de fora (mola, escada...) e não se corta.
+    if (this.jumpCut) {
+      const vy = this.body.velocity.y;
+      if (vy >= 0 || vy < this.jumpCutVy - 1 || this.state === 'stun') this.jumpCut = false;
+      else if (!it.jumpHeld) {
+        this.body.setVelocityY(cutJumpVy(vy, false));
+        this.jumpCut = false;
+      } else this.jumpCutVy = vy;
     }
 
     if (this.state === 'stun') {
@@ -455,8 +488,13 @@ export class Fighter {
       } else if (it.attack && this.cooldown <= 0 && !this.carrying) {
         this.startAttack();
       } else {
-        if (it.jump) {
-          if (grounded) {
+        // Buffer: PULAR apertado pouco antes de pousar vale agora. Coyote: logo depois de sair da
+        // borda ainda é pulo do chão (sem gastar o duplo). Os dois só para jogadores.
+        const buffered = this.isPlayer && grounded && now - this.jumpBufferAt <= JUMP_BUFFER_MS;
+        const coyote = this.isPlayer && !grounded && this.jumps === 0 && !this.swimming && now - this.groundAt <= COYOTE_MS;
+        if (it.jump || buffered) {
+          this.jumpBufferAt = -Infinity;
+          if (grounded || coyote) {
             // Parada de mão (agachado) e cambalhota para trás (logo depois de virar): saltos mais altos.
             let k = this.carrying ? 0.92 : 1;
             let trick = 0;
@@ -472,6 +510,7 @@ export class Fighter {
             this.setCrouch(false);
             this.body.setVelocityY(-JUMP_V * k);
             this.jumps = this.carrying ? 2 : 1;
+            this.armJumpCut(!trick);
             this.onJump?.(this);
             if (trick) {
               this.scene.tweens.add({ targets: this.sprite, angle: { from: 0, to: 360 * this.facing * trick }, duration: 460, ease: 'Cubic.easeOut', onComplete: () => this.sprite.setAngle(0) });
@@ -486,6 +525,7 @@ export class Fighter {
             // Pulo duplo: um segundo impulso no ar, com uma cambalhota.
             this.body.setVelocityY(-JUMP_V * DOUBLE_JUMP);
             this.jumps = 2;
+            this.armJumpCut(true);
             this.onJump?.(this);
             if (this.isPlayer) sfx('jump', 1.25);
             this.squash(0.85, 1.18, 220);
@@ -497,6 +537,9 @@ export class Fighter {
               ease: 'Cubic.easeOut',
               onComplete: () => this.sprite.setAngle(0),
             });
+          } else if (it.jump && this.isPlayer) {
+            // No ar sem pulo sobrando: guarda o aperto para o pouso.
+            this.jumpBufferAt = now;
           }
         }
         const sprinting = it.sprint && !this.crouching && !guarding;
@@ -773,6 +816,12 @@ export class Fighter {
     return Math.floor(this.attackT * this.def.attack.fps);
   }
 
+  /** Liga o corte do pulo variável para o pulo que acabou de sair (só jogadores). */
+  private armJumpCut(on: boolean): void {
+    this.jumpCut = on && this.isPlayer;
+    this.jumpCutVy = this.body.velocity.y;
+  }
+
   private startAttack(): void {
     this.state = 'attack';
     this.attackT = 0;
@@ -783,6 +832,18 @@ export class Fighter {
     if (this.isPlayer) {
       sfx('attack');
       this.onSwing?.(this);
+    } else {
+      // Aviso do golpe inimigo: som mais grave e um brilho de um instante no corpo.
+      sfx('attack', 0.7);
+      const s = this.sprite;
+      const prev = s.isTinted && !s.tintFill ? s.tintTopLeft : undefined;
+      s.setTintFill(0xfff1a8);
+      this.scene.time.delayedCall(60, () => {
+        // Só desfaz se o brilho ainda é o nosso (a morte, por exemplo, troca a cor).
+        if (!s.active || !s.tintFill) return;
+        if (prev !== undefined) s.setTint(prev);
+        else s.clearTint();
+      });
     }
     // Nadando (nado livre), o ataque também é deitado.
     const swimAtk = `${this.def.id}_swim_attack`;
@@ -883,6 +944,8 @@ export class Fighter {
     this.knockT = 0;
     this.cooldown = 0.2;
     this.jumps = 0;
+    this.jumpCut = false;
+    this.jumpBufferAt = -Infinity;
     this.sprite.setX(x);
     this.applyChar(this.baseChar, feetY);
     this.body.setVelocity(0, 0);

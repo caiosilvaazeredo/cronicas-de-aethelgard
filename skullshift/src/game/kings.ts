@@ -124,7 +124,8 @@ abstract class KingBoss extends Boss {
   }
 
   protected onPlayerDied(): void {
-    for (const m of this.minions) if (m.alive) m.sprite.setVisible(false);
+    this.dismissMinions(this.minions);
+    this.minions = [];
   }
 
   destroy(): void {

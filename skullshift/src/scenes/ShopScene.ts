@@ -293,6 +293,9 @@ export class ShopScene extends Phaser.Scene {
       onComplete: () => {
         sheep.play('sheep_idle');
         const bite = this.add.graphics().setDepth(5);
+        // Farelos: um emissor só para as três mordidas (explode em cada ponto), em vez de um por mordida.
+        const crumbs = this.add.particles(0, 0, 'spark', { speed: { min: 40, max: 120 }, angle: { min: 60, max: 120 }, gravityY: 400, lifespan: 600, scale: { start: 0.25, end: 0.1 }, tint: 0xc89858, emitting: false }).setDepth(6);
+        this.time.delayedCall(3 * 450 + 700, () => crumbs.destroy());
         [0, 1, 2].forEach((i) => {
           this.time.delayedCall(i * 450, () => {
             sfx('clack', 0.6 + i * 0.05);
@@ -300,7 +303,7 @@ export class ShopScene extends Phaser.Scene {
             // Marca de mordida (meia-lua do céu) e farelos de madeira caindo.
             const r = (P ? 26 : 16) - i * 3;
             bite.fillStyle(0x5a3a22, 1).fillCircle(cx + i * r * 0.9, cy - i * r * 0.5, r);
-            this.add.particles(cx + i * r, cy, 'spark', { speed: { min: 40, max: 120 }, angle: { min: 60, max: 120 }, gravityY: 400, lifespan: 600, scale: { start: 0.25, end: 0.1 }, tint: 0xc89858, emitting: false }).setDepth(6).explode(6);
+            crumbs.explode(6, cx + i * r, cy);
           });
         });
         this.time.delayedCall(1500, () => {

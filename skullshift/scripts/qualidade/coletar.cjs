@@ -1,0 +1,191 @@
+#!/usr/bin/env node
+// Coletor de evidências do sistema de qualidade (ver docs/qualidade/PLANO.md §4 e a skill qualidade-jogo).
+// Junta dados do jogo, medidas de game feel, relatórios dos robôs jogadores e capturas de menus e fases,
+// para os 15 testadores lerem sem abrir o navegador.
+//
+// Uso (com o jogo rodando, de preferência uma cópia congelada):
+//   node scripts/qualidade/coletar.cjs --base http://localhost:5175 --saida validacao/qualidade/rodada-1
+//   [--so dados,sensacao,telas,fases,robos] [--fases id1,id2] [--segundos 6]
+// Saída (fora do git): dados.json, sensacao.json, capturas/, robos/, erros.txt, resumo.md
+'use strict';
+const { chromium } = require('playwright');
+const { spawn } = require('child_process');
+const fs = require('fs');
+const path = require('path');
+
+const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ? d : process.argv[i + 1] ?? d; };
+const ROOT = path.resolve(__dirname, '..', '..');
+const BASE = arg('base', 'http://localhost:5173');
+const OUT = path.resolve(ROOT, arg('saida', 'validacao/qualidade/rodada-1'));
+const SO = arg('so', 'dados,sensacao,telas,fases,robos').split(',');
+// 20 s por fase: com 6 s os robôs só viam o começo de cada fase (rodada 1).
+const SECS = Number(arg('segundos', 20));
+const FASES = arg('fases', null);
+fs.mkdirSync(OUT, { recursive: true });
+const erros = [];
+const log = (s) => { console.log(s); fs.appendFileSync(path.join(OUT, 'resumo.md'), s + '\n'); };
+
+async function abrir(viewport = { width: 1280, height: 720 }, fake = false) {
+  const b = await chromium.launch();
+  const p = await (await b.newContext({ viewport, deviceScaleFactor: 1 })).newPage();
+  p.on('pageerror', (e) => erros.push(`[pageerror] ${e.message}`));
+  p.on('console', (m) => m.type() === 'error' && erros.push(`[console] ${m.text()}`));
+  await p.goto(`${BASE}/?lang=pt-BR`);
+  await p.waitForFunction(() => window.__skullshift?.scene.isActive('menu'), null, { timeout: 180000 });
+  await p.evaluate(async () => { const m = await import('/src/game/progress.ts'); m.setFreePlay(true); const mu = await import('/src/game/music.ts'); mu.stopMusic?.(); });
+  if (fake) { await p.clock.install(); await p.clock.pauseAt(new Date(Date.now() + 500)); }
+  return { b, p };
+}
+const passo = (p, n) => p.clock.runFor(16 * n);
+
+// ---------- dados do jogo ----------
+async function dados() {
+  const { b, p } = await abrir();
+  const d = await p.evaluate(async () => {
+    const cfg = await import('/src/config.ts');
+    const ch = await import('/src/game/characters.ts');
+    const lv = await import('/src/game/level.ts');
+    const ar = await import('/src/game/areas.ts');
+    const up = await import('/src/game/upgrades.ts');
+    const pr = await import('/src/game/progress.ts');
+    const bt = await import('/src/data/beats.ts');
+    const pick = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
+    const formas = Object.fromEntries(Object.entries(ch.ITEM_TO_CHAR).map(([item, id]) => {
+      const c = ch.CHARS[id] ?? {}; return [id, { item, ...pick(c, ['speed', 'hp', 'head', 'scale', 'jump', 'ranged', 'swim', 'fly', 'climb']), melee: c.melee, attack: c.attack, ability: c.ability }];
+    }));
+    const MECH = ['sea', 'field', 'puzzle', 'haunt', 'winds', 'shmup', 'boss', 'swamp', 'ember', 'undersea', 'dungeon', 'trial', 'secret', 'bonus', 'clearToAdvance', 'triggers', 'chests'];
+    const fases = lv.LEVELS.map((l, i) => {
+      const inim = {}; const itens = [];
+      (l.screens || []).forEach((s, k) => { for (const e of s.enemies || []) inim[e[1]] = (inim[e[1]] || 0) + 1; for (const it of s.storyItems || []) itens.push(`${k}:${it[1]}`); });
+      const falas = (bt.BEATS[l.id] || []);
+      return { i, id: l.id, nome: l.name, cenarios: (l.screens || []).length, mecanismos: MECH.filter((m) => l[m]), inimigos: inim, itens, placas: (l.screens || []).filter((s) => s.sign).length, falas: falas.length, falaMaior: Math.max(0, ...falas.map((f) => String(f[2] || '').length)), intro: (l.intro || '').length };
+    });
+    const areas = (ar.AREAS || []).map((a) => pick(a, ['id', 'name', 'levels', 'king', 'boss', 'unlock']));
+    const xp = Array.from({ length: 20 }, (_, k) => pr.xpForLevel?.(k + 1));
+    return { config: pick(cfg, ['GRAVITY', 'JUMP_V', 'GUARD_WALK_SPEED', 'INVULN_TIME', 'TILE', 'W', 'H', 'FLOOR_Y']), formas, fases, areas, empório: up.UPGRADES.map((u) => pick(u, ['id', 'name', 'price', 'desc', 'kind'])), xp };
+  }).catch((e) => ({ erro: e.message }));
+  fs.writeFileSync(path.join(OUT, 'dados.json'), JSON.stringify(d, null, 1));
+  log(`- dados.json: ${d.fases ? d.fases.length + ' fases, ' + Object.keys(d.formas).length + ' formas' : 'ERRO ' + d.erro}`);
+  await b.close();
+}
+
+// ---------- medidas de game feel (relógio falso, quadros de 16 ms) ----------
+async function sensacao() {
+  const { b, p } = await abrir({ width: 1280, height: 720 }, true);
+  const out = {};
+  // Fase plana da Oficina, sem inimigos: só o lutador.
+  const idx = await p.evaluate(async () => {
+    const m = await import('/src/maker/store.ts'); const sl = await import('/src/maker/slot.ts');
+    const lv = m.blankLevel('campo', 'Medidas'); delete lv.ed.screens[0].sign; sl.setMakerReturn(null);
+    return sl.mountMaker(lv.uid, lv.ed, lv.name);
+  });
+  const start = async (extra = {}) => {
+    await p.evaluate(([idx, extra]) => { const g = window.__skullshift; g.scene.getScenes(false).forEach((s) => s.scene.key !== 'game' && s.scene.isActive() && s.scene.stop()); g.scene.start('game', { mode: 'story', devices: ['kb-full'], level: idx, ...extra }); }, [idx, extra]);
+    await passo(p, 260);
+    await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); s.players[0].invulnUntil = 1e12; s.beatQueue = []; s.beatBusyUntil = 1e12; });
+  };
+  const st = () => p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); const pl = s.players[0]; return { x: pl.x, feet: pl.feet, vx: pl.body.velocity.x, vy: pl.body.velocity.y, on: pl.onGround, char: pl.def.id }; });
+  const amostra = async (n, fn) => { const r = []; for (let i = 0; i < n; i++) { if (fn) await fn(i); await passo(p, 1); r.push(await st()); } return r; };
+  try {
+    await start();
+    // Pulo: toque curto e segurado.
+    for (const [nome, segura] of [['pulo_curto', 2], ['pulo_segurado', 40]]) {
+      await passo(p, 30); const s0 = await st();
+      const r = await amostra(90, async (i) => { if (i === 0) await p.keyboard.down('w'); if (i === segura) await p.keyboard.up('w'); });
+      const ap = r.reduce((m, x, i) => (x.feet < r[m].feet ? i : m), 0);
+      const pousa = r.findIndex((x, i) => i > ap && x.on);
+      out[nome] = { altura_px: Math.round(s0.feet - r[ap].feet), apice_s: +((ap + 1) * 0.016).toFixed(3), queda_s: pousa > 0 ? +((pousa - ap) * 0.016).toFixed(3) : null, total_s: pousa > 0 ? +((pousa + 1) * 0.016).toFixed(3) : null };
+      await p.keyboard.up('w'); await passo(p, 30);
+    }
+    // Pulo duplo.
+    { const s0 = await st(); const r = await amostra(100, async (i) => { if (i === 0 || i === 18) await p.keyboard.down('w'); if (i === 3 || i === 40) await p.keyboard.up('w'); });
+      out.pulo_duplo = { altura_px: Math.round(s0.feet - Math.min(...r.map((x) => x.feet))) }; await passo(p, 30); }
+    // Corrida, pique, aceleração e freio.
+    for (const [nome, sh] of [['corrida', false], ['pique', true]]) {
+      if (sh) await p.keyboard.down('Shift');
+      const r = await amostra(50, async (i) => { if (i === 0) await p.keyboard.down('d'); });
+      const top = Math.max(...r.map((x) => Math.abs(x.vx)));
+      const ate = r.findIndex((x) => Math.abs(x.vx) >= top * 0.9);
+      await p.keyboard.up('d'); const f = await amostra(30);
+      const para = f.findIndex((x) => Math.abs(x.vx) < 5);
+      out[nome] = { vel_px_s: Math.round(top), aceleracao_s: +((ate + 1) * 0.016).toFixed(3), freio_s: +((para + 1) * 0.016).toFixed(3) };
+      if (sh) await p.keyboard.up('Shift');
+      await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); s.players[0].body.reset(300, 400); }); await passo(p, 30);
+    }
+    // Coyote time: anda para fora de um degrau e tenta pular logo depois de sair do chão.
+    out.coyote_codigo = await p.evaluate(async () => { const src = await (await fetch('/src/game/Fighter.ts')).text(); const m = src.match(/coyote[^\n]{0,80}/i); return m ? m[0] : 'não encontrado no Fighter.ts'; });
+    out.buffer_codigo = await p.evaluate(async () => { const src = await (await fetch('/src/game/Fighter.ts')).text(); const m = src.match(/(jumpBuffer|bufferJump|buffer)[^\n]{0,80}/i); return m ? m[0] : 'não encontrado no Fighter.ts'; });
+    // Golpe: quadros do aperto até o golpe acertar um alvo parado.
+    await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); const pl = s.players[0]; pl.body.reset(400, 400); });
+    await passo(p, 30);
+    const alvo = await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); const pl = s.players[0]; const f = s.spawnEnemy('goblin', pl.x + 70, pl.feet); f.armor = 5; const ai = s.enemies[s.enemies.length - 1].ai; const o = ai.read.bind(ai); ai.read = (...a) => ({ ...o(...a), move: 0, attack: false, jump: false, guard: false }); return true; }).catch((e) => e.message);
+    if (alvo === true) {
+      await passo(p, 20);
+      const a0 = await p.evaluate(() => window.__skullshift.scene.getScene('game').enemies.at(-1).f.armor);
+      await p.keyboard.down('j'); let q = -1;
+      for (let i = 0; i < 40; i++) { await passo(p, 1); if (i === 2) await p.keyboard.up('j'); const a = await p.evaluate(() => window.__skullshift.scene.getScene('game').enemies.at(-1).f.armor); if (a < a0) { q = i + 1; break; } }
+      out.golpe_ate_acertar = q > 0 ? { quadros: q, s: +(q * 0.016).toFixed(3) } : 'não acertou em 40 quadros';
+    } else out.golpe_ate_acertar = `não deu para criar alvo: ${alvo}`;
+    out.contra_janela_ms = await p.evaluate(async () => { const src = await (await fetch('/src/game/Fighter.ts')).text(); const m = src.match(/PARRY_MS = (\d+)/); return m ? Number(m[1]) : null; });
+    // Transformação: do aperto até a forma nova poder agir.
+    await p.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); for (const e of s.enemies) e.f.kill?.('hit', 1); const pl = s.players[0]; s.spawnItem(pl.x, 'bone', false, 0, undefined, pl.feet); });
+    await passo(p, 10); await p.keyboard.down('e');
+    let t = -1, livre = -1;
+    for (let i = 0; i < 200; i++) { await passo(p, 1); if (i === 3) await p.keyboard.up('e'); const s = await p.evaluate(() => { const g = window.__skullshift.scene.getScene('game'); return { c: g.players[0].def.id, cut: !!g.cutscene, frozen: !g.physics.world.isPaused ? false : true }; }); if (t < 0 && s.c !== 'skull') t = i + 1; if (t > 0 && !s.cut && !s.frozen) { livre = i + 1; break; } }
+    out.transformacao = { troca_quadros: t, controle_volta_quadros: livre, controle_volta_s: livre > 0 ? +(livre * 0.016).toFixed(3) : null };
+  } catch (e) { out.erro = e.message; }
+  fs.writeFileSync(path.join(OUT, 'sensacao.json'), JSON.stringify(out, null, 1));
+  log(`- sensacao.json: ${Object.keys(out).join(', ')}`);
+  await b.close();
+}
+
+// ---------- telas de menus e modos (1280x720 e 1080x1920) ----------
+async function telas() {
+  const dir = path.join(OUT, 'capturas', 'telas'); fs.mkdirSync(dir, { recursive: true });
+  const TELAS = [['menu', {}], ['slots', {}], ['world', {}], ['map', { area: 'mare' }], ['shop', { devices: ['kb-full'] }], ['journal', {}], ['settings', {}], ['remap', {}], ['controls', {}], ['howto', { mode: 'versus', devices: ['kb-left', 'kb-right'] }], ['loadout', { devices: ['kb-left', 'kb-right'] }], ['maker', {}], ['village', {}], ['online', {}]];
+  for (const [vw, vh, tag] of [[1280, 720, 'paisagem'], [1080, 1920, 'retrato']]) {
+    const { b, p } = await abrir({ width: vw, height: vh });
+    for (const [key, data] of TELAS) {
+      try {
+        await p.evaluate(([key, data]) => { const g = window.__skullshift; g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && s.scene.key !== 'fade' && s.scene.stop()); g.scene.start(key, data); }, [key, data]);
+        // O menu demora mais (vila animada, título): espera mais nele.
+        await p.waitForTimeout(key === 'menu' ? 6000 : 2200);
+        await p.screenshot({ path: path.join(dir, `${key}_${tag}.jpg`), type: 'jpeg', quality: 80 });
+      } catch (e) { erros.push(`[tela ${key} ${tag}] ${e.message.split('\n')[0]}`); }
+    }
+    await b.close();
+  }
+  log(`- capturas/telas: ${fs.readdirSync(dir).length} imagens`);
+}
+
+// ---------- fases: uma por mundo, chefes e voo (usa o capturador da validação) ----------
+function rodar(cmd, args, opts = {}) { return new Promise((res) => { const pr = spawn(cmd, args, { stdio: ['ignore', 'pipe', 'pipe'], ...opts }); let o = ''; pr.stdout.on('data', (d) => (o += d)); pr.stderr.on('data', (d) => (o += d)); pr.on('exit', (c) => res({ c, o })); }); }
+async function fases() {
+  const lista = FASES || 'p_vila,shore,hightide,road,windmill,lilypads,webbridge,lavatide,mushrooms,darkmine,emberclouds,wingsgate,queen,volcano,sharkking,gnollking,lizardking,goblinking,plane,stormflight,finale';
+  const r = await rodar(process.execPath, [path.join(ROOT, 'scripts/validar/capturar.cjs'), '--fases', lista, '--base', BASE, '--saida', path.relative(ROOT, path.join(OUT, 'fases'))], { cwd: ROOT });
+  fs.writeFileSync(path.join(OUT, 'fases_log.txt'), r.o);
+  log(`- fases (capturador): saída ${r.c}, ${lista.split(',').length} fases em fases/`);
+}
+
+// ---------- robôs jogadores em todas as fases ----------
+async function robos() {
+  const dir = path.join(OUT, 'robos'); fs.mkdirSync(dir, { recursive: true });
+  const perfis = ['agressivo', 'cauteloso', 'explorador'];
+  await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', pf], { cwd: dir, env: { ...process.env, BASE } })
+    .then((r) => fs.writeFileSync(path.join(dir, `log_${pf}.txt`), r.o))));
+  const r = await rodar('python3', [path.join(ROOT, 'scripts/bots/resumo.py')], { cwd: dir });
+  fs.writeFileSync(path.join(dir, 'resumo.txt'), r.o);
+  log(`- robos: ${perfis.join(', ')} (${SECS} s por fase); resumo em robos/resumo.txt`);
+}
+
+(async () => {
+  fs.writeFileSync(path.join(OUT, 'resumo.md'), `# Evidências da rodada (${new Date().toISOString()})\n\nBase: ${BASE}\n\n`);
+  for (const [k, fn] of [['dados', dados], ['sensacao', sensacao], ['telas', telas], ['fases', fases], ['robos', robos]]) {
+    if (!SO.includes(k)) continue;
+    const t0 = Date.now();
+    try { await fn(); } catch (e) { erros.push(`[${k}] ${e.message}`); log(`- ${k}: ERRO ${e.message.split('\n')[0]}`); }
+    log(`  (${k}: ${Math.round((Date.now() - t0) / 1000)} s)`);
+  }
+  fs.writeFileSync(path.join(OUT, 'erros.txt'), [...new Set(erros)].join('\n') + '\n');
+  log(`- erros.txt: ${new Set(erros).size} erros distintos`);
+})();

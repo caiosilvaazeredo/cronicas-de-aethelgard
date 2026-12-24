@@ -1,4 +1,4 @@
-// Uso: com o jogo rodando em http://localhost:5173 (npx vite --port 5173), rode `node scripts/check-reach.cjs`.
+// Uso: com o jogo rodando em http://localhost:5173 (npx vite --port 5173), rode `node scripts/check-reach.cjs` (outra porta: BASE=http://localhost:5174).
 // Troque vx = 384 por 240 para checar sem pique (fases que exigem corrida aparecem como falha).
 // Verificador de alcance: para cada fase, monta as superfícies e vê se dá para ir do início ao fim
 // com pulo, pulo duplo, molas, cogumelos, vento, escadas e caixotes. Roda dentro do jogo (dados reais).
@@ -7,7 +7,7 @@ const only = process.argv[2] ? process.argv[2].split(',') : null;
 (async () => {
   const b = await chromium.launch();
   const p = await b.newPage({ viewport: { width: 1280, height: 720 } });
-  await p.goto('http://localhost:5173'); await p.waitForTimeout(3500);
+  await p.goto(process.env.BASE || 'http://localhost:5173'); await p.waitForTimeout(3500);
   const results = [];
   // DUNGEON=n: em vez das fases, gera n salas de dungeon (todas as áreas, tipos variados) e checa cada uma.
   const dungeon = Number(process.env.DUNGEON || 0);

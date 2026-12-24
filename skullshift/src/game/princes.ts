@@ -192,7 +192,8 @@ export class PrincesBoss extends Boss {
     this.sprite.setAlpha(1);
     this.host.bar()?.hideBossBar2?.();
     this.host.bar()?.showBossBar(BAT.name, 'Senhor do Ninho', BAT.color);
-    for (const b of this.babies) if (b.alive) b.sprite.setVisible(false);
+    this.dismissMinions(this.babies);
+    this.babies = [];
     this.scene.tweens.killTweensOf(this);
     this.scene.tweens.killTweensOf(this.bee);
     this.flying = 0;

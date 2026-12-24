@@ -190,7 +190,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
   },
   cave: {
     title: 'Caverna Úmida',
-    blurb: 'Degraus de pedra, poços escuros e teias no teto. O segundo fragmento está lá no fundo.',
+    blurb: 'Degraus de pedra, poços escuros e teias no teto. Um dos fragmentos está lá no fundo.',
     lines: [
       S('Hex, quando eu caí na água... eu vi uma luz. Morna. Alguém chamava um nome. Acho que era o meu.'),
       X('As profundezas mentem, Ossian. Ali embaixo não há nada para ti. Não sigas luzes.'),
@@ -246,7 +246,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
   },
   chase: {
     title: 'Fuga da Forja',
-    blurb: 'O Minotauro martelou fundo demais e a montanha acordou. A lava vem atrás: corra sem parar.',
+    blurb: 'A montanha sente o fragmento e acordou. A lava vem atrás: corra sem parar.',
     lines: [
       S('Hex, a forja inteira está acordando! Tudo treme!'),
       X('O Minotauro bate na bigorna e a montanha responde. A lava vem atrás de ti. Corre!'),
@@ -258,14 +258,14 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
   },
   sky: {
     title: 'Santuário das Nuvens',
-    blurb: 'O lar do Xamã. O último fragmento espera no altar, entre as nuvens encantadas.',
+    blurb: 'As ilhas de nuvem do Diabrete. Um fragmento brilha lá no alto, entre as nuvens encantadas.',
     lines: [
-      X('Bem-vindo ao meu santuário. Pisa só nas nuvens que brilham; as outras não aguentam ninguém.'),
+      X('O Diabrete brinca nestas nuvens. Pisa só nas que brilham; as outras não aguentam ninguém.'),
       S('Este lugar... tem uma fila de coroas quebradas no altar. E uma de lanternas apagadas.'),
       X('Lembranças dos que passaram por aqui.'),
       S('Passaram para onde, Hex? Ninguém nunca voltou para casa, voltou?'),
       X('Casa é onde alguém te espera. Eu te espero toda vez que cais. Pensa nisso.'),
-      S('Quando eu pegar o último fragmento, o portão abre. Você jurou.'),
+      S('Quando eu juntar todos os fragmentos, o portão abre. Você jurou.'),
       X('Eu jurei que ele abriria. Não jurei para que lado.'),
       S('...O quê?'),
       X('Nada. Coisas de velho. Vai, Ossian. Termina o que começaste.'),
@@ -422,7 +422,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'Montado no Príncipe dos Morcegos, contra o Diabrete Gigante.',
     lines: [
       S('O Diabrete cresceu? Ele está do tamanho de uma nuvem!'),
-      X('Comeu as brasas da forja. Agora quer o céu. Teu novo aliado te leva até ele.'),
+      X('Comeu as brasas da forja. Agora quer o céu. O Príncipe dos Morcegos te leva até ele.'),
       S('O morcego solta três ossos de uma vez e ainda grita. Isso não é trapaça?'),
       X('É um príncipe. O grito apaga os tiros por perto, e as asas dele seguram um golpe.'),
       S('Você não vem?'),
@@ -445,7 +445,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     title: 'Bosque do Lenhador',
     blurb: 'Um bosque com um precipício, um portão e uma ovelha teimosa.',
     lines: [
-      S('Um machado? No Santuário só tinha nuvem.'),
+      S('Um machado? De onde você tirou isso, Hex?'),
       X('Achei por aí. Derruba a árvore na direção certa e ela vira ponte.'),
       S('E a ovelha?'),
       X('Põe ela na placa. O portão abre com peso. Como quase tudo nesta terra.'),
@@ -720,7 +720,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('O chão está fervendo, Hex. E aquele buraco borbulhando?'),
       X('Gêiser. Ele borbulha antes de cuspir fogo. Espera passar e corre.'),
       S('O Minotauro Rubro mora aqui dentro?'),
-      X('No coração da montanha. Martelando a lava. Guardando o quinto fragmento.'),
+      X('No coração da montanha. Martelando a lava. Guardando mais um fragmento.'),
     ],
   },
   lavatide: {
@@ -1135,8 +1135,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('O reino inimigo do meu aliado. Cheio de asas zumbindo.'),
       X('Escolheste um lado no ninho dos Príncipes. Agora o outro lado inteiro te quer longe.'),
-      S('Meu aliado diz que o rei deles é o último guardião.'),
-      X('O último fragmento. Depois dele, a coroa está inteira.'),
+      S('Meu aliado diz que o rei deles também guarda um fragmento.'),
+      X('Mais um fragmento. Cada um que juntas deixa a coroa mais perto de inteira.'),
     ],
   },
   skyroute: {
@@ -1180,7 +1180,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('Uma câmara trancada no alto da torre.'),
       X('Moitas que pulam e escadas. Leva a chave até a porta, sem pressa.'),
       S('Mais uma chave. Já abri tanta porta por você, Hex.'),
-      X('Por nós. E esta é quase a última.'),
+      X('Por nós. Cada porta aberta é um passo a mais.'),
     ],
   },
   wingwinds: {
@@ -1218,7 +1218,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'A guarda real defende a última ponte.',
     lines: [
       S('A guarda real. Depois dela, o rei.'),
-      X('O último rei, Ossian. O último... fragmento.'),
+      X('O rei deles, Ossian. Mais um... fragmento.'),
       S('Hex, você está tremendo.'),
       X('É o vento. Só o vento.'),
     ],

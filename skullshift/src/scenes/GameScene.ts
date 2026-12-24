@@ -24,6 +24,14 @@ import { GHOST_STEP_MS, MEDAL_COLOR, TrialBook, ghostAt, type GhostSample } from
 import { DeathLog } from '../game/deathmap';
 
 let deathLog: DeathLog | undefined;
+/**
+ * Vidas que sobram (caveiras do HUD) com `deaths` mortes: a mesma conta no início e depois de
+ * cada morte. 0 = última vida; null = sem limite.
+ */
+export function livesLeft(limit: number, deaths: number): number | null {
+  return limit === Infinity ? null : Math.max(0, limit - 1 - deaths);
+}
+
 /** Mortes da história guardadas no navegador (src/game/deathmap.ts). */
 export function deaths(): DeathLog {
   return (deathLog ??= new DeathLog({
@@ -284,6 +292,9 @@ export class GameScene extends Phaser.Scene {
   private transitioning = false;
   private checkpointX = 0;
   private deaths = 0;
+  /** Emissores reaproveitados: faíscas da lava/brasa e folhas (um por lado do vento). */
+  private sparkFx?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private leafFx: (Phaser.GameObjects.Particles.ParticleEmitter | undefined)[] = [];
   private startTime = 0;
   /** Partida online (Versus pela rede): a cena roda em passos fixos com os comandos dos dois. */
   net?: NetSession;
@@ -676,7 +687,7 @@ export class GameScene extends Phaser.Scene {
     if (dRun) this.time.delayedCall(0, () => this.ui?.setHearts(dRun.hearts, dRun.maxHearts));
     else if (this.mode === 'story' && !def.village) {
       const limit = deathLimit(this.levelIndex);
-      this.time.delayedCall(0, () => this.ui?.setLives(limit === Infinity ? null : limit - 1, limit - 1));
+      this.time.delayedCall(0, () => this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1));
     }
     if (def.village) {
       // Placar no topo: inimigos derrotados na arena, cronômetro na corrida.
@@ -1275,10 +1286,12 @@ export class GameScene extends Phaser.Scene {
     if (kind === 'land' && (def.ember || this.level.isLava)) playFx(this, 'fx_fire1', x, f.feet + 2, 0.8 + power * 0.6, DEPTH.fighters - 1);
     if (def.ember || this.level.isLava) {
       const n = kind === 'step' ? 2 : 6;
-      this.add
-        .particles(x, f.feet - 4, 'spark', { speed: { min: 40, max: 140 }, angle: { min: 200, max: 340 }, lifespan: 360, scale: { start: 0.25, end: 0 }, tint: [0xffe066, 0xff7a1a], gravityY: 300, emitting: false })
-        .setDepth(DEPTH.fx)
-        .explode(n);
+      // Um emissor só, reaproveitado (antes cada passo criava um e eles se acumulavam na cena).
+      if (!this.sparkFx?.scene)
+        this.sparkFx = this.add
+          .particles(0, 0, 'spark', { speed: { min: 40, max: 140 }, angle: { min: 200, max: 340 }, lifespan: 360, scale: { start: 0.25, end: 0 }, tint: [0xffe066, 0xff7a1a], gravityY: 300, emitting: false })
+          .setDepth(DEPTH.fx);
+      this.sparkFx.explode(n, x, f.feet - 4);
     }
     if (kind === 'step') sfx('step', 0.9 + Math.random() * 0.3);
   }
@@ -1351,10 +1364,16 @@ export class GameScene extends Phaser.Scene {
       const tree = key !== 'bush' && !key.startsWith('bush');
       this.tweens.add({ targets: o, angle: { from: dir * (tree ? 4 : 12) * k, to: 0 }, duration: 700, ease: 'Elastic.easeOut' });
       if (this.textures.exists('leaf') && Math.random() < 0.7) {
-        this.add
-          .particles(o.x, o.y - (tree ? 90 : 30), 'leaf', { speedX: { min: dir * 120, max: dir * 260 }, speedY: { min: -120, max: -40 }, gravityY: 220, rotate: { min: 0, max: 360 }, lifespan: 900, scale: { start: 0.5, end: 0.3 }, alpha: { start: 1, end: 0 }, emitting: false })
-          .setDepth(DEPTH.fx)
-          .explode(tree ? 2 : 3);
+        // Um emissor por lado do vento, reaproveitado.
+        const side = dir < 0 ? 0 : 1;
+        let em = this.leafFx[side];
+        if (!em?.scene) {
+          em = this.add
+            .particles(0, 0, 'leaf', { speedX: { min: dir * 120, max: dir * 260 }, speedY: { min: -120, max: -40 }, gravityY: 220, rotate: { min: 0, max: 360 }, lifespan: 900, scale: { start: 0.5, end: 0.3 }, alpha: { start: 1, end: 0 }, emitting: false })
+            .setDepth(DEPTH.fx);
+          this.leafFx[side] = em;
+        }
+        em.explode(tree ? 2 : 3, o.x, o.y - (tree ? 90 : 30));
       }
     }
     // Riscos de vento saindo do golpe.
@@ -1843,7 +1862,8 @@ export class GameScene extends Phaser.Scene {
         : undefined;
     // Osso sai em arco e cai; o arpão vai quase reto. Os dois viram item ao cair no chão.
     const arc = pd.arc ?? (pd.tex === 'bone' ? { vy: -150, g: 430 } : { vy: -30, g: 110 });
-    const kind: ItemId | undefined = pd.tex === 'bone' ? 'bone' : pd.tex === 'harpoon' ? 'harpoon' : undefined;
+    // O item vem do próprio projétil (bolota do gnomo vira bolota); osso e arpão como sempre.
+    const kind: ItemId | undefined = pd.item ?? (pd.tex === 'bone' ? 'bone' : pd.tex === 'harpoon' ? 'harpoon' : undefined);
     const effect = pd.tex === 'bomb' ? 'bomb' : pd.tex === 'net_ball' || pd.tex === 'web_ball' ? 'net' : undefined;
     // Bomba: mira mais ou menos onde o jogador está (a força do arco depende da distância).
     let vx = pd.speed * f.facing;
@@ -2219,6 +2239,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   private revive(pi: number, spawnX: () => number): void {
+    // Voo: a morte e a volta são do ShmupSystem; nada de caveira a pé nem marcador P1.
+    if (this.shmup) return;
     const p = this.players[pi];
     if (p.reviving || p.alive) return;
     p.reviving = true;
@@ -3232,7 +3254,7 @@ export class GameScene extends Phaser.Scene {
     // Oficina "sem morrer": a primeira morte já perde o desafio (a fase recomeça).
     if (this.makerEvent('death')) return true;
     const limit = deathLimit(this.levelIndex);
-    this.ui?.setLives(limit === Infinity ? null : limit - this.deaths, limit - 1);
+    this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1);
     if (this.deaths < limit) return false;
     this.ended = true;
     this.time.delayedCall(delay, () => {
@@ -3621,6 +3643,7 @@ export class GameScene extends Phaser.Scene {
         killPlayer: () => this.killFighter(this.players[0], null, 'hit'),
         rootPlayer: (ms: number) => this.rootPlayer(ms),
         spawnEnemy: (char: CharId, x: number, feet: number) => this.spawnEnemy(char, x, feet),
+        removeEnemy: (f: Fighter) => this.dismissEnemy(f),
         freeze: (on: boolean) => {
           this.cutscene = on;
           if (on) this.players[0].body.setVelocityX(0);
@@ -3940,6 +3963,28 @@ export class GameScene extends Phaser.Scene {
     if (wings) this.setupCombo(this.enemies[this.enemies.length - 1], true, undefined, feet);
     this.smokeBurst(x, feet, 0x8a6ad0, 0.7);
     return f;
+  }
+
+  /**
+   * Tira um inimigo da luta numa fumacinha, sem item e sem contar como derrotado (capangas do
+   * chefe quando o jogador cai: antes ficavam invisíveis e vivos, batendo no jogador).
+   */
+  private dismissEnemy(f: Fighter): void {
+    if (!f.alive) return;
+    this.smokeBurst(f.x, f.feet, 0x8a6ad0, 0.7);
+    f.alive = false;
+    f.sprite.setVisible(false);
+    f.setMarkersVisible(false);
+    f.body.setEnable(false);
+    for (const e of this.enemies) {
+      if (e.f !== f) continue;
+      e.acc?.forEach(({ img }) => img.destroy());
+      e.carry?.img.destroy();
+      e.wing?.l.destroy();
+      e.wing?.r.destroy();
+    }
+    this.enemies = this.enemies.filter((e) => e.f !== f);
+    f.destroy();
   }
 
   /**
@@ -4325,7 +4370,7 @@ export class GameScene extends Phaser.Scene {
       loop: true,
       callback: () => {
         if (!win.alive) return;
-        win.intent = { move: 0, jump: true, attack: false, guard: false, pick: false, crouch: false, jumpHeld: false, sprint: false };
+        win.intent = { move: 0, jump: true, attack: false, guard: false, pick: false, crouch: false, jumpHeld: true, sprint: false };
         this.time.delayedCall(220, () => (win.intent = { move: 0, jump: false, attack: true, guard: false, pick: false, crouch: false, jumpHeld: false, sprint: false }));
       },
     });

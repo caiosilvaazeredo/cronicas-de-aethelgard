@@ -19,11 +19,11 @@ const CARD_H = 400;
 /** Em pé: cartões largos e baixos (botões lado a lado), para ocupar a largura da tela. */
 const WIDE_W = 600;
 const WIDE_H = 310;
-/** Dificuldades: id, nome no botão, regra, cor do botão e cor do texto no save. */
+/** Dificuldades: id, nome no botão, vidas (iguais a deathLimit em progress.ts), cor do botão e cor do texto no save. */
 const DIFFS: Array<[Difficulty, string, string, number, string]> = [
-  ['easy', 'FÁCIL', 'recomeça a fase após 9 mortes', 0xb8f0b0, '#2e7d32'],
-  ['normal', 'PADRÃO', 'recomeça a fase após 5 mortes', 0xbfe9ff, '#2f86e0'],
-  ['hard', 'DIFÍCIL', 'recomeça a fase na 3ª morte', 0xff9a8a, '#c0392b'],
+  ['easy', 'FÁCIL', '10 vidas', 0xb8f0b0, '#2e7d32'],
+  ['normal', 'PADRÃO', '6 vidas', 0xbfe9ff, '#2f86e0'],
+  ['hard', 'DIFÍCIL', '3 vidas', 0xff9a8a, '#c0392b'],
 ];
 
 export class SlotsScene extends Phaser.Scene {

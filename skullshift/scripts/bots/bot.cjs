@@ -9,6 +9,8 @@ const COUNT = Number(process.argv[5] || 0);
 const TAG = process.argv[6] || profile;
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+// Pulo segurado (~0,26 s): com o pulo variável, um toque rápido dá só um pulinho.
+let hop;
 
 (async () => {
   const b = await chromium.launch();
@@ -17,11 +19,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const p = await c.newPage();
   let errs = [];
   p.on('pageerror', (e) => errs.push(e.message + ' | ' + (e.stack || '').split('\n').slice(1, 3).join(' / ')));
-  await p.goto('http://localhost:5173');
+  await p.goto(process.env.BASE || 'http://localhost:5173');
   await p.waitForFunction(() => window.__skullshift?.scene.isActive('menu'), null, { timeout: 180000 });
   await p.evaluate(async () => { const m = await import('/src/game/progress.ts'); m.setFreePlay(true); });
   const total = await p.evaluate(async () => (await import('/src/game/level.ts')).LEVELS.length);
   const kb = p.keyboard;
+  hop = async () => { await kb.down('w'); await sleep(260); await kb.up('w'); };
   const state = () =>
     p.evaluate(() => {
       const s = window.__skullshift.scene.getScene('game');
@@ -37,7 +40,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     async agressivo() {
       await kb.down('d'); await kb.down('Shift');
       await kb.press('j'); await sleep(120); await kb.press('j');
-      if (Math.random() < 0.3) await kb.press('w');
+      if (Math.random() < 0.3) await hop();
       await sleep(150);
     },
     async cauteloso(st) {
@@ -50,13 +53,13 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
         await sleep(320);
       } else {
         await kb.down('d'); await sleep(260); await kb.up('d');
-        if (Math.random() < 0.25) await kb.press('w');
+        if (Math.random() < 0.25) await hop();
       }
       await sleep(80);
     },
     async explorador() {
       await kb.down('d');
-      await kb.press('w'); await sleep(140); await kb.press('w'); // pulo duplo
+      await kb.down('w'); await sleep(200); await kb.up('w'); await sleep(40); await hop(); // pulo duplo
       if (Math.random() < 0.4) await kb.press('e');
       if (Math.random() < 0.2) { await kb.down('s'); await kb.press('e'); await kb.up('s'); } // guardar item
       if (Math.random() < 0.15) await kb.press('r'); // soltar reserva
@@ -74,7 +77,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     },
     async retrato() {
       await kb.down('d'); await kb.press('j');
-      if (Math.random() < 0.35) await kb.press('w');
+      if (Math.random() < 0.35) await hop();
       await sleep(250);
     },
   };
@@ -103,8 +106,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     for (const k of ['d', 'a', 'Shift', 'q', 's', 'w']) await kb.up(k).catch(() => {});
     const fin = (await state().catch(() => null)) ?? st ?? {};
     const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
+    // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
+    const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
     report.push({
-      lv, id,
+      lv, id, causas,
       progresso: fin.w ? Math.round(((maxX - (startX ?? 0)) / fin.w) * 100) : 0,
       mortes: fin.deaths ?? 0,
       terminou: !!fin.ended,

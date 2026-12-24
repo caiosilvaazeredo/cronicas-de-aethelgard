@@ -456,12 +456,20 @@ export class MenuScene extends Phaser.Scene {
         sheep.play('sheep_idle');
         const t0 = this.time.now;
         const maxR = Math.hypot(W, HH);
+        // Farelos: um emissor só para toda a mastigada (explode em cada mordida), em vez de um por mordida.
+        const crumbs = this.add
+          .particles(0, 0, 'spark', { speed: { min: 60, max: 180 }, angle: { min: 200, max: 340 }, gravityY: 500, lifespan: 700, scale: { start: 0.35, end: 0.1 }, tint: [0xffe066, 0x9fe0ff, 0xfff7dc, 0x7fcf6a], emitting: false })
+          .setDepth(9060);
+        const stop = () => {
+          ev.remove();
+          this.time.delayedCall(800, () => crumbs.destroy());
+        };
         // Mordidas cada vez mais longe, com farelos e "nhac"; a ovelha vira de um lado para o outro.
         const ev = this.time.addEvent({
           delay: 180,
           loop: true,
           callback: () => {
-            if (!this.munching) return ev.remove();
+            if (!this.munching) return stop();
             const k = Math.min(1, (this.time.now - t0) / MenuScene.EAT_MS);
             const reach = 120 + k * maxR;
             for (let i = 0; i < 5; i++) {
@@ -478,13 +486,10 @@ export class MenuScene extends Phaser.Scene {
               sfx('clack', 0.55 + Math.random() * 0.2);
               sheep.setFlipX(!sheep.flipX);
               this.tweens.add({ targets: sheep, angle: { from: 0, to: sheep.flipX ? 10 : -10 }, duration: 120, yoyo: true });
-              this.add
-                .particles(sx + (sheep.flipX ? -40 : 40) * s, sy - 10 * s, 'spark', { speed: { min: 60, max: 180 }, angle: { min: 200, max: 340 }, gravityY: 500, lifespan: 700, scale: { start: 0.35, end: 0.1 }, tint: [0xffe066, 0x9fe0ff, 0xfff7dc, 0x7fcf6a], emitting: false })
-                .setDepth(9060)
-                .explode(8);
+              crumbs.explode(8, sx + (sheep.flipX ? -40 : 40) * s, sy - 10 * s);
             }
             if (k >= 1) {
-              ev.remove();
+              stop();
               eaten.fillStyle(0x0b1422, 1).fillRect(-100, -100, W + 200, HH + 200);
               this.munchEnd(sheep, s);
             }

@@ -557,6 +557,9 @@ export class VillageScene extends Phaser.Scene {
     this.tweens.add({ targets: b, angle: { from: b.flipX ? 5 : -5, to: 0 }, duration: 220 });
   }
 
+  /** Faíscas da bigorna: um emissor só, reaproveitado a cada martelada (não acumula na Vila). */
+  private anvilSparks?: Phaser.GameObjects.Particles.ParticleEmitter;
+
   /** Martelada do ferreiro no tempo da música: o martelo cai, faíscas saltam da bigorna. */
   private strike(): void {
     const h = this.hammer;
@@ -567,7 +570,10 @@ export class VillageScene extends Phaser.Scene {
       duration: 110,
       ease: 'Quad.easeIn',
       onComplete: () => {
-        this.worldAdd(this.add.particles(3770, GY - 60, 'spark', { speed: { min: 60, max: 160 }, angle: { min: 210, max: 330 }, lifespan: 380, scale: { start: 0.25, end: 0 }, tint: [0xffe066, 0xff8a2a], emitting: false }).setDepth(6)).explode(5);
+        // Cena reiniciada: o emissor antigo foi destruído junto (sem 'scene'); cria outro.
+        if (!this.anvilSparks?.scene)
+          this.anvilSparks = this.worldAdd(this.add.particles(3770, GY - 60, 'spark', { speed: { min: 60, max: 160 }, angle: { min: 210, max: 330 }, lifespan: 380, scale: { start: 0.25, end: 0 }, tint: [0xffe066, 0xff8a2a], emitting: false }).setDepth(6));
+        this.anvilSparks.explode(5);
         this.tweens.add({ targets: h, angle: -40, duration: 220, ease: 'Sine.easeOut' });
       },
     });

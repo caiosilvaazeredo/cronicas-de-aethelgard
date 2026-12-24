@@ -69,11 +69,14 @@ export class SharkKingBoss extends Boss {
 
   // ---------- maré ----------
 
+  /** Altura das faixas da maré: abaixo da barra do chefe e das marcas I/II/III (que acabam em ~140 px). */
+  static readonly BANNER_Y = 230;
+
   private banner(text: string, color: string): void {
     const s = this.scene;
     const cam = s.cameras.main;
     const t = s.add
-      .text(cam.scrollX + cam.width / 2, cam.scrollY + 150, text, { fontFamily: FONT, fontSize: '34px', color, stroke: '#1d1a2b', strokeThickness: 8 })
+      .text(cam.scrollX + cam.width / 2, cam.scrollY + SharkKingBoss.BANNER_Y, text, { fontFamily: FONT, fontSize: '34px', color, stroke: '#1d1a2b', strokeThickness: 8 })
       .setOrigin(0.5)
       .setDepth(DEPTH.fx + 5)
       .setScale(0.5);

@@ -1085,3 +1085,15 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
   entrar no último cenário das fases com chefe, nunca teleporta para cima de um vão e dá 90 quadros
   por cenário.
 
+
+## Qualidade (rodadas, dezembro de 2026)
+
+- Sistema de 20 agentes: skill `.claude/skills/qualidade-jogo/SKILL.md`, agentes `.claude/agents/qa-*.md`
+  (15 testadores por lente, coordenador, mecânica, estética, dinâmica, verificador). Base em
+  `docs/qualidade/GDD.md` (pilares P1–P5) e `docs/qualidade/PLANO.md` (MDA, lentes, fluxo, game feel, escala S1–S4).
+- Evidências: `node scripts/qualidade/coletar.cjs --base <url> --saida validacao/qualidade/rodada-N` (fora do git).
+- Rodada 1 (`docs/qualidade/rodadas/1/`): pulo variável + coyote + buffer (`Fighter.ts`), aviso no golpe inimigo,
+  capangas que somem quando o jogador cai (`boss.ts dismissMinions`), vidas do HUD (`GameScene.livesLeft`),
+  emissores reaproveitados, chefes de voo com aviso e vida pela montaria, vinhetas fora do abafamento
+  (`music.ts jingleGain`), faixa do Rei Tubarão, TROCAR BOTÕES em pé, lore coerente com a ordem livre.
+  Backlog da rodada 2 no `RELATORIO.md`.

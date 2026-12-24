@@ -27,7 +27,8 @@ export class HowToScene extends Phaser.Scene {
     this.lastData = data;
     this.level = data.level ?? 0;
     this.mode = data.mode;
-    this.devices = data.devices;
+    // Sem 'devices' (entrada direta, robôs): mostra o teclado inteiro em vez de quebrar.
+    this.devices = data.devices?.length ? data.devices : ['kb-full'];
     // Evita que o botão "confirmar" da tela anterior pule esta tela.
     this.prevPad = { a: true, b: true };
   }

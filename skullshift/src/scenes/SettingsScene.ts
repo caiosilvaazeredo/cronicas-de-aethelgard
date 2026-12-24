@@ -232,9 +232,11 @@ export class SettingsScene extends Phaser.Scene {
     const tab = TABS[this.tab];
     // Em pé: as linhas crescem para ocupar a altura livre (até os botões de baixo), e tudo
     // dentro delas cresce junto (k), na mesma proporção para todas as abas.
-    const free = this.scale.height - 300 - py - 30;
+    // O vão desconta também o "TROCAR BOTÕES" (em HH - 320, com o selo "T" por cima): o painel não o cobre.
+    const free = this.scale.height - 480 - py - 30;
     // Deitado: até 3 opções com folga; com 4, as linhas encolhem para caber acima dos botões.
-    const rowH = P ? Phaser.Math.Clamp(free / tab.rows.length, 250, 460) : Math.min(150, 440 / tab.rows.length);
+    // Em pé: o piso de 200 deixa 4 linhas caberem no vão (com 250 o painel descia por cima do botão).
+    const rowH = P ? Phaser.Math.Clamp(free / tab.rows.length, 200, 460) : Math.min(150, 440 / tab.rows.length);
     // Sobrou espaço (abas com poucas opções): o painel fica no meio do vão.
     const top = P ? py + Math.max(0, (free - tab.rows.length * rowH) / 2) : py;
     const k = P ? rowH / 250 : 1;

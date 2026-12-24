@@ -180,7 +180,8 @@ export class GnollKingBoss extends Boss {
   }
 
   protected onPlayerDied(): void {
-    for (const g of this.pack) if (g.alive) g.sprite.setVisible(false);
+    this.dismissMinions(this.pack);
+    this.pack = [];
     this.landWave = false;
   }
 

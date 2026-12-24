@@ -19,6 +19,8 @@ export interface BossHost {
   /** Prende o jogador no lugar (teia) por ms. */
   rootPlayer(ms: number): void;
   spawnEnemy(char: CharId, x: number, feet: number): Fighter;
+  /** Tira um inimigo da luta numa fumacinha, sem item (capangas quando o jogador cai). */
+  removeEnemy?(f: Fighter): void;
   /** Congela tudo menos o chefe (entrada) ou libera. */
   freeze(on: boolean): void;
   bar(): BossBar | undefined;
@@ -343,6 +345,15 @@ export abstract class Boss {
   protected onLand(): void {}
   protected onWall(): void {}
   protected onPlayerDied(): void {}
+
+  /** Jogador caiu: os capangas vivos somem numa fumacinha (nada de capanga invisível e vivo). */
+  protected dismissMinions(list: Fighter[]): void {
+    for (const m of list) {
+      if (!m.alive) continue;
+      if (this.host.removeEnemy) this.host.removeEnemy(m);
+      else m.sprite.setVisible(false);
+    }
+  }
 
   protected touches(p: Fighter): boolean {
     const b = new Phaser.Geom.Rectangle(p.body.x, p.body.y, p.body.width, p.body.height);
@@ -970,7 +981,8 @@ export class SpiderQueenBoss extends Boss {
     this.hanging = false;
     this.feet = this.host.floor;
     this.scene.tweens.killTweensOf(this);
-    for (const b of this.babies) b.alive && b.sprite.setVisible(false);
+    this.dismissMinions(this.babies);
+    this.babies = [];
   }
 
   protected onDefeatStart(): void {

@@ -58,3 +58,4 @@ ok t4-ferro-centralizada-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenh
 ok t4-ferro-modular-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.8831)
 ok t4-ferro-distribuida-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.1576)
 ok t4-sargaco-modular-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9245)
+ok t4-sargaco-centralizada-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9756)

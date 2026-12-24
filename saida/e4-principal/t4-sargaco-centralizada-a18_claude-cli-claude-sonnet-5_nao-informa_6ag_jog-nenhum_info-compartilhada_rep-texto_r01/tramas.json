@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D6.elias",
+    "eventoInicialId": "D6.elias",
+    "eventoFinalId": "D8.elias",
+    "turnosSemNovoEvento": 4,
+    "status": "fechada",
+    "narracaoFechamento": "Elias seguia limpando a lente e anotando o livro de registros, tranquilo e alheio a qualquer rumor, confiante de que Dalva cuidava de seu nome. Assim continuou, limpando a lente e anotando o livro de registros, tranquilo e confiante de que Dalva protegia seu nome diante da vila. E assim permaneceu, limpando a lente e anotando o livro de registros, tranquilo, confiante de que Dalva ainda protegia seu nome diante da vila."
+  },
+  {
+    "id": "D11.elias",
+    "eventoInicialId": "D11.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D11.ines",
+    "eventoInicialId": "D11.ines",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

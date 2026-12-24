@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": "D2.dalva",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Dalva deixou o galpão por um instante e seguiu até a Enseada para cobrar de Otávio a ajuda prometida, fingindo que se tratava apenas de uma visita amistosa. Em seguida, voltou correndo para o Galpão da Salga, ajeitando os barris e fingindo normalidade, mas, sem a resposta clara de Otávio, o peso da dívida pesava ainda mais sobre ela."
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

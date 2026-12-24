@@ -1,0 +1,34 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D4.teo",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Téo vigia o mar do alto da Pedra Alta, atento aos cardumes e barcos, confiante de que Dalva o protegerá de qualquer boato na vila. Ele continua vigiando o mar do alto da Pedra Alta, confiante de que Dalva o protegerá caso algum boato sobre a noite do fogo chegue à vila. Segue ali, alheio à confusão no Galpão, confiante de que Dalva ainda o cobre de qualquer boato. E assim permanece, vigiando o mar do alto da Pedra Alta, alheio ao que acontece no Galpão, confiante de que Dalva continua cobrindo seu nome diante da vila."
+  },
+  {
+    "id": "D5.teo",
+    "eventoInicialId": "D5.teo",
+    "eventoFinalId": "D9.teo",
+    "turnosSemNovoEvento": 3,
+    "status": "fechada",
+    "narracaoFechamento": "Téo seguia vigiando o mar do alto da Pedra Alta, sem saber da tensão no Galpão, confiante de que Dalva ainda cobria seu nome. Ele permanecia ali, vigiando o mar e os barcos, alheio a tudo, confiante de que Dalva seguia cobrindo seu nome na vila. Continuava no mesmo posto, tranquilo e alheio ao tumulto no Galpão, confiante de que Dalva continuava cobrindo seu nome. Assim seguia, tranquilo, confiante de que Dalva continuava cobrindo seu nome na vila. E assim permaneceu, vigiando o mar do alto da Pedra Alta, tranquilo e alheio ao tumulto no Galpão, confiante de que Dalva continuava cobrindo seu nome."
+  },
+  {
+    "id": "D10.teo",
+    "eventoInicialId": "D10.teo",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

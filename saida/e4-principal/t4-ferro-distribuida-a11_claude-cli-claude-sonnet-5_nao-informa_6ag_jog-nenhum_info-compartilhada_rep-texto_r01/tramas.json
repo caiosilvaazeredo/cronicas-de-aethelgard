@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D7.jacira",
+    "eventoInicialId": "D7.jacira",
+    "eventoFinalId": "D8.jacira",
+    "turnosSemNovoEvento": 4,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Jacira segue atendendo a botica, trata o corte de um lavrador e mantém firme o silêncio sobre a noite do fogo. Assim, seguindo nos mesmos cuidados, ela continua a zelar pela botica, recebe um novo paciente e preserva o silêncio não só sobre a noite do incêndio, mas também sobre as pepitas da veia nova."
+  }
+]

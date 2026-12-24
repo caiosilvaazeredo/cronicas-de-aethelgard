@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D7.teo",
+    "turnosSemNovoEvento": 5,
+    "status": "fechada",
+    "narracaoFechamento": "Téo permanecia na Pedra Alta, vigiando os cardumes e os barcos que se aproximavam, confiante de que Dalva continuava ao seu lado. Assim seguia, vigiando os mesmos cardumes e os mesmos barcos, confiante de que Dalva continuaria ao seu lado em tudo o que viesse. E seguia ainda, alheio ao que se passava na Casa das Ervas, confiante de que Dalva permanecia a seu lado. Sem saber do que se passava naquela Casa das Ervas, continuava vigiando, certo de que Dalva estava com ele. Sem saber, agora, do que se passava em toda a vila, Téo permanecia na Pedra Alta, observando cardumes e barcos, convencido de que Dalva seguia ao seu lado. Tranquilo e alheio ao que se passava no resto da ilha, continuava ali, observando o mar. E assim ficou, vigiando os cardumes e os barcos da Pedra Alta, tranquilo, sem suspeitar do que se tramava no Galpão da Salga.</narracao>\n</invoke>\n"
+  }
+]

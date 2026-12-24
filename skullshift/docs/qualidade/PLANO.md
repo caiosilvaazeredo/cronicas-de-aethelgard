@@ -1,7 +1,7 @@
 # Plano de testes e qualidade do Skullshift (multiagente)
 
-20 agentes: **15 testadores** (cada um olha o jogo por uma lente), **1 coordenador** (junta, prioriza e
-divide), **3 melhoradores** (mecânica, estética, dinâmica) e **1 verificador** (regressão e aprovação).
+22 agentes: **16 testadores** (cada um olha o jogo por uma lente), **1 coordenador** (junta, prioriza e
+divide), **4 melhoradores** (mecânica, estética, dinâmica, roteiro) e **1 verificador** (regressão e aprovação).
 A orquestração está na skill `.claude/skills/qualidade-jogo/SKILL.md`; os agentes em `.claude/agents/qa-*.md`.
 Base do que o jogo deve ser: `docs/qualidade/GDD.md`.
 
@@ -21,6 +21,8 @@ Base do que o jogo deve ser: `docs/qualidade/GDD.md`.
 | **Game Accessibility Guidelines** (básico/intermediário) | Remapear, texto legível, contraste, sem depender só de cor, aviso de flashes, ajuda motora. | acessibilidade |
 | **Playcentric / playtesting** (Tracy Fullerton) | Testar cedo e sempre, com objetivo claro e evidência gravada. Robôs fazem o papel de jogadores de perfis diferentes. | todos (coletor de evidências) |
 | **Interesting choices** (Sid Meier) | Uma escolha só é boa se tiver troca (troca de forma, compra no Empório, reserva). | formas, progressão |
+| **Jornada do Herói / três atos** (Campbell, Vogler) e **preparação e pagamento** | Arco do protagonista, gancho, virada, clímax; toda pista plantada é paga e todo pagamento foi plantado. | enredo, roteiro |
+| **Ludonarrativa** (Clint Hocking) | A mecânica tem de contar a mesma história que o texto (virar o inimigo, quebrar selos). | enredo, roteiro |
 | **Lemarchand (atenção)** | Atenção reflexa (o que chama o olho) e executiva (o que o jogador decide olhar). Texto por cima de texto é defeito. | visual, interface, narrativa |
 
 ## 2. Escala de gravidade
@@ -64,10 +66,10 @@ Testadores **não abrem o navegador** (a máquina tem 4 núcleos): leem o pacote
 ## 5. Ciclo
 
 1. **Coletar** evidências (coletor).
-2. **Testar**: 15 testadores em paralelo → `docs/qualidade/rodadas/N/achados/<agente>.md`.
+2. **Testar**: 16 testadores em paralelo → `docs/qualidade/rodadas/N/achados/<agente>.md`.
 3. **Triar**: coordenador → `docs/qualidade/rodadas/N/PRIORIDADES.md` (no máximo ~12 mudanças por rodada,
    cada uma com um dono e a lista exata de arquivos; um arquivo, um dono).
-4. **Melhorar**: mecânica, estética e dinâmica em paralelo, só nos arquivos da lista.
+4. **Melhorar**: mecânica, estética, dinâmica e roteiro em paralelo, só nos arquivos da lista.
 5. **Verificar**: verificador roda `tsc`, `vitest`, robôs nas fases mexidas, capturas antes/depois;
    APROVADO ou DEVOLVER (no máximo 2 voltas).
 6. **Fechar**: `docs/qualidade/rodadas/N/RELATORIO.md`, um commit por rodada, HANDOFF atualizado.
@@ -85,7 +87,7 @@ Testadores **não abrem o navegador** (a máquina tem 4 núcleos): leem o pacote
 | Contraste do texto de HUD | ≥ 4,5:1 | capturas |
 | Testes | `tsc` limpo, `vitest` 100% | verificador |
 
-## 7. Os 20 agentes
+## 7. Os 22 agentes
 
 | # | Agente | Papel | Lentes |
 |---|---|---|---|
@@ -104,8 +106,10 @@ Testadores **não abrem o navegador** (a máquina tem 4 núcleos): leem o pacote
 | 13 | `qa-narrativa` | coerência da lore, ritmo das falas, pistas | Curiosidade, pilar P4 |
 | 14 | `qa-tecnico` | erros, desempenho, memória, saves | Playcentric (estabilidade) |
 | 15 | `qa-social` | versus, online, Oficina | PENS (relação), Expressão |
-| 16 | `qa-coordenador` | tria, prioriza e divide | MDA, gravidade × alcance |
-| 17 | `qa-mecanica` | melhora regras, física, IA, formas | MDA (mecânica) |
-| 18 | `qa-estetica` | melhora arte em código, efeitos, som, HUD | MDA (estética), Juice |
-| 19 | `qa-dinamica` | melhora fases, dificuldade, ritmo, economia | MDA (dinâmica), Fluxo |
-| 20 | `qa-verificador` | regressão, métricas antes/depois, aprova | Playcentric |
+| 16 | `qa-enredo` | estrutura da história: arco, atos, pistas e pagamentos, revelação, finais | Jornada do Herói, ludonarrativa |
+| 17 | `qa-coordenador` | tria, prioriza e divide | MDA, gravidade × alcance |
+| 18 | `qa-mecanica` | melhora regras, física, IA, formas | MDA (mecânica) |
+| 19 | `qa-estetica` | melhora arte em código, efeitos, som, HUD | MDA (estética), Juice |
+| 20 | `qa-dinamica` | melhora fases, dificuldade, ritmo, economia | MDA (dinâmica), Fluxo |
+| 21 | `qa-roteiro` | melhora falas, capítulos, pistas e finais dentro do cânone | preparação e pagamento, P4 |
+| 22 | `qa-verificador` | regressão, métricas antes/depois, aprova | Playcentric |

@@ -147,7 +147,8 @@ async function telas() {
     const { b, p } = await abrir({ width: vw, height: vh });
     for (const [key, data] of TELAS) {
       try {
-        await p.evaluate(([key, data]) => { const g = window.__skullshift; g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && s.scene.key !== 'fade' && s.scene.stop()); g.scene.start(key, data); }, [key, data]);
+        await p.evaluate(([key, data]) => { const g = window.__skullshift; // Não para a própria cena que vai abrir: parar e iniciar no mesmo quadro deixa a tela vazia (menu preto).
+        g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && s.scene.key !== 'fade' && s.scene.key !== key && s.scene.stop()); g.scene.start(key, data); }, [key, data]);
         // O menu demora mais (vila animada, título): espera mais nele.
         await p.waitForTimeout(key === 'menu' ? 6000 : 2200);
         await p.screenshot({ path: path.join(dir, `${key}_${tag}.jpg`), type: 'jpeg', quality: 80 });

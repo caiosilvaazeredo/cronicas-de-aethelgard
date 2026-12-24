@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.mirian",
+    "eventoInicialId": "D1.mirian",
+    "eventoFinalId": "D3.mirian",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Na Casa da Balança de Vila do Ferro, Mirian conferia os registros de minério, calma por fora, confiando que Leonel seguiria cobrindo seu segredo. Em seguida, continuou a conferir os registros, tranquila, certa de que Leonel continuaria calado sobre o que vira naquela noite. E assim prosseguiu, revisando ainda os registros, tranquila e confiante de que Leonel seguiria guardando seu segredo."
+  }
+]

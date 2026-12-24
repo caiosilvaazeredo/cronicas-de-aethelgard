@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": "D2.graca",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Graça aproveitou a ausência de Leonel para vasculhar os cantos escuros da Forja Velha, tentando descobrir o que ele escondia ali. Assim, continuou remexendo aqueles mesmos cantos sombrios atrás do segredo de Leonel, atenta a qualquer passo que pudesse soar na porta."
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

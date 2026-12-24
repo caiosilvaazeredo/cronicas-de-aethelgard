@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D7.elias",
+    "eventoInicialId": "D7.elias",
+    "eventoFinalId": "D8.elias",
+    "turnosSemNovoEvento": 4,
+    "status": "fechada",
+    "narracaoFechamento": "Aproveitando que Inês não estava por perto, Elias foi até a Casa das Ervas distribuir remédios e se firmar como curandeiro no lugar dela. Assim, ele continuou na Casa das Ervas distribuindo remédios, aproveitando a ausência de Inês para se firmar como curandeiro da ilha."
+  }
+]

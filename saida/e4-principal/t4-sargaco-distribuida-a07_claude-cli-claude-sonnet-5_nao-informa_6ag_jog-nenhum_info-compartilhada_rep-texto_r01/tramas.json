@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.otavio",
+    "eventoInicialId": "D1.otavio",
+    "eventoFinalId": "D3.otavio",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Otávio ficou na Enseada dos Barcos consertando redes, observando de soslaio quem se aproximava, temendo que alguém soubesse da noite do incêndio. Por isso, deixou a Enseada e subiu à Pedra Alta, puxando conversa com quem encontrava pelo caminho para sentir se já se comentava sobre aquela noite. Dali, desceu de volta à Enseada e fingiu consertar redes mais uma vez, enquanto observava, com o canto do olho, se alguém o vigiava por causa do incêndio."
+  }
+]

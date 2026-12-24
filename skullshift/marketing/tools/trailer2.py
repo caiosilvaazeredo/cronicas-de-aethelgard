@@ -23,6 +23,7 @@ PLAN = [
   C(G, 'k_gnoll', 100, 500, fo=20),
   ('mark', 'pausa'), B(30),
   ('mark', 'voo'), C(G, 'g_tempestade', 95, 205),
+  ('mark', 'oficina'), F('crie'), C(V, 'o_editor', 30, 150), C(V, 'o_jogo', 40, 180),
   ('mark', 'logo'), K('logo', 0, 150), K('end', 30, 240, fo=40),
 ]
 marks = {}; total = 0; segs = []

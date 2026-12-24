@@ -11,9 +11,10 @@ const TL = [
   [38.18, 'boss', 'tense'],
   [49.52, 'stop'],
   [50.02, 'flight', 'normal'],
-  [53.43, 'menu'],         // logo e fim
+  [53.43, 'bosque'],      // Oficina de fases
+  [60.33, 'menu'],         // logo e fim
 ];
-const TOTAL = 62;
+const TOTAL = 68;
 (async () => {
   const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
   const p = await b.newPage(); p.on('pageerror', (e) => console.log('ERR', e.message));

@@ -35,7 +35,10 @@ for (const [name, [lv, n]] of Object.entries(BOSS))
 // Voo na tempestade (tiro)
 C.g_tempestade = async (r) => {
   await r.ev(async () => { (await import('/src/game/progress.ts')).setPact('bat'); });
-  await game(r, 90); await r.skip(200);
+  await game(r, 90); await r.skip(5);
+  // Sem a plaquinha de instruções do voo: ficava embaixo da etiqueta do trailer no canto de cima.
+  await r.ev(() => { const s = window.__skullshift.scene.getScene('game'); if (s.shmup) s.shmup.showHint = () => {}; });
+  await r.skip(195);
   await r.ev(() => { const s = window.__skullshift.scene.getScene('game'); if (s.shmup) s.shmup.hits = () => false; });
   await r.p.keyboard.down('j');
   await r.rec('g_tempestade', 300, async (i) => { const k = Math.floor(i / 30) % 4; if (i % 30 === 0) { await r.p.keyboard.up('w'); await r.p.keyboard.up('s'); if (k === 0) await r.p.keyboard.down('w'); if (k === 2) await r.p.keyboard.down('s'); } if (i % 80 === 50) await r.tap('k'); });

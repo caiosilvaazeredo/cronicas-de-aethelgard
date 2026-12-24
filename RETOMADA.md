@@ -64,7 +64,7 @@ Legenda: [x] feito e commitado, [~] parcial, [ ] pendente.
     redistribuíveis; perguntar ao usuário antes de instalar), App ID 480 para teste e configurável, conquistas de
     `src/game/achievements.ts`, Steam Cloud para saves, overlay, rich presence. O zip do SDK enviado pelo usuário
     (`steamworks_sdk_165.zip`) **não está no repositório**; se precisar dele, peça ao usuário para reenviar.
-11. [ ] **Regravar trailers**: trailer 1 (trocar a cena do navio no segundo 3 por outra fase, mais tempo de voo,
+11. [x] **Regravar trailers** (feito: trailer v4 e trailer 2 regravados, com Oficina e Mercador; ver skullshift/marketing/README.md): trailer 1 (trocar a cena do navio no segundo 3 por outra fase, mais tempo de voo,
     **muito mais foco nas transformações**: bola de espinhos hightide c3/c4, asas + aranha cloudcastle c4/c5,
     morcego skyroute, cogumelo mushrooms c2); trailer 2 sem sobreposição de texto. Ferramentas em
     `skullshift/marketing/tools` (`rec.cjs`, `clips.cjs`, `clips2.cjs`, `audio3.cjs`, `trailer2.py`). PT e EN.

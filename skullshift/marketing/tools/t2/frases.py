@@ -4,8 +4,8 @@ import os
 from PIL import Image, ImageDraw, ImageFont
 F = '../../public/fonts/anak-manja-pt.ttf'
 FR = {
-  'pt': {'corra': 'CORRA. SALTE. SOBREVIVA.', 'mude': 'MUDE DE FORMA.', 'mundos': 'CADA MUNDO, UMA REGRA NOVA.', 'guardioes': 'ENFRENTE OS GUARDIÕES.'},
-  'en': {'corra': 'RUN. JUMP. SURVIVE.', 'mude': 'SHIFT YOUR SHAPE.', 'mundos': 'EVERY WORLD, A NEW RULE.', 'guardioes': 'FACE THE GUARDIANS.'},
+  'pt': {'corra': 'CORRA. SALTE. SOBREVIVA.', 'mude': 'MUDE DE FORMA.', 'mundos': 'CADA MUNDO, UMA REGRA NOVA.', 'guardioes': 'ENFRENTE OS GUARDIÕES.', 'crie': 'CRIE AS SUAS FASES.'},
+  'en': {'corra': 'RUN. JUMP. SURVIVE.', 'mude': 'SHIFT YOUR SHAPE.', 'mundos': 'EVERY WORLD, A NEW RULE.', 'guardioes': 'FACE THE GUARDIANS.', 'crie': 'BUILD YOUR OWN LEVELS.'},
 }
 N = 84  # 1,4 s
 for lang, d in FR.items():

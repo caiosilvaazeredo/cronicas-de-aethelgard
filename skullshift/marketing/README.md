@@ -29,3 +29,17 @@
 - `--cenas parry,versus` regrava só essas; `--so-montar` só monta de novo; `--contra N` muda o quadro em que começa
   o contra-ataque na cena `parry` (padrão 105); `--paralelo N` muda quantos navegadores gravam juntos (padrão 3).
 - As cartelas (`cards.html`, `caps.html`) agora acham fontes e sprites por caminho relativo, então funcionam fora desta máquina.
+
+## Trailer v4 e trailer 2 (dezembro de 2026)
+- `trailer/skullshift_trailer_v4_{pt,en}_1080p60_leve.mp4` (~103 s): troca o navio do começo pelas Copas das Árvores,
+  muito mais transformação (cadeia caveira → gnoll → tubarão → goblin, tubarão na Maré Alta, asas e aranha no Castelo
+  nas Nuvens, gnomo nos Cogumelos), luta inteira contra o Rei Gnoll, três voos sem a plaquinha de instruções, o bloco
+  novo da **Oficina de fases** (editor, partida com goblin alado e baú, hub com mundos) e o Empório com o **Mercador**.
+- `trailer/skullshift_trailer2_{pt,en}_1080p60_leve.mp4` (~67 s): regravado com o jogo atual (sem texto por cima de
+  texto: a fala do Xamã espera o título sumir e as cenas de transformação não mostram balões) e com a frase
+  "CRIE AS SUAS FASES." e duas cenas da Oficina antes da logo.
+- Como refazer (com uma cópia congelada do jogo em `BASE`, porta 5174):
+  `node gravar_tudo.cjs` grava as cenas dos dois trailers em PT e EN; `node cards_v4.cjs` gera as cartelas do Mercador
+  e da Oficina; `node audio4.cjs [porta]` e `node audio3.cjs [porta]` gravam as trilhas; `python3 build4.py pt|en` e
+  `python3 trailer2.py pt|en` montam (o cheio vai para `tools/out/`, fora do git; o `_leve` para `trailer/`).
+- Nas cenas, `hush()` (clips.cjs) cala falas e balões e as cenas começam depois da frase de abertura da fase.

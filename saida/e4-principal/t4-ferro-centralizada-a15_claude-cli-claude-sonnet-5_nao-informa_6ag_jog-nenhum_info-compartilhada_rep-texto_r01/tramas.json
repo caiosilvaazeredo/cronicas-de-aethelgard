@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.jacira",
+    "eventoInicialId": "D1.jacira",
+    "eventoFinalId": "D2.jacira",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Jacira foi até a Forja Velha, usando a visita a Graça como pretexto, mas na verdade queria apenas conferir se aquilo que escondera ali continuava intocado. Encontrando o esconderijo exatamente como o deixara, satisfeita, voltou à Botica da Serra para cuidar dos fregueses do dia."
+  }
+]

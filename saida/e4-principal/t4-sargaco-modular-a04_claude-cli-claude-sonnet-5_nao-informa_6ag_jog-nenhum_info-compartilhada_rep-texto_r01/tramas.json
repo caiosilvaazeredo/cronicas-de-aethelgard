@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.ines",
+    "eventoInicialId": "D1.ines",
+    "eventoFinalId": "D2.ines",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Na Casa das Ervas, Inês preparava seus remédios, mas sua mente estava em outro lugar: planejava como conquistar aliados contra Dalva sem levantar suspeitas sobre o que guardava no farol. Decidido o rumo, deixou a Casa das Ervas e seguiu até o Armazém, onde procurou Otávio, a quem teceu elogios discretos, na esperança de garantir nele um aliado contra Dalva."
+  }
+]

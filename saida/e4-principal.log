@@ -134,3 +134,7 @@ ok t4-ferro-modular-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_in
 ok t4-ferro-distribuida-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9863)
 ok t4-ferro-centralizada-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.2819)
 ok t4-ferro-distribuida-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.0306)
+claude-cli: limite de uso atingido; aguardando 184 min até o reset
+claude-cli: limite de uso atingido; aguardando 183 min até o reset
+claude-cli: limite de uso atingido; aguardando 183 min até o reset
+claude-cli: limite de uso atingido; aguardando 183 min até o reset

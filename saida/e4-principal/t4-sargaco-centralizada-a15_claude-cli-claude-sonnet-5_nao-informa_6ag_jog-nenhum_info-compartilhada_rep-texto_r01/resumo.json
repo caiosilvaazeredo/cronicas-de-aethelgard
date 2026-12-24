@@ -1,0 +1,172 @@
+{
+  "sessao": "t4-sargaco-centralizada-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+  "celula": "t4-sargaco-centralizada-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto",
+  "dias": 12,
+  "eventos": 72,
+  "relatos": 37,
+  "tramasSurgidas": 3,
+  "tramasFechadas": 2,
+  "proporcaoTramasFechadas": 0.6666666666666666,
+  "curvaTramasAbertas": [
+    0,
+    5,
+    4,
+    3,
+    3,
+    2,
+    2,
+    1,
+    1,
+    1,
+    1,
+    1
+  ],
+  "linhagem": {
+    "nascidas": 6,
+    "cisoes": 0,
+    "fechadasPorEstabilidade": 2,
+    "fundidasAntesDeFechar": 3,
+    "abertasNoFim": 1,
+    "proporcaoFechadasPorEstabilidade": 0.3333333333333333,
+    "proporcaoFundidas": 0.5,
+    "fracaoSaidaPorFechamento": 0.4,
+    "curvaNascidasAcum": [
+      0,
+      5,
+      5,
+      5,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6,
+      6
+    ],
+    "curvaFundidasAcum": [
+      0,
+      0,
+      1,
+      2,
+      2,
+      2,
+      2,
+      3,
+      3,
+      3,
+      3,
+      3
+    ],
+    "curvaFechadasAcum": [
+      0,
+      0,
+      0,
+      0,
+      1,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2,
+      2
+    ]
+  },
+  "grafo": {
+    "eventos": 72,
+    "ligacoes": 111,
+    "pontes": 9,
+    "pontesDeFusao": 1,
+    "articulacoes": 7,
+    "fracaoPontes": 0.08108108108108109,
+    "distanciaMedia": 1.018018018018018,
+    "ligacoesAlemDe3Dias": 0,
+    "porTipo": {},
+    "forcaMedia": null
+  },
+  "curvaRazaoAmarracao": [
+    0,
+    0.6666666666666666,
+    0.9444444444444444,
+    1.1666666666666667,
+    1.1333333333333333,
+    1.2777777777777777,
+    1.2619047619047619,
+    1.3958333333333333,
+    1.4259259259259258,
+    1.4333333333333333,
+    1.5151515151515151,
+    1.5416666666666667
+  ],
+  "razaoAmarracaoFinal": 1.5416666666666667,
+  "eventosFundadores": 7,
+  "narracoes": 2,
+  "narracoesComFalha": 0,
+  "causadoPor": {
+    "referencias": 111,
+    "arestas": 111,
+    "descartadas": 0
+  },
+  "estrutura": {
+    "chamadasComEsquema": 24,
+    "falhas": 0,
+    "taxaFalha": 0,
+    "tentativasMedias": 1,
+    "porPapel": {
+      "agentes": {
+        "chamadas": 12,
+        "falhas": 0,
+        "taxaFalha": 0
+      },
+      "relatos": {
+        "chamadas": 10,
+        "falhas": 0,
+        "taxaFalha": 0
+      },
+      "curador": {
+        "chamadas": 2,
+        "falhas": 0,
+        "taxaFalha": 0
+      }
+    }
+  },
+  "errosDeChamada": 0,
+  "acoesDescartadas": 0,
+  "causasExcedentes": 0,
+  "agentesSemAcao": 0,
+  "locaisInvalidos": 6,
+  "tokens": {
+    "entrada": 148277,
+    "saida": 59941,
+    "porPapel": {
+      "agentes": {
+        "entrada": 115425,
+        "saida": 45015
+      },
+      "relatos": {
+        "entrada": 28786,
+        "saida": 14493
+      },
+      "curador": {
+        "entrada": 4066,
+        "saida": 433
+      }
+    }
+  },
+  "custoUsd": 1.0690042000000002,
+  "chamadasSemPreco": 0,
+  "chamadasDoCache": 0,
+  "modelosEfetivos": {
+    "agentes": [
+      "claude-sonnet-5"
+    ],
+    "relatos": [
+      "claude-sonnet-5"
+    ],
+    "curador": [
+      "claude-sonnet-5"
+    ]
+  },
+  "latenciaTotalMs": 660879
+}

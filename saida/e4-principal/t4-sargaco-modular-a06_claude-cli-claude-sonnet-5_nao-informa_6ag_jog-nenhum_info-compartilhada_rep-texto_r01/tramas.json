@@ -1,0 +1,18 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.zuleica",
+    "eventoInicialId": "D1.zuleica",
+    "eventoFinalId": "D4.zuleica",
+    "turnosSemNovoEvento": 8,
+    "status": "fechada",
+    "narracaoFechamento": "Zuleica organizava o Armazém com cuidado nervoso, revendo quem passou por ali recentemente, temendo que alguém soubesse de sua saída na noite do fogo. Foi então que subiu até a Pedra Alta sob pretexto de checar as redes, aproveitando para alinhar com Téo a versão que encobria sua saída do Armazém naquela noite. Depois, desceu ao Armazém Comunal e revirou as anotações de quem passara por lá, ainda temendo que alguém soubesse de sua saída na noite do fogo. Por fim, subiu de novo à Pedra Alta para reforçar com Téo a versão combinada, ainda temendo que alguém soubesse de sua saída do Armazém naquela noite."
+  }
+]

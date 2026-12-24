@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.dalva",
+    "eventoInicialId": "D1.dalva",
+    "eventoFinalId": "D2.dalva",
+    "turnosSemNovoEvento": 10,
+    "status": "fechada",
+    "narracaoFechamento": "Dalva deixou o Galpão da Salga e subiu até o Farol do Norte para propor a Elias a compra dos barris de peixe da última safra. Não o encontrando no Farol, desceu até a Casa das Ervas para insistir na compra dos barris de peixe."
+  },
+  {
+    "id": "D1.elias",
+    "eventoInicialId": "D1.elias",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.teo",
+    "eventoInicialId": "D1.teo",
+    "eventoFinalId": "D3.teo",
+    "turnosSemNovoEvento": 9,
+    "status": "fechada",
+    "narracaoFechamento": "Téo permanece na Pedra Alta vigiando os cardumes e os barcos que se aproximam, atento a qualquer sinal de que Dalva tente lhe tomar o posto. Assim, continua na Pedra Alta, de olho nos barcos e atento a qualquer sinal de Dalva rondando seu posto. Dessa forma, segue na Pedra Alta observando os cardumes, mas desvia o olhar vez ou outra em direção à vila, de olho em qualquer sinal de Dalva rondando seu posto.</narracao>\n</invoke>\n"
+  }
+]

@@ -59,8 +59,8 @@ const familia = (k) => FAMILIAS.find(([, re]) => re.test(k))[0];
     for (const key of T.getTextureKeys()) {
       const t = T.get(key); const src = t.source?.[0]; const img = src?.image;
       if (!img) continue;
-      const deArquivo = img instanceof HTMLImageElement && /\/assets\//.test(img.src || '');
-      if (deArquivo) continue;
+      // Só o que foi desenhado em código (canvas): recolors, Px, bakes. Imagens carregadas são os originais do Tiny Swords.
+      if (!(img instanceof HTMLCanvasElement)) continue;
       out.push({ key, w: src.width, h: src.height, frames: Object.keys(t.frames).length - 1, tipo: img instanceof HTMLCanvasElement ? 'canvas' : (img.constructor?.name || '?') });
     }
     return out;

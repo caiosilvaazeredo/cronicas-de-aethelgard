@@ -348,8 +348,8 @@ export class ShmupSystem {
         f.sprite.y = f.baseY + 60 * (2 * Math.abs(((f.t * 1.2) % 2) - 1) - 1);
       } else {
         // Abelha: entra e para perto da borda, atirando no jogador.
-        // Para em right − 260: na noite, right − 160 caía sempre dentro do halo da lua (x de tela W − 220).
-        const stop = this.right - 260;
+        // Para em right − 360: a lua fica em x de tela W − 220 com halo de raio 90; right − 260 ainda cobria o disco.
+        const stop = this.right - 360;
         if (f.sprite.x > stop) f.sprite.x -= 220 * dt;
         else f.sprite.x += SCROLL * dt;
         f.sprite.y = f.baseY + Math.sin(f.t * 2) * 30;

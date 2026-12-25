@@ -7,7 +7,7 @@ import { backdrop } from '../ui/backdrop';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { delayFor, OnlineMatch } from '../net/match';
-import { bindOnline, currentOnline } from '../net/online';
+import { bindOnline, currentOnline, unbindOnline } from '../net/online';
 import { CODE_ALPHABET, createRoom, joinRoom, RoomError, type HostRoom, type Room } from '../net/room';
 import type { SignalStore } from '../net/store';
 import { GAME_BUILD } from '../net/version';
@@ -47,6 +47,11 @@ export class OnlineScene extends Phaser.Scene {
   private match?: OnlineMatch;
   private delay = 4;
   private busy = false;
+  /**
+   * Cada CRIAR SALA ou ENTRAR é uma tentativa; CANCELAR e VOLTAR passam para a seguinte, e o que
+   * a tentativa velha ainda estava esperando (sala, conexão, ping) é descartado quando chega.
+   */
+  private attempt = 0;
   private prevPad = { l: true, r: true, u: true, d: true, a: true, b: true, lb: true, rb: true };
 
   constructor() {
@@ -135,28 +140,53 @@ export class OnlineScene extends Phaser.Scene {
     return fb.firebaseStore();
   }
 
+  /** Cancela a tentativa em andamento: fecha a sala, avisa o amigo e libera os botões. */
+  private cancel(): void {
+    this.attempt++;
+    const room = this.room;
+    const match = this.match;
+    this.room = undefined;
+    this.match = undefined;
+    this.busy = false;
+    if (room && 'stop' in room) (room as HostRoom).stop();
+    void room?.close().catch(() => {});
+    if (match) {
+      match.leave();
+      unbindOnline(match);
+    }
+  }
+
   private async host(): Promise<void> {
     if (this.busy) return;
     this.busy = true;
+    const my = ++this.attempt;
+    const stale = () => my !== this.attempt;
     this.say('conectando…');
     try {
       const store = await this.store();
+      if (stale()) return;
       const room = await createRoom(store, { version: GAME_BUILD });
+      // Cancelou enquanto criava: a sala nova não serve para ninguém.
+      if (stale()) return void room.close().catch(() => {});
       this.room = room;
       this.hostScreen(room);
       await room.waitGuest();
+      if (stale()) return;
       this.say('o amigo entrou! ligando direto…');
-      await this.connect(room);
+      await this.connect(room, my);
+      if (stale()) return;
       const rtt = await this.match!.measure(5);
+      if (stale()) return;
       await new Promise<void>((r) => this.match!.onHello(r));
+      if (stale()) return;
       this.delay = delayFor(rtt, this.match!.jitter);
       this.say(trf('{0} entrou · ping {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
       const go = this.button(W / 2, this.H / 2 + 200 * K(), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
       this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });
     } catch (e) {
-      this.fail(e);
+      if (!stale()) this.fail(e);
     } finally {
-      this.busy = false;
+      if (!stale()) this.busy = false;
     }
   }
 
@@ -238,7 +268,7 @@ export class OnlineScene extends Phaser.Scene {
     this.gridSel = 0;
     this.drawGrid();
     this.status = this.text(W / 2, top + rows * rh + 10 * K(), '', 24, '#ffb3a8', BODY_FONT);
-    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 60), '◀  VOLTAR', () => this.home(), 'ESC', PAD.B, 240);
+    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 60), '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
     this.refreshCode();
   }
 
@@ -266,31 +296,42 @@ export class OnlineScene extends Phaser.Scene {
   private async tryJoin(): Promise<void> {
     if (this.busy || this.code.length !== CODE_LEN) return;
     this.busy = true;
+    const my = ++this.attempt;
+    const stale = () => my !== this.attempt;
     this.say('procurando a sala…', '#fff7dc');
     try {
       const store = await this.store();
+      if (stale()) return;
       const room = await joinRoom(store, this.code, { version: GAME_BUILD });
+      if (stale()) return void room.close().catch(() => {});
       this.room = room;
       this.say('achei! ligando direto…', '#fff7dc');
-      await this.connect(room);
+      await this.connect(room, my);
+      if (stale()) return;
       const m = this.match!;
-      m.onHello(() => this.say(trf('conectado com {0}! esperando começar…', m.peerName || 'o amigo'), '#b6f0a0'));
+      m.onHello(() => !stale() && this.say(trf('conectado com {0}! esperando começar…', m.peerName || 'o amigo'), '#b6f0a0'));
     } catch (e) {
-      this.fail(e);
+      if (!stale()) this.fail(e);
     } finally {
-      this.busy = false;
+      if (!stale()) this.busy = false;
     }
   }
 
-  private async connect(room: Room): Promise<void> {
+  private async connect(room: Room, my: number): Promise<void> {
     const { connectPeer } = await import('../net/peer');
     const link = await connectPeer(room, { timeoutMs: 20000 });
+    // Cancelou enquanto ligava: desliga a conexão que chegou atrasada.
+    if (my !== this.attempt) return link.close();
     const match = new OnlineMatch(link, room.seat, playerName(0));
     this.match = match;
     // Já ligados: a sala no Firebase não é mais necessária.
     void room.close();
     match.onPeerLeft(() => {
-      if (this.scene.isActive()) this.fail(new Error('left'));
+      if (this.scene.isActive() && this.match === match) {
+        this.match = undefined;
+        unbindOnline(match);
+        this.fail(new Error('left'));
+      }
     });
     bindOnline(this.game, match);
   }
@@ -316,13 +357,17 @@ export class OnlineScene extends Phaser.Scene {
       left: 'O amigo saiu.',
     };
     const text = msg[kind] ?? 'Sem conexão com a internet. Tente de novo.';
+    if (kind === 'cancelled') return;
+    // Deu errado: nada da tentativa fica pendurado (sala aberta, conexão a meio caminho).
+    this.cancel();
     if (this.stage === 'host') this.home();
     this.say(text, '#ffb3a8');
   }
 
   private back(): void {
-    if (this.stage === 'home') this.scene.start('menu', { stage: 'modes' });
-    else this.home();
+    if (this.stage === 'home') return void this.scene.start('menu', { stage: 'modes' });
+    this.cancel();
+    this.home();
   }
 
   // ---------- teclado e controle ----------

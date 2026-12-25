@@ -81,48 +81,118 @@ export function makeSeaArt(scene: Phaser.Scene): void {
   coral.rect(1, 13, 18, 3, 0xd84a2a);
   coral.outline(INK);
   coral.toTexture(scene, 'coral', 3);
-  // Caixote de madeira.
+  // Caixote de madeira: moldura de tábuas em 3 tons, travessa em X e pregos, com 1 px de margem
+  // para o contorno fechar nas 4 bordas (mesmo tamanho 63x42).
   const crate = new Px(21, 14);
-  crate.rect(0, 0, 21, 14, 0xb87a3a);
-  crate.rect(0, 0, 21, 2, 0xd89a5a);
-  for (const x of [0, 10, 20]) crate.rect(x, 0, 1, 14, 0x7a4a1a);
-  crate.rect(0, 13, 21, 1, 0x7a4a1a);
-  for (let i = 0; i < 10; i++) crate.set(i, Math.round(i * 1.3), 0x7a4a1a);
+  const CR_L = 0xd89a5a;
+  const CR = 0xb87a3a;
+  const CR_M = 0x9a6230;
+  const CR_D = 0x7a4a1a;
+  crate.rect(1, 1, 19, 12, CR);
+  crate.rect(1, 1, 19, 1, CR_L);
+  crate.rect(1, 1, 1, 12, CR_L);
+  crate.rect(19, 2, 1, 11, CR_D);
+  crate.rect(1, 12, 19, 1, CR_D);
+  // Painel recuado (mais escuro) com a sombra da moldura no alto e à esquerda.
+  crate.rect(4, 4, 13, 6, CR_M);
+  crate.rect(4, 4, 13, 1, CR_D);
+  crate.rect(4, 4, 1, 6, CR_D);
+  // Travessa em X (tábua de 2 px, luz no fio de cima).
+  for (let i = 0; i < 13; i++) {
+    const y = 4 + Math.round((i * 5) / 12);
+    const y2 = 9 - Math.round((i * 5) / 12);
+    crate.set(4 + i, y, CR_L);
+    crate.set(4 + i, y + 1, CR);
+    crate.set(4 + i, y2 - 1, CR_L);
+    crate.set(4 + i, y2, CR);
+  }
+  // Juntas das tábuas da moldura e pregos com sombra.
+  crate.rect(10, 2, 1, 2, CR_D);
+  crate.rect(10, 10, 1, 2, CR_D);
+  for (const [x, y] of [[2, 2], [17, 2], [2, 10], [17, 10]]) {
+    crate.set(x, y, 0xc4beca);
+    crate.set(x + 1, y + 1, 0x6a6a7a);
+  }
   crate.outline(INK);
   crate.toTexture(scene, 'crate', 3);
-  // Bloco de basalto (boia na lava) e laje de obsidiana (afunda).
+  // Bloco de basalto (boia na lava): rocha em 3 tons com fendas em brasa de 2 tons. Margem de 1 px.
   const bas = new Px(21, 14);
-  bas.rect(0, 0, 21, 14, 0x4a3a3a);
-  bas.rect(0, 0, 21, 2, 0x7a5a4a);
-  for (const [x, y] of [[4, 5], [12, 8], [17, 4]]) bas.rect(x, y, 2, 2, 0x2a1e1e);
-  bas.rect(0, 12, 21, 2, 0xd84a2a);
+  const BA_L = 0x7a5a4a;
+  const BA = 0x4a3a3a;
+  const BA_M = 0x3a2c2c;
+  const BA_D = 0x2a1e1e;
+  bas.rect(1, 1, 19, 12, BA);
+  bas.rect(2, 1, 17, 1, BA_L);
+  bas.rect(1, 2, 1, 9, BA_L);
+  bas.rect(2, 2, 6, 1, BA_L);
+  bas.rect(19, 2, 1, 10, BA_D);
+  bas.rect(2, 11, 17, 2, BA_M);
+  bas.rect(1, 12, 19, 1, BA_D);
+  // Facetas: blocos de luz e sombra que dão volume à pedra.
+  bas.rect(12, 3, 4, 2, 0x5a4642);
+  bas.rect(5, 7, 3, 2, BA_M);
+  // Fendas em brasa (zigue-zague: borda vermelha, miolo laranja).
+  const crack = (pts: Array<[number, number]>) => {
+    pts.forEach(([x, y], i) => bas.set(x, y, i % 2 ? 0xd84a2a : 0xff8a3a));
+  };
+  crack([[4, 3], [5, 4], [5, 5], [6, 6]]);
+  crack([[11, 6], [12, 7], [13, 7], [14, 8], [14, 9], [15, 10]]);
+  crack([[17, 4], [16, 5]]);
+  // Brilho da lava por baixo, em pontos (não uma faixa reta).
+  for (const x of [3, 4, 8, 12, 13, 17]) bas.set(x, 12, x % 2 ? 0xd84a2a : 0xff8a3a);
   bas.outline(INK);
   bas.toTexture(scene, 'basalt', 3);
+  // Laje de obsidiana (afunda): vidro escuro em 3 tons com reflexo lilás. Margem de 1 px.
   const obs = new Px(21, 5);
-  obs.rect(0, 0, 21, 5, 0x2a2a38);
-  obs.rect(0, 0, 21, 1, 0x6a5aa0);
-  obs.set(6, 2, 0x9a7aff);
-  obs.set(15, 3, 0x9a7aff);
+  obs.rect(1, 1, 19, 3, 0x3a3a52);
+  obs.rect(1, 1, 19, 1, 0x6a5aa0);
+  obs.rect(1, 3, 19, 1, 0x2a2a38);
+  obs.rect(19, 1, 1, 3, 0x2a2a38);
+  obs.rect(3, 1, 3, 1, 0x9a8ad0);
+  obs.set(7, 2, 0x9a7aff);
+  obs.set(15, 2, 0x9a7aff);
+  obs.set(16, 1, 0x9a8ad0);
   obs.outline(INK);
   obs.toTexture(scene, 'obsidian_plank', 3);
-  // Fio de teia esticado (ponte que se rompe): dois cordões grossos com nós, contorno escuro.
+  // Fio de teia esticado (ponte que se rompe): dois cordões com travessas e nós em gota, na família
+  // do web_px (0x9fc6cc) e contorno azul-escuro (teia não tem contorno preto no Tiny Swords).
+  const WEB_L = 0xd6e6ea;
+  const WEB = 0x9fbcc4;
+  const WEB_D = 0x5f7f8a;
   const wp = new Px(23, 8);
   for (let x = 1; x < 22; x++) {
     const sag = x > 5 && x < 17 ? 1 : 0;
-    wp.set(x, 2 + sag, 0xf4f4fa);
-    wp.set(x, 5 + sag, 0xd0d0e0);
-    if (x % 5 === 1) wp.rect(x, 2 + sag, 1, 4, 0xffffff);
+    wp.set(x, 2 + sag, WEB_L);
+    wp.set(x, 5 + sag, WEB);
+    if (x % 5 === 1) wp.rect(x, 3 + sag, 1, 2, WEB_D);
   }
-  wp.outline(INK);
+  // Nós em gota (2x2) nas emendas, com 1 px de brilho.
+  for (const x of [6, 16]) {
+    wp.rect(x, 2, 2, 2, WEB);
+    wp.set(x, 2, 0xffffff);
+    wp.set(x + 1, 3, WEB_D);
+  }
+  wp.outline(0x2a3a44);
   wp.toTexture(scene, 'web_plank', 3);
-  // Tábua solta (afunda): madeira clara e lisa, com uma rachadura no meio e pregos soltos.
+  // Tábua solta (afunda): madeira do kit em 3 tons, veio, rachadura com borda clara e pregos soltos.
+  const WD_L = 0xc8945a;
+  const WD = 0xa8743f;
+  const WD_D = 0x7a4a26;
   const plank = new Px(23, 7);
-  plank.rect(1, 1, 21, 5, 0xd8b078);
-  plank.rect(1, 1, 21, 1, 0xf0d098);
-  plank.rect(1, 5, 21, 1, 0xa87a48);
-  for (const [x, y] of [[9, 2], [10, 3], [11, 3], [12, 4], [13, 4], [11, 2]]) plank.set(x, y, 0x5a3a1a);
-  plank.set(3, 3, 0x6a6a7a);
-  plank.set(19, 3, 0x6a6a7a);
+  plank.rect(1, 1, 21, 5, WD);
+  plank.rect(1, 1, 21, 1, WD_L);
+  plank.rect(1, 5, 21, 1, WD_D);
+  plank.rect(21, 2, 1, 3, WD_D);
+  for (const [x, w] of [[3, 4], [15, 5]]) plank.rect(x, 3, w, 1, 0x8e5e32);
+  // Rachadura: corte escuro com borda clara de 1 px acima (lê como corte, não como risco).
+  for (const [x, y] of [[9, 2], [10, 3], [11, 3], [12, 4], [13, 4]]) {
+    plank.set(x, y, 0x4a2a14);
+    plank.set(x, y - 1, WD_L);
+  }
+  for (const x of [3, 19]) {
+    plank.set(x, 2, 0xc4beca);
+    plank.set(x, 3, 0x6a6a7a);
+  }
   plank.outline(INK);
   plank.toTexture(scene, 'plank', 3);
 }

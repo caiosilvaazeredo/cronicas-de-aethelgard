@@ -46,6 +46,11 @@ export interface SaveData {
   ngPlus?: number;
   /** Fases vencidas nas voltas anteriores (as habilidades delas continuam liberadas). */
   kept?: string[];
+  /**
+   * Ordem das áreas livres (id da área → tier), gravada na 1ª fase vencida ou na 1ª dungeon da
+   * área (R2-11). Ausente = save de antes disso (areas.ts migra uma vez).
+   */
+  tiers?: Record<string, number>;
   /** Data do último jogo (ms). */
   updated: number;
 }
@@ -123,6 +128,13 @@ const giftMap = (v: unknown): Record<string, number[]> => {
   return out;
 };
 
+/** Tiers das áreas: só inteiros de 0 a 99. */
+const tierMap = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  for (const [k, x] of Object.entries(nums(v))) if (Number.isInteger(x) && x >= 0 && x < 100) out[k] = x;
+  return out;
+};
+
 export function loadSlot(n: number): SaveData | null {
   migrate();
   const raw = read(saveKey(n));
@@ -153,6 +165,7 @@ export function loadSlot(n: number): SaveData | null {
       smith: nums(d.smith),
       ngPlus: Math.max(0, Number(d.ngPlus) || 0),
       kept: strs(d.kept),
+      tiers: plain(d.tiers) ? tierMap(d.tiers) : undefined,
       updated: Number(d.updated) || 0,
     };
   } catch {
@@ -170,7 +183,7 @@ export function deleteSlot(n: number): void {
 
 /** Começa um jogo novo no save n (apaga o que havia). */
 export function newSlot(n: number, difficulty: Difficulty): void {
-  saveSlot(n, { completed: 0, difficulty, seen: [], updated: Date.now() });
+  saveSlot(n, { completed: 0, difficulty, seen: [], tiers: {}, updated: Date.now() });
   useSlot(n);
 }
 
@@ -187,7 +200,7 @@ export function currentSlot(): number {
 /** Save em uso (cria um vazio se ainda não houver). */
 function current(): SaveData {
   if (free) return freeSave;
-  return loadSlot(currentSlot()) ?? { completed: 0, difficulty: 'normal', seen: [], updated: Date.now() };
+  return loadSlot(currentSlot()) ?? { completed: 0, difficulty: 'normal', seen: [], tiers: {}, updated: Date.now() };
 }
 
 // ---------- modo livre ----------
@@ -231,6 +244,30 @@ export function completeLevel(index: number): void {
     d.done = [...new Set([...(d.done ?? []), lv.id])];
     d.completed = d.done.length;
   }
+  saveSlot(currentSlot(), d);
+  for (const cb of doneHooks) cb(lv.id);
+}
+
+/** Avisados quando uma fase é concluída (areas.ts grava o tier da área; sem import circular). */
+const doneHooks: ((id: string) => void)[] = [];
+export function onLevelDone(cb: (id: string) => void): void {
+  doneHooks.push(cb);
+}
+
+/** Tiers gravados das áreas livres (undefined = save antigo, ainda sem a ordem). */
+export function savedTiers(): Record<string, number> | undefined {
+  if (free) return {};
+  const t = current().tiers;
+  return t ? { ...t } : undefined;
+}
+
+/** Grava o tier de várias áreas de uma vez (as que já têm tier não mudam). No modo livre, nada. */
+export function saveTiers(add: Record<string, number>): void {
+  if (free) return;
+  const d = current();
+  const t = { ...(d.tiers ?? {}) };
+  for (const [k, v] of Object.entries(add)) if (t[k] === undefined) t[k] = v;
+  d.tiers = t;
   saveSlot(currentSlot(), d);
 }
 
@@ -290,6 +327,8 @@ export function startNewGamePlus(): void {
     secretDone: [],
     gifts: {},
     dungeons: [],
+    // Nova volta, nova ordem livre das áreas.
+    tiers: {},
     pact: undefined,
     ending: undefined,
   });

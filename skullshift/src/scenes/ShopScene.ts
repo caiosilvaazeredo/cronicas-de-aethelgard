@@ -10,6 +10,79 @@ import { hotkey, PAD } from '../ui/hotkey';
 import { announceAchievements } from '../game/achievements';
 import { finishBeasts, queueBeasts } from '../game/lazytex';
 import { makeShopArt } from '../ui/shopart';
+import { Px } from '../ui/pixelart';
+
+// Ícones próprios do Empório (Reflexo de Osso e Manto de Nuvem) em pixel art, na grade do `bone`
+// original: contorno escuro, 3 tons por cor e luz de cima à esquerda. Legíveis sobre o creme do
+// cartão e sobre a linha escura do Loadout (por isso a ControlsScene também os prepara).
+const ICON_INK = 0x1d1a2b;
+/** Cola `top` (já contornado) sobre `base`. */
+function stamp(base: Px, top: Px): void {
+  for (let i = 0; i < top.data.length; i++) if (top.data[i] !== -1) base.data[i] = top.data[i];
+}
+function reflexIcon(): Px {
+  const S = 18;
+  const shield = new Px(S, S);
+  const D = 0x2f6fd0, M = 0x6fb8ff, L = 0xd8f0ff;
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      const a = (x - 8.5) ** 2 + (y - 8.5) ** 2;
+      const b = (x - 12) ** 2 + (y - 8.5) ** 2;
+      if (a <= 7.8 ** 2 && b > 5.6 ** 2) shield.set(x, y, M);
+    }
+  for (let y = 0; y < S; y++)
+    for (let x = 0; x < S; x++) {
+      if (shield.get(x, y) === -1) continue;
+      const edgeOut = (x - 8.5) ** 2 + (y - 8.5) ** 2 > 6.6 ** 2;
+      if (edgeOut && y <= 8) shield.set(x, y, L);
+      else if (y >= 11 || (!edgeOut && y > 4)) shield.set(x, y, D);
+    }
+  shield.outline(ICON_INK);
+  const bone = new Px(S, S);
+  const B = 0xefe1ab, BS = 0xb492a7, BL = 0xfffbe8;
+  for (let i = 0; i <= 7; i++) {
+    const x = 5 + i, y = 11 - i;
+    bone.set(x, y, B); bone.set(x + 1, y, B); bone.set(x + 1, y + 1, BS); bone.set(x, y + 1, B);
+  }
+  // Cabeças do osso: dois nós de 2x2 de cada lado, como no `bone` original.
+  for (const [x, y] of [[2, 12], [4, 14], [13, 2], [15, 4]]) bone.rect(x, y, 3, 3, B);
+  bone.rect(4, 13, 2, 2, B); bone.rect(13, 4, 2, 2, B);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    if (bone.get(x, y) === -1) continue;
+    if (bone.get(x + 1, y) === -1 || bone.get(x, y + 1) === -1) bone.set(x, y, BS);
+    else if (bone.get(x - 1, y) === -1 || bone.get(x, y - 1) === -1) bone.set(x, y, BL);
+  }
+  bone.outline(ICON_INK);
+  stamp(shield, bone);
+  return shield;
+}
+function cloakIcon(): Px {
+  const p = new Px(20, 14);
+  const D = 0x8a9ab8, M = 0xb8c6dc, L = 0xe8eef8;
+  const puffs: Array<[number, number, number]> = [[5, 8, 3], [9, 5, 4], [14, 7, 3], [11, 10, 2], [6, 10, 2]];
+  for (const [x, y, r] of puffs) p.disc(x, y, r, M);
+  p.rect(4, 9, 13, 3, M);
+  for (const [cx, cy, r] of puffs.slice(0, 3)) {
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      const d = x * x + y * y;
+      if (d > r * r + r * 0.6) continue;
+      if (x + y <= -r && d > (r - 1.4) ** 2) p.set(cx + x, cy + y, L);
+    }
+  }
+  for (let y = 0; y < 14; y++) for (let x = 0; x < 20; x++) {
+    if (p.get(x, y) === -1) continue;
+    if (p.get(x, y + 1) === -1 || p.get(x + 1, y) === -1 || (p.get(x, y + 2) === -1 && y > 7)) p.set(x, y, D);
+  }
+  // risquinho de sombra entre os pufes de cima
+  p.set(12, 9, D); p.set(12, 8, D); p.set(7, 7, D); p.set(7, 8, D);
+  p.outline(ICON_INK);
+  return p;
+}
+/** Gera as texturas `icon_reflex` (72x72) e `icon_cloak` (80x56) uma única vez. */
+export function makeUpgradeIcons(scene: Phaser.Scene): void {
+  if (!scene.textures.exists('icon_reflex')) reflexIcon().toTexture(scene, 'icon_reflex', 4);
+  if (!scene.textures.exists('icon_cloak')) cloakIcon().toTexture(scene, 'icon_cloak', 4);
+}
 
 /**
  * Empório da Orelha-Preta: a loja de aprimoramentos (no espírito do Empório do Cuphead), um
@@ -56,6 +129,7 @@ export class ShopScene extends Phaser.Scene {
   }
 
   create(): void {
+    makeUpgradeIcons(this);
     playMusic('pradaria', 'emporio');
     const HH = this.scale.height;
     if (VIEW.portrait) return this.createPortrait(HH);
@@ -145,9 +219,8 @@ export class ShopScene extends Phaser.Scene {
       const shelf = this.add.rectangle(0, P ? 12 : 20, cw - 24, 8, 0x8a5a2b).setStrokeStyle(2, 0x10223a);
       const icon = this.add.image(0, P ? -28 : -22, u.icon, 0);
       // Alguns desenhos têm muita margem transparente: aumenta para encher o cartão.
-      const boost: Record<string, number> = { gold: 3.2, skull_avatar: 1.7, cloud_05: 1.5, bone: 1.3, tool_sword: 2.6 };
+      const boost: Record<string, number> = { gold: 3.2, skull_avatar: 1.7, bone: 1.3, tool_sword: 2.6 };
       icon.setScale(Math.min((P ? 64 : 74) / icon.width, (P ? 64 : 74) / icon.height) * (boost[u.icon] ?? 1));
-      if (u.icon === 'guard_arc') icon.setTint(0x6fb8ff);
       const name = this.add.text(0, P ? 37 : 44, u.name, { fontFamily: FONT, fontSize: P ? '19px' : '16px', color: '#10223a', align: 'center', wordWrap: { width: cw - 12 }, lineSpacing: P ? -4 : 0 }).setOrigin(0.5);
       const tag = this.add.text(0, P ? 72 : 70, '', { fontFamily: FONT, fontSize: P ? '21px' : '18px', color: '#8a5a00' }).setOrigin(0.5);
       const box = this.add.container(x, cy, [frame, shelf, icon, name, tag]).setScale(this.cardScale);

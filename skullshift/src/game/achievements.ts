@@ -14,8 +14,17 @@ export interface Achievement {
   id: string;
   name: string;
   desc: string;
+  /**
+   * Conquista de história (R2-14): enquanto trancada, o Diário mostra `hint` no lugar de `desc`,
+   * para não contar a virada antes da hora. Na Steam estas devem ser ocultas.
+   */
+  secret?: true;
+  hint?: string;
   check: () => boolean;
 }
+
+/** O texto que o Diário mostra: a descrição, ou a pista neutra se a conquista é secreta e está trancada. */
+export const achDesc = (a: Achievement, unlocked: boolean): string => (unlocked || !a.secret ? a.desc : (a.hint ?? '???'));
 
 const bonusLevels = () => LEVELS.filter((l) => l.bonus);
 const puzzleLevels = () => LEVELS.filter((l) => l.puzzle && !l.secret);
@@ -34,9 +43,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'pact', name: 'Acordo Selado', desc: 'Escolha um lado na luta dos Príncipes.', check: () => hasPact() },
   { id: 'batfriend', name: 'Asas de Couro', desc: 'Faça o acordo com o Príncipe Morcego.', check: () => hasPact() && getPact() === 'bat' },
   { id: 'beefriend', name: 'Asas de Vidro', desc: 'Faça o acordo com a Princesa Abelha.', check: () => hasPact() && getPact() === 'bee' },
-  { id: 'free', name: 'O Mundo Livre', desc: 'Vença o Xamã no Trono.', check: () => getEnding() === 'free' || getEnding() === 'chosen' },
-  { id: 'freechosen', name: 'Os Nomes de Volta', desc: 'Liberte os escolhidos da Vila dos Ossos.', check: () => getEnding() === 'chosen' },
-  { id: 'home', name: 'De Volta para Casa', desc: 'Aceite a ajuda do Xamã.', check: () => getEnding() === 'home' },
+  { id: 'free', name: 'O Mundo Livre', desc: 'Vença o Xamã no Trono.', secret: true, hint: 'Chegue ao fim da história.', check: () => getEnding() === 'free' || getEnding() === 'chosen' },
+  { id: 'freechosen', name: 'Os Nomes de Volta', desc: 'Liberte os escolhidos da Vila dos Ossos.', secret: true, hint: 'Há algo a devolver na Vila dos Ossos.', check: () => getEnding() === 'chosen' },
+  { id: 'home', name: 'De Volta para Casa', desc: 'Aceite a ajuda do Xamã.', secret: true, hint: 'Escolha outro caminho no fim.', check: () => getEnding() === 'home' },
   { id: 'mem3', name: 'Cacos de Lembrança', desc: 'Recupere três memórias.', check: () => MEMORIES.filter((_, i) => hasSeen(`memory-${i + 1}`)).length >= 3 },
   { id: 'memall', name: 'Meu Nome', desc: 'Recupere todas as memórias.', check: () => MEMORIES.every((_, i) => hasSeen(`memory-${i + 1}`)) },
   { id: 'gift1', name: 'Presente!', desc: 'Encontre um presente.', check: () => puzzleLevels().some((l) => giftsOf(l.id).length > 0) },

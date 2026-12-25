@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { rng } from './pixelart';
+import { Px, checker, noise1, rng } from './pixelart';
 
 /**
  * Objetos de cenário desenhados em vetor, no estilo do Tiny Swords: contorno escuro grosso,
@@ -288,15 +288,55 @@ function swirl(g: G, size: number, pal: number[]): void {
   g.fillStyle(0xffffff, 0.6).fillCircle(c, c, c * 0.12);
 }
 
-/** Morros ao fundo com contorno só na silhueta e luz no alto. */
+/** Escurece uma cor (fator por canal). */
+const shade = (c: number, k: number): number =>
+  (Math.round(((c >> 16) & 255) * k) << 16) | (Math.round(((c >> 8) & 255) * k) << 8) | Math.round((c & 255) * k);
+
+/**
+ * Morros ao fundo em pixel art (pixel 2×): meias-elipses em degraus com contorno escuro,
+ * três tons (luz no alto à esquerda, meio e sombra embaixo à direita, com xadrez de 1 px
+ * na transição) e duas moitinhas. Desenha no Graphics recebido, como antes.
+ */
 export function drawHills(g: G, xs: number[], y: number, w: number, h: number, fill: number, lightC: number): void {
-  for (const x of xs) g.fillStyle(INK).fillEllipse(x, y, w + 8, h + 8);
-  for (const x of xs) g.fillStyle(fill).fillEllipse(x, y, w, h);
-  for (const x of xs) g.fillStyle(lightC).fillEllipse(x - w * 0.1, y - h * 0.3, w * 0.55, h * 0.28);
+  if (!xs.length) return;
+  const S = 2;
+  const pad = 4;
+  const ox = Math.floor((Math.min(...xs) - w / 2) / S) * S - pad * S;
+  const oy = Math.floor((y - h / 2) / S) * S - pad * S;
+  const lw = Math.ceil((Math.max(...xs) + w / 2 - ox) / S) + pad;
+  const lh = Math.ceil(h / S) + pad * 2;
+  const px = new Px(lw, lh);
+  const dark = shade(fill, 0.74);
+  const rx = w / 2 / S;
+  const ry = h / 2 / S;
   for (const x of xs) {
-    g.fillStyle(INK).fillCircle(x + w * 0.22, y - h * 0.36, 9).fillCircle(x + w * 0.22 + 12, y - h * 0.33, 8);
-    g.fillStyle(0x3f8a3c).fillCircle(x + w * 0.22, y - h * 0.36, 6.5).fillCircle(x + w * 0.22 + 12, y - h * 0.33, 5.5);
+    const cx = (x - ox) / S;
+    const cy = (y - oy) / S;
+    for (let j = Math.floor(cy - ry); j <= Math.ceil(cy + ry); j++)
+      for (let i = Math.floor(cx - rx); i <= Math.ceil(cx + rx); i++) {
+        const u = (i + 0.5 - cx) / rx;
+        const v = (j + 0.5 - cy) / ry;
+        if (u * u + v * v > 1) continue;
+        // Luz: calota no alto à esquerda; sombra: beirada de baixo à direita.
+        const li = ((u + 0.2) / 0.62) ** 2 + ((v + 0.62) / 0.36) ** 2;
+        const sh = 0.45 * u + v;
+        let c = fill;
+        if (li < 0.85 || (li < 1 && checker(i, j))) c = lightC;
+        else if (sh > 0.62 || (sh > 0.55 && checker(i, j))) c = dark;
+        px.set(i, j, c);
+      }
   }
+  // Moitinhas na encosta (sombra 0x3f8a3c com luz de 1 px).
+  for (const x of xs) {
+    const bx = Math.round((x + w * 0.22 - ox) / S);
+    const by = Math.round((y - h * 0.36 - oy) / S);
+    px.disc(bx, by, 3, 0x3f8a3c);
+    px.disc(bx + 6, by + 1, 3, 0x3f8a3c);
+    px.set(bx - 1, by - 2, fill);
+    px.set(bx + 5, by - 1, fill);
+  }
+  px.outline(INK);
+  px.drawGraphics(g, ox, oy, S);
 }
 
 /** Gera as texturas dos objetos de cenário (chamado no carregamento). */
@@ -382,29 +422,56 @@ export function makeProps(scene: Phaser.Scene): void {
   g.fillStyle(0xffe066).fillRoundedRect(56, 7, 22, 3, 1.5);
   done('prop_anvil', 120, 104);
 
-  // Passarinho pousado e voando (corpo, asa, bico, olho; contorno de tinta).
-  const bird = (wingUp: boolean) => {
-    g.fillStyle(INK).fillEllipse(20, 22, 26, 20).fillCircle(30, 15, 9);
-    g.fillStyle(0x6a4a8a).fillEllipse(20, 22, 22, 16);
-    g.fillStyle(0x8a6ab0).fillCircle(30, 15, 6.5);
-    g.fillStyle(0xf0e0c0).fillEllipse(22, 26, 12, 7);
-    g.fillStyle(INK).fillTriangle(35, 13, 42, 16, 35, 18);
-    g.fillStyle(0xffb02e).fillTriangle(36, 14, 40, 16, 36, 17);
-    g.fillStyle(INK).fillCircle(31, 13, 1.8);
-    g.fillStyle(INK).fillTriangle(6, 18, 0, 14, 4, 24);
+  // Passarinho pousado e voando: pixel art 22×19 ampliada 2× (44×38), pés na borda de baixo.
+  const bird = (wingUp: boolean): Px => {
+    const p = new Px(22, 19);
+    const BODY = [0xa88ad0, 0x8a6ab0, 0x6a4a8a];
+    // Corpo (oval) e cabeça.
+    for (let y = 7; y <= 16; y++)
+      for (let x = 3; x <= 17; x++) if (((x - 10) / 7.2) ** 2 + ((y - 11.5) / 4.8) ** 2 <= 1) p.set(x, y, BODY[1]);
+    p.disc(15, 7, 3, BODY[1]);
+    // Cauda em 2 degraus.
+    p.rect(1, 9, 3, 2, BODY[2]);
+    p.rect(0, 8, 2, 1, BODY[2]);
+    // Tons: luz em cima à esquerda, sombra embaixo.
+    for (let y = 0; y < 19; y++)
+      for (let x = 0; x < 22; x++) {
+        if (p.get(x, y) !== BODY[1]) continue;
+        if (p.get(x, y - 1) === -1 || p.get(x - 1, y - 1) === -1) p.set(x, y, BODY[0]);
+        else if (p.get(x, y + 1) === -1 || p.get(x + 1, y + 1) === -1) p.set(x, y, BODY[2]);
+      }
+    // Barriga.
+    for (let y = 12; y <= 15; y++)
+      for (let x = 7; x <= 14; x++) if (((x - 10.5) / 4) ** 2 + ((y - 13.2) / 2.4) ** 2 <= 1) p.set(x, y, y >= 15 || x >= 13 ? 0xd8c4a0 : 0xf0e0c0);
+    // Bico e olho (com brilho).
+    p.rect(18, 7, 2, 1, 0xffb02e);
+    p.set(20, 7, 0xffb02e);
+    p.rect(18, 8, 2, 1, 0xc8781a);
+    p.set(16, 6, 0x161c2e);
+    p.set(16, 5, 0x161c2e);
+    p.set(15, 5, 0xffffff);
     if (wingUp) {
-      g.fillStyle(INK).fillTriangle(12, 18, 22, 18, 10, 0);
-      g.fillStyle(0x4a3270).fillTriangle(14, 17, 21, 17, 12, 3);
+      // Asa levantada e curva, em 3 degraus.
+      const W2 = 0x4a3270;
+      p.rect(7, 8, 5, 2, W2);
+      p.rect(6, 5, 4, 3, W2);
+      p.rect(5, 2, 3, 3, W2);
+      p.rect(4, 1, 2, 1, W2);
+      p.rect(6, 2, 1, 3, BODY[2]);
+      p.set(8, 5, BODY[2]);
     } else {
-      g.fillStyle(INK).fillEllipse(17, 21, 16, 10);
-      g.fillStyle(0x4a3270).fillEllipse(17, 21, 12, 7);
-      g.lineStyle(2, INK).lineBetween(18, 31, 17, 35).lineBetween(23, 31, 23, 35);
+      // Asa dobrada sobre o corpo e pezinhos.
+      p.rect(6, 10, 6, 2, 0x4a3270);
+      p.rect(5, 11, 2, 2, 0x4a3270);
+      p.rect(7, 10, 4, 1, BODY[2]);
+      p.set(9, 17, 0xc8781a);
+      p.set(12, 17, 0xc8781a);
     }
+    p.outline(INK);
+    return p;
   };
-  bird(false);
-  done('prop_bird', 44, 38);
-  bird(true);
-  done('prop_bird_fly', 44, 38);
+  bird(false).toTexture(scene, 'prop_bird', 2);
+  bird(true).toTexture(scene, 'prop_bird_fly', 2);
 
   // ---------- Mapa do mundo ----------
   // Boca de caverna vulcânica (leva às Terras de Fogo).
@@ -562,19 +629,61 @@ export function makeProps(scene: Phaser.Scene): void {
   }
 }
 
-/** Cordilheira distante: picos com contorno, face iluminada à esquerda e neve no topo. */
+/**
+ * Cordilheira distante em pixel art (pixel 2×): encostas em degraus com um pouco de ruído,
+ * três tons por pico (luz à esquerda `pal[1]`, meio `pal[0]`, sombra à direita `pal[2]`)
+ * com xadrez de 1 px na transição, neve em dois tons e contorno escuro só na silhueta de cima.
+ * Mesma assinatura e mesmos picos de antes: desenha no Graphics recebido (que pode ser assado).
+ */
 export function drawMountains(g: G, x0: number, x1: number, baseY: number, seed = 13, pal = [0x6f8fb8, 0x9ab8dc, 0x52709a]): void {
+  const S = 2;
   const R = rng(seed);
   const peaks: Array<[number, number, number]> = [];
   for (let x = x0; x < x1; x += 150 + R() * 120) peaks.push([x, 150 + R() * 140, 110 + R() * 70]);
-  for (const [px, h, w] of peaks) poly(g, [px - w * 1.3, baseY, px, baseY - h, px + w * 1.3, baseY], pal[0], 4);
-  for (const [px, h, w] of peaks) {
-    g.fillStyle(pal[0]).fillTriangle(px - w * 1.3 + 6, baseY, px, baseY - h + 4, px + w * 1.3 - 6, baseY);
-    g.fillStyle(pal[1]).fillTriangle(px - w * 1.3 + 8, baseY, px, baseY - h + 4, px - w * 0.15, baseY);
-    g.fillStyle(pal[2]).fillTriangle(px + w * 0.35, baseY, px, baseY - h + 4, px + w * 1.3 - 8, baseY);
-    // Neve.
-    const s = 0.28;
-    poly(g, [px - w * 1.3 * s, baseY - h * (1 - s), px, baseY - h, px + w * 1.3 * s, baseY - h * (1 - s), px + w * 0.18, baseY - h * (1 - s) + 10, px, baseY - h * (1 - s) + 2, px - w * 0.2, baseY - h * (1 - s) + 12], 0xf4f8ff, 2);
-    g.fillStyle(0xc8d8ee).fillTriangle(px + 2, baseY - h + 4, px + w * 1.3 * s - 2, baseY - h * (1 - s), px + w * 0.16, baseY - h * (1 - s) + 8);
+  if (!peaks.length) return;
+  const left = Math.min(...peaks.map(([p, , w]) => p - w * 1.3));
+  const right = Math.max(...peaks.map(([p, , w]) => p + w * 1.3));
+  const top = Math.min(...peaks.map(([, h]) => baseY - h));
+  const ox = Math.floor(left / S) * S - S;
+  const oy = Math.floor(top / S) * S - 2 * S;
+  const lw = Math.ceil((right - ox) / S) + 2;
+  const lh = Math.ceil((baseY - oy) / S);
+  const px = new Px(lw, lh);
+  const rough = noise1(seed + 101, 3);
+  const SNOW = 0xf4f8ff;
+  const SNOW_SH = 0xc8d8ee;
+  // Altura (em pixels de arte, a partir da base) de cada pico em cada coluna.
+  const L = peaks.map(([p, h, w]) => ({ cx: (p - ox) / S, h: h / S, half: (w * 1.3) / S, w: w / S }));
+  for (let x = 0; x < lw; x++) {
+    // O pico mais alto naquela coluna é o "dono" do tom.
+    let best = -1;
+    let bh = 0;
+    L.forEach((k, i) => {
+      const hh = k.h * (1 - Math.abs(x + 0.5 - k.cx) / k.half);
+      if (hh > bh) {
+        bh = hh;
+        best = i;
+      }
+    });
+    if (best < 0) continue;
+    const k = L[best];
+    const col = Math.round(bh + (rough(x) - 0.5) * 2 * Math.min(1, bh / 12));
+    const yTop = lh - col;
+    const dx = x + 0.5 - k.cx;
+    // Faixas: do cume até a base, a luz vai até w*0,15 à esquerda e a sombra começa em w*0,35 à direita.
+    const snowLine = k.h * 0.72 + (rough(x * 3 + 7) - 0.5) * 6;
+    for (let y = Math.max(0, yTop); y < lh; y++) {
+      const hAt = lh - y;
+      const t = Math.max(0, 1 - hAt / k.h);
+      const lightEdge = -k.w * 0.15 * t;
+      const shadeEdge = k.w * 0.35 * t;
+      let c = pal[0];
+      if (dx < lightEdge - 1 || (dx < lightEdge && checker(x, y))) c = pal[1];
+      else if (dx > shadeEdge + 1 || (dx > shadeEdge && checker(x, y))) c = pal[2];
+      if (hAt > snowLine) c = dx > 1 ? SNOW_SH : SNOW;
+      px.set(x, y, c);
+    }
   }
+  px.outline(INK);
+  px.drawGraphics(g, ox, oy, S);
 }

@@ -5,6 +5,15 @@ import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
 
+/**
+ * Altura (centro) da língua do Rei Lagarto. Baixa: floor-24 (pule). Alta: floor-44 com 16 px de
+ * altura, ou seja de floor-52 a floor-36: acerta quem está em pé e passa por cima de quem
+ * agacha (topo agachado em floor-33), como a dica do diário promete.
+ */
+export function tongueY(low: boolean, floor: number): number {
+  return low ? floor - 24 : floor - 44;
+}
+
 /** Base comum: coroa sobre a cabeça e capangas chamados na luta. */
 abstract class KingBoss extends Boss {
   protected crown: Phaser.GameObjects.Image;
@@ -305,21 +314,30 @@ export class LizardKingBoss extends KingBoss {
     this.play('king_lizard_idle');
   }
 
-  /** Língua comprida varrendo à frente, na altura do peito (baixa: pule; alta: agache). */
+  /** Língua comprida varrendo à frente (baixa: pule; alta: agache). A altura é avisada antes. */
   private async tongue(t: number): Promise<void> {
     const s = this.scene;
     this.faceToPlayer();
-    this.exclaim();
-    await this.wait(this.phase2 ? 350 : 500);
-    if (!this.ok(t)) return;
-    this.sprite.play('king_lizard_attack');
+    // Sorteia a altura ANTES do aviso e marca com uma linha pontilhada onde a língua vai passar.
     const low = Math.random() < 0.5;
-    const y = low ? this.host.floor - 24 : this.host.floor - 86;
-    const g = s.add.graphics().setDepth(DEPTH.projectiles);
+    const y = tongueY(low, this.host.floor);
     const dir = this.facing;
     const ox = this.x + dir * 50;
+    this.exclaim();
+    const warn = s.add.graphics().setDepth(DEPTH.projectiles);
+    for (let k = 0; k < 620; k += 28) {
+      warn.fillStyle(0x1d1a2b, 0.9).fillRect(Math.min(ox + dir * k, ox + dir * (k + 14)) - 1, y - 4, 16, 8);
+      warn.fillStyle(0xff8ab0, 1).fillRect(Math.min(ox + dir * k, ox + dir * (k + 14)), y - 3, 14, 6);
+    }
+    s.tweens.add({ targets: warn, alpha: 0.25, duration: 110, yoyo: true, repeat: -1 });
+    await this.wait(this.phase2 ? 350 : 500);
+    s.tweens.killTweensOf(warn);
+    warn.destroy();
+    if (!this.ok(t)) return;
+    this.sprite.play('king_lizard_attack');
+    const g = s.add.graphics().setDepth(DEPTH.projectiles);
     const len = { v: 0 };
-    const h = this.addHazard({ x: ox, y, w: 30, h: 22, until: s.time.now + 1400, obj: g });
+    const h = this.addHazard({ x: ox, y, w: 30, h: low ? 22 : 16, until: s.time.now + 1400, obj: g });
     sfx('attack');
     s.tweens.add({
       targets: len,

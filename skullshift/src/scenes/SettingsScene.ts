@@ -64,6 +64,14 @@ const TABS: Array<{ name: string; rows: Row[] }> = [
       { key: 'simpleTransition', label: 'Transição simples', help: 'Troca de tela só escurecendo, sem as transições temáticas.', kind: 'toggle' },
     ],
   },
+  {
+    // Ajudas (no máximo 4 linhas: em pé, mais que isso cobriria o "TROCAR BOTÕES").
+    name: 'AJUDA',
+    rows: [
+      { key: 'textSize', label: 'Tamanho do texto', help: 'Falas e lembranças maiores.', kind: 'choice', options: ['100%', '125%', '150%'] },
+      { key: 'autoFire', label: 'Tiro automático (voo)', help: 'Nas fases de voo, atira sem segurar ATACAR.', kind: 'toggle' },
+    ],
+  },
 ];
 
 // Opções só da versão de computador (resolução da janela) somem no navegador e no celular.
@@ -72,7 +80,7 @@ for (const t of TABS) t.rows = t.rows.filter((r) => !('desktop' in r && r.deskto
 for (const t of TABS) t.rows = t.rows.filter((r) => !('pc' in r && r.pc) || isComputer());
 
 /**
- * Configurações: abas na lateral (Jogo, Tela, Áudio, Controles, Acessibilidade) e, à direita,
+ * Configurações: abas na lateral (Jogo, Tela, Áudio, Controles, Acessibilidade, Ajuda) e, à direita,
  * cada opção com sua explicação e controle (− / +, DESLIGADO/LIGADO ou ◀ ▶). Salva sozinho.
  * Abre pelo menu inicial e pela pausa.
  */

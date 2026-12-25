@@ -110,7 +110,8 @@ describe('oficina de fases', () => {
     expect(makerGoal(imp)).toEqual({ k: 'kills', n: 3 });
     expect(makerDesc(imp)).toBe('Derrote todos');
     expect(makerTags(imp)).toEqual(['combate', 'curta']);
-    expect(imp.cleared).toBe(true);
+    // O5: código sem a prova da Oficina (id do código não é 'maker') entra sem prova.
+    expect(imp.cleared).toBe(false);
     const bad = { ...a.ed, props: { ...a.ed.props, goal: { k: 'voar', n: 'x' }, desc: 42, tags: 'voo' } } as never;
     const imp2 = importMaker((await decodeLevel(await encodeLevel('x', bad)))!.ed)!;
     expect(makerGoal(imp2)).toBeUndefined();
@@ -212,7 +213,7 @@ describe('oficina de fases', () => {
     const v2 = { ...v1, screens: [...v1.screens, { segments: [[0, 20, 0]] }], props: { ...v1.props, name: 'Original 2', share: { o: mine.uid, r: 2 } } };
     expect(importCheck(v2)).toMatchObject({ kind: 'update', lv: { uid: got.uid } });
     const old = { ...v1, props: { ...v1.props, share: { o: mine.uid, r: 1 } } };
-    const nw = replaceMaker(got.uid, v2)!;
+    const nw = replaceMaker(got.uid, v2, 'maker')!;
     expect(nw).toMatchObject({ uid: got.uid, name: 'Original 2', fav: true, stars: 3, from: 'code', cleared: true, clears: 1 });
     expect(nw.bestMs).toBeUndefined();
     expect(nw.deathsBy).toBeUndefined();
@@ -291,3 +292,131 @@ describe('item 13: fantasma do recorde', () => {
     expect(JSON.stringify(shareEd(lv.uid))).not.toContain(G);
   });
 });
+
+describe('oficina social, rodada 1 (O1, O3, O4, O5)', () => {
+  beforeEach(() => mem.clear());
+
+  it('O1: fase que o saneamento recusa continua no texto guardado depois de gravar outra', async () => {
+    const { makerHeld, makerHeldCount, makerCount } = await import('./store');
+    const ok = blankLevel('campo', 'Boa');
+    const bad = { ...blankLevel('campo', 'Do futuro'), ed: { screens: 'formato novo' } };
+    mem.set(MAKER_KEY, JSON.stringify([ok, bad]));
+    expect(makerLevels().map((l) => l.name)).toEqual(['Boa']);
+    playedMaker(ok.uid);
+    const raw = JSON.parse(mem.get(MAKER_KEY)!);
+    expect(raw).toHaveLength(2);
+    expect(raw.find((x: { uid: string }) => x.uid === bad.uid)).toEqual(bad);
+    expect(getMaker(ok.uid)?.plays).toBe(1);
+    expect(makerHeld(bad.uid)).toBe(true);
+    expect(makerHeldCount()).toBe(1);
+    expect(makerCount()).toBe(2);
+    // Apagar a boa não leva a recusada junto.
+    removeMaker(ok.uid);
+    expect(JSON.parse(mem.get(MAKER_KEY)!)).toEqual([bad]);
+  });
+
+  it('O1: texto corrompido vai para .bak antes de qualquer gravação', async () => {
+    const { MAKER_BAK } = await import('./store');
+    mem.set(MAKER_KEY, '[{"uid":"mk1","ed":{"scr');
+    expect(makerLevels()).toEqual([]);
+    expect(putMaker(blankLevel('campo', 'Nova'))).toBe(true);
+    expect(mem.get(MAKER_BAK)).toBe('[{"uid":"mk1","ed":{"scr');
+    // Outro texto estragado não apaga a cópia anterior.
+    mem.set(MAKER_KEY, 'lixo 2');
+    makerLevels();
+    expect(mem.get(MAKER_BAK)).toBe('[{"uid":"mk1","ed":{"scr');
+    expect([...mem.values()]).toContain('lixo 2');
+  });
+
+  it('O1: sem conseguir copiar, não grava por cima', () => {
+    mem.set(MAKER_KEY, '{quebrado');
+    const w = (globalThis as unknown as { window: { localStorage: { setItem: (k: string, v: string) => void } } }).window.localStorage;
+    const orig = w.setItem;
+    w.setItem = (k, v) => {
+      if (k.includes('.bak')) throw new Error('cheio');
+      orig(k, v);
+    };
+    try {
+      expect(putMaker(blankLevel('campo', 'X'))).toBe(false);
+      expect(mem.get(MAKER_KEY)).toBe('{quebrado');
+    } finally {
+      w.setItem = orig;
+    }
+  });
+
+  it('O3: com 60 fases a 61ª importação é recusada; o mesmo código duas vezes é uma baixada só', async () => {
+    const { importMakerWhy, MAKER_MAX } = await import('./store');
+    const ed = blankLevel('campo', 'Repetida').ed;
+    const a = importMakerWhy(ed);
+    const b = importMakerWhy(JSON.parse(JSON.stringify(ed)));
+    expect('lv' in a && 'lv' in b && a.lv.uid === b.lv.uid).toBe(true);
+    expect(b).toMatchObject({ existed: true });
+    expect(importCheck(ed)).toMatchObject({ kind: 'same' });
+    expect(makerLevels()).toHaveLength(1);
+    for (let i = 1; i < MAKER_MAX; i++) expect('lv' in importMakerWhy(blankLevel('campo', `F${i}`).ed)).toBe(true);
+    expect(makerLevels()).toHaveLength(MAKER_MAX);
+    expect(importMakerWhy(blankLevel('campo', 'Sobra').ed)).toEqual({ err: 'full' });
+    // A repetida ainda abre (não ocupa lugar novo).
+    expect(importMakerWhy(ed)).toMatchObject({ existed: true });
+    expect(importMakerWhy({ screens: [] } as never)).toEqual({ err: 'invalid' });
+  });
+
+  it('O3: armazenamento recusado dá "storage", não "inválido"', async () => {
+    const { importMakerWhy } = await import('./store');
+    const w = (globalThis as unknown as { window: { localStorage: { setItem: (k: string, v: string) => void } } }).window.localStorage;
+    const orig = w.setItem;
+    w.setItem = () => {
+      throw new Error('cota');
+    };
+    try {
+      expect(importMakerWhy(blankLevel('campo', 'X').ed)).toEqual({ err: 'storage' });
+    } finally {
+      w.setItem = orig;
+    }
+  });
+
+  it('O3: cenário só dos estilos da Oficina (theme haunted vira campo)', () => {
+    const ed = blankLevel('campo', 'Casarão').ed;
+    const lv = importMaker({ ...ed, props: { ...ed.props, theme: 'haunted', tiles: 'tiles_mansion' } })!;
+    expect(lv.ed.props).toMatchObject({ theme: 'shore', tiles: 'tilemap' });
+    expect(lv.style).toBe('campo');
+    // Chão conhecido com o céu de outro: o chão escolhe o céu.
+    const v = blankLevel('vulcao', 'Vulcão').ed;
+    expect(importMaker({ ...v, props: { ...v.props, theme: 'haunted' } })!.ed.props).toMatchObject({ theme: 'volcano', tiles: 'tiles_volcano' });
+  });
+
+  it('O5: só o código da Oficina com identidade entra provado', async () => {
+    const { encodeLevel, decodeLevel } = await import('../editor/tools');
+    const mine = blankLevel('campo', 'Minha');
+    putMaker(mine);
+    clearMaker(mine.uid, 1000);
+    const shared = shareEd(mine.uid)!;
+    mem.clear();
+    const ok = await decodeLevel(await encodeLevel('maker', shared));
+    expect(importMaker(ok!.ed, ok!.id)!.cleared).toBe(true);
+    // Editor da campanha: id da fase, sem identidade.
+    const camp = await decodeLevel(await encodeLevel('campo1', blankLevel('praia', 'Campanha').ed));
+    const lv = importMaker(camp!.ed, camp!.id)!;
+    expect(lv.cleared).toBe(false);
+    const { endlessPool } = await import('./endless');
+    expect(endlessPool(makerLevels())).not.toContain(lv.uid);
+    // Identidade forjada num código que não é da Oficina: sem prova também.
+    const forged = await decodeLevel(await encodeLevel('x', { ...shared, props: { ...shared.props, name: 'Forjada' } }));
+    expect(importMaker(forged!.ed, forged!.id)!.cleared).toBe(false);
+  });
+
+  it('O4: acha o código no meio do texto, junta pedaços quebrados e diz o motivo', async () => {
+    const { encodeLevel, decodeLevelWhy } = await import('../editor/tools');
+    const code = await encodeLevel('maker', blankLevel('campo', 'Colada').ed);
+    expect(await decodeLevelWhy(`Joga minha fase! ${code} valeu`)).toMatchObject({ ok: true, id: 'maker' });
+    const mid = Math.floor(code.length / 2);
+    expect(await decodeLevelWhy(`${code.slice(0, mid)}\n \u00a0${code.slice(mid, mid + 3)}\u200b${code.slice(mid + 3)}`)).toMatchObject({ ok: true });
+    expect(await decodeLevelWhy('oi, tudo bem?')).toEqual({ ok: false, why: 'prefix' });
+    expect(await decodeLevelWhy(code.slice(0, code.length - 12))).toEqual({ ok: false, why: 'cut' });
+    expect(await decodeLevelWhy(`${code.slice(0, 30)}…`)).toEqual({ ok: false, why: 'cut' });
+    expect(await decodeLevelWhy('SKS2-abcdef')).toEqual({ ok: false, why: 'newer' });
+    const notLevel = await encodeLevel('maker', { foo: 1 } as never);
+    expect(await decodeLevelWhy(notLevel)).toEqual({ ok: false, why: 'format' });
+  });
+});
+

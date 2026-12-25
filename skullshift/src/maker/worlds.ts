@@ -99,16 +99,56 @@ export function worldDone(w: MakerWorld): boolean {
 
 // ---------- armazenamento ----------
 
-export function readWorlds(exists?: (uid: string) => boolean): MakerWorld[] {
+/** Cópia do texto dos mundos que não deu para ler (O1): nada grava por cima dele. */
+export const WORLDS_BAK = `${WORLDS_KEY}.bak`;
+/** Texto ilegível sem cópia: não gravar até haver. */
+let worldsBlocked = false;
+
+/** Copia o texto ilegível para `.bak` (ou uma chave própria do texto, se a `.bak` já guarda outro). */
+function backupWorlds(raw: string): boolean {
   try {
-    return saneWorlds(JSON.parse(window.localStorage.getItem(WORLDS_KEY) ?? 'null'), exists);
+    const ls = window.localStorage;
+    const cur = ls.getItem(WORLDS_BAK);
+    if (cur === raw) return true;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < raw.length; i++) h = Math.imul(h ^ raw.charCodeAt(i), 0x01000193) >>> 0;
+    const dst = cur === null ? WORLDS_BAK : `${WORLDS_BAK}.${h.toString(36)}`;
+    if (ls.getItem(dst) !== raw) ls.setItem(dst, raw);
+    return ls.getItem(dst) === raw;
   } catch {
-    return [];
+    return false;
   }
 }
 
-/** Falso se o armazenamento recusou. */
+/**
+ * Mundos guardados. `exists` como em `saneWorlds`: passe também as fases guardadas à parte
+ * (`makerHeld`) para que uma fase que esta versão não abre não saia do mundo na próxima gravação.
+ */
+export function readWorlds(exists?: (uid: string) => boolean): MakerWorld[] {
+  worldsBlocked = false;
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(WORLDS_KEY);
+  } catch {
+    return [];
+  }
+  if (!raw) return [];
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    v = undefined;
+  }
+  if (!Array.isArray(v)) {
+    worldsBlocked = !backupWorlds(raw);
+    return [];
+  }
+  return saneWorlds(v, exists);
+}
+
+/** Falso se o armazenamento recusou (ou se o texto guardado não deu para ler nem copiar). */
 export function writeWorlds(list: MakerWorld[]): boolean {
+  if (worldsBlocked) return false;
   try {
     window.localStorage.setItem(WORLDS_KEY, JSON.stringify(saneWorlds(list)));
     return true;

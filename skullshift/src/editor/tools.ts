@@ -229,17 +229,56 @@ export async function encodeLevel(id: string, ed: Editable): Promise<string> {
   return PREFIX + toB64(await pipe(raw, new CompressionStream('deflate-raw')));
 }
 
+/** Por que um texto colado não abriu como fase (o hub mostra uma mensagem para cada caso). */
+export type DecodeWhy = 'prefix' | 'cut' | 'newer' | 'big' | 'format';
+export type Decoded = { ok: true; id: string; ed: Editable } | { ok: false; why: DecodeWhy };
+
+/** Espaços, quebras e invisíveis que mensageiros inserem no meio do código (NBSP, largura zero, BOM). */
+const GAPS = /[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g;
+
+/**
+ * Lê um código de fase achado em qualquer ponto do texto ("Joga minha fase! SKS1-…"), sem os
+ * espaços que o mensageiro pôs no meio, e diz o motivo quando não dá.
+ */
+export async function decodeLevelWhy(text: string): Promise<Decoded> {
+  const t = String(text ?? '');
+  const at = t.indexOf(PREFIX);
+  if (at < 0) {
+    // "SKS2-…": código de uma versão mais nova do jogo.
+    const v = /SKS(\d+)-/.exec(t);
+    return { ok: false, why: v && Number(v[1]) > 1 ? 'newer' : 'prefix' };
+  }
+  const tail = t.slice(at + PREFIX.length);
+  // Primeiro só até o primeiro espaço (texto depois do código); se não abrir, juntando os pedaços
+  // que o mensageiro quebrou em linhas.
+  const strict = /^[A-Za-z0-9_-]*/.exec(tail)![0];
+  const loose = /^[A-Za-z0-9_\-\s\u00a0\u200b-\u200d\u2060\ufeff]*/.exec(tail)![0].replace(GAPS, '');
+  const first = await decodeBody(strict);
+  return first.ok || loose === strict ? first : decodeBody(loose);
+}
+
+async function decodeBody(body: string): Promise<Decoded> {
+  if (!body) return { ok: false, why: 'cut' };
+  let raw: Uint8Array;
+  try {
+    raw = await pipe(fromB64(body), new DecompressionStream('deflate-raw'), MAX_CODE_BYTES);
+  } catch (e) {
+    return { ok: false, why: (e as Error)?.message === 'código grande demais' ? 'big' : 'cut' };
+  }
+  let v: { id?: unknown; ed?: { screens?: unknown } };
+  try {
+    v = JSON.parse(new TextDecoder().decode(raw));
+  } catch {
+    // Texto que descomprime pela metade: faltou o fim do código.
+    return { ok: false, why: 'cut' };
+  }
+  return typeof v?.id === 'string' && Array.isArray(v?.ed?.screens) ? { ok: true, id: v.id, ed: v.ed as Editable } : { ok: false, why: 'format' };
+}
+
 /** Lê um código de fase (ou null se não for um código válido). */
 export async function decodeLevel(code: string): Promise<{ id: string; ed: Editable } | null> {
-  const c = code.trim();
-  if (!c.startsWith(PREFIX)) return null;
-  try {
-    const raw = await pipe(fromB64(c.slice(PREFIX.length)), new DecompressionStream('deflate-raw'), MAX_CODE_BYTES);
-    const v = JSON.parse(new TextDecoder().decode(raw));
-    return typeof v?.id === 'string' && Array.isArray(v?.ed?.screens) ? v : null;
-  } catch {
-    return null;
-  }
+  const r = await decodeLevelWhy(code);
+  return r.ok ? { id: r.id, ed: r.ed } : null;
 }
 
 // ------------------------------------------------------------------

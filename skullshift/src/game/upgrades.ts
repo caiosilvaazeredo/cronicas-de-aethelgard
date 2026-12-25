@@ -49,7 +49,7 @@ export const UPGRADES: Upgrade[] = [
   {
     id: 'reflex',
     name: 'Reflexo de Osso',
-    icon: 'guard_arc',
+    icon: 'icon_reflex',
     price: 35,
     how: 'A janela do CONTRA (atacar bem na hora do golpe) fica bem maior.',
     sign: 'Béé. (Para trás, depressa.)',
@@ -57,7 +57,7 @@ export const UPGRADES: Upgrade[] = [
   {
     id: 'cloak',
     name: 'Manto de Nuvem',
-    icon: 'cloud_05',
+    icon: 'icon_cloak',
     price: 30,
     how: 'Ao renascer, você fica intocável pelo dobro do tempo.',
     sign: 'Béé. (Feito da nuvem dele. Não conte.)',

@@ -12,7 +12,7 @@ import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
-import { ACHIEVEMENTS } from '../game/achievements';
+import { ACHIEVEMENTS, achDesc } from '../game/achievements';
 
 /**
  * Diário de Ossian: as memórias recuperadas (dá para rever cada uma), o progresso de cada mundo
@@ -222,7 +222,7 @@ export class JournalScene extends Phaser.Scene {
       const tx = x + (P ? 68 : 48);
       const nm = this.add.text(tx, y + ch * 0.3, on ? a.name.toUpperCase() : '???', { fontFamily: FONT, fontSize: `${Math.round((P ? 16 : 14) * s)}px`, color: on ? '#3a2412' : '#6a7888' }).setOrigin(0, 0.5);
       if (nm.width > cw - (tx - x) - 12) nm.setScale((cw - (tx - x) - 12) / nm.width);
-      this.add.text(tx, y + ch * 0.68, a.desc, { fontFamily: BODY_FONT, fontSize: `${Math.round((P ? 14.5 : 12) * s)}px`, color: on ? '#5a3a1c' : '#7f8ea0', wordWrap: { width: cw - (tx - x) - 12 } }).setOrigin(0, 0.5);
+      this.add.text(tx, y + ch * 0.68, achDesc(a, on), { fontFamily: BODY_FONT, fontSize: `${Math.round((P ? 14.5 : 12) * s)}px`, color: on ? '#5a3a1c' : '#7f8ea0', wordWrap: { width: cw - (tx - x) - 12 } }).setOrigin(0, 0.5);
     });
     void HH;
   }

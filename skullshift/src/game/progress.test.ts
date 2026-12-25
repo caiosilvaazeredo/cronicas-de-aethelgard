@@ -192,3 +192,57 @@ describe('compras', () => {
     expect(P.getCoins()).toBe(24);
   });
 });
+
+describe('ordem das áreas livres (R2-11)', () => {
+  type A = typeof import('./areas');
+  const area = (A: A, id: string) => A.areaById(id)!;
+  /** Entra nas áreas na ordem dada (1ª fase vencida ou 1ª dungeon grava o tier). */
+  const enter = (A: A, ids: string[]) => ids.forEach((id) => A.claimTier(area(A, id)));
+
+  it('Céu como 3ª área → nível 5; Lagoa como 8ª → 15; Reino 17', async () => {
+    const A = await import('./areas');
+    P.newSlot(1, 'normal');
+    // Ainda sem entrar em nenhuma: todas mostram o próximo tier livre (2 → nível 5).
+    expect(A.recommendedLevel(area(A, 'lagoa'))).toBe(5);
+    expect(A.recommendedLevel(area(A, 'ceu'))).toBe(5);
+    enter(A, ['ceu', 'minas', 'bosque', 'forja', 'teias', 'lagoa']);
+    expect(A.recommendedLevel(area(A, 'ceu'))).toBe(5);
+    expect(A.recommendedLevel(area(A, 'minas'))).toBe(7);
+    expect(A.recommendedLevel(area(A, 'lagoa'))).toBe(15);
+    expect(A.recommendedLevel(area(A, 'reino'))).toBe(17);
+    expect(A.recommendedLevel(area(A, 'mare'))).toBe(1);
+    expect(A.recommendedLevel(area(A, 'pradaria'))).toBe(3);
+  });
+
+  it('o tier gravado não muda depois, e fica no save', async () => {
+    const A = await import('./areas');
+    P.newSlot(1, 'normal');
+    enter(A, ['forja', 'forja', 'teias']);
+    expect(A.areaTier(area(A, 'forja'))).toBe(2);
+    expect(A.areaTier(area(A, 'teias'))).toBe(3);
+    expect(P.loadSlot(1)!.tiers).toEqual({ forja: 2, teias: 3 });
+  });
+
+  it('save antigo com fase da área vencida e sem tiers recebe o índice da lista', async () => {
+    const A = await import('./areas');
+    store.setItem('skullshift.save.1', JSON.stringify({ completed: 1, done: ['forgegate'], dungeons: ['minas'], difficulty: 'normal', seen: [], updated: 1 }));
+    P.useSlot(1);
+    expect(A.areaTier(area(A, 'forja'))).toBe(4);
+    expect(A.areaTier(area(A, 'minas'))).toBe(6);
+    // Área nova pega o menor tier livre.
+    expect(A.areaTier(area(A, 'ceu'))).toBe(2);
+    enter(A, ['ceu', 'lagoa']);
+    expect(A.areaTier(area(A, 'lagoa'))).toBe(3);
+  });
+
+  it('tiers com lixo são saneados; modo livre usa a ordem da lista', async () => {
+    const A = await import('./areas');
+    store.setItem('skullshift.save.1', JSON.stringify({ completed: 0, tiers: { ceu: 'x', lagoa: -1, teias: 2.5, forja: 3 }, difficulty: 'normal', seen: [], updated: 1 }));
+    expect(P.loadSlot(1)!.tiers).toEqual({ forja: 3 });
+    store.setItem('skullshift.save.2', JSON.stringify({ completed: 0, tiers: [1, 2], difficulty: 'normal', seen: [], updated: 1 }));
+    expect(P.loadSlot(2)!.tiers).toBeUndefined();
+    P.setFreePlay(true);
+    expect(A.areaTier(area(A, 'ceu'))).toBe(7);
+    P.setFreePlay(false);
+  });
+});

@@ -40,9 +40,12 @@ export interface EndlessResult {
 let run: EndlessRun | null = null;
 let last: EndlessResult | null = null;
 
-/** Quem entra no sorteio: só as baixadas (de outros), na ordem da lista recebida. */
+/**
+ * Quem entra no sorteio: só as baixadas (de outros) com prova de conclusão (O5: o autor venceu, ou
+ * você mesmo já venceu aqui), na ordem da lista recebida. "Sem prova" fica de fora: pode ser impossível.
+ */
 export function endlessPool(list: MakerLevel[]): string[] {
-  return list.filter((l) => l.from === 'code').map((l) => l.uid);
+  return list.filter((l) => l.from === 'code' && l.cleared).map((l) => l.uid);
 }
 
 function shuffle(pool: string[], rnd: () => number, avoidFirst?: string): string[] {

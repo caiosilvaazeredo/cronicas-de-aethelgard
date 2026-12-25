@@ -25,9 +25,13 @@ interface Opt {
 }
 
 const COMBAT = ['deflect', 'stubborn', 'reflex', 'cloak', 'magnet'];
+/** No Versus alguns poderes têm limite (ver GameScene.killFighter): o texto diz qual. */
+const VERSUS_HOW: Record<string, string> = {
+  stubborn: 'Transformado, o golpe que te mataria só desfaz a transformação. No Versus, uma vez por vida.',
+};
 const OPTS: Opt[] = [
   ...ABILITIES.map((a) => ({ id: a.id, name: a.name, icon: a.icon, how: a.how, unlocked: () => hasAbility(a.id) })),
-  ...UPGRADES.filter((u) => COMBAT.includes(u.id)).map((u) => ({ id: u.id, name: u.name, icon: u.icon, how: u.how, unlocked: () => hasUpgrade(u.id) })),
+  ...UPGRADES.filter((u) => COMBAT.includes(u.id)).map((u) => ({ id: u.id, name: u.name, icon: u.icon, how: VERSUS_HOW[u.id] ?? u.how, unlocked: () => hasUpgrade(u.id) })),
 ];
 const MAX = 3;
 

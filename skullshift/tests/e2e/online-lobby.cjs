@@ -2,6 +2,8 @@
  * Teste de ponta a ponta da sala online, como um jogador faria: aba 1 cria a sala, aba 2 digita o
  * código, as duas se ligam direto (WebRTC), quem criou aperta COMEÇAR e as duas entram na mesma
  * partida. Depois a aba 2 fecha e a aba 1 tem que avisar e voltar ao menu.
+ * Antes, CANCELAR de verdade: criar → cancelar → criar de novo dá outro código, e o código
+ * cancelado não acha mais a sala.
  * Usa ?online=local (banco de mentira entre abas), sem Firebase.
  *
  * Uso (com o servidor de desenvolvimento rodando: npx vite --port 5173):
@@ -45,11 +47,28 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   for (const p of pages) await waitFor(p, () => window.__skullshift.scene.isActive('online'), null, 10000, 'tela online não abriu');
   await sleep(400);
 
+  // CANCELAR cancela mesmo: a sala some e criar de novo dá outro código.
+  await pages[0].keyboard.press('c');
+  await waitFor(pages[0], () => !!window.__skullshift.scene.getScene('online').room?.code, null, 10000, 'sala (a cancelar) não foi criada');
+  const oldCode = await pages[0].evaluate(() => window.__skullshift.scene.getScene('online').room.code);
+  await pages[0].keyboard.press('Escape');
+  await waitFor(pages[0], () => { const s = window.__skullshift.scene.getScene('online'); return s.stage === 'home' && !s.room && !s.busy; }, null, 5000, 'CANCELAR não voltou ao começo');
+  await pages[1].keyboard.press('e');
+  await sleep(200);
+  await pages[1].keyboard.type(oldCode.toLowerCase(), { delay: 40 });
+  await pages[1].keyboard.press('Enter');
+  await waitFor(pages[1], () => /não encontrada/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 10000, 'o código cancelado ainda achou a sala');
+  await pages[1].keyboard.press('Escape');
+  await waitFor(pages[1], () => window.__skullshift.scene.getScene('online').stage === 'home', null, 5000, 'VOLTAR não voltou ao começo');
+  await sleep(300);
+  console.log('cancelar: ok (código cancelado', oldCode + ')');
+
   // Aba 1: CRIAR SALA (tecla C).
   await pages[0].keyboard.press('c');
   await waitFor(pages[0], () => !!window.__skullshift.scene.getScene('online').room?.code, null, 10000, 'sala não foi criada');
   const code = await pages[0].evaluate(() => window.__skullshift.scene.getScene('online').room.code);
   console.log('código da sala:', code);
+  if (code === oldCode) await fail('criar de novo repetiu o código cancelado');
   await pages[0].keyboard.press('ArrowRight'); // troca a fase, só para ver que mexe
   const shots = process.env.SHOT_DIR;
   if (shots) await pages[0].screenshot({ path: `${shots}/lobby-host.png` });

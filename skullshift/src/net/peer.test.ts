@@ -37,7 +37,19 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
     local?: { type: string; sdp: string };
     remote?: { type: string; sdp: string };
     gotIce = false;
-    dc?: FakeDC;
+    dcs: FakeDC[] = [];
+    get dc(): FakeDC | undefined {
+      return this.dcs.find((d) => d.label === 'game');
+    }
+    restarts = 0;
+    restartIce() {
+      this.restarts++;
+    }
+    /** Simula a rede mudando de estado (oscilar, voltar, cair). */
+    setState(st: string) {
+      this.connectionState = st;
+      this.onconnectionstatechange?.();
+    }
     onicecandidate: ((e: { candidate: unknown }) => void) | null = null;
     ondatachannel: ((e: { channel: FakeDC }) => void) | null = null;
     onconnectionstatechange: (() => void) | null = null;
@@ -47,7 +59,9 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
       byId.set(this.id, this);
     }
     createDataChannel(label: string) {
-      return (this.dc = new FakeDC(label));
+      const d = new FakeDC(label);
+      this.dcs.push(d);
+      return d;
     }
     async createOffer() {
       return { type: 'offer', sdp: this.id };
@@ -73,21 +87,27 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
     tryConnect() {
       const other = this.remote && byId.get(this.remote.sdp);
       if (!other || !this.local || !other.remote || !this.gotIce || !other.gotIce || this.connectionState === 'connected') return;
-      const [host, guest] = this.dc ? [this, other] : [other, this];
-      if (!host.dc) return;
-      const gdc = new FakeDC(host.dc.label);
-      host.dc.peer = gdc;
-      gdc.peer = host.dc;
+      const [host, guest] = this.dcs.length ? [this, other] : [other, this];
+      if (!host.dcs.length) return;
+      const pairs = host.dcs.map((hd: FakeDC) => {
+        const gd = new FakeDC(hd.label);
+        hd.peer = gd;
+        gd.peer = hd;
+        return [hd, gd] as const;
+      });
       host.connectionState = guest.connectionState = 'connected';
-      setTimeout(() => {
-        guest.ondatachannel?.({ channel: gdc });
-        host.dc!.open();
-        gdc.open();
-      }, 0);
+      // Um canal de cada vez, como no navegador.
+      pairs.forEach(([hd, gd]: readonly [FakeDC, FakeDC], k: number) =>
+        setTimeout(() => {
+          guest.ondatachannel?.({ channel: gd });
+          hd.open();
+          gd.open();
+        }, k),
+      );
     }
     close() {
       this.connectionState = 'closed';
-      this.dc?.close();
+      this.dcs.forEach((d) => d.readyState !== 'closed' && d.close());
     }
   }
   const f = (() => new FakePC()) as unknown as RtcFactory & { made: AnyPC[] };
@@ -95,12 +115,12 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
   return f;
 }
 
-async function pair() {
+async function pair(reconnectMs?: number) {
   const db = new MemoryStore();
   const rtc = fakeRtc();
   const host = await createRoom(db.as('ana'), { version: 'v1', rng: new SeededRng(1) });
   const guest = await joinRoom(db.as('bia'), host.code, { version: 'v1' });
-  const [a, b] = await Promise.all([connectPeer(host, { rtc, timeoutMs: 2000 }), connectPeer(guest, { rtc, timeoutMs: 2000 })]);
+  const [a, b] = await Promise.all([connectPeer(host, { rtc, timeoutMs: 2000, reconnectMs }), connectPeer(guest, { rtc, timeoutMs: 2000, reconnectMs })]);
   return { a, b, rtc };
 }
 
@@ -118,10 +138,51 @@ describe('conexão direta entre os dois jogadores', () => {
     expect(atA).toEqual(['olá']);
   });
 
-  it('o canal é sem retransmissão e fora de ordem (o lockstep já repete os comandos)', async () => {
-    const { rtc } = await pair();
-    const host = rtc.made.find((p: AnyPC) => p.dc)!;
-    expect(host.dc!.label).toBe('game');
+  it('dois canais: o do jogo sem retransmissão e o de controle confiável', async () => {
+    const { a, b, rtc } = await pair();
+    const host = rtc.made.find((p: AnyPC) => p.dcs.length)!;
+    expect(host.dcs.map((d: { label: string }) => d.label).sort()).toEqual(['ctrl', 'game']);
+    const atB: string[] = [];
+    b.onMessage((m) => atB.push(m));
+    a.sendCtrl!('{"t":"again"}');
+    a.send('pacote');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(atB.sort()).toEqual(['pacote', '{"t":"again"}'].sort());
+  });
+
+  it('conexão que oscila e volta não fecha; avisa enquanto oscila', async () => {
+    const { a, rtc } = await pair(400);
+    let closed = false;
+    const shaky: boolean[] = [];
+    a.onClose(() => (closed = true));
+    a.onUnstable!((u) => shaky.push(u));
+    const host = rtc.made.find((p: AnyPC) => p.dcs.length)!;
+    host.setState('disconnected');
+    expect(host.restarts).toBe(1);
+    await new Promise((r) => setTimeout(r, 20));
+    host.setState('connected');
+    await new Promise((r) => setTimeout(r, 450));
+    expect(closed).toBe(false);
+    expect(shaky).toEqual([true, false]);
+  });
+
+  it('conexão que fica oscilando além do tempo de espera fecha', async () => {
+    const { a, rtc } = await pair(150);
+    let closed = false;
+    a.onClose(() => (closed = true));
+    rtc.made.find((p: AnyPC) => p.dcs.length)!.setState('disconnected');
+    await new Promise((r) => setTimeout(r, 20));
+    expect(closed).toBe(false);
+    await new Promise((r) => setTimeout(r, 250));
+    expect(closed).toBe(true);
+  });
+
+  it('conexão que falha fecha na hora', async () => {
+    const { a, rtc } = await pair();
+    let closed = false;
+    a.onClose(() => (closed = true));
+    rtc.made.find((p: AnyPC) => p.dcs.length)!.setState('failed');
+    expect(closed).toBe(true);
   });
 
   it('avisa quando o outro sai', async () => {

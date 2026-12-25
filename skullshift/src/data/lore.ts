@@ -169,8 +169,9 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       X('Por último, o Reino das Asas. Abelhas e morcegos brigam pelo céu.'),
       S('Hex, por que você me mostra tudo isso?'),
       X('Porque um dia vais atravessar cada um desses reinos, e quero que já os conheças.'),
-      X('Juntas os fragmentos, abres o Portão da Maré, e tudo volta a ser como deve.'),
-      S('Como deve para quem?'),
+      S('Hex... se eu juntar a coroa, eu lembro de quem eu era?'),
+      X('Lembras de tudo. E o Portão da Maré te leva aonde deves estar. Prometo.'),
+      S('Aonde eu devo estar. Não "para casa".'),
       X('Para todos nós, Ossian. Para todos nós.'),
     ],
   },
@@ -184,7 +185,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('Você me ensinou tanta coisa em tão pouco tempo.'),
       X('Ensinei a vida inteira. Tu é que esqueceste.'),
       X('Toca o objeto de uma criatura e terás a forma dela. Se caíres, eu te busco na minha nuvem.'),
-      S('E a vila? Os outros?'),
+      S('E se a minha casa não for a vila?'),
       X('Esperam o escolhido voltar com a coroa. Vai. O primeiro fragmento está no fim das ilhas.'),
     ],
   },
@@ -246,7 +247,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
   },
   chase: {
     title: 'Fuga da Forja',
-    blurb: 'A montanha sente o fragmento e acordou. A lava vem atrás: corra sem parar.',
+    blurb: 'A montanha sentiu o fragmento e acordou. A lava vem atrás: corra sem parar.',
     lines: [
       S('Hex, a forja inteira está acordando! Tudo treme!'),
       X('O Minotauro bate na bigorna e a montanha responde. A lava vem atrás de ti. Corre!'),
@@ -257,7 +258,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     ],
   },
   sky: {
-    title: 'Santuário das Nuvens',
+    title: 'Nuvens do Diabrete',
     blurb: 'As ilhas de nuvem do Diabrete. Um fragmento brilha lá no alto, entre as nuvens encantadas.',
     lines: [
       X('O Diabrete brinca nestas nuvens. Pisa só nas que brilham; as outras não aguentam ninguém.'),
@@ -313,6 +314,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     title: 'Escadaria da Maré',
     blurb: 'Ilhas soltas subindo até o Portão da Maré. Só passa quem corre e salta de novo no ar.',
     lines: [
+      S('Eu lembrei da ponte, Hex. Do roxo. Vou subir mesmo assim. Quero ouvir de você.'),
+      X('...Então sobe. Lá em cima eu te conto tudo.'),
       X('A coroa está inteira nas tuas mãos. Falta só subir a Escadaria da Maré até o Portão.'),
       S('Escadaria? São ilhas soltas, com mar embaixo e vãos enormes entre elas.'),
       X('Ninguém chega ao portão andando. Tens de correr, saltar e saltar de novo no ar. Tudo de uma vez.'),
@@ -330,8 +333,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     lines: [
       S('Atravessei o portão e... é uma casa? Corredores, portas por todo lado.'),
       X('A Casa do Barqueiro. Minha velha casa. Ela gosta de brincar com quem entra.'),
-      S('Sua casa? Você nunca disse que tinha uma casa.'),
-      X('Nunca perguntaste. Segue a lua pintada nas portas: ela sempre aponta para fora.'),
+      S('Sua casa. Claro que você tem uma casa. Eu é que não tenho mais a minha.'),
+      X('Segue a lua pintada nas portas: ela sempre aponta para fora.'),
       S('E as outras portas?'),
       X('Te devolvem ao começo. E cuidado com a lua vermelha. Ela também mente.'),
       S('Quem são esses esqueletos translúcidos?'),
@@ -422,7 +425,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'Montado no Príncipe dos Morcegos, contra o Diabrete Gigante.',
     lines: [
       S('O Diabrete cresceu? Ele está do tamanho de uma nuvem!'),
-      X('Comeu as brasas da forja. Agora quer o céu. O Príncipe dos Morcegos te leva até ele.'),
+      X('Comeu brasa demais. Agora quer o céu. Um morcego das cavernas te leva até ele.'),
       S('O morcego solta três ossos de uma vez e ainda grita. Isso não é trapaça?'),
       X('É um príncipe. O grito apaga os tiros por perto, e as asas dele seguram um golpe.'),
       S('Você não vem?'),
@@ -481,7 +484,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       X('Não deixa que as assombrações toquem nela. Três toques e ela quebra.'),
       S('O que tem dentro?'),
       X('O que sobrou de um barqueiro. Protege, Ossian. Por favor.'),
-      S('...Você nunca disse "por favor" antes.'),
+      S('Eu protejo. Quero você inteiro quando eu perguntar.'),
     ],
   },
   crabs: {
@@ -903,8 +906,8 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       X('No ar, desce com tudo. E leva a chave até a porta.'),
       S('Tanto ouro e ninguém leva embora.'),
       X('Levar para onde? Não há mercado fora deste reino. Não há fora.'),
-      S('Você disse que o Portão da Maré leva para fora.'),
-      X('Disse. E leva. Para ti.'),
+      S('Você prometeu que o Portão da Maré me leva aonde eu devo estar.'),
+      X('Prometi. E leva. Para ti.'),
     ],
   },
   dynamite: {
@@ -1373,9 +1376,9 @@ export const ENDING_FREE: Chapter = {
   blurb: 'O mundo está livre.',
   lines: [
     X('Tu... preferiste os ossos... a tua casa?'),
-    V('Minha irmã tem a vila inteira. Este mundo só tinha a mim.'),
+    V('Prometi voltar antes de anoitecer. Desculpa, pequena. Aqui eu ainda tenho trabalho.'),
     X('Os selos estão voltando. Eu volto para a prisão. E tu...'),
-    S('Eu volto a ser osso. Tudo bem. Agora eu sei quem eu sou.'),
+    S('Volto a ser osso. Tudo bem. O meu nome de verdade eu guardo. Esse ele não leva.'),
     S('E da próxima vez que eu cair, ninguém vai me puxar de volta.'),
     S('Vou atravessar a luz quando for a hora. Do meu jeito.'),
   ],
@@ -1390,8 +1393,10 @@ export const ENDING_HOME: Chapter = {
     X('Sábia escolha. O rio te leva. Não olhes para trás.'),
     V('...As ilhas estão ficando roxas. Os reis, as criaturas. Tudo.'),
     X('Já não é problema teu. Vai. A tua irmã está esperando na ponte.'),
+    V('Ela me chamou pelo nome. O de verdade. Eu tinha esquecido como soava.'),
     V('Eu cheguei antes de anoitecer. Como prometi.'),
     V('Mas às vezes, quando olho o rio, vejo nuvens roxas. E alguém sorrindo lá dentro.'),
+    V('E lá na Vila dos Ossos, eu sei, o sino tocou de novo. Por outro.'),
   ],
 };
 

@@ -68,3 +68,32 @@ describe('mundos do criador', () => {
     expect(worldTakeResult()).toEqual({ id: 'w1', name: 'M', done: false, reached: 1 });
   });
 });
+
+describe('mundos guardados (O1)', () => {
+  const ls = new Map<string, string>();
+  beforeEach(() => {
+    ls.clear();
+    (globalThis as unknown as { window: unknown }).window = {
+      localStorage: { getItem: (k: string) => ls.get(k) ?? null, setItem: (k: string, v: string) => void ls.set(k, v), removeItem: (k: string) => void ls.delete(k) },
+    };
+  });
+
+  it('texto corrompido vai para .bak e não é apagado pela próxima gravação', async () => {
+    const { WORLDS_BAK, WORLDS_KEY, readWorlds, writeWorlds } = await import('./worlds');
+    ls.set(WORLDS_KEY, '[{"id":"w1","levels":["a"');
+    expect(readWorlds()).toEqual([]);
+    expect(ls.get(WORLDS_BAK)).toBe('[{"id":"w1","levels":["a"');
+    expect(writeWorlds(worldAdd([], 'Novo')!.list)).toBe(true);
+    expect(ls.get(WORLDS_BAK)).toBe('[{"id":"w1","levels":["a"');
+  });
+
+  it('fase guardada à parte (exists verdadeiro) não sai do mundo', async () => {
+    const { WORLDS_KEY, readWorlds, writeWorlds } = await import('./worlds');
+    ls.set(WORLDS_KEY, JSON.stringify([{ id: 'w1', name: 'M', levels: ['a', 'b'], won: 2 }]));
+    const held = new Set(['b']);
+    const list = readWorlds((u) => u === 'a' || held.has(u));
+    expect(list[0]).toMatchObject({ levels: ['a', 'b'], won: 2 });
+    writeWorlds(list);
+    expect(JSON.parse(ls.get(WORLDS_KEY)!)[0].levels).toEqual(['a', 'b']);
+  });
+});

@@ -11,7 +11,7 @@ import { LEVELS } from '../game/level';
 import { warmLevel } from '../game/warm';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
-import { typeDelay } from '../game/settings';
+import { textPx, typeDelay } from '../game/settings';
 
 const INK = 0x1d1a2b;
 
@@ -136,7 +136,8 @@ export class StoryScene extends Phaser.Scene {
     this.text = this.add
       .text(bx + 34, by + (VIEW.portrait ? 60 : 40), '', {
         fontFamily: BODY_FONT,
-        fontSize: VIEW.portrait ? '40px' : '27px',
+        // Tamanho do texto (aba AJUDA): teto de 125%, porque a caixa deitada só cabe 3 linhas assim.
+        fontSize: textPx(VIEW.portrait ? 40 : 27, 1.25),
         color: '#ffffff',
         lineSpacing: 8,
         wordWrap: { width: bw - 300 },

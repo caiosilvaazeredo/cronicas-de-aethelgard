@@ -1,0 +1,479 @@
+import Phaser from 'phaser';
+import { Px, sheetTexture } from '../ui/pixelart';
+import { CHARS } from './characters';
+import { recolorSheet } from './sheets';
+import type { CoopBase } from './coop';
+
+/**
+ * Arte do modo coop "O Elo Partido" (estilo Tiny Swords).
+ *
+ * - Pico (goblin batedor, P1 azul) e Bolota (gnomo de funda, P2 vermelho) são RECOLOR dos sprites
+ *   originais `goblin_*` e `gnome_*` (só troca de paleta, pixel intacto). Como a v1 não tem CharId
+ *   novo, o Fighter continua tocando `goblin_*`/`gnome_*`; `attachCoopSkin` troca, depois da
+ *   animação de cada quadro, a textura pela recolorida com o mesmo quadro (duas atribuições por
+ *   quadro, sem recriar animação). As folhas recoloridas são feitas na primeira vez que aparecem.
+ * - O resto é desenhado em `Px` na grade 1× dos sprites (cocoon: 2×, igual ao `cocoon` original),
+ *   contorno `0x1d1a2b` de 2 px (1 px nas peças de longe) e 2–3 tons por cor, luz de cima à esquerda.
+ *
+ * Tudo é gerado uma vez (`textures.exists`).
+ */
+
+const INK = 0x1d1a2b;
+
+/** Base do coop → personagem do Tiny Swords usado (contrato: ARQUITETURA §3). */
+export const COOP_BASE_CHAR: Record<CoopBase, 'goblin' | 'gnome'> = { pico: 'goblin', bolota: 'gnome' };
+
+/** Pico: túnica vermelha do goblin vira azul do P1 (capacete, pele e lança iguais ao original). */
+export const PICO_PALETTE: Record<number, number> = {
+  0xb65555: 0x3f86d8,
+  0x693d5b: 0x2b4f8f,
+};
+
+/** Bolota: gorro laranja do Gnomo de Brasa vira vermelho do P2, barra da roupa vinho. */
+export const BOLOTA_PALETTE: Record<number, number> = {
+  0xef6735: 0xd8413a,
+  0xf7bd90: 0xf28a6e,
+  0x975454: 0x7a2a3a,
+};
+
+const PAL: Record<CoopBase, Record<number, number>> = { pico: PICO_PALETTE, bolota: BOLOTA_PALETTE };
+
+/** Tons (luz, base, sombra) das cores dos jogadores (PLAYER_TINT = 0x2f86e0 / 0xe5463a). */
+const PLAYER_TONES: ReadonlyArray<readonly [number, number, number]> = [
+  [0x6fb4ff, 0x2f86e0, 0x1f4f99],
+  [0xff8a6e, 0xe5463a, 0x8f2430],
+];
+
+// Ossos e caveira: tons do `skull` original.
+const BONE_L = 0xfff4cf;
+const BONE = 0xefe1ab;
+const BONE_D = 0xc8a876;
+const SOCKET = 0x494544;
+
+// ------------------------------------------------------------------
+// Recolor de Pico e Bolota
+// ------------------------------------------------------------------
+
+/** Chave recolorida para uma chave do personagem base (`goblin_run` → `pico_run`), ou null. */
+export function coopSkinKey(base: CoopBase, key: string): string | null {
+  const pre = `${COOP_BASE_CHAR[base]}_`;
+  return key.startsWith(pre) ? `${base}_${key.slice(pre.length)}` : null;
+}
+
+const made = new Set<string>();
+const missing = new Set<string>();
+
+/** Garante a folha recolorida `dst` a partir de `src` (mesmo tamanho de quadro). */
+function ensureSkinSheet(scene: Phaser.Scene, base: CoopBase, src: string, dst: string): boolean {
+  if (made.has(dst) && scene.textures.exists(dst)) return true;
+  if (missing.has(src)) return false;
+  if (!scene.textures.exists(src)) {
+    missing.add(src);
+    return false;
+  }
+  const f0 = scene.textures.get(src).get(0);
+  const fw = f0?.width || CHARS[COOP_BASE_CHAR[base]].frame;
+  const fh = f0?.height || fw;
+  recolorSheet(scene, src, dst, fw, fh, PAL[base]);
+  made.add(dst);
+  return true;
+}
+
+/**
+ * Folhas `pico_idle/run/attack` e `bolota_idle/run/attack` com animações de mesmo nome (mesmos
+ * quadros/fps do original). Para a tela da dupla, o mapa e o final mostrarem a dupla parada/andando.
+ */
+export function makeCoopSkins(scene: Phaser.Scene): void {
+  for (const base of ['pico', 'bolota'] as const) {
+    const id = COOP_BASE_CHAR[base];
+    const def = CHARS[id];
+    for (const part of ['idle', 'run', 'attack'] as const) {
+      const dst = `${base}_${part}`;
+      if (!ensureSkinSheet(scene, base, `${id}_${part}`, dst)) continue;
+      if (scene.anims.exists(dst)) continue;
+      const a = def[part];
+      scene.anims.create({
+        key: dst,
+        frames: scene.anims.generateFrameNumbers(dst, { start: 0, end: a.n - 1 }),
+        frameRate: a.fps,
+        repeat: part === 'attack' ? 0 : -1,
+      });
+    }
+  }
+}
+
+/**
+ * Veste o sprite do Fighter com a cor de Pico/Bolota enquanto ele estiver na forma-base: a cada
+ * quadro (depois das animações), se a textura atual é `goblin_*`/`gnome_*`, troca pela recolorida
+ * com o mesmo quadro (inclusive agachar/nadar, gerados na hora). Em outra forma nada muda.
+ * Devolve a função que desliga (chamar no fim da fase / `shutdown`).
+ */
+export function attachCoopSkin(scene: Phaser.Scene, getSprite: () => Phaser.GameObjects.Sprite | undefined, base: CoopBase): () => void {
+  const onPost = (): void => {
+    const spr = getSprite();
+    if (!spr || !spr.active || !spr.texture) return;
+    const key = spr.texture.key;
+    const dst = coopSkinKey(base, key);
+    if (!dst || !ensureSkinSheet(scene, base, key, dst)) return;
+    const tex = scene.textures.get(dst);
+    const name = spr.frame.name;
+    if (!tex.has(name as string)) return;
+    spr.texture = tex;
+    spr.frame = tex.get(name);
+  };
+  scene.events.on(Phaser.Scenes.Events.POST_UPDATE, onPost);
+  const off = (): void => {
+    scene.events.off(Phaser.Scenes.Events.POST_UPDATE, onPost);
+  };
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, off);
+  return off;
+}
+
+// ------------------------------------------------------------------
+// Ajudantes de desenho
+// ------------------------------------------------------------------
+
+/** Luz nas bordas de cima/esquerda e sombra nas de baixo/direita de tudo que tem a cor `mat`. */
+function shade(p: Px, mat: number, light: number, dark: number, band = 1): void {
+  const isOut = (x: number, y: number) => p.get(x, y) === -1;
+  const todo: Array<[number, number, number]> = [];
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++) {
+      if (p.get(x, y) !== mat) continue;
+      let dk = false;
+      let lt = false;
+      for (let k = 1; k <= band; k++) {
+        if (isOut(x + k, y) || isOut(x, y + k)) dk = true;
+        if (isOut(x - k, y) || isOut(x, y - k)) lt = true;
+      }
+      if (dk) todo.push([x, y, dark]);
+      else if (lt) todo.push([x, y, light]);
+    }
+  for (const [x, y, c] of todo) p.set(x, y, c);
+}
+
+function outline2(p: Px): void {
+  p.outline(INK);
+  p.outline(INK);
+}
+
+/** Dígitos 3×5 (1 = pixel aceso). */
+const DIGITS: Record<string, string[]> = {
+  '1': ['010', '110', '010', '010', '111'],
+  '2': ['110', '001', '010', '100', '111'],
+};
+
+function glyph(p: Px, ch: string, x0: number, y0: number, s: number, c: number): void {
+  DIGITS[ch].forEach((row, j) => {
+    for (let i = 0; i < 3; i++) if (row[i] === '1') p.rect(x0 + i * s, y0 + j * s, s, s, c);
+  });
+}
+
+/** Osso de desenho (duas pontas arredondadas e haste), de (x0,y) a (x1,y). */
+function bone(p: Px, x0: number, x1: number, y: number, c: number): void {
+  p.rect(x0 + 2, y - 1, x1 - x0 - 4, 3, c);
+  p.disc(x0 + 1, y - 2, 2, c);
+  p.disc(x0 + 1, y + 2, 2, c);
+  p.disc(x1 - 1, y - 2, 2, c);
+  p.disc(x1 - 1, y + 2, 2, c);
+}
+
+// ------------------------------------------------------------------
+// Peças do coop
+// ------------------------------------------------------------------
+
+/** Marcador sobre a cabeça: escudinho na cor do jogador com o número em branco e a ponta para baixo. */
+function makeMarkers(scene: Phaser.Scene): void {
+  for (const n of [1, 2] as const) {
+    const key = `coop_mark_p${n}`;
+    if (scene.textures.exists(key)) continue;
+    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const p = new Px(26, 30);
+    p.rect(4, 3, 18, 15, base);
+    for (const [x, y] of [[4, 3], [21, 3], [4, 17], [21, 17]]) p.set(x, y, -1);
+    for (let j = 0; j < 6; j++) p.rect(8 + j, 18 + j, 10 - 2 * j, 1, base);
+    shade(p, base, lt, dk, 2);
+    glyph(p, String(n), 10, 6, 2, 0xffffff);
+    // Sombra do número (1 px para a direita/baixo), para ler em fundo claro.
+    for (let y = 6; y < 16; y++) for (let x = 10; x < 17; x++) if (p.get(x, y) === 0xffffff && p.get(x + 1, y + 1) === base) p.set(x + 1, y + 1, dk);
+    outline2(p);
+    p.toTexture(scene, key, 1);
+  }
+}
+
+/** Osso-balão: caveira inflada (tons do `skull`), laço na cor do jogador e fio. Origem sugerida (0.5, 0.3). */
+function makeBalloons(scene: Phaser.Scene): void {
+  for (const n of [1, 2] as const) {
+    const key = `coop_balloon_p${n}`;
+    if (scene.textures.exists(key)) continue;
+    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const p = new Px(36, 58);
+    p.disc(18, 15, 12, BONE);
+    p.rect(11, 22, 15, 7, BONE);
+    p.rect(12, 29, 13, 2, BONE);
+    shade(p, BONE, BONE_L, BONE_D, 2);
+    // Brilho de balão (canto de cima à esquerda).
+    p.rect(10, 8, 2, 3, 0xffffff);
+    p.set(12, 7, 0xffffff);
+    // Órbitas, nariz e dentes.
+    p.disc(13, 17, 2, SOCKET);
+    p.disc(23, 17, 2, SOCKET);
+    p.set(12, 16, INK);
+    p.set(22, 16, INK);
+    p.rect(17, 21, 3, 2, SOCKET);
+    for (let x = 14; x <= 22; x += 2) p.set(x, 28, BONE_D);
+    // Laço sob o queixo.
+    p.rect(15, 31, 7, 3, base);
+    p.rect(12, 32, 3, 3, base);
+    p.rect(22, 32, 3, 3, base);
+    shade(p, base, lt, dk, 1);
+    outline2(p);
+    // Fio ondulado (1 px, depois do contorno).
+    for (let y = 37; y < 58; y++) p.set(18 + Math.round(Math.sin(y * 0.45) * 1.4), y, SOCKET);
+    p.toTexture(scene, key, 1);
+  }
+
+  // Estouro: 3 quadros (anel de pedaços de osso que se abre e some).
+  if (!scene.textures.exists('coop_balloon_pop')) {
+    const frames: Px[] = [];
+    for (let f = 0; f < 3; f++) {
+      const p = new Px(44, 44);
+      const r = 8 + f * 6;
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2 + f * 0.3;
+        const x = Math.round(22 + Math.cos(a) * r);
+        const y = Math.round(22 + Math.sin(a) * r);
+        const s = f === 2 ? 1 : 2;
+        p.rect(x - 1, y - 1, s + 1, s, k % 2 ? BONE : BONE_D);
+        if (f < 2) p.set(x - 1, y - 1, BONE_L);
+      }
+      if (f === 0) {
+        p.disc(22, 22, 4, 0xffffff);
+        shade(p, 0xffffff, 0xffffff, BONE_L, 1);
+      }
+      p.outline(INK);
+      frames.push(p);
+    }
+    sheetTexture(scene, 'coop_balloon_pop', frames, 1);
+    if (!scene.anims.exists('coop_balloon_pop'))
+      scene.anims.create({ key: 'coop_balloon_pop', frames: scene.anims.generateFrameNumbers('coop_balloon_pop', { start: 0, end: 2 }), frameRate: 14, repeat: 0 });
+  }
+}
+
+/** O elo de corrente que caiu do céu: ferro velho em 3 tons, com um fio de brilho violeta (2 quadros). */
+function makeLink(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_link')) return;
+  const IRON_L = 0xb8c4c8;
+  const IRON = 0x7d8a94;
+  const IRON_D = 0x4a5560;
+  const frames: Px[] = [];
+  for (let f = 0; f < 2; f++) {
+    // Elo alongado (oval de corrente), haste de ~4 px.
+    const p = new Px(26, 40);
+    for (let y = 0; y < 40; y++)
+      for (let x = 0; x < 26; x++) {
+        const dx = (x - 12.5) / 9;
+        const dy = (y - 19.5) / 16;
+        const r = dx * dx + dy * dy;
+        if (r <= 1 && r >= 0.42) p.set(x, y, IRON);
+      }
+    shade(p, IRON, IRON_L, IRON_D, 2);
+    // Marcas de ferrugem/runa: dois riscos violetas (a ligação com os selos, sem explicar).
+    p.set(5, 18, 0x9a5ac0);
+    p.set(5, 19, 0x9a5ac0);
+    p.set(19, 22, 0x6a3a8a);
+    // Emenda gasta do lado direito (onde o elo se partiu da corrente).
+    p.rect(19, 9, 2, 2, IRON_D);
+    if (f === 1) {
+      // Brilho que corre: estrela de 4 pontas no alto à esquerda.
+      p.rect(7, 6, 1, 5, 0xffffff);
+      p.rect(5, 8, 5, 1, 0xffffff);
+      p.set(7, 8, 0xe8d0ff);
+    }
+    outline2(p);
+    frames.push(p);
+  }
+  sheetTexture(scene, 'coop_link', frames, 1);
+  if (!scene.anims.exists('coop_link'))
+    scene.anims.create({ key: 'coop_link', frames: [{ key: 'coop_link', frame: 0, duration: 1400 }, { key: 'coop_link', frame: 1, duration: 160 }], repeat: -1 });
+}
+
+/** Osso de forma em voo (o passe) e rastro de faíscas na cor de quem lançou. */
+function makePassArt(scene: Phaser.Scene): void {
+  if (!scene.textures.exists('coop_formbone')) {
+    const p = new Px(32, 16);
+    bone(p, 3, 28, 8, BONE);
+    shade(p, BONE, BONE_L, BONE_D, 1);
+    outline2(p);
+    p.toTexture(scene, 'coop_formbone', 1);
+  }
+  for (const n of [1, 2] as const) {
+    const key = `coop_trail_p${n}`;
+    if (scene.textures.exists(key)) continue;
+    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    // 3 quadros: losango grande → médio → ponto (para partícula/rastro que encolhe).
+    const frames: Px[] = [];
+    for (let f = 0; f < 3; f++) {
+      const p = new Px(12, 12);
+      const r = 4 - f * 1.5;
+      for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if (Math.abs(x - 5.5) + Math.abs(y - 5.5) <= r) p.set(x, y, base);
+      shade(p, base, lt, dk, 1);
+      if (f === 0) p.set(5, 4, 0xffffff);
+      p.outline(INK);
+      frames.push(p);
+    }
+    sheetTexture(scene, key, frames, 1);
+  }
+}
+
+/** Indicador de alvo do troll: balão de "!" âmbar com ponta para baixo (fica entre a cabeça e o marcador). */
+function makeTarget(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_target')) return;
+  const AMB_L = 0xffe08a;
+  const AMB = 0xf2b33d;
+  const AMB_D = 0xb06a1e;
+  const p = new Px(24, 28);
+  p.disc(12, 11, 9, AMB);
+  for (let j = 0; j < 5; j++) p.rect(10 + Math.floor(j / 2), 20 + j, 4 - 2 * Math.floor(j / 2), 1, AMB);
+  shade(p, AMB, AMB_L, AMB_D, 2);
+  p.rect(11, 5, 3, 8, 0x7a2a1a);
+  p.rect(11, 15, 3, 3, 0x7a2a1a);
+  outline2(p);
+  p.toTexture(scene, 'coop_target', 1);
+}
+
+/** Vidas da dupla (HUD): dois ossos cruzados, um azul (Pico) e um vermelho (Bolota) amarrados no meio. */
+function makeLivesIcon(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_lives')) return;
+  const [l1, b1, d1] = PLAYER_TONES[0];
+  const [l2, b2, d2] = PLAYER_TONES[1];
+  const p = new Px(34, 34);
+  // Osso 1 (diagonal \): pontas de osso, haste com fita azul.
+  const diag = (dir: 1 | -1, band: number): void => {
+    for (let t = 4; t <= 29; t++) {
+      const x = dir === 1 ? t : 33 - t;
+      p.rect(x - 1, t - 1, 3, 3, t > 11 && t < 22 ? band : BONE);
+    }
+    for (const [x, y] of dir === 1 ? [[3, 6], [6, 3], [27, 30], [30, 27]] : [[30, 6], [27, 3], [6, 30], [3, 27]]) p.disc(x, y, 2, BONE);
+  };
+  diag(1, b1);
+  diag(-1, b2);
+  shade(p, BONE, BONE_L, BONE_D, 1);
+  shade(p, b1, l1, d1, 1);
+  shade(p, b2, l2, d2, 1);
+  // Nó no cruzamento (as duas cores juntas).
+  p.rect(15, 15, 2, 4, b1);
+  p.rect(17, 15, 2, 4, b2);
+  outline2(p);
+  p.toTexture(scene, 'coop_lives', 1);
+}
+
+/**
+ * Visão de longe (`coop_3`, cena `'v'`): figura roxa encapuzada com cajado ao lado de uma caveira
+ * pequena, de costas para a dupla, sem rosto. Peça de horizonte: poucos detalhes, contorno de 1 px.
+ */
+function makeVision(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_vision')) return;
+  const PUR_L = 0x9a5ac0;
+  const PUR = 0x6a3a8a;
+  const PUR_D = 0x3e2058;
+  const p = new Px(44, 48);
+  // Manto em sino + capuz pontudo.
+  for (let y = 12; y < 46; y++) {
+    const half = Math.round(4 + (y - 12) * 0.28);
+    p.rect(14 - half, y, half * 2, 1, PUR);
+  }
+  p.disc(14, 11, 5, PUR);
+  for (let j = 0; j < 5; j++) p.rect(15 + j, 4 + j, 2, 2, PUR);
+  shade(p, PUR, PUR_L, PUR_D, 1);
+  // Rosto escondido no capuz.
+  p.rect(10, 10, 5, 4, PUR_D);
+  // Cajado com brilho na ponta.
+  p.rect(25, 6, 1, 40, 0x6d5e51);
+  p.rect(26, 6, 1, 40, 0x4d4541);
+  p.disc(25, 4, 2, 0xc890ff);
+  p.set(24, 3, 0xffffff);
+  // Caveira pequena (Ossian), um passo à frente.
+  p.disc(36, 39, 4, BONE);
+  p.rect(34, 42, 5, 3, BONE);
+  p.rect(34, 45, 1, 2, BONE);
+  p.rect(38, 45, 1, 2, BONE);
+  shade(p, BONE, BONE_L, BONE_D, 1);
+  p.set(35, 39, SOCKET);
+  p.set(37, 39, SOCKET);
+  p.outline(INK);
+  p.toTexture(scene, 'coop_vision', 1);
+}
+
+/** Casulo com Bolota preso (`coop_3`): o `cocoon` do jogo (mesma escala 2×) com gorro vermelho e barba para fora. */
+function makeCocoonBolota(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_cocoon_bolota')) return;
+  const SILK_L = 0xffffff;
+  const SILK = 0xeef6f8;
+  const SILK_D = 0xb9c6cc;
+  const p = new Px(22, 34);
+  for (let y = 6; y < 34; y++)
+    for (let x = 0; x < 22; x++) {
+      const dx = (x - 10.5) / 10;
+      const dy = (y - 20) / 13;
+      if (dx * dx + dy * dy <= 1) p.set(x, y, SILK);
+    }
+  shade(p, SILK, SILK_L, SILK_D, 2);
+  for (let k = -24; k < 40; k += 5)
+    for (let x = 0; x < 22; x++) {
+      const y = k + Math.round(x * 0.5);
+      if (y > 14 && p.get(x, y) !== -1) p.set(x, y, 0x9aa8b0);
+    }
+  // Gorro (tons do BOLOTA_PALETTE) saindo por cima, torto.
+  for (let j = 0; j < 8; j++) p.rect(8 + Math.floor(j / 3), 1 + j, 1 + Math.round(j * 0.8), 1, 0xd8413a);
+  p.rect(7, 8, 9, 2, 0xd8413a);
+  shade(p, 0xd8413a, 0xf28a6e, 0x7a2a3a, 1);
+  // Barba e nariz espiando pela abertura.
+  p.rect(6, 10, 10, 6, 0x6d5e51);
+  p.rect(7, 10, 8, 1, 0xf7bd90);
+  p.rect(9, 11, 3, 2, 0xf7bd90);
+  p.set(8, 11, INK);
+  p.set(13, 11, INK);
+  p.rect(7, 13, 8, 3, 0xffffff);
+  p.rect(8, 16, 6, 1, 0xffffff);
+  p.rect(7, 15, 1, 1, 0x9cbeaa);
+  p.rect(14, 15, 1, 1, 0x9cbeaa);
+  p.outline(INK);
+  p.toTexture(scene, 'coop_cocoon_bolota', 2);
+}
+
+/** Gera toda a arte do coop (uma vez). Chamar ao entrar no coop (GameScene/CoopScene `create`). */
+export function makeCoopArt(scene: Phaser.Scene): void {
+  makeMarkers(scene);
+  makeBalloons(scene);
+  makeLink(scene);
+  makePassArt(scene);
+  makeTarget(scene);
+  makeLivesIcon(scene);
+  makeVision(scene);
+  makeCocoonBolota(scene);
+  makeCoopSkins(scene);
+}
+
+/** Chaves de textura que este arquivo cria (para quem precisa liberar/conferir). */
+export const COOP_TEXTURES = [
+  'coop_mark_p1',
+  'coop_mark_p2',
+  'coop_balloon_p1',
+  'coop_balloon_p2',
+  'coop_balloon_pop',
+  'coop_link',
+  'coop_formbone',
+  'coop_trail_p1',
+  'coop_trail_p2',
+  'coop_target',
+  'coop_lives',
+  'coop_vision',
+  'coop_cocoon_bolota',
+  'pico_idle',
+  'pico_run',
+  'pico_attack',
+  'bolota_idle',
+  'bolota_run',
+  'bolota_attack',
+] as const;

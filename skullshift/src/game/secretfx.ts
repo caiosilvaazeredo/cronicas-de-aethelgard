@@ -5,7 +5,7 @@ import type { Level } from './level';
 import { sfx } from './settings';
 import { Climb } from './climb';
 import type { SecretSpot } from './secrets';
-import { makeBeanstalk } from '../ui/pixelart';
+import { makeBeanstalk, Px } from '../ui/pixelart';
 
 const topOf = (h: number) => FLOOR_Y - h * TILE;
 
@@ -53,11 +53,25 @@ export class SecretSystem {
     this.x = spot.tile * TILE + TILE / 2;
     this.ground = topOf(spot.ground);
     if (!s.textures.exists('secret_orb')) {
-      const g = s.make.graphics({}, false);
-      for (let r = 30; r > 0; r -= 3) g.fillStyle(0xfff3b0, 0.06 + (1 - r / 30) * 0.5).fillCircle(32, 32, r);
-      g.fillStyle(0xffffff, 1).fillCircle(32, 32, 7);
-      g.generateTexture('secret_orb', 64, 64);
-      g.destroy();
+      // Orbe em pixel 3× (64×64): anéis sólidos com alpha por anel (sem degradê), núcleo
+      // branco 3×3 e 4 pixels de cintilação nas diagonais. Usado em ADD.
+      const layer = (r: number, c: number): Px => {
+        const p = new Px(21, 21);
+        p.disc(10, 10, r, c);
+        return p;
+      };
+      const core = new Px(21, 21);
+      core.rect(9, 9, 3, 3, 0xffffff);
+      for (const [x, y] of [[6, 6], [14, 6], [6, 14], [14, 14]]) core.set(x, y, 0xfff3b0);
+      const layers: Array<[Px, number]> = [[layer(10, 0xffd36b), 0.18], [layer(8, 0xffd36b), 0.4], [layer(5, 0xfff3b0), 0.75], [core, 1]];
+      const tex = s.textures.createCanvas('secret_orb', 64, 64)!;
+      const ctx = tex.getContext();
+      for (const [p, a] of layers) {
+        ctx.globalAlpha = a;
+        p.draw(ctx, 1, 1, 3);
+      }
+      ctx.globalAlpha = 1;
+      tex.refresh();
     }
     if (spot.kind === 'vine') makeBeanstalk(s);
     else this.buildHollow();

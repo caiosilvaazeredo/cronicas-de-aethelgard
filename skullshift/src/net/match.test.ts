@@ -1,16 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { delayFor, MAX_DELAY, OnlineMatch, saneStart, sanePeerName } from './match';
+import { delayFor, MAX_DELAY, OnlineMatch, rttStats, saneStart, sanePeerName } from './match';
 import type { Link } from './peer';
 
-/** Duas pontas ligadas em memória (entrega assíncrona, como a rede). */
-function linkPair(latencyMs = 0): [Link, Link] {
+/**
+ * Duas pontas ligadas em memória (entrega assíncrona, como a rede). 'loseGame' perde as primeiras
+ * mensagens de quem criou no canal do jogo (sem retransmissão); o de controle ('ctrl') nunca perde.
+ */
+function linkPair(latencyMs = 0, o: { loseGame?: number; ctrl?: boolean } = {}): [Link, Link] {
   const subs: Array<Array<(d: string) => void>> = [[], []];
   const closers: Array<Array<() => void>> = [[], []];
   let open = true;
+  let lose = o.loseGame ?? 0;
+  const deliver = (me: 0 | 1, d: string) => {
+    if (open) setTimeout(() => subs[1 - me].forEach((s) => s(d)), latencyMs);
+  };
   const mk = (me: 0 | 1): Link => ({
     send: (d) => {
-      if (open) setTimeout(() => subs[1 - me].forEach((s) => s(d)), latencyMs);
+      if (me === 0 && lose > 0) return void lose--;
+      deliver(me, d);
     },
+    ...(o.ctrl ? { sendCtrl: (d: string) => deliver(me, d) } : {}),
     onMessage: (cb) => subs[me].push(cb),
     onClose: (cb) => closers[me].push(cb),
     close: () => {
@@ -117,6 +126,126 @@ describe('partida online', () => {
     guest.leave();
     await wait();
     expect(left).toBe(1);
+  });
+});
+
+describe('medida da distância sem pico', () => {
+  it('mediana e, como oscilação, o segundo pior menos a mediana', () => {
+    const s = rttStats([40, 42, 41, 1000, 43]);
+    expect(s.rtt).toBe(42);
+    expect(s.jitter).toBe(1);
+    expect(delayFor(s.rtt, s.jitter)).toBe(3);
+  });
+  it('sem nenhuma resposta: conta como rede ruim', () => {
+    expect(rttStats([])).toEqual({ rtt: 1000, jitter: 0 });
+  });
+});
+
+describe('canal de controle confiável', () => {
+  it('perder a 1ª mensagem do canal do jogo não impede começar nem a revanche', async () => {
+    const [a, b] = linkPair(0, { loseGame: 1, ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    let starts = 0;
+    guest.onStart(() => starts++);
+    host.start(2, 4);
+    await wait();
+    expect(starts).toBe(1);
+    host.rematch();
+    guest.rematch();
+    await wait();
+    expect(starts).toBe(2);
+    expect(guest.peerName).toBe('Ana');
+  });
+
+  it('sem o canal de controle, a mesma perda travaria o começo (por isso ele existe)', async () => {
+    const [a, b] = linkPair(0, { loseGame: 2 });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    let starts = 0;
+    guest.onStart(() => starts++);
+    host.start(2, 4);
+    await wait();
+    expect(starts).toBe(0);
+  });
+
+  it('um segundo hello não troca o nome', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    await wait();
+    a.send(JSON.stringify({ t: 'hello', name: 'Outro' }));
+    await wait();
+    expect(guest.peerName).toBe('Ana');
+  });
+
+  it('pacote de 5 KB é ignorado antes de ser lido', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    new OnlineMatch(b, 1, 'Bia');
+    const seen: string[] = [];
+    host.transport().onMessage((d) => seen.push(d));
+    b.send(JSON.stringify({ start: 5, inputs: [1], ack: 4, sums: [], pad: 'x'.repeat(5000) }));
+    b.send(JSON.stringify({ start: 5, inputs: [1], ack: 4, sums: [] }));
+    await wait();
+    expect(seen.length).toBe(1);
+  });
+
+  it('responde no máximo 10 pings por segundo', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    new OnlineMatch(a, 0, 'Ana');
+    new OnlineMatch(b, 1, 'Bia');
+    const pongs: string[] = [];
+    b.onMessage((d) => d.includes('pong') && pongs.push(d));
+    for (let i = 0; i < 50; i++) b.send(JSON.stringify({ t: 'ping', id: i }));
+    await wait();
+    expect(pongs.length).toBe(10);
+  });
+});
+
+describe('fim de partida justo', () => {
+  it('start no meio da partida é ignorado (só vale como revanche que os dois pediram)', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    let starts = 0;
+    guest.onStart(() => starts++);
+    host.start(2, 4);
+    await wait();
+    a.sendCtrl!(JSON.stringify({ t: 'start', level: 3, seed: 9, delay: 4 }));
+    await wait();
+    expect(starts).toBe(1);
+    guest.rematch();
+    a.sendCtrl!(JSON.stringify({ t: 'start', level: 3, seed: 9, delay: 4 }));
+    await wait();
+    expect(starts).toBe(1);
+  });
+
+  it('diz se o amigo saiu de propósito ou se a conexão caiu', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    guest.leave();
+    await wait();
+    expect(host.leftReason).toBe('bye');
+    const [c, d] = linkPair(0, { ctrl: true });
+    const h2 = new OnlineMatch(c, 0, 'Ana');
+    new OnlineMatch(d, 1, 'Bia');
+    d.close();
+    await wait();
+    expect(h2.leftReason).toBe('drop');
+  });
+
+  it('avisa quando o amigo sai da janela do jogo e quando volta', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    guest.away(true);
+    await wait();
+    expect(host.peerAway).toBe(true);
+    guest.away(false);
+    await wait();
+    expect(host.peerAway).toBe(false);
   });
 });
 

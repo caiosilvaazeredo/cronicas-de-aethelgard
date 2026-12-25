@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { LEVELS, type DecoKind, type LevelDef, type ScreenDef, type Segment } from './level';
-import { areaById, areaTier, recommendedLevel, type AreaDef } from './areas';
+import { areaById, areaTier, claimTier, listTier, recommendedLevel, type AreaDef } from './areas';
 import { getLevel, isFreePlay, currentSlot, loadRunData, saveRunData, smithLevel } from './progress';
 import { variantOf } from './variants';
 import type { EnemyId } from './characters';
@@ -194,12 +194,15 @@ export function startRun(areaId: string, from: 'village' | 'map', replay: boolea
   const seed = daily ? dailySeed(daily) : (Date.now() ^ Math.floor(Math.random() * 1e9)) >>> 0;
   if (daily) saveDaily(startTry(dailyState(daily)));
   const max = heartsFor(getLevel());
+  // Desafio do dia: tier da lista (o mesmo mapa para todos). Run normal: grava a ordem da área (R2-11).
+  if (!daily) claimTier(a);
+  const tier = daily ? listTier(a) : areaTier(a);
   run = {
     area: areaId,
     seed,
-    tier: areaTier(a),
-    rec: recommendedLevel(a),
-    nodes: generateMap(seed, areaTier(a)),
+    tier,
+    rec: daily ? 1 + tier * 2 : recommendedLevel(a),
+    nodes: generateMap(seed, tier),
     at: 0,
     visited: [0],
     hearts: max,

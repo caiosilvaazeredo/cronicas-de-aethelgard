@@ -57,23 +57,90 @@ export const MAKER_STYLES: Array<{ id: string; name: string; tiles: string; them
   { id: 'ceu', name: 'Céu', tiles: 'tiles_sky', theme: 'sky', sky: '#cfe8ff', ground: '#f4f0ff' },
 ];
 
-const read = (): MakerLevel[] => {
+/** Cópia do texto guardado que não deu para ler (O1): nada grava por cima dele. */
+export const MAKER_BAK = `${MAKER_KEY}.bak`;
+
+/**
+ * Guarda uma cópia do texto ilegível em `<key>.bak` (ou numa chave própria do texto, se a `.bak`
+ * já guarda outro). Verdadeiro se a cópia existe; falso = não grave por cima do original.
+ */
+export function backupRaw(key: string, raw: string): boolean {
   try {
-    const raw = window.localStorage.getItem(MAKER_KEY);
-    const v = raw ? JSON.parse(raw) : [];
-    return Array.isArray(v) ? v.map(saneMaker).filter((x): x is MakerLevel => !!x) : [];
+    const ls = window.localStorage;
+    const bak = `${key}.bak`;
+    const cur = ls.getItem(bak);
+    if (cur === raw) return true;
+    const dst = cur === null ? bak : `${bak}.${sig(raw)}`;
+    if (ls.getItem(dst) !== raw) ls.setItem(dst, raw);
+    return ls.getItem(dst) === raw;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Itens guardados que o saneamento desta versão recusa (O1): ficam crus e voltam em toda gravação,
+ * para uma versão mais nova (ou corrigida) do jogo poder abrir de novo. Recalculados a cada `read()`.
+ */
+let held: unknown[] = [];
+/** O texto guardado não deu para ler e não há cópia: nenhuma gravação até haver. */
+let blocked = false;
+
+const read = (): MakerLevel[] => {
+  held = [];
+  blocked = false;
+  let raw: string | null;
+  try {
+    raw = window.localStorage.getItem(MAKER_KEY);
   } catch {
     return [];
   }
+  if (!raw) return [];
+  let v: unknown;
+  try {
+    v = JSON.parse(raw);
+  } catch {
+    v = undefined;
+  }
+  if (!Array.isArray(v)) {
+    blocked = !backupRaw(MAKER_KEY, raw);
+    return [];
+  }
+  const out: MakerLevel[] = [];
+  for (const x of v) {
+    const lv = saneMaker(x);
+    if (lv) out.push(lv);
+    else if (x && typeof x === 'object') held.push(x);
+  }
+  return out;
 };
 const write = (list: MakerLevel[]): boolean => {
+  if (blocked) return false;
   try {
-    window.localStorage.setItem(MAKER_KEY, JSON.stringify(list));
+    const keep = held.filter((h) => !list.some((l) => l.uid === (h as { uid?: unknown }).uid));
+    window.localStorage.setItem(MAKER_KEY, JSON.stringify([...list, ...keep]));
     return true;
   } catch {
     return false;
   }
 };
+
+/** A fase `uid` está guardada, mas esta versão do jogo não a abre (fica à parte, sem sumir). */
+export function makerHeld(uid: string): boolean {
+  read();
+  return held.some((h) => (h as { uid?: unknown }).uid === uid);
+}
+
+/** Quantas fases guardadas esta versão não abre (o hub avisa que continuam guardadas). */
+export function makerHeldCount(): number {
+  read();
+  return held.length;
+}
+
+/** Fases guardadas, contando as que ficaram à parte (o teto `MAKER_MAX` vale para todas). */
+export function makerCount(): number {
+  return read().length + held.length;
+}
 
 /** Teto de cada contador (o armazenamento não cresce sem fim). */
 const COUNT_MAX = 999999;
@@ -291,15 +358,61 @@ export function filterByTag(list: MakerLevel[], tag: string | null): MakerLevel[
   return tag ? list.filter((l) => makerTags(l).includes(tag)) : list;
 }
 
-/** Fase vinda de um código: entra na lista como "baixada" (já conta como vencida pelo autor). */
-export function importMaker(ed: Editable): MakerLevel | null {
-  const sane = saneEditable(ed);
-  if (!sane) return null;
+/**
+ * Prova de conclusão que viaja no código (O5): só o compartilhar da Oficina (`id === 'maker'`, com
+ * a identidade `props.share`) exige vencer antes. Código do editor da campanha ou montado à mão
+ * entra "sem prova".
+ */
+export function codeProven(id: string | undefined, ed: Editable): boolean {
+  return id === 'maker' && !!ed.props?.share;
+}
+
+/**
+ * Cenário da Oficina (MPOA-04): `theme`/`tiles` só em pares de `MAKER_STYLES` (o chão escolhe o
+ * céu); chão desconhecido vira Campo. Sem os dois, fica como veio (o padrão já é o Campo).
+ */
+export function officeStyle(ed: Editable): Editable {
+  const p = ed.props ?? {};
+  if (p.tiles === undefined && p.theme === undefined) return ed;
+  const st = MAKER_STYLES.find((s) => s.tiles === p.tiles) ?? MAKER_STYLES[0];
+  if (p.tiles === st.tiles && p.theme === st.theme) return ed;
+  return { ...ed, props: { ...p, tiles: st.tiles, theme: st.theme } };
+}
+
+/** Baixada com exatamente a mesma fase (mesmo código colado de novo). */
+function sameCode(list: MakerLevel[], ed: Editable): MakerLevel | undefined {
+  const key = JSON.stringify(ed);
+  const s = sig(key);
+  return list.find((l) => l.from === 'code' && sig(JSON.stringify(l.ed)) === s && JSON.stringify(l.ed) === key);
+}
+
+/** Resultado de guardar um código: a fase (ou a que já estava aqui) ou o motivo de não dar. */
+export type ImportResult = { lv: MakerLevel; existed?: true } | { err: 'invalid' | 'full' | 'storage' };
+
+/**
+ * Fase vinda de um código: entra como "baixada". `id` é o do código (`decodeLevel`): sem prova da
+ * Oficina entra com `cleared: false` (selo "Sem prova", fora do desafio sem fim). O mesmo código
+ * colado de novo devolve a baixada que já existe; com `MAKER_MAX` fases guardadas, `full`.
+ */
+export function importMakerWhy(ed: Editable, id?: string): ImportResult {
+  const clean = saneEditable(ed);
+  if (!clean) return { err: 'invalid' };
+  const sane = officeStyle(clean);
+  const list = read();
+  const dup = sameCode(list, sane);
+  if (dup) return { lv: dup, existed: true };
+  if (list.length + held.length >= MAKER_MAX) return { err: 'full' };
   const name = String(sane.props?.name ?? 'Fase compartilhada').slice(0, 40);
   const now = Date.now();
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? 'campo';
-  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: true, plays: 0, clears: 0, created: now, updated: now };
-  return putMaker(lv) ? lv : null;
+  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: codeProven(id, sane), plays: 0, clears: 0, created: now, updated: now };
+  return putMaker(lv) ? { lv } : { err: 'storage' };
+}
+
+/** `importMakerWhy` só com a fase (null se não deu). */
+export function importMaker(ed: Editable, id?: string): MakerLevel | null {
+  const r = importMakerWhy(ed, id);
+  return 'lv' in r ? r.lv : null;
 }
 
 // ---------- item 14: favoritar e dar nota às baixadas ----------
@@ -385,11 +498,15 @@ export function shareEd(uid: string): Editable | null {
  */
 export type ImportCheck = { kind: 'new' } | { kind: 'mine' | 'update' | 'same' | 'older'; lv: MakerLevel };
 export function importCheck(ed: Editable): ImportCheck | null {
-  const sane = saneEditable(ed);
-  if (!sane) return null;
+  const clean = saneEditable(ed);
+  if (!clean) return null;
+  const sane = officeStyle(clean);
+  const list = read();
+  // O mesmo código colado duas vezes (com ou sem identidade): abre a baixada que já está aqui.
+  const dup = sameCode(list, sane);
+  if (dup) return { kind: 'same', lv: dup };
   const sh = sane.props?.share;
   if (!sh) return { kind: 'new' };
-  const list = read();
   const mine = list.find((l) => l.from === 'me' && l.uid === sh.o);
   if (mine) return { kind: 'mine', lv: mine };
   const old = list.find((l) => l.from === 'code' && l.ed.props?.share?.o === sh.o);
@@ -399,13 +516,14 @@ export function importCheck(ed: Editable): ImportCheck | null {
 }
 
 /**
- * Troca a baixada `uid` pela versão nova do código, mantendo o uid local, a favorita, a nota, as
+ * Troca a baixada `uid` pela versão nova do código (`id` como em `importMakerWhy`), mantendo o uid local, a favorita, a nota, as
  * jogadas, as vitórias e a data de criação. Recorde e mortes por cenário saem (a fase mudou).
  */
-export function replaceMaker(uid: string, ed: Editable): MakerLevel | null {
+export function replaceMaker(uid: string, ed: Editable, id?: string): MakerLevel | null {
   const old = getMaker(uid);
-  const sane = saneEditable(ed);
-  if (!old || old.from !== 'code' || !sane) return null;
+  const clean = saneEditable(ed);
+  if (!old || old.from !== 'code' || !clean) return null;
+  const sane = officeStyle(clean);
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? old.style;
   const lv: MakerLevel = {
     uid: old.uid,
@@ -413,7 +531,7 @@ export function replaceMaker(uid: string, ed: Editable): MakerLevel | null {
     ed: sane,
     style: st,
     from: 'code',
-    cleared: true,
+    cleared: codeProven(id, sane),
     plays: old.plays,
     clears: old.clears,
     ...(old.fav ? { fav: true as const } : {}),

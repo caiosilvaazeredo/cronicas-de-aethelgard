@@ -10,7 +10,7 @@ import { makeFieldArt, makeFieldTiles } from '../game/fieldart';
 import { makeKingShark } from '../game/sharkart';
 import { makeGnollKing } from '../game/gnollart';
 import { makeKings } from '../game/kingsart';
-import { makeBossFx, makeCocoon, makeLavaWave, makePuzzleArt, makeHauntArt, makeHauntBackdrop, makeMapMansion, makeLavaTextures, makeMapVolcano, makeSmoke, makeTorch, makeVolcanoBackdrop } from '../ui/pixelart';
+import { makeBossFx, makeCocoon, makeLavaWave, makePuzzleArt, makeHauntArt, makeHauntBackdrop, makeMapMansion, makeLavaTextures, makeMapVolcano, makeSmoke, makeTorch, makeVolcanoBackdrop, Px } from '../ui/pixelart';
 import { makeProps } from '../ui/props';
 import { FONT, H, W } from '../config';
 import { loadingVignette, tipCard } from '../ui/loading';
@@ -447,42 +447,63 @@ export class BootScene extends Phaser.Scene {
     gc.fillRect(0, 0, 4, 256);
     grad.refresh();
 
-    g.fillStyle(0xffffff);
-    const pts: number[] = [];
-    for (let i = 0; i < 10; i++) {
-      const r = i % 2 === 0 ? 8 : 3.5;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      pts.push(8 + Math.cos(a) * r, 8 + Math.sin(a) * r);
-    }
-    g.fillPoints(pts.reduce<Phaser.Types.Math.Vector2Like[]>((acc, v, i) => (i % 2 ? (acc[acc.length - 1].y = v, acc) : [...acc, { x: v, y: 0 }]), []), true);
-    g.generateTexture('star', 16, 16);
+    this.makeStar();
     g.destroy();
   }
 
-  /** Bolinha de fumaça macia (tingida de cinza claro na transformação). */
-  private makePuff(): void {
-    const tex = this.textures.createCanvas('puff', 64, 64)!;
-    const ctx = tex.getContext();
-    const g = ctx.createRadialGradient(32, 30, 4, 32, 32, 31);
-    g.addColorStop(0, 'rgba(255,255,255,1)');
-    g.addColorStop(0.6, 'rgba(255,255,255,0.85)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 64, 64);
-    tex.refresh();
+  /**
+   * Estrela de tontura (16×16, pixel 2×): 5 pontas em tons de cinza claro com contorno de tinta,
+   * luz em cima à esquerda e sombra embaixo à direita. Quem usa tinge de amarelo (`setTint`),
+   * e os tons de cinza viram os 3 tons de amarelo.
+   */
+  private makeStar(): void {
+    const ink = 0x1d1a2b;
+    const p = new Px(8, 8);
+    // ponta de cima, braços, corpo e as duas pernas
+    p.rect(3, 1, 2, 2, 0xe2e2e2);
+    p.rect(1, 3, 6, 2, 0xe2e2e2);
+    p.rect(2, 5, 4, 1, 0xe2e2e2);
+    p.set(2, 6, 0xe2e2e2);
+    p.set(5, 6, 0xe2e2e2);
+    // luz (cima/esquerda) e sombra (baixo/direita)
+    p.set(3, 1, 0xffffff);
+    p.set(3, 2, 0xffffff);
+    p.set(1, 3, 0xffffff);
+    p.set(2, 3, 0xffffff);
+    p.set(6, 4, 0xa8a8a8);
+    p.set(5, 5, 0xa8a8a8);
+    p.set(5, 6, 0xa8a8a8);
+    p.outline(ink);
+    pxLayers(this, 'star', 16, 16, 2, [[p, 1]]);
   }
 
-  /** Brilho radial branco (tingido com a cor do jogador). */
+  /**
+   * Fumaça (64×64, pixel 3×): três pufes de pixel em tons claros neutros (luz em cima à esquerda,
+   * sombra embaixo à direita), sem contorno preto, como a poeira do Particle FX. Clara para aceitar o tint.
+   */
+  private makePuff(): void {
+    const p = new Px(21, 21);
+    const lobes: Array<[number, number, number]> = [[10, 12, 6], [6, 9, 4], [14, 8, 5]];
+    for (const [x, y, r] of lobes) p.disc(x, y, r, 0xc9c6c4);
+    for (const [x, y, r] of lobes) p.disc(x - 1, y - 1, r - 1, 0xe6e3dd);
+    for (const [x, y, r] of lobes) p.disc(x - 2, y - 2, Math.max(1, r - 3), 0xffffff);
+    // sombra na barriga de baixo à direita
+    for (let y = 0; y < 21; y++)
+      for (let x = 0; x < 21; x++) if (p.get(x, y) !== -1 && p.get(x, y + 1) === -1 && x > 5) p.set(x, y, 0x9a969a);
+    pxLayers(this, 'puff', 64, 64, 3, [[p, 1]]);
+  }
+
+  /**
+   * Brilho branco (110×110, pixel 3×) em 4 anéis sólidos com alpha em degrau (por anel, não por pixel),
+   * na grade de pixel. Tingido com a cor de quem brilha, quase sempre em ADD.
+   */
   private makeAura(): void {
-    const tex = this.textures.createCanvas('aura', 110, 110)!;
-    const ctx = tex.getContext();
-    const g = ctx.createRadialGradient(55, 55, 4, 55, 55, 54);
-    g.addColorStop(0, 'rgba(255,255,255,0.95)');
-    g.addColorStop(0.55, 'rgba(255,255,255,0.6)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 110, 110);
-    tex.refresh();
+    const rings: Array<[number, number]> = [[17, 0.18], [14, 0.36], [10, 0.62], [6, 0.95]];
+    pxLayers(this, 'aura', 110, 110, 3, rings.map(([r, a]) => {
+      const p = new Px(36, 36);
+      p.disc(18, 18, r, 0xffffff);
+      return [p, a] as [Px, number];
+    }));
   }
 
   private makeConfetti(): void {
@@ -600,68 +621,55 @@ export class BootScene extends Phaser.Scene {
     draw('web_item', 64, 64, 32, 32, 27, [8, 16, 24]);
   }
 
-  /** Bolha de energia (defesa de quem não tem escudo), tingida com a cor do jogador. */
   /**
    * Escudo de energia em meia-lua (quem não tem escudo no sprite): um arco só na frente do
    * corpo, virado para a direita (vira junto com o personagem). Defende só o que vem de frente.
+   * Pixel 3× (72×140): faixa em degraus com 3 tons de cinza claro (o `setTint` dá a cor),
+   * contorno de tinta por fora e brilho de 1 pixel em cada ponta.
    */
   private makeGuardArc(): void {
-    const tex = this.textures.createCanvas('guard_arc', 72, 140)!;
-    const c = tex.getContext();
-    const cx = -34;
-    const cy = 70;
-    const a0 = -1.05;
-    const a1 = 1.05;
-    // Faixa translúcida do arco.
-    const g = c.createRadialGradient(cx, cy, 70, cx, cy, 102);
-    g.addColorStop(0, 'rgba(255,255,255,0)');
-    g.addColorStop(0.55, 'rgba(255,255,255,0.28)');
-    g.addColorStop(0.9, 'rgba(255,255,255,0.8)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(cx, cy, 102, a0, a1);
-    c.arc(cx, cy, 70, a1, a0, true);
-    c.closePath();
-    c.fill();
-    // Borda brilhante e pontas.
-    c.strokeStyle = 'rgba(255,255,255,0.95)';
-    c.lineWidth = 4;
-    c.beginPath();
-    c.arc(cx, cy, 96, a0 + 0.05, a1 - 0.05);
-    c.stroke();
-    c.strokeStyle = 'rgba(255,255,255,0.5)';
-    c.lineWidth = 2;
-    c.beginPath();
-    c.arc(cx, cy, 82, a0 + 0.15, a1 - 0.15);
-    c.stroke();
-    tex.refresh();
+    const ink = 0x1d1a2b;
+    const p = new Px(24, 46);
+    // centro do arco fora da textura, à esquerda (mesma curva do desenho antigo, em pixels de 3)
+    const cx = -11.3;
+    const cy = 23;
+    const lim = 0.72;
+    for (let y = 0; y < 46; y++)
+      for (let x = 0; x < 24; x++) {
+        const dx = x + 0.5 - cx;
+        const dy = y + 0.5 - cy;
+        if (Math.abs(Math.atan2(dy, dx)) > lim) continue;
+        const d = Math.hypot(dx, dy);
+        if (d >= 31.5 && d < 32.5) p.set(x, y, 0xffffff);
+        else if (d >= 29.5 && d < 31.5) p.set(x, y, 0xd8d8d8);
+        else if (d >= 28.5 && d < 29.5) p.set(x, y, 0xa8a8a8);
+      }
+    p.outline(ink);
+    // brilho nas pontas (o último pixel de cada ponta)
+    for (const sy of [1, -1]) {
+      const a = sy * (lim - 0.04);
+      p.set(cx + Math.cos(a) * 30.5 - 0.5, cy + Math.sin(a) * 30.5 - 0.5, 0xffffff);
+    }
+    pxLayers(this, 'guard_arc', 72, 140, 3, [[p, 1]], 0, 1);
   }
 
+  /**
+   * Bolha d'água (128×128, pixel 8×, usada a ~0,12 = pixel de 1 px na tela): anel claro,
+   * miolo translúcido e brilho de 2 pixels em cima à esquerda.
+   */
   private makeBubble(): void {
-    const tex = this.textures.createCanvas('bubble', 128, 128)!;
-    const c = tex.getContext();
-    const g = c.createRadialGradient(64, 64, 20, 64, 64, 62);
-    g.addColorStop(0, 'rgba(255,255,255,0.04)');
-    g.addColorStop(0.7, 'rgba(255,255,255,0.22)');
-    g.addColorStop(0.93, 'rgba(255,255,255,0.75)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    c.fillStyle = g;
-    c.beginPath();
-    c.arc(64, 64, 62, 0, Math.PI * 2);
-    c.fill();
-    c.strokeStyle = 'rgba(255,255,255,0.95)';
-    c.lineWidth = 3;
-    c.beginPath();
-    c.arc(64, 64, 58, 0, Math.PI * 2);
-    c.stroke();
-    // Brilho no canto de cima.
-    c.strokeStyle = 'rgba(255,255,255,0.9)';
-    c.lineWidth = 5;
-    c.beginPath();
-    c.arc(64, 64, 46, Math.PI * 1.1, Math.PI * 1.4);
-    c.stroke();
-    tex.refresh();
+    const core = new Px(16, 16);
+    core.disc(8, 8, 5, 0xffffff);
+    const ring = new Px(16, 16);
+    for (let y = 0; y < 16; y++)
+      for (let x = 0; x < 16; x++) {
+        const d = Math.hypot(x - 8, y - 8);
+        if (d > 5.2 && d <= 7) ring.set(x, y, d > 6.4 && x + y > 18 ? 0xa8c8dc : 0xf2fbff);
+      }
+    ring.set(5, 4, 0xffffff);
+    ring.set(4, 5, 0xffffff);
+    ring.set(5, 5, 0xffffff);
+    pxLayers(this, 'bubble', 128, 128, 8, [[core, 0.25], [ring, 1]]);
   }
 
   /** Fundo do vulcão e o chifre do Minotauro. */
@@ -764,12 +772,16 @@ export class BootScene extends Phaser.Scene {
     g.destroy();
   }
 
+  /** Faísca (16×16, pixel 2×): estrela de 4 pontas com miolo branco e pontas cinza (aceita o tint). */
   private makeSpark(): void {
-    const g = this.make.graphics({}, false);
-    g.fillStyle(0xffffff);
-    g.fillCircle(8, 8, 8);
-    g.generateTexture('spark', 16, 16);
-    g.destroy();
+    const p = new Px(8, 8);
+    p.rect(3, 0, 2, 8, 0xcfcfcf);
+    p.rect(0, 3, 8, 2, 0xcfcfcf);
+    p.rect(2, 2, 4, 4, 0xe8e8e8);
+    p.rect(3, 3, 2, 2, 0xffffff);
+    p.set(3, 1, 0xffffff);
+    p.set(1, 3, 0xffffff);
+    pxLayers(this, 'spark', 16, 16, 2, [[p, 1]]);
   }
 }
 
@@ -801,4 +813,20 @@ function pinkSheet(scene: Phaser.Scene, src: string, dst: string, frame: number)
   }
   ctx.putImageData(id, 0, 0);
   scene.textures.addSpriteSheet(dst, c as unknown as HTMLImageElement, { frameWidth: frame, frameHeight: frame });
+}
+
+/**
+ * Desenha camadas de `Px` (cada uma com o seu alpha, sólido por camada: sem degradê) numa
+ * textura de tamanho fixo, ampliadas em `sc`, centradas (ou deslocadas por ox/oy).
+ */
+function pxLayers(scene: Phaser.Scene, key: string, w: number, h: number, sc: number, layers: Array<[Px, number]>, ox?: number, oy?: number): void {
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const tex = scene.textures.createCanvas(key, w, h)!;
+  const ctx = tex.getContext();
+  for (const [p, a] of layers) {
+    ctx.globalAlpha = a;
+    p.draw(ctx, ox ?? Math.floor((w - p.w * sc) / 2), oy ?? Math.floor((h - p.h * sc) / 2), sc);
+  }
+  ctx.globalAlpha = 1;
+  tex.refresh();
 }

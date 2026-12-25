@@ -1,5 +1,5 @@
 import { LEVELS } from './level';
-import { getPact, hasPact, isDone, isDungeonDone, isFreePlay } from './progress';
+import { getPact, hasPact, isDone, isDungeonDone, isFreePlay, onLevelDone, savedTiers, saveTiers } from './progress';
 
 /**
  * O mundo é dividido em áreas em volta de uma ilha central (o Santuário do Xamã).
@@ -36,7 +36,7 @@ export const AREAS: AreaDef[] = [
   {
     id: 'mare',
     name: 'Ilhas da Maré',
-    blurb: 'A praia onde a caveira desperta. O Tubarão-Arpão guarda o primeiro fragmento.',
+    blurb: 'Primeiro reino de verdade. O Tubarão-Arpão guarda o primeiro fragmento.',
     king: 'Rei Tubarão-Arpão',
     kingAnim: 'shark_idle',
     color: 0x2f86e0,
@@ -237,12 +237,59 @@ export function kingSealed(a: AreaDef, i: number): boolean {
   return !isDungeonDone(a.id) && !isDone(a.levels[i]);
 }
 
-/** Ordem da área (0 = Ilhas da Maré): base da dificuldade das dungeons e do XP. */
-export function areaTier(a: AreaDef | undefined): number {
+/** Ordem da área na lista (0 = Ilhas da Maré), sem olhar o save (desafio do dia, modo livre). */
+export function listTier(a: AreaDef | undefined): number {
   if (!a || a === PROLOGUE) return 0;
   const i = AREAS.indexOf(a);
   return i < 0 ? AREAS.length : i;
 }
+
+/** Primeiro tier das áreas de ordem livre (depois da Maré e da Pradaria). */
+const FREE_TIER0 = 2;
+const isFreeOrder = (a: AreaDef): boolean => a.unlock === 'after-pradaria';
+
+/**
+ * Tiers gravados no save. Save de antes do R2-11 (sem o campo): cada área livre que já tem
+ * fase vencida ou dungeon feita recebe o índice da lista, uma vez só (nada muda para quem já jogou).
+ */
+function tiers(): Record<string, number> {
+  const t = savedTiers();
+  if (t) return t;
+  const old: Record<string, number> = {};
+  for (const a of AREAS) if (isFreeOrder(a) && (a.levels.some((id) => isDone(id)) || isDungeonDone(a.id))) old[a.id] = listTier(a);
+  // Só grava se havia algo a migrar (ler o mapa não cria save).
+  if (Object.keys(old).length) saveTiers(old);
+  return old;
+}
+
+/** Próximo tier livre: o menor a partir de 2 que nenhuma área gravou ainda. */
+function nextTier(t: Record<string, number>): number {
+  const used = new Set(Object.values(t));
+  let n = FREE_TIER0;
+  while (used.has(n)) n++;
+  return n;
+}
+
+/**
+ * Ordem da área (0 = Ilhas da Maré): base da dificuldade das dungeons e do XP.
+ * Áreas de ordem livre (R2-11): seguem a ordem em que o jogador entra nelas. Área ainda não
+ * começada mostra o próximo tier livre; ele fica gravado na 1ª fase vencida ou na 1ª dungeon.
+ */
+export function areaTier(a: AreaDef | undefined): number {
+  if (!a || !isFreeOrder(a) || isFreePlay()) return listTier(a);
+  const t = tiers();
+  return t[a.id] ?? nextTier(t);
+}
+
+/** Grava o tier da área livre, se ainda não tem (1ª fase vencida ou 1ª dungeon começada). */
+export function claimTier(a: AreaDef | undefined): void {
+  if (!a || !isFreeOrder(a) || isFreePlay()) return;
+  const t = tiers();
+  if (t[a.id] === undefined) saveTiers({ [a.id]: nextTier(t) });
+}
+
+// Fase vencida (progress.completeLevel) grava o tier da área dela.
+onLevelDone((id) => claimTier(areaOfLevel(levelIndex(id))));
 
 /** Nível sugerido para a dungeon da área. */
 export function recommendedLevel(a: AreaDef): number {

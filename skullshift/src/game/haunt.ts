@@ -18,6 +18,36 @@ export interface HauntHost {
   popText(x: number, y: number, text: string, color: string): void;
   /** Luzes que andam (goblins com tocha vivos), para abrir círculos na escuridão. */
   lights?(): Array<{ x: number; y: number }>;
+  /** Inimigos vivos e tiros inimigos (opcional: sem isso, a escuridão lê direto da cena do jogo). */
+  foes?(): Array<{ x: number; feet: number }>;
+  foeShots?(): Array<{ x: number; y: number }>;
+}
+
+/** O que a escuridão lê da cena do jogo quando o anfitrião não passa `foes`/`foeShots`. */
+interface DarkScene {
+  enemies?: Array<{ f: { alive: boolean; x: number; feet: number } }>;
+  projectiles?: Array<{ sprite?: { active: boolean; x: number; y: number }; owner?: { isPlayer: boolean } }>;
+}
+
+/** Distância (px) até onde um inimigo sem luz ainda ganha um halo no escuro. */
+export const FOE_GLOW_RANGE = 520;
+/** Raio do halo em volta de um inimigo e de um tiro inimigo. */
+export const FOE_GLOW_R = 34;
+export const SHOT_GLOW_R = 20;
+
+/**
+ * Halos da escuridão para quem bate (P2: toda ameaça avisa antes do dano): um círculo pequeno em
+ * cada inimigo vivo perto do jogador e em cada tiro inimigo. O cenário continua no escuro.
+ */
+export function foeGlows(
+  px: number,
+  foes: Array<{ x: number; feet: number }>,
+  shots: Array<{ x: number; y: number }>,
+): Array<{ x: number; y: number; r: number }> {
+  const out: Array<{ x: number; y: number; r: number }> = [];
+  for (const e of foes) if (Math.abs(e.x - px) < FOE_GLOW_RANGE) out.push({ x: e.x, y: e.feet - 40, r: FOE_GLOW_R });
+  for (const sh of shots) out.push({ x: sh.x, y: sh.y, r: SHOT_GLOW_R });
+  return out;
 }
 
 const topOf = (h = 0) => FLOOR_Y - h * TILE;
@@ -383,7 +413,23 @@ export class HauntSystem {
     for (const sg of this.host.level.signSpots) hole(sg.x, sg.y, 120);
     // Goblin com tocha ilumina em volta dele.
     for (const l of this.host.lights?.() ?? []) hole(l.x, l.y, 100 + flick);
+    // Inimigos e tiros inimigos: halo pequeno (VIS-01), para não virarem vultos da cor do fundo.
+    for (const g of foeGlows(p.x, this.foes(), this.foeShots())) hole(g.x, g.y, g.r);
     this.updateBigCount();
+  }
+
+  private foes(): Array<{ x: number; feet: number }> {
+    if (this.host.foes) return this.host.foes();
+    const list = (this.host.scene as unknown as DarkScene).enemies ?? [];
+    return list.filter((e) => e.f.alive).map((e) => e.f);
+  }
+
+  private foeShots(): Array<{ x: number; y: number }> {
+    if (this.host.foeShots) return this.host.foeShots();
+    const list = (this.host.scene as unknown as DarkScene).projectiles ?? [];
+    const out: Array<{ x: number; y: number }> = [];
+    for (const p of list) if (p.sprite?.active && !p.owner?.isPlayer) out.push(p.sprite);
+    return out;
   }
 
   private updateBigCount(): void {

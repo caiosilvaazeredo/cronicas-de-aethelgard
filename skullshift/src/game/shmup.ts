@@ -3,7 +3,7 @@ import { playFx } from './fx';
 import { stageOf, stagePool } from './boss';
 import { DEPTH, FONT } from '../config';
 import type { Intent } from './controls';
-import { sfx } from './settings';
+import { settings, sfx } from './settings';
 import { Px } from '../ui/pixelart';
 import { noTr, tr } from '../i18n';
 import type { BossBar } from './boss';
@@ -61,42 +61,63 @@ export function makeFlightArt(scene: Phaser.Scene): void {
   st.outline(ink);
   st.toTexture(scene, 'stinger', 2);
   // Tiros inimigos em pixel art, 2 quadros cada (a cauda tremula), no lugar da faísca genérica.
-  // Bola de fogo: cometa com a cabeça à direita (gira na direção do voo).
+  // Todos com miolo claro (0xfff2a0) e halo escuro de 2 px (contorno duplo 0x1d1a2b): no céu de
+  // brasa e no noturno a cor do tiro some no fundo, o halo e o miolo é que garantem a leitura.
+  // `o` = margem de 2 px para o halo não ser cortado na borda da textura.
+  const o = 2;
+  const halo = (p: Px) => {
+    p.outline(ink);
+    p.outline(ink, true);
+  };
   for (let f = 0; f < 2; f++) {
-    const fb = new Px(16, 10);
+    // Bola de fogo: cometa com a cabeça à direita (gira na direção do voo).
+    const fb = new Px(16 + o * 2, 10 + o * 2);
     const tail = f ? [3, 4, 3, 2, 2, 1] : [4, 3, 4, 3, 1, 2];
-    tail.forEach((h, i) => fb.rect(i, 5 - h / 2, 1, h, i < 3 ? 0xc0301a : 0xff5a1a));
-    fb.disc(10, 5, 4, 0xff5a1a);
-    fb.disc(11, 5, 3, 0xffa030);
-    fb.disc(11, 5, 1, 0xfff2a0);
-    fb.set(12, 4, 0xffffff);
-    fb.set(f ? 7 : 6, f ? 2 : 7, 0xffa030);
-    fb.outline(ink);
+    tail.forEach((h, i) => fb.rect(o + i, o + 5 - h / 2, 1, h, i < 3 ? 0xc0301a : 0xff5a1a));
+    fb.disc(o + 10, o + 5, 4, 0xff5a1a);
+    fb.disc(o + 11, o + 5, 3, 0xffa030);
+    fb.disc(o + 11, o + 5, 2, 0xfff2a0);
+    fb.set(o + 12, o + 4, 0xffffff);
+    fb.set(o + (f ? 7 : 6), o + (f ? 2 : 7), 0xffa030);
+    halo(fb);
     fb.toTexture(scene, `fireball${f}`, 3);
     // Bola de mel: gota âmbar com fio de mel escorrendo atrás (cabeça à direita, gira no voo).
-    const hb = new Px(16, 10);
+    const hb = new Px(16 + o * 2, 10 + o * 2);
     const thread = f ? [1, 2, 1, 2, 2, 3] : [2, 1, 2, 1, 3, 2];
-    thread.forEach((h, i) => hb.rect(i, 5 - Math.floor(h / 2) + (i % 2 ? f : 1 - f), 1, h, i < 3 ? 0xc06a08 : 0xe08a10));
-    hb.disc(10, 5, 4, 0xc06a08);
-    hb.disc(10, 5, 3, 0xffb428);
-    hb.disc(11, 4, 1, 0xffe27a);
-    hb.set(12, 3, 0xffffff);
-    hb.set(8, 8, 0xe08a10);
-    hb.set(f ? 6 : 7, 9, 0xe08a10);
-    hb.outline(ink);
+    thread.forEach((h, i) => hb.rect(o + i, o + 5 - Math.floor(h / 2) + (i % 2 ? f : 1 - f), 1, h, i < 3 ? 0xc06a08 : 0xe08a10));
+    hb.disc(o + 10, o + 5, 4, 0xc06a08);
+    hb.disc(o + 10, o + 5, 3, 0xffb428);
+    hb.disc(o + 11, o + 5, 2, 0xfff2a0);
+    hb.set(o + 12, o + 4, 0xffffff);
+    hb.set(o + 8, o + 8, 0xe08a10);
+    hb.set(o + (f ? 6 : 7), o + 9, 0xe08a10);
+    halo(hb);
     hb.toTexture(scene, `honey${f}`, 3);
     // Orbe de sangue do morcego: esfera rubra com anel pulsando.
-    const ob = new Px(11, 11);
-    ob.disc(5, 5, f ? 5 : 4, 0x7a1020);
-    ob.disc(5, 5, 3, 0xff4a5a);
-    ob.disc(4, 4, 1, 0xffc0c8);
-    ob.outline(ink);
+    const ob = new Px(11 + o * 2, 11 + o * 2);
+    ob.disc(o + 5, o + 5, f ? 5 : 4, 0x7a1020);
+    ob.disc(o + 5, o + 5, 3, 0xff4a5a);
+    ob.disc(o + 5, o + 5, 2, 0xfff2a0);
+    ob.set(o + 4, o + 4, 0xffffff);
+    halo(ob);
     ob.toTexture(scene, `bloodorb${f}`, 3);
+    // Céu de brasa: tiro frio (violeta com núcleo branco), para não sumir no laranja do céu.
+    const cb = new Px(16 + o * 2, 10 + o * 2);
+    const trail = f ? [2, 3, 2, 3, 2, 1] : [3, 2, 3, 2, 1, 2];
+    trail.forEach((h, i) => cb.rect(o + i, o + 5 - Math.floor(h / 2), 1, h, i < 3 ? 0x6a3ac0 : 0x8a5ae0));
+    cb.disc(o + 10, o + 5, 4, 0x8a5ae0);
+    cb.disc(o + 10, o + 5, 3, 0xb07aff);
+    cb.disc(o + 11, o + 5, 2, 0xffffff);
+    cb.set(o + (f ? 7 : 6), o + (f ? 2 : 8), 0xb07aff);
+    halo(cb);
+    cb.toTexture(scene, `coldbolt${f}`, 3);
   }
 }
 
+type ShotKind = 'fireball' | 'honey' | 'bloodorb' | 'coldbolt';
+
 /** Qual arte de tiro cada cor de inimigo usa. */
-function shotKind(color: number): 'fireball' | 'honey' | 'bloodorb' {
+function shotKind(color: number): ShotKind {
   if (color === 0xffd36b) return 'honey';
   if (color === 0xff4a5a || color === 0xff6a7a) return 'bloodorb';
   return 'fireball';
@@ -196,6 +217,8 @@ export class ShmupSystem {
   private shieldAt = 0;
   private shield?: Phaser.GameObjects.Graphics;
   private meter: Phaser.GameObjects.Graphics;
+  /** Último som de tiro inimigo (para não empilhar). */
+  private shotSfxAt = 0;
 
   constructor(private host: ShmupHost) {
     const s = host.scene;
@@ -298,8 +321,9 @@ export class ShmupSystem {
       this.x = Phaser.Math.Clamp(this.x, this.left + 60, this.right - 80);
       this.y = Phaser.Math.Clamp(this.y, this.host.top + 40, this.host.bottom - 20);
       this.bat.setAngle(Phaser.Math.Linear(this.bat.angle, dy * 12 + it.move * 6, 0.2));
-      // Tiro só enquanto segura ATACAR (sem tiro automático).
-      if ((it.attack || it.attackHeld) && time >= this.nextShot) {
+      // Tiro enquanto segura ATACAR; com "Tiro automático" (aba AJUDA) atira sozinho.
+      // O voo só existe no modo história: Versus e online nunca passam por aqui.
+      if ((it.attack || it.attackHeld || settings().autoFire) && time >= this.nextShot) {
         this.nextShot = time + this.mount.rate;
         this.fire();
       }
@@ -324,7 +348,8 @@ export class ShmupSystem {
         f.sprite.y = f.baseY + 60 * (2 * Math.abs(((f.t * 1.2) % 2) - 1) - 1);
       } else {
         // Abelha: entra e para perto da borda, atirando no jogador.
-        const stop = this.right - 160;
+        // Para em right − 260: na noite, right − 160 caía sempre dentro do halo da lua (x de tela W − 220).
+        const stop = this.right - 260;
         if (f.sprite.x > stop) f.sprite.x -= 220 * dt;
         else f.sprite.x += SCROLL * dt;
         f.sprite.y = f.baseY + Math.sin(f.t * 2) * 30;
@@ -455,6 +480,8 @@ export class ShmupSystem {
         // Bote em duas etapas: 450 ms de aviso ("!", recuo, piscar) e só então a investida.
         b.windup = BOSS_DASH_WINDUP;
         this.host.popText(b.sprite.x, b.sprite.y - 140, '!', '#ff5c5c');
+        // O bote também se ouve (aviso para quem não está olhando o chefe).
+        sfx('boss', 1.8);
       } else if (k === 3) {
         const y = Phaser.Math.Between(this.host.top + 60, this.host.bottom - 60);
         this.line('bat', angry ? 4 : 3, y);
@@ -523,13 +550,20 @@ export class ShmupSystem {
   }
 
   /** Tiro inimigo com arte própria. O raio de acerto é o miolo visível do desenho (justo). */
-  private enemyShot(x: number, y: number, a: number, speed: number, kind: 'fireball' | 'honey' | 'bloodorb'): void {
+  private enemyShot(x: number, y: number, a: number, speed: number, kind: ShotKind): void {
     const s = this.host.scene;
     makeFlightArt(s);
+    // Céu de brasa: todo tiro inimigo vira o tiro frio (o quente some no laranja).
+    if (this.host.ember) kind = 'coldbolt';
+    // Som curto do disparo, no máximo um a cada 120 ms (o anel do chefe solta 14 de uma vez).
+    if (s.time.now - this.shotSfxAt > 120) {
+      this.shotSfxAt = s.time.now;
+      sfx('select', 0.55);
+    }
     const o = s.add.image(x, y, `${kind}0`).setDepth(DEPTH.projectiles);
     if (kind !== 'bloodorb') o.setRotation(a);
     else s.tweens.add({ targets: o, angle: { from: -12, to: 12 }, duration: 260, yoyo: true, repeat: -1 });
-    this.shots.push({ obj: o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: kind === 'fireball' ? 10 : 9, enemy: true, anim: kind });
+    this.shots.push({ obj: o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: kind === 'fireball' || kind === 'coldbolt' ? 10 : 9, enemy: true, anim: kind });
   }
 
   private fire(): void {

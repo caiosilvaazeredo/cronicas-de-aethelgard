@@ -106,6 +106,10 @@ export class UIScene extends Phaser.Scene {
   create(): void {
     this.input.addPointer(4);
     this.pauseBox = undefined;
+    // Faixa de espera do online: a da partida anterior (revanche) foi destruída com a cena.
+    this.waitText = undefined;
+    this.waitAsk = undefined;
+    this.waitSay = '';
     const kb = this.input.keyboard!;
     for (const k of ['UP', 'W']) kb.on(`keydown-${k}`, () => this.pauseBox && this.selectPause(this.pauseSel - 1));
     for (const k of ['DOWN', 'S']) kb.on(`keydown-${k}`, () => this.pauseBox && this.selectPause(this.pauseSel + 1));
@@ -521,18 +525,66 @@ export class UIScene extends Phaser.Scene {
   /** Navegação da pausa pelo teclado e controle (o jogo está parado, então a interface lê). */
   /** Online: aviso quando a partida para esperando os comandos do amigo (rede lenta). */
   private waitText?: Phaser.GameObjects.Text;
+  /** Texto atual da faixa (só troca quando muda). */
+  private waitSay = '';
+  /** Espera longa: [ESPERAR] [ENCERRAR]. */
+  private waitAsk?: Phaser.GameObjects.Container[];
 
-  update(): void {
-    this.goalTick();
+  /**
+   * Faixa de espera do online. Por quadro só compara números e um booleano; os botões só
+   * aparecem (e somem) quando a espera muda de ponto.
+   */
+  private netWaitTick(): void {
     const net = this.g?.net;
-    const waiting = !!net && !this.g.ended && net.waitingMs > 400;
+    const stage = net && !this.g.ended ? net.waitStage : 'ok';
+    const online = stage === 'ok' ? null : currentOnline();
+    if (stage === 'drop') {
+      // 30 s sem nada do amigo: desiste como se a conexão tivesse caído.
+      online?.drop();
+      return this.waitText?.setVisible(false), this.showWaitAsk(false);
+    }
+    const waiting = stage !== 'ok';
     if (waiting && !this.waitText) {
       this.waitText = this.add
-        .text(W / 2, VIEW.portrait ? PORTRAIT.hudH + 60 : 120, say('esperando o amigo…'), { fontFamily: FONT, fontSize: '30px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8 })
+        .text(W / 2, VIEW.portrait ? PORTRAIT.hudH + 60 : 120, '', { fontFamily: FONT, fontSize: '30px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8, align: 'center' })
         .setOrigin(0.5)
         .setDepth(DEPTH.hud + 30);
     }
+    if (waiting) {
+      const text =
+        stage === 'ask'
+          ? 'o amigo não responde'
+          : online?.unstable
+            ? 'conexão instável… reconectando'
+            : online?.peerAway
+              ? 'o amigo saiu da tela do jogo… esperando'
+              : 'esperando o amigo…';
+      if (text !== this.waitSay) this.waitText!.setText(say((this.waitSay = text)));
+    }
     this.waitText?.setVisible(waiting);
+    this.showWaitAsk(stage === 'ask');
+  }
+
+  private showWaitAsk(on: boolean): void {
+    if (!on) {
+      this.waitAsk?.forEach((b) => b.destroy());
+      this.waitAsk = undefined;
+      return;
+    }
+    if (this.waitAsk) return;
+    const g = this.g;
+    const y = (VIEW.portrait ? PORTRAIT.hudH + 60 : 120) + 70;
+    const wait = () => g.net?.keepWaiting();
+    const quit = () => leaveOnline(g);
+    this.waitAsk = [
+      hotkey(this, pillButton(this, W / 2 - 150, y, 'ESPERAR', wait, 240, 0xffe066), 'ENTER', PAD.A, wait).setDepth(DEPTH.hud + 31),
+      hotkey(this, pillButton(this, W / 2 + 150, y, 'ENCERRAR', quit, 240), 'BACKSPACE', PAD.B, quit).setDepth(DEPTH.hud + 31),
+    ];
+  }
+
+  update(): void {
+    this.goalTick();
+    this.netWaitTick();
     if (this.chooseBox && !this.pauseBox) {
       const cp = this.input.gamepad?.gamepads.find((p) => p && p.connected);
       if (cp) {
@@ -1170,14 +1222,18 @@ export class UIScene extends Phaser.Scene {
         if (online) {
           // Revanche quando os dois pedirem (quem pediu espera o outro); sair avisa o amigo.
           again = () => {
+            if (online.peerLeft) return;
             online.rematch();
             againBtn?.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say('ESPERANDO O AMIGO…')));
           };
           menu = () => leaveOnline(g);
+          // O amigo saiu depois do fim: o resultado fica, só a revanche some.
+          online.onPeerLeft(() => againBtn?.active && againBtn.setVisible(false));
         }
         againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next && g.worldHasNext ? 'PRÓXIMA FASE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
+        if (online?.peerLeft) againBtn.setVisible(false);
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
         if (g.replay && g.mode === 'versus') {
           const rx = side ? W - 150 : W / 2;

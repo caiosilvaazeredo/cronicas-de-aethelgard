@@ -10,42 +10,79 @@ export function makeMineBrace(scene: Phaser.Scene): void {
   const W = 66;
   const H = 124;
   const b = new Px(W, H);
+  // Madeira do kit (portão/torre pirata): luz à esquerda, meio, sombra; veio de 1 px quebrado.
+  const WD_L = 0xa8743f;
+  const WD = 0x8a5a35;
+  const WD_D = 0x5a3a22;
+  const GRAIN = 0x6e4628;
   const wood = (x: number, y: number, w: number, h: number, vertical: boolean) => {
-    b.rect(x, y, w, h, 0x8a5a2a);
+    b.rect(x, y, w, h, WD);
     if (vertical) {
-      b.rect(x, y, 2, h, 0xa0703a);
-      b.rect(x + w - 2, y, 2, h, 0x5a3416);
-      for (let yy = y + 6; yy < y + h - 3; yy += 11) b.rect(x + 3 + ((yy * 3) % (w - 6)), yy, 1, 4, 0x6e4422);
+      b.rect(x, y, 2, h, WD_L);
+      b.rect(x + w - 2, y, 2, h, WD_D);
+      // Veio vertical a cada 3 px dentro do esteio, em trechos desencontrados.
+      for (let gx = x + 3; gx < x + w - 2; gx += 3)
+        for (let yy = y + ((gx * 7) % 9); yy < y + h - 2; yy += 14) b.rect(gx, yy, 1, 8, GRAIN);
+      // Nós da madeira.
+      for (let yy = y + 20; yy < y + h - 6; yy += 37) {
+        b.rect(x + 3, yy, 2, 2, WD_D);
+        b.set(x + 3, yy, GRAIN);
+      }
     } else {
-      b.rect(x, y, w, 2, 0xa0703a);
-      b.rect(x, y + h - 2, w, 2, 0x5a3416);
-      for (let xx = x + 5; xx < x + w - 4; xx += 9) b.rect(xx, y + 3 + ((xx * 5) % (h - 6)), 4, 1, 0x6e4422);
+      b.rect(x, y, w, 2, WD_L);
+      b.rect(x, y + h - 2, w, 2, WD_D);
+      b.rect(x, y, 1, h, WD_L);
+      for (let gy = y + 3; gy < y + h - 2; gy += 3)
+        for (let xx = x + 2 + ((gy * 5) % 7); xx < x + w - 3; xx += 13) b.rect(xx, gy, 7, 1, GRAIN);
     }
   };
-  wood(3, 9, 10, H - 9, true);
-  wood(W - 13, 9, 10, H - 9, true);
-  wood(0, 0, W, 11, false);
-  // Mãos-francesas (reforço na diagonal entre esteio e viga).
+  // Esteios mais finos (9 px) e viga com 1 px de margem: o contorno fecha e a peça pesa menos na tela.
+  wood(4, 11, 9, H - 11, true);
+  wood(W - 13, 11, 9, H - 11, true);
+  wood(1, 1, W - 2, 10, false);
+  // Mãos-francesas (reforço na diagonal entre esteio e viga), em 3 tons.
   for (let i = 0; i < 9; i++) {
-    b.rect(13 + i, 11 + i, 3, 2, i % 3 ? 0x8a5a2a : 0x6e4422);
-    b.rect(W - 16 - i, 11 + i, 3, 2, i % 3 ? 0x8a5a2a : 0x6e4422);
+    b.set(13 + i, 11 + i, WD_L);
+    b.rect(14 + i, 11 + i, 2, 1, WD);
+    b.rect(13 + i, 12 + i, 3, 1, WD_D);
+    b.set(W - 14 - i, 11 + i, WD);
+    b.rect(W - 16 - i, 11 + i, 2, 1, WD_L);
+    b.rect(W - 16 - i, 12 + i, 3, 1, WD_D);
   }
-  // Pregos nas juntas.
-  for (const x of [6, 10, W - 10, W - 6]) b.rect(x, 4, 1, 1, 0x3a3a48);
+  // Pregos nas juntas, com sombra.
+  for (const x of [6, 10, W - 11, W - 7]) {
+    b.set(x, 4, 0xc4beca);
+    b.set(x + 1, 5, 0x6a6a7a);
+  }
   // Gancho do lampião no meio da viga.
   b.rect(32, 11, 2, 2, 0x3a3a48);
+  b.set(32, 11, 0x5a5868);
   b.outline(INK);
   b.toTexture(scene, 'mine_brace', 3);
 
+  // Lampião: armação de ferro em 2 tons, vidro âmbar em 3 tons e chama acesa no meio.
+  const FE = 0x3a3a48;
+  const FE_L = 0x5a5868;
   const l = new Px(14, 26);
-  for (let y = 0; y < 8; y++) l.rect(6, y, 2, 1, y % 2 ? 0x6a6a7a : 0x3a3a48);
-  l.rect(3, 8, 8, 2, 0x3a3a48);
-  l.rect(2, 10, 10, 11, 0xffd36b);
-  l.rect(5, 12, 4, 7, 0xfff1b0);
-  l.rect(2, 10, 1, 11, 0x3a3a48);
-  l.rect(11, 10, 1, 11, 0x3a3a48);
-  l.rect(6, 10, 2, 11, 0x5a4a3a);
-  l.rect(2, 21, 10, 2, 0x3a3a48);
+  for (let y = 0; y < 8; y++) l.rect(6, y, 2, 1, y % 2 ? FE_L : FE);
+  l.rect(4, 7, 6, 1, FE);
+  l.rect(3, 8, 8, 2, FE);
+  l.rect(4, 8, 5, 1, FE_L);
+  l.rect(3, 10, 8, 11, 0xffb040);
+  l.rect(3, 10, 3, 11, 0xffd36b);
+  l.rect(3, 10, 8, 1, 0xffd36b);
+  l.rect(10, 11, 1, 10, 0xe08a30);
+  // Chama: miolo claro e ponta branca.
+  l.rect(6, 13, 2, 6, 0xfff1b0);
+  l.rect(5, 15, 4, 3, 0xfff1b0);
+  l.set(6, 12, 0xfff1b0);
+  l.set(6, 15, 0xffffff);
+  l.set(7, 16, 0xffffff);
+  // Montantes da armação (o da esquerda pega luz).
+  l.rect(2, 10, 1, 11, FE_L);
+  l.rect(11, 10, 1, 11, FE);
+  l.rect(2, 21, 10, 2, FE);
+  l.rect(2, 21, 9, 1, FE_L);
   l.rect(4, 23, 6, 1, 0x2a2a34);
   l.outline(INK);
   l.toTexture(scene, 'mine_lamp', 3);
@@ -55,46 +92,69 @@ export function makeMineBrace(scene: Phaser.Scene): void {
 export function makeSanctuary(scene: Phaser.Scene): void {
   if (scene.textures.exists('sanctuary_isle')) return;
   const p = new Px(64, 60);
-  const STONE = 0x8f7fc4;
+  // Peça de fundo (parallax 0,15): lilás um pouco dessaturado, contraste menor e contorno no tom escuro
+  // da própria paleta (0x5a4a7a) em vez do INK, para não competir com o primeiro plano.
+  const STONE = 0x9286c0;
   const STONE_D = 0x6a5aa0;
-  const STONE_L = 0xb4a6e6;
-  const ROOF = 0x5a3c8a;
+  const STONE_L = 0xb2a8dc;
+  const ROOF = 0x5e4a8a;
+  const ROOF_L = 0x7a66a6;
   const GLOW = 0xffd9ff;
-  // Rocha da ilha: base larga afinando para baixo, com pedras penduradas.
+  // Rocha da ilha em "gota" com lóbulos: luz à esquerda, sombra à direita e embaixo.
   for (let y = 34; y < 56; y++) {
-    const half = Math.round(28 * (1 - (y - 34) / 24) ** 0.8);
-    p.rect(32 - half, y, half * 2, 1, y < 37 ? STONE_L : y > 46 ? STONE_D : STONE);
+    const t = (y - 34) / 22;
+    const half = Math.round(28 * (1 - t) ** 0.8 + (y > 40 ? 2 * Math.sin(y * 1.3) : 0));
+    for (let dx = -half; dx < half; dx++) {
+      const x = 32 + dx;
+      let c = STONE;
+      if (y < 37) c = STONE_L;
+      else if (y > 47 || dx > half * 0.35) c = STONE_D;
+      else if (dx < -half + 3) c = STONE_L;
+      p.set(x, y, c);
+    }
   }
   p.rect(16, 52, 3, 4, STONE_D);
+  p.set(16, 52, STONE);
   p.rect(44, 50, 3, 5, STONE_D);
   p.rect(30, 56, 4, 3, STONE_D);
-  // Grama lilás no topo.
-  p.rect(5, 33, 54, 2, 0x9ad08a);
-  p.rect(5, 35, 54, 1, 0x6a9a6a);
+  p.set(30, 56, STONE);
+  // Grama no topo em 3 tons.
+  p.rect(5, 33, 54, 2, 0x8ec28a);
+  p.rect(5, 33, 30, 1, 0xa8d4a0);
+  p.rect(5, 35, 54, 1, 0x6a8f72);
   // Muralha.
   p.rect(12, 26, 40, 7, STONE);
   for (let x = 12; x < 52; x += 4) p.rect(x, 24, 2, 2, STONE);
   p.rect(12, 26, 40, 1, STONE_L);
-  p.rect(29, 28, 6, 5, 0x2a1f4a);
-  // Torres com telhado cônico.
+  p.rect(36, 27, 16, 6, STONE_D);
+  p.rect(29, 28, 6, 5, 0x3a2f5a);
+  // Torres com telhado cônico: metade direita na sombra.
   const tower = (x: number, top: number, w: number) => {
-    p.rect(x, top, w, 26 - top + 7, STONE);
-    p.rect(x, top, 1, 26 - top + 7, STONE_L);
-    p.rect(x + w - 1, top, 1, 26 - top + 7, STONE_D);
-    for (let k = 0; k < 7; k++) p.rect(x - 1 + Math.floor(k / 2), top - 1 - k, w + 2 - Math.floor(k / 2) * 2, 1, ROOF);
-    p.set(x + Math.floor(w / 2), top + 4, GLOW);
-    p.set(x + Math.floor(w / 2), top + 5, GLOW);
+    const h = 26 - top + 7;
+    p.rect(x, top, w, h, STONE);
+    p.rect(x, top, 1, h, STONE_L);
+    p.rect(x + Math.ceil(w / 2), top, Math.floor(w / 2), h, STONE_D);
+    for (let k = 0; k < 7; k++) {
+      const rx = x - 1 + Math.floor(k / 2);
+      const rw = w + 2 - Math.floor(k / 2) * 2;
+      p.rect(rx, top - 1 - k, rw, 1, ROOF);
+      p.set(rx, top - 1 - k, ROOF_L);
+    }
+    p.set(x + Math.floor(w / 2) - 1, top + 4, GLOW);
+    p.set(x + Math.floor(w / 2) - 1, top + 5, GLOW);
   };
   tower(14, 10, 6);
   tower(44, 13, 6);
   // Cúpula central.
   p.disc(32, 18, 7, STONE);
   p.rect(25, 18, 15, 8, STONE);
+  for (let y = 11; y < 26; y++) for (let x = 34; x < 40; x++) if (p.get(x, y) === STONE) p.set(x, y, STONE_D);
   p.disc(30, 15, 2, STONE_L);
   p.rect(31, 8, 2, 4, ROOF);
+  p.set(31, 8, ROOF_L);
   p.set(32, 7, GLOW);
   p.rect(30, 20, 4, 4, GLOW);
-  p.outline(INK);
+  p.outline(0x5a4a7a);
   p.toTexture(scene, 'sanctuary_isle', 3);
 }
 

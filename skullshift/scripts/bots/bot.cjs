@@ -32,13 +32,17 @@ let hop;
       if (!pl || !s.level) return null;
       let near = 9999;
       for (const e of s.enemies ?? []) if (e.f.alive && e.f.team !== pl.team) near = Math.min(near, Math.abs(e.f.x - pl.x) * Math.sign(e.f.x - pl.x || 1));
-      return { x: pl.x, w: s.level.width, alive: pl.alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, cut: !!s.cutscene, boss: !!s.boss };
+      // gap: vão logo à frente (o robô pula andando em vez de pular parado e cair na água).
+      const gap = typeof s.level.isGround === 'function' && !s.level.isGround(pl.x + 70);
+      return { x: pl.x, w: s.level.width, alive: pl.alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, cut: !!s.cutscene, boss: !!s.boss, gap };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
   const turns = {
-    async agressivo() {
+    async agressivo(st) {
       await kb.down('d'); await kb.down('Shift');
+      // Vão à frente: pula segurando a direita (os 30% ao acaso continuam).
+      if (st?.gap) await hop();
       await kb.press('j'); await sleep(120); await kb.press('j');
       if (Math.random() < 0.3) await hop();
       await sleep(150);
@@ -51,6 +55,9 @@ let hop;
         await sleep(120);
         await kb.press('j');
         await sleep(320);
+      } else if (st?.gap) {
+        // Vão à frente: pulo segurando a direita, como uma pessoa faria.
+        await kb.down('d'); await hop(); await sleep(120); await kb.up('d');
       } else {
         await kb.down('d'); await sleep(260); await kb.up('d');
         if (Math.random() < 0.25) await hop();

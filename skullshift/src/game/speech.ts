@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { say } from './buttons';
 import { noTr, tr } from '../i18n';
 import { BODY_FONT, DEPTH, FONT } from '../config';
+import { textPx, textScale } from './settings';
 
 const INK = 0x1d1a2b;
 /** Altura (px de tela) da faixa do alto do HUD que o balão não cobre. */
@@ -24,7 +25,10 @@ export class SpeechBubble {
     /** Fala "de longe" (o Xamã fora de cena): balão no canto de cima, sem rabicho. */
     private far = false,
   ) {
-    const body = noTr(scene.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: '17px', color: '#1d1a2b', lineSpacing: 4, wordWrap: { width: 300 } }))
+    // Tamanho do texto (aba AJUDA): com 100% continua 17 px e largura 300.
+    const body = noTr(
+      scene.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: textPx(17), color: '#1d1a2b', lineSpacing: 4, wordWrap: { width: Math.round(300 * textScale()) } }),
+    )
       .setText(say(text))
       .setOrigin(0.5, 1);
     const w = Math.max(160, body.width + 28);
@@ -43,10 +47,12 @@ export class SpeechBubble {
     }
     body.setPosition(0, y0 + h - 12);
     // Traduz o nome antes de pôr em maiúsculas (em maiúsculas a chave de tradução não bate).
-    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: '15px', color: '#ffffff' })).setOrigin(0, 0.5);
+    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: textPx(15), color: '#ffffff' })).setOrigin(0, 0.5);
     const plate = scene.add.graphics();
-    plate.fillStyle(INK, 1).fillRect(tag.x - 8, tag.y - 13, tag.width + 16, 26);
-    plate.fillStyle(color, 1).fillRect(tag.x - 6, tag.y - 11, tag.width + 12, 22);
+    // A plaquinha acompanha a altura do nome (26/22 px com o texto em 100%).
+    const ph = Math.max(26, Math.round(tag.height) + 8);
+    plate.fillStyle(INK, 1).fillRect(tag.x - 8, tag.y - ph / 2, tag.width + 16, ph);
+    plate.fillStyle(color, 1).fillRect(tag.x - 6, tag.y - ph / 2 + 2, tag.width + 12, ph - 4);
     const panel = scene.add.container(0, 0, [g, body, plate, tag]);
     this.box = scene.add.container(0, 0, [tail, panel]).setDepth(DEPTH.fx + 3).setScale(0.6).setAlpha(0);
     scene.tweens.add({ targets: this.box, scale: 1, alpha: 1, duration: 180, ease: 'Back.easeOut' });

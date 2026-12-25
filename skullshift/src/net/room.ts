@@ -15,7 +15,7 @@ import type { SignalStore } from './store';
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const CODE_LEN = 5;
 
-export type RoomErrorKind = 'not-found' | 'full' | 'version' | 'busy';
+export type RoomErrorKind = 'not-found' | 'full' | 'version' | 'busy' | 'cancelled';
 export class RoomError extends Error {
   constructor(readonly kind: RoomErrorKind) {
     super(kind);
@@ -44,8 +44,10 @@ export interface Room {
   close(): Promise<void>;
 }
 export interface HostRoom extends Room {
-  /** Resolve quando um amigo entrar. */
+  /** Resolve quando um amigo entrar (ou falha com 'cancelled' se 'stop' vier antes). */
   waitGuest(): Promise<void>;
+  /** Para de esperar o amigo (o jogador cancelou). */
+  stop(): void;
 }
 
 export function makeCode(r: SeededRng): string {
@@ -76,17 +78,34 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
     const res = await store.transact<RoomRecord>(path(code), (cur) => (cur ? undefined : rec));
     if (!res.committed) continue;
     store.removeOnDisconnect(path(code));
+    const waits: Array<{ off: () => void; fail: (e: Error) => void }> = [];
+    let stopped = false;
+    const stopAll = () => {
+      stopped = true;
+      for (const w of waits.splice(0)) {
+        w.off();
+        w.fail(new RoomError('cancelled'));
+      }
+    };
     return {
       code,
       seed: rec.seed,
       seat: 0,
       signal: channel(store, code, 'host'),
-      close: () => store.remove(path(code)),
+      close: () => {
+        stopAll();
+        return store.remove(path(code));
+      },
+      stop: stopAll,
       waitGuest: () =>
-        new Promise<void>((resolve) => {
-          const stop = store.onValue<string>(`${path(code)}/guest`, (g) => {
+        new Promise<void>((resolve, reject) => {
+          if (stopped) return reject(new RoomError('cancelled'));
+          const w = { off: () => {}, fail: reject };
+          waits.push(w);
+          w.off = store.onValue<string>(`${path(code)}/guest`, (g) => {
             if (!g) return;
-            stop();
+            w.off();
+            waits.splice(waits.indexOf(w), 1);
             resolve();
           });
         }),

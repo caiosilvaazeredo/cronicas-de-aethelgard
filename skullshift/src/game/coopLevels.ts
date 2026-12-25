@@ -1,0 +1,576 @@
+/**
+ * Fases do modo coop "O Elo Partido" (v1): três fases + a arena do Troll do Vau.
+ * Documentação de desenho: docs/coop/FASES.md. Regras: docs/coop/MECANICAS.md. Visão: docs/coop/GDD-COOP.md.
+ *
+ * Mesmo formato `LevelDef` de level.ts (ids com prefixo `coop_`), só com peças que o jogo já tem:
+ * placas e portões, alavancas de cor e blocos, escadas e molas (`puzzle.ts`); maré, caixotes, tábuas de
+ * teia e casulos (`sea.ts`); aranhas penduradas (`hangers`). Nada aqui é importado por outro arquivo
+ * ainda: o arquiteto/programador liga depois (o modo história e o versus não enxergam estas fases).
+ *
+ * Régua de alturas (FLOOR_Y = 472, TILE = 64; JUMP_V 580, GRAVITY 1500, pulo duplo ×0,88):
+ *  - pulo duplo solo sobe ~199 px: h ≤ 2 é fácil, h3 é o limite de quem é bom;
+ *  - degrau (×1,10 na cabeça do parceiro, + pulo duplo) sobe ~287 px a partir do chão do parceiro:
+ *    h4 acima do chão da dupla = **só com degrau** (ou forma/escada/mola);
+ *  - h5 acima do chão = nem degrau alcança: só aranha, escada ou mola;
+ *  - portão de altura 5 não se pula nem com degrau; vão de 5 tiles não se pula (o pulo duplo cobre ~3,7).
+ *
+ * Toda fase de 1 a 3 é um quebra-cabeça (`puzzle`): termina na porta com a chave e tem os três presentes
+ * em lugares que **só a dupla alcança** (degrau). Cada ponto de dupla tem uma alternativa mais lenta
+ * (ver `COOP_LEVEL_META[id].points[].slow`), como pede MECANICAS.md (C4).
+ */
+import type { LevelDef, ScreenDef } from './level';
+import type { ItemId, EnemyId } from './characters';
+
+/** Ids das fases do coop (iguais a `COOP_LEVEL_IDS` de src/data/coop.ts). */
+export type CoopLevelKey = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
+
+// ---------------------------------------------------------------------------------------------
+// coop_1 — A Toca da Fronteira (ensina: passe de forma, degrau, reanimar)
+// ---------------------------------------------------------------------------------------------
+
+export const COOP_LEVEL_1: LevelDef = {
+  id: 'coop_1',
+  name: 'A Toca da Fronteira',
+  intro: 'Dois sentinelas, uma toca. Passem a forma, sirvam de degrau e não deixem ninguém para trás.',
+  theme: 'cave',
+  tiles: 'tiles_mine',
+  winText: 'A toca ficou para trás. Juntos.',
+  screens: [
+    // 0 · KI: andar junto (a câmera espera os dois) e o primeiro degrau, opcional (presente no alto).
+    {
+      segments: [[0, 11, 0], [11, 2, 2], [13, 7, 0]],
+      floats: [[4, 3, 4]],
+      deco: [[1, 'goblin_hut'], [8, 'rock1'], [18, 'gnome_hut']],
+      enemies: [[16, 'snake']],
+      sign: [6, 'Andem juntos: a tela só\navança com os DOIS\nna borda.'],
+    },
+    // 1 · SHŌ: o paredão (h5) só a aranha sobe. Quem sobe passa a aranha para baixo; o outro sobe.
+    {
+      segments: [[0, 9, 0], [9, 4, 5], [13, 7, 0]],
+      deco: [[2, 'stump'], [16, 'rock2']],
+      enemies: [[5, 'spider_jumper']],
+      sign: [2, 'Derrube o bicho, vire ele.\nRESERVA joga a forma\npara o parceiro.'],
+    },
+    // 2 · SHŌ: o degrau. Um sobe na cabeça do outro; lá em cima a alavanca acende a escada azul
+    // para quem ficou. Alternativa lenta: escada no fundo + galhos (floats h4).
+    {
+      segments: [[0, 8, 0], [8, 12, 4]],
+      floats: [[0, 3, 4], [4, 2, 4]],
+      deco: [[11, 'rails'], [19, 'gold']],
+      enemies: [[17, 'torchgob_miner']],
+      sign: [3, 'Um sobe na cabeça do outro.\nLá em cima, a alavanca\nacende a escada.'],
+    },
+    // 3 · TEN: o poço. Pilares baixos, vãos curtos, aranhas penduradas: cair vira osso-balão e o
+    // parceiro levanta. Presente no alto do vão do meio (degrau em cima de um pilar).
+    {
+      segments: [[0, 5, 0], [7, 2, 1], [11, 2, 1], [15, 5, 0]],
+      floats: [[9, 2, 5]],
+      hangers: [8, 12],
+      deco: [[1, 'bones'], [18, 'crystal']],
+      enemies: [[17, 'spider_web']],
+      sign: [2, 'Caiu? Vira osso-balão.\nSegure ATACAR perto\ndele para levantar.'],
+    },
+    // 4 · KETSU: a porta da dupla. Portão alto; uma placa de cada lado. A placa rápida fica embaixo
+    // de uma aranha pendurada; a segura fica longe. Chave e porta depois do portão.
+    {
+      segments: [[0, 20, 0]],
+      floats: [[6, 2, 4]],
+      hangers: [10],
+      deco: [[1, 'rock1'], [19, 'goblin_hut']],
+      sign: [5, 'PORTA DA DUPLA:\num segura a placa,\no outro passa.'],
+    },
+  ],
+  puzzle: {
+    key: [4, 16, 0],
+    door: [4, 18, 0],
+    gifts: [
+      [0, 5, 4],
+      [3, 9, 5],
+      [4, 6, 4],
+    ],
+    ladders: [[2, 1, 0, 4]],
+    switches: [[2, 15, 4]],
+    blocks: [
+      [2, 5, 0, 'blue'],
+      [2, 6, 0, 'blue'],
+      [2, 6, 1, 'blue'],
+      [2, 7, 0, 'blue'],
+      [2, 7, 1, 'blue'],
+      [2, 7, 2, 'blue'],
+    ],
+    gates: [[4, 12, 0, 5, 'g1']],
+    plates: [
+      [4, 10, 0, 'g1'],
+      [4, 3, 0, 'g1'],
+      [4, 14, 0, 'g1'],
+    ],
+  },
+  storyStart: [0, 2],
+  versusStart: [3, 16],
+};
+
+// ---------------------------------------------------------------------------------------------
+// coop_2 — O Vau da Maré (ensina: um segura o portão; torce com a maré e o caixote)
+// ---------------------------------------------------------------------------------------------
+
+export const COOP_LEVEL_2: LevelDef = {
+  id: 'coop_2',
+  name: 'O Vau da Maré',
+  intro: 'O vau sobe e desce com a maré. Um segura o portão, o outro passa. Depois, troquem.',
+  theme: 'shore',
+  tiles: 'tiles_sand',
+  winText: 'O vau ficou para trás. Ninguém molhou o elo.',
+  sea: {
+    tide: { high: 80, hold: 4500, move: 2200 },
+    crates: [
+      [1, 8, 2],
+      [1, 11, 2],
+      [2, 5, 2],
+      [2, 12, 2],
+    ],
+  },
+  screens: [
+    // 0 · KI: o portão que um segura (sem perigo, tudo em h1, a maré não chega).
+    {
+      segments: [[0, 20, 1]],
+      floats: [[15, 2, 5]],
+      deco: [[1, 'tree'], [7, 'bush'], [18, 'tree']],
+      sign: [6, 'Um segura a placa,\no outro passa. Depois\ntroquem de lado.'],
+    },
+    // 1 · SHŌ: os caixotes. Na maré alta o caixote sobe e dá o degrau até o paredão (h5); lá em cima a
+    // alavanca acende a escada azul (só serve na maré alta). Lenta: escada + tábuas altas (h5).
+    {
+      segments: [[0, 6, 1], [14, 6, 5]],
+      floats: [[0, 3, 5], [4, 2, 5], [8, 2, 5], [11, 2, 5]],
+      deco: [[3, 'barrel'], [19, 'pirate_tower']],
+      enemies: [[18, 'goblin_pirate']],
+      sign: [3, 'Maré alta: o caixote\nsobe. Um sobe no outro.'],
+    },
+    // 2 · SHŌ: o vau fundo. O lagarto nada; quem nada para no 2º caixote e passa a forma para quem
+    // está no 1º. O vão entre os caixotes (5 tiles) não se pula.
+    {
+      segments: [[0, 4, 1], [16, 4, 1]],
+      floats: [[12, 2, 5]],
+      deco: [[1, 'rock2'], [18, 'fish_hut']],
+      enemies: [[2, 'lizard_tide']],
+      sign: [1, 'O LAGARTO nada. Pare no\ncaixote do meio e passe\na forma para o outro.'],
+    },
+    // 3 · TEN: a comporta. A placa rápida fica no fundo do vau e a maré cobre; a seca fica longe.
+    // O lagarto do cenário 2 segura a placa debaixo d'água (a forma do vau vale aqui).
+    {
+      segments: [[0, 4, 1], [4, 8, 0], [12, 8, 1]],
+      deco: [[2, 'stump'], [19, 'house']],
+      enemies: [[18, 'goblin_pirate']],
+      sign: [2, 'A maré cobre a placa\nde baixo. A de cima é\nseca, mas fica longe.'],
+    },
+    // 4 · KETSU: a outra margem. Calmo: chave, porta e o presente do alto.
+    {
+      segments: [[0, 20, 1]],
+      floats: [[8, 2, 5]],
+      deco: [[2, 'tree'], [12, 'rock1'], [19, 'fish_hut']],
+    },
+  ],
+  puzzle: {
+    key: [4, 15, 1],
+    door: [4, 18, 1],
+    gifts: [
+      [0, 15, 5],
+      [2, 12, 5],
+      [4, 8, 5],
+    ],
+    ladders: [[1, 1, 1, 5]],
+    switches: [[1, 17, 5]],
+    blocks: [
+      [1, 12, 2, 'blue'],
+      [1, 13, 3, 'blue'],
+    ],
+    gates: [
+      [0, 11, 1, 5, 'g0'],
+      [3, 14, 1, 5, 'g3'],
+    ],
+    plates: [
+      [0, 9, 1, 'g0'],
+      [0, 3, 1, 'g0'],
+      [0, 13, 1, 'g0'],
+      [3, 10, 0, 'g3'],
+      [3, 1, 1, 'g3'],
+      [3, 16, 1, 'g3'],
+    ],
+  },
+  storyStart: [0, 2],
+  versusStart: [3, 16],
+};
+
+// ---------------------------------------------------------------------------------------------
+// coop_3 — A Mata das Teias (ensina: passe sob pressão; torce: voltar por quem ficou)
+// ---------------------------------------------------------------------------------------------
+
+export const COOP_LEVEL_3: LevelDef = {
+  id: 'coop_3',
+  name: 'A Mata das Teias',
+  intro: 'A aranha vai trocar de mão muitas vezes. E aqui, quem vai na frente precisa voltar.',
+  theme: 'cave',
+  tiles: 'tiles_forest',
+  winText: 'A mata ficou para trás. Ninguém ficou nela.',
+  sea: {
+    plankTex: 'web_plank',
+    planks: [
+      [3, 4, 3, 0],
+      [3, 7, 3, 1],
+      [3, 10, 3, 1],
+      [3, 13, 3, 0],
+    ],
+    jellyTex: 'cocoon',
+    jellies: [
+      [2, 6, 4, 1],
+      [2, 10, 5, 2],
+      [4, 10, 4, 1],
+    ],
+  },
+  screens: [
+    // 0 · KI: a orla. Pega a aranha; presente no galho (degrau).
+    {
+      segments: [[0, 20, 0]],
+      floats: [[5, 2, 4], [13, 3, 3]],
+      hangers: [15],
+      deco: [[1, 'tree'], [10, 'bush'], [18, 'dead_tree']],
+      enemies: [[9, 'spider']],
+      sign: [3, 'A aranha vai trocar\nde mão muitas vezes.\nPassem rápido.'],
+    },
+    // 1 · SHŌ: três paredões (h5) seguidos, vales de 3 tiles com aranhas penduradas. Cada paredão: um
+    // sobe de aranha e passa para baixo. Passou, voltou, passou.
+    {
+      segments: [[0, 4, 0], [4, 2, 5], [6, 3, 0], [9, 2, 5], [11, 3, 0], [14, 2, 5], [16, 4, 0]],
+      hangers: [7, 12],
+      deco: [[1, 'stump'], [18, 'tree']],
+      enemies: [[18, 'spider_web']],
+    },
+    // 2 · TEN: o casulo. Paredão h4 no fim; um sobe no outro e quem subiu **volta** pelos galhos até a
+    // alavanca (tile 9, h4) para acender a escada azul de quem ficou. Casulos balançam no caminho de volta.
+    // Lenta: escada no fundo (tile 1) + galhos, que também chegam na alavanca.
+    {
+      segments: [[0, 13, 0], [13, 7, 4]],
+      floats: [[0, 3, 4], [5, 2, 4], [9, 2, 4]],
+      deco: [[17, 'old_tree']],
+      enemies: [[16, 'spider_jumper']],
+      sign: [3, 'Ficou alguém embaixo?\nVOLTE: a alavanca do\ngalho acende a escada.'],
+    },
+    // 3 · (respiro) A colina: pontes de teia que afundam; a visão de longe (figura roxa e caveira pequena).
+    {
+      segments: [[0, 4, 0], [16, 4, 0]],
+      floats: [[9, 2, 5]],
+      hangers: [9],
+      deco: [[1, 'old_tree'], [18, 'tree']],
+    },
+    // 4 · KETSU: a porta da dupla na saída da mata; a placa rápida fica sob um casulo que balança.
+    {
+      segments: [[0, 20, 0]],
+      floats: [[6, 2, 4]],
+      deco: [[1, 'dead_tree'], [19, 'tree']],
+      sign: [2, 'PORTA DA DUPLA.\nO casulo balança:\nolhe antes de pisar.'],
+    },
+  ],
+  puzzle: {
+    key: [4, 16, 0],
+    door: [4, 18, 0],
+    gifts: [
+      [0, 5, 4],
+      [3, 9, 5],
+      [4, 6, 4],
+    ],
+    ladders: [[2, 1, 0, 4]],
+    switches: [[2, 9, 4]],
+    blocks: [
+      [2, 10, 0, 'blue'],
+      [2, 11, 0, 'blue'],
+      [2, 11, 1, 'blue'],
+      [2, 12, 0, 'blue'],
+      [2, 12, 1, 'blue'],
+      [2, 12, 2, 'blue'],
+    ],
+    gates: [[4, 12, 0, 5, 'g4']],
+    plates: [
+      [4, 10, 0, 'g4'],
+      [4, 4, 0, 'g4'],
+      [4, 14, 0, 'g4'],
+    ],
+  },
+  storyStart: [0, 2],
+  versusStart: [3, 16],
+};
+
+// ---------------------------------------------------------------------------------------------
+// coop_boss — O Troll do Vau (arena da v1)
+// ---------------------------------------------------------------------------------------------
+
+/** Arena do Troll do Vau: chão inteiro (a investida atravessa), dois galhos baixos e um alto no meio. */
+export const COOP_BOSS_ARENA: ScreenDef = {
+  segments: [[0, 20, 0]],
+  floats: [[2, 3, 2], [8, 4, 4], [15, 3, 2]],
+  deco: [[0, 'dead_tree'], [5, 'bones'], [14, 'skull_spike'], [19, 'dead_tree']],
+  storyItems: [[16, 'bone', 2]],
+};
+
+export const COOP_LEVEL_BOSS: LevelDef = {
+  id: 'coop_boss',
+  name: 'O Troll do Vau',
+  intro: 'A ponte do Vau Fundo caiu. Só sobrou o troll, e ele cobra pedágio.',
+  theme: 'shore',
+  tiles: 'tiles_swamp',
+  swamp: true,
+  winText: 'Passa os dois. Ou não passa ninguém.',
+  screens: [
+    // 0 · A ponte caída: conversa da dupla, um gnoll para pegar a forma do osso (arremesso em arco).
+    {
+      segments: [[0, 20, 0]],
+      floats: [[6, 2, 2]],
+      deco: [[3, 'dead_tree'], [10, 'bones'], [16, 'stump']],
+      enemies: [[13, 'gnoll_hunter']],
+      sign: [8, 'O troll defende a FRENTE.\nUm chama a atenção,\no outro bate nas costas.'],
+    },
+    // 1 · A arena (o troll entra pela direita, de frente para a dupla).
+    COOP_BOSS_ARENA,
+  ],
+  storyStart: [0, 2],
+  versusStart: [3, 16],
+};
+
+/** Fases do coop na ordem do mapa. */
+export const COOP_LEVELS: LevelDef[] = [COOP_LEVEL_1, COOP_LEVEL_2, COOP_LEVEL_3, COOP_LEVEL_BOSS];
+
+// ---------------------------------------------------------------------------------------------
+// Metadados de dupla (para a cena do coop, os robôs do testador e o revisor)
+// ---------------------------------------------------------------------------------------------
+
+type At = [screen: number, tile: number, h: number];
+
+/** Tipo de ponto de dupla (GDD-COOP C1). */
+export type CoopPointKind =
+  | 'botao_duplo' // portão com placa dos dois lados: um segura, o outro passa, depois trocam
+  | 'segura_porta' // um segura a placa enquanto o outro passa (com perigo no caminho)
+  | 'degrau' // um sobe na cabeça do outro
+  | 'abre_para_o_outro' // quem subiu aciona algo (alavanca) para quem ficou
+  | 'passe' // a forma precisa mudar de lado (C2)
+  | 'reanimar'; // trecho feito para ensinar o osso-balão
+
+export interface CoopPoint {
+  id: string;
+  kind: CoopPointKind;
+  screen: number;
+  /** O que a dupla faz no caminho rápido. */
+  fast: string;
+  /** Alternativa mais lenta (C4): o que o jogador mais fraco consegue fazer, e o custo. */
+  slow: string;
+  /** Segundos a mais da alternativa lenta [mín, máx] (meta: 5–40 s). */
+  slowCostS: [number, number];
+  /**
+   * Linha da saída (tile do cenário): a borda de saída só conta para o avanço da câmera quando os DOIS já
+   * passaram deste tile (MECANICAS §5: ponto de dupla bloqueia a saída; o puxão não pula o desafio).
+   */
+  exitLine: number;
+  /** O passe é obrigatório neste ponto (critério de pronto: ≥ 1 por fase). */
+  mandatoryPass?: boolean;
+}
+
+/**
+ * Fonte de forma contra trava: o item aparece aqui (180 f depois) **só se** a forma sumiu do jogo — nenhum
+ * jogador nela, nenhum item dela no chão, nenhum passe dela no ar. Não aparece no começo da fase.
+ */
+export interface CoopFormSource {
+  at: At;
+  item: ItemId;
+}
+
+export interface CoopLevelMeta {
+  id: CoopLevelKey;
+  /** Tiles de início de Pico (P1) e Bolota (P2) no cenário 0. */
+  starts: [p1Tile: number, p2Tile: number];
+  /** O que a fase ensina e como torce (kishōtenketsu): cenários de cada tempo. */
+  arc: { ki: number[]; sho: number[]; ten: number[]; ketsu: number[] };
+  teaches: string;
+  twist: string;
+  points: CoopPoint[];
+  formSources: CoopFormSource[];
+  /** Tempo de referência da dupla forte (s) e o teto aceitável da dupla forte+fraca (s). */
+  parS: number;
+  maxS: number;
+  /** Visão de longe (coop_3): cenário e tile do horizonte onde o artista põe a figura roxa e a caveira. */
+  vision?: [screen: number, tile: number];
+}
+
+export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
+  coop_1: {
+    id: 'coop_1',
+    starts: [1, 3],
+    arc: { ki: [0], sho: [1, 2], ten: [3], ketsu: [4] },
+    teaches: 'Passe de forma (aranha no paredão), degrau (cabeça do parceiro) e reanimar (poço).',
+    twist: 'No poço o erro é quase certo: cair vira osso-balão e o parceiro levanta, sem gastar vida.',
+    points: [
+      {
+        id: 'c1_paredao',
+        kind: 'passe',
+        screen: 1,
+        fast: 'Quem derruba a aranha sobe o paredão (h5), passa a aranha para baixo e o outro sobe.',
+        slow: 'Passe errado cai no chão do lado de quem recebe (o vale é a bacia); se a aranha sumir, a teia reaparece no tile 4.',
+        slowCostS: [3, 8],
+        exitLine: 13,
+        mandatoryPass: true,
+      },
+      {
+        id: 'c1_degrau',
+        kind: 'degrau',
+        screen: 2,
+        fast: 'Um sobe na cabeça do outro (h4), golpeia a alavanca (tile 15) e a escada azul acende para quem ficou.',
+        slow: 'Escada no fundo (tile 1) até os galhos h4 e dois pulos curtos até o paredão; os dois podem ir por ela.',
+        slowCostS: [10, 15],
+        exitLine: 9,
+      },
+      {
+        id: 'c1_poco',
+        kind: 'reanimar',
+        screen: 3,
+        fast: 'Pilares baixos com vãos de 2 tiles e aranhas penduradas; quem cair vira balão e o outro segura ATACAR perto.',
+        slow: 'O balão anda até o parceiro (160 px) e, se estourar, o caído volta ao lado dele; vãos curtos para quem pula mal.',
+        slowCostS: [5, 12],
+        exitLine: 15,
+      },
+      {
+        id: 'c1_porta',
+        kind: 'botao_duplo',
+        screen: 4,
+        fast: 'Placa do tile 10 (embaixo da aranha pendurada) abre o portão; quem passou pisa a do tile 14 para o outro.',
+        slow: 'Placa segura no tile 3, longe da aranha (o portão abre igual; só anda mais).',
+        slowCostS: [3, 6],
+        exitLine: 13,
+      },
+    ],
+    formSources: [{ at: [1, 4, 0], item: 'web' }],
+    parS: 120,
+    maxS: 240,
+  },
+  coop_2: {
+    id: 'coop_2',
+    starts: [1, 3],
+    arc: { ki: [0], sho: [1, 2], ten: [3], ketsu: [4] },
+    teaches: 'Um segura o portão, o outro passa; caixote que sobe com a maré; passe de um caixote para o outro.',
+    twist: 'A maré cobre a placa rápida: segurar só na maré baixa, ou de lagarto (a forma do vau vale de novo).',
+    points: [
+      {
+        id: 'c2_margem',
+        kind: 'botao_duplo',
+        screen: 0,
+        fast: 'Placa do tile 9, ao lado do portão; quem passou pisa a do tile 13.',
+        slow: 'Placa segura no tile 3 (ensino: dá para segurar de longe).',
+        slowCostS: [3, 5],
+        exitLine: 12,
+      },
+      {
+        id: 'c2_caixotes',
+        kind: 'degrau',
+        screen: 1,
+        fast: 'Na maré alta, degrau em cima do caixote do tile 11 até o paredão (h5); a alavanca (tile 17) acende a escada azul para o outro.',
+        slow: 'Escada no tile 1 até as tábuas altas (h5) e quatro pulos curtos até o paredão, sem depender da maré.',
+        slowCostS: [12, 18],
+        exitLine: 15,
+      },
+      {
+        id: 'c2_vau',
+        kind: 'passe',
+        screen: 2,
+        fast: 'Quem é lagarto nada até o caixote do tile 12 e passa a forma para o outro no caixote do tile 5; o outro nada.',
+        slow: 'Passe que cai na água boia 5 s; se sumir, o leque reaparece no tile 1 da margem esquerda (quem está no caixote 5 volta, pula 1 tile).',
+        slowCostS: [8, 15],
+        exitLine: 16,
+        mandatoryPass: true,
+      },
+      {
+        id: 'c2_comporta',
+        kind: 'segura_porta',
+        screen: 3,
+        fast: 'Placa no fundo do vau (tile 10): segurar na maré baixa, ou de lagarto em qualquer maré; quem passou pisa a do tile 16.',
+        slow: 'Placa seca no tile 1 (maré não chega); depois quem segurou atravessa o fundo na maré baixa.',
+        slowCostS: [6, 12],
+        exitLine: 15,
+      },
+    ],
+    formSources: [{ at: [2, 1, 1], item: 'crest' }],
+    parS: 150,
+    maxS: 300,
+  },
+  coop_3: {
+    id: 'coop_3',
+    starts: [1, 3],
+    arc: { ki: [0], sho: [1], ten: [2], ketsu: [3, 4] },
+    teaches: 'Passe sob pressão: a aranha muda de lado três vezes seguidas, com aranhas penduradas nos vales.',
+    twist: 'Quem sobe primeiro tem de VOLTAR pelos galhos até a alavanca para tirar o outro do fundo (goblin volta).',
+    points: [
+      {
+        id: 'c3_paredoes',
+        kind: 'passe',
+        screen: 1,
+        fast: 'Três paredões h5: a cada um, quem é aranha sobe e passa para baixo (A→B, B→A, A→B).',
+        slow: 'Vales de 3 tiles são a bacia do passe; se a aranha sumir, a teia reaparece no vale em que a dupla está.',
+        slowCostS: [5, 12],
+        exitLine: 16,
+        mandatoryPass: true,
+      },
+      {
+        id: 'c3_casulo',
+        kind: 'abre_para_o_outro',
+        screen: 2,
+        fast: 'Degrau no paredão h4; quem subiu volta pelos galhos (tile 9) e golpeia a alavanca; a escada azul acende. Com a aranha: subir e passar para baixo.',
+        slow: 'Escada no tile 1 e galhos h4 até a alavanca, que serve aos dois; o casulo do tile 10 pede espera.',
+        slowCostS: [12, 18],
+        exitLine: 14,
+      },
+      {
+        id: 'c3_porta',
+        kind: 'botao_duplo',
+        screen: 4,
+        fast: 'Placa do tile 10, embaixo do casulo que balança; quem passou pisa a do tile 14.',
+        slow: 'Placa segura no tile 4, longe do casulo.',
+        slowCostS: [3, 6],
+        exitLine: 13,
+      },
+    ],
+    formSources: [
+      { at: [1, 1, 0], item: 'web' },
+      { at: [1, 7, 0], item: 'web' },
+      { at: [1, 12, 0], item: 'web' },
+    ],
+    parS: 160,
+    maxS: 320,
+    vision: [3, 14],
+  },
+  coop_boss: {
+    id: 'coop_boss',
+    starts: [1, 3],
+    arc: { ki: [1], sho: [1], ten: [1], ketsu: [1] },
+    teaches: 'Frente defendida: um prende a atenção (de frente, aparando), o outro bate nas costas; trocam sozinhos.',
+    twist: 'Parte 2: a investida troca os lados da dupla; parte 3: o pisão solta uma pedra sobre cada um.',
+    points: [
+      {
+        id: 'cb_frente',
+        kind: 'passe',
+        screen: 1,
+        fast: 'O osso (gnoll) fica com quem está nas costas do troll; depois da investida os lados trocam e a forma muda de mão.',
+        slow: 'Sem forma também fecha (lança e bolota dão 1); sozinho só nas viradas/fim de investida, ~4× mais lento.',
+        slowCostS: [20, 60],
+        exitLine: 0,
+      },
+    ],
+    formSources: [{ at: [1, 16, 2], item: 'bone' }],
+    parS: 150,
+    maxS: 360,
+  },
+};
+
+/** O chefe da v1 (o `coopboss.ts` lê daqui onde entra e para onde olha). */
+export const COOP_BOSS: { level: CoopLevelKey; screen: number; char: EnemyId; tile: number; facing: 1 | -1; playerTiles: [number, number] } = {
+  level: 'coop_boss',
+  screen: 1,
+  char: 'troll_swamp',
+  tile: 14,
+  facing: -1,
+  playerTiles: [3, 5],
+};

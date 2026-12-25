@@ -304,7 +304,8 @@ export const LEVEL_1: LevelDef = {
   tiles: 'tilemap',
   screens: [
     // Praia limpa (sem casas nem a árvore oca: ela vira a área bônus no mapa, mais adiante).
-    { ...mirror(SHORE_R2), deco: [[6, 'rock2'], [17, 'tree']], enemies: [[13, 'gnoll']], storyItems: [[4, 'crest']] },
+    // R2-09: um só vão de 2 tiles (10–11) e o gnoll longe da borda, para ele só acordar depois do pouso.
+    { segments: [[0, 10, 0], [12, 8, 0]], deco: [[6, 'rock2'], [17, 'tree']], enemies: [[18, 'gnoll']], storyItems: [[4, 'crest']] },
     { ...mirror(SHORE_R1), deco: [[2, 'tree'], [12, 'rock1']], enemies: [[11, 'lizard'], [17, 'goblin']], storyItems: [[2, 'bone']] },
     {
       segments: [[0, 13], [15, 3], [18, 2]],
@@ -1180,7 +1181,8 @@ export const LEVEL_WRECK: LevelDef = {
     masts: [[2, 10, 2, 3]],
   },
   screens: [
-    { segments: [[0, 6, 0], [9, 3, 1], [15, 5, 0]], deco: [[2, 'dead_tree'], [17, 'bones']], enemies: [[17, 'gnoll_wreck']] },
+    // R2-09: o 2º vão do c0 tem 2 tiles (o de 3 fica para o fim da fase) e o gnoll sai da borda de pouso.
+    { segments: [[0, 6, 0], [9, 3, 1], [14, 6, 0]], deco: [[2, 'dead_tree'], [17, 'bones']], enemies: [[19, 'gnoll_wreck']] },
     { segments: [[0, 3, 0], [7, 3, 1], [14, 6, 0]], enemies: [[8, 'shark_coral'], [17, 'gnoll_wreck']] },
     { segments: [[0, 4, 0], [8, 4, 2], [16, 4, 0]], enemies: [[10, 'gnoll_wreck'], [18, 'shark']], storyItems: [[2, 'harpoon']] },
     { segments: [[0, 5, 1], [9, 2, 0], [14, 6, 0]], enemies: [[10, 'shark_coral'], [16, 'goblin_pirate']] },
@@ -1476,7 +1478,8 @@ export const LEVEL_ROAD: LevelDef = {
   winText: 'Você chegou à pradaria!',
   field: { boulders: [[2, 15, 1, -1, 4200]] },
   screens: [
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'house'], [6, 'bush'], [17, 'tree']], enemies: [[15, 'gnoll']], sign: [3, 'Pradaria dos Ossos:\nterra dos Gnolls.'] },
+    // R2-09: gnoll no tile 18, fora do alcance de quem está na borda do vão.
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'house'], [6, 'bush'], [17, 'tree']], enemies: [[18, 'gnoll']], sign: [3, 'Pradaria dos Ossos:\nterra dos Gnolls.'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[13, 'bush'], [18, 'stone']], enemies: [[8, 'gnoll_hunter'], [16, 'goblin']], storyItems: [[2, 'bone']] },
     { segments: [[0, 8, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], deco: [[3, 'bones'], [18, 'bush']], enemies: [[12, 'gnoll']] },
     { segments: [[0, 5, 0], [7, 6, 0], [15, 5, 0]], floats: [[5, 2, 2], [13, 2, 2]], deco: [[9, 'stone']], enemies: [[9, 'gnoll_hunter'], [17, 'gnoll']] },
@@ -1847,7 +1850,8 @@ export const LEVEL_FORGEGATE: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 7, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], deco: [[2, 'rock2']], enemies: [[17, 'imp']], sign: [3, 'Gêiser borbulhando:\nespere o fogo passar!'] },
+    // R2-09: 1ª tela da Forja ensina só o gêiser: vão de 2 tiles, sem flutuante nem diabrete.
+    { segments: [[0, 7, 0], [9, 5, 1], [16, 4, 0]], deco: [[2, 'rock2']], enemies: [], sign: [3, 'Gêiser borbulhando:\nespere o fogo passar!'] },
     { segments: [[0, 5, 0], [7, 3, 1], [12, 8, 0]], enemies: [[9, 'lizard_magma'], [15, 'imp']] },
     { segments: [[0, 6, 0], [8, 2, 2], [12, 8, 0]], floats: [[10, 2, 3]], deco: [[17, 'dead_tree']], enemies: [[14, 'minotaur_lava']] },
     { segments: [[0, 4, 1], [6, 6, 0], [14, 6, 1]], enemies: [[16, 'lizard_magma']] },

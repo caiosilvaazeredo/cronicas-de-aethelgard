@@ -168,7 +168,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   webbridge: [
     [1, 's', 'Uma ponte que arrebenta se eu parar. Já gostei mais de pontes.'],
-    [2, 'f', 'Chuva numa ponte. Tábua molhada. O pé escorregando. Não, espera, ainda não...'],
+    [2, 'f', 'Tábuas que balançam. Eu pulava de duas em duas, só para assustar alguém pequeno.'],
     [3, 'x', 'Corre, Ossian! Não fiques aí parado olhando para baixo!'],
   ],
   key2: [
@@ -388,7 +388,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   skyroute: [
     [1, 's', 'Voar é fácil. Difícil é lembrar que eu não devia saber fazer isso.'],
-    [2, 'f', 'Chuva fina no rosto. Noite. Uma voz do outro lado da ponte: "Estou com medo!"'],
+    [2, 'f', 'Um papagaio de papel preso no telhado azul. Eu segurava a linha. Alguém pequeno ria.'],
   ],
   wingcastle: [
     [1, 's', 'Salões enormes, vazios. Os guardas voam em círculos sem saber por quê.'],
@@ -396,7 +396,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   stormflight: [
     [1, 's', 'Trovão, raio, chuva. E eu no meio, feito de material condutor.'],
-    [2, 'f', 'Chuva forte. A ponte escorregando. Eu corri. Ela estava do outro lado.'],
+    [2, 'f', 'Trovão longe. Uma vela na janela e uma vozinha: "Conta comigo até o trovão passar."'],
     [3, 'x', 'Voa mais baixo. E para de olhar para a chuva.'],
   ],
   wingkey: [
@@ -405,11 +405,11 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   wingwinds: [
     [1, 's', 'Correntes de ar cruzadas. O reino inteiro quer me soprar para fora.'],
-    [3, 'x', 'Deixa que soprem. Falta um só. Um só, Ossian, e...'],
+    [3, 'x', 'Deixa que soprem. Cada um que cai, Ossian, me deixa mais perto...'],
   ],
   duskflight: [
     [1, 's', 'Está anoitecendo. Aqui nunca tinha anoitecido antes.'],
-    [2, 'f', 'Alguém na ponte, de roxo. A mão estendida. "Vem. Eu te levo."'],
+    [2, 'f', 'Penas no peitoril de uma janela. Alguém dava migalhas aos pássaros.'],
     [3, 'x', '...O céu escurece quando o fim se aproxima. É natural. Continua.'],
   ],
   winggun: [
@@ -418,12 +418,12 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   wingguard: [
     [1, 's', 'O último portão. Dá para ouvir asas enormes do outro lado.'],
-    [2, 'f', 'Água gelada. Depois, uma nuvem. E uma voz, calma demais: "Ainda não."'],
+    [2, 'f', 'Um varal com roupa pequena, batendo ao vento. Era eu quem recolhia, antes do escuro.'],
     [3, 'x', 'Tu estás tremendo. Caveiras não tremem. Entra.'],
   ],
   flight: [
     [1, 's', 'O Rei das Asas. O céu fica pequeno com ele dentro.'],
-    [2, 'x', 'Derruba-o. Depois dele, as contas estão quase fechadas.'],
+    [2, 'x', 'Derruba-o. As contas vão fechando.'],
   ],
 
   // ---------------- Santuário do Xamã ----------------

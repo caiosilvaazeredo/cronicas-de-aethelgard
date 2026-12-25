@@ -421,7 +421,9 @@ export class ShamanBoss extends Boss {
   }
 
   protected onPlayerDied(): void {
-    for (const e of this.echoes) if (e.alive) e.sprite.setVisible(false);
+    // Ecos somem de verdade (antes ficavam vivos e invisíveis e travavam o padrão "ecos" em 3).
+    this.dismissMinions(this.echoes);
+    this.echoes = [];
     this.scene.tweens.killTweensOf(this);
     this.feet = this.hoverY;
     this.sprite.setAlpha(1);

@@ -158,6 +158,57 @@ function mutate(ed: unknown, r: InstanceType<typeof SeededRng>): unknown {
   return ed;
 }
 
+describe('saneamento com limites (O2)', () => {
+  const one = (sc: Record<string, unknown>) => saneEditable({ screens: [sc] })?.screens[0] as Record<string, unknown>;
+
+  it('chão e plataformas: só inteiros dentro do cenário', () => {
+    expect(one({ segments: [[0, 1e9, 0], [0, 20, 1e9], [-5e8, 3], [0.5, 3], [0, 20, 0], [19, 1], [0, 40, -2]] }).segments).toEqual([[0, 20, 0], [19, 1], [0, 40, -2]]);
+    expect(one({ segments: [], floats: [[3, 2, 10], [3, 2, 9]] }).floats).toEqual([[3, 2, 9]]);
+  });
+
+  it('peças: tile e altura no cenário, ids curtos; tetos por cenário', () => {
+    const sc = one({ segments: [], enemies: Array.from({ length: 75000 }, () => [3, 'goblin']), deco: [[1e9, 'bush'], [2, 'Bush!'], [2, 'bush', 50], [2, 'bush']], hangers: [1e9, 3, -1] });
+    expect(sc.enemies).toHaveLength(24);
+    expect(sc.deco).toEqual([[2, 'bush']]);
+    expect(sc.hangers).toEqual([3]);
+    expect(one({ segments: [], storyItems: Array.from({ length: 99 }, (_, i) => [i % 20, 'bone']) }).storyItems).toHaveLength(24);
+  });
+
+  it('textos cortados por letra (emoji não quebra)', () => {
+    const big = '💀'.repeat(10000);
+    const s = saneEditable({ screens: [{ segments: [], sign: [3, big] }], props: { name: big, intro: big, winText: big } })!;
+    expect(Array.from((s.screens[0] as { sign: [number, string] }).sign[1])).toHaveLength(80);
+    expect(Array.from(s.props!.name as string)).toHaveLength(40);
+    expect(Array.from(s.props!.intro as string)).toHaveLength(120);
+    expect(Array.from(s.props!.winText as string)).toHaveLength(80);
+    expect((s.props!.intro as string).endsWith('💀')).toBe(true);
+  });
+
+  it('começos e vento: fora do cenário voltam ao padrão ou saem', () => {
+    const s = saneEditable({ screens: [{ segments: [] }, { segments: [] }], storyStart: [1, 1e9], versusStart: [-5e8, 3], winds: [[0, 5, 3], [9, 5, 3], [0, 1e9, 3], [1, 2, 1e9]] })!;
+    expect(s.storyStart).toEqual([0, 2]);
+    expect(s.versusStart).toEqual([2, 16]);
+    expect(s.winds).toEqual([[0, 5, 3]]);
+  });
+
+  it('quebra-cabeça e casarão: posições fora da fase saem (chave fora recusa)', () => {
+    const base = { screens: [{ segments: [] }] };
+    const ok = { key: [0, 1, 0], door: [0, 5, 0], gifts: [[0, 1, 0], [0, 2, 0], [0, 3, 0]], blocks: [[0, 4, 0], [0, 1e9, 0], [7, 1, 0]] };
+    expect((saneEditable({ ...base, puzzle: ok })!.puzzle as { blocks: unknown[] }).blocks).toEqual([[0, 4, 0]]);
+    expect(saneEditable({ ...base, puzzle: { ...ok, key: [0, 1, 1e9] } })).toBeNull();
+    const h = saneEditable({ ...base, haunt: { crumbles: [{ screen: 0, tile: 3, n: 4 }, { screen: 0, tile: 3, n: 1e9 }] } })!.haunt as { crumbles: unknown[] };
+    expect(h.crumbles).toHaveLength(1);
+  });
+
+  it('fase grande demais é recusada inteira; cenário e chão de id estranho saem', () => {
+    const sc = { segments: [[0, 20, 0]], sign: [3, 'x'.repeat(80)] };
+    expect(saneEditable({ screens: Array.from({ length: 40 }, () => sc) })).not.toBeNull();
+    const fat = { segments: Array.from({ length: 30 }, () => [10, 10, -2]), floats: Array.from({ length: 30 }, () => [10, 10, -2]), storyItems: Array.from({ length: 24 }, () => [3, `i${'x'.repeat(22)}`, 1]), deco: Array.from({ length: 40 }, (_, i) => [i % 20, `d${'x'.repeat(22)}`, 1]), enemies: Array.from({ length: 24 }, () => [3, `g${'x'.repeat(22)}`, 1]) };
+    expect(saneEditable({ screens: Array.from({ length: 40 }, () => fat) })).toBeNull();
+    expect(saneEditable({ screens: [{ segments: [] }], props: { theme: 'x y', tiles: '../a' } })?.props).toEqual({});
+  });
+});
+
 describe('edições estragadas ao acaso (fuzz)', () => {
   it('5000 edições estragadas: nunca derrubam, e o que passa abre no editor e no conferidor', () => {
     const r = new SeededRng(4242);

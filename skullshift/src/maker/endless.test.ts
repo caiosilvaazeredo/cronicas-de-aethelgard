@@ -26,8 +26,10 @@ describe('desafio sem fim', () => {
 
   it('só baixadas entram; menos de 3 não começa', () => {
     const me = blankLevel('campo', 'Minha');
-    const dl = { ...blankLevel('campo', 'Baixada'), from: 'code' as const };
-    expect(endlessPool([me, dl])).toEqual([dl.uid]);
+    const dl = { ...blankLevel('campo', 'Baixada'), from: 'code' as const, cleared: true };
+    // O5: baixada sem prova de conclusão fica fora do sorteio.
+    const raw = { ...blankLevel('campo', 'Sem prova'), from: 'code' as const, cleared: false };
+    expect(endlessPool([me, dl, raw])).toEqual([dl.uid]);
     expect(endlessBegin(['a', 'b'])).toBeNull();
     expect(endlessBegin(['a', 'a', 'b'])).toBeNull();
     expect(endlessRun()).toBeNull();

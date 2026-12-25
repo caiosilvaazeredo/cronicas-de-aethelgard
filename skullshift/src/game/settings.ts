@@ -42,6 +42,10 @@ export interface Settings {
   bestOf: number;
   /** História: cronômetro na tela e o fantasma do recorde. */
   timeTrial: boolean;
+  /** Tamanho do texto das falas e da visual novel: 0 100% · 1 125% · 2 150%. */
+  textSize: number;
+  /** Voo: atira sozinho, sem segurar ATACAR (só nas fases de voo da história). */
+  autoFire: boolean;
   /** Teclas trocadas pelo jogador, por predefinição de teclado (só o que difere do padrão). */
   keys: Record<string, Partial<Record<string, number[]>>>;
   /** Botões do controle trocados (só o que difere do padrão). */
@@ -69,6 +73,8 @@ export const DEFAULTS: Settings = {
   houseStyle: 2,
   bestOf: 3,
   timeTrial: false,
+  textSize: 0,
+  autoFire: false,
   keys: {},
   pad: {},
 };
@@ -89,6 +95,7 @@ const RANGES: Partial<Record<keyof Settings, [number, number]>> = {
   resolution: [0, 4],
   houseStyle: [0, 3],
   bestOf: [1, 5],
+  textSize: [0, 2],
 };
 
 /**
@@ -157,6 +164,16 @@ export function resetSettings(): void {
 /** Milissegundos por letra na visual novel. */
 export function typeDelay(): number {
   return [45, 22, 10, 0][current.textSpeed] ?? 22;
+}
+
+/** Fator do tamanho do texto escolhido na aba AJUDA (1, 1,25 ou 1,5). */
+export function textScale(): number {
+  return [1, 1.25, 1.5][current.textSize] ?? 1;
+}
+
+/** Tamanho de fonte em px já escalado (com teto `max`, para caixas de altura fixa). Com 100% devolve a base. */
+export function textPx(base: number, max = 1.5): string {
+  return `${Math.round(base * Math.min(textScale(), max))}px`;
 }
 
 let patched = false;

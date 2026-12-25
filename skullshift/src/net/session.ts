@@ -25,6 +25,17 @@ export interface NetMatch {
   debugEvery?: number;
 }
 
+/** Esperas (ms reais sem o comando do amigo): aviso leve, pergunta se espera, e desiste. */
+export const WAIT_SHOW_MS = 400;
+export const WAIT_ASK_MS = 8000;
+export const WAIT_DROP_MS = 30000;
+export type WaitStage = 'ok' | 'slow' | 'ask' | 'drop';
+
+/** Em que ponto da espera está: só compara um número (roda a cada quadro da interface). */
+export function waitStage(ms: number): WaitStage {
+  return ms >= WAIT_DROP_MS ? 'drop' : ms >= WAIT_ASK_MS ? 'ask' : ms > WAIT_SHOW_MS ? 'slow' : 'ok';
+}
+
 /** A cada quantos quadros os dois comparam o resumo do estado. */
 const SUM_EVERY = 30;
 
@@ -52,6 +63,8 @@ export class NetSession {
   private desyncCbs: Array<(frame: number) => void> = [];
   /** Instante (relógio real) do último quadro simulado: para mostrar "esperando o amigo". */
   private lastStepAt = 0;
+  /** Quando o jogador apertou ESPERAR (a paciência conta de novo a partir daí). */
+  private waitedAt = -Infinity;
 
   constructor(
     readonly match: NetMatch,
@@ -97,6 +110,20 @@ export class NetSession {
   /** Há quanto tempo (ms reais) a partida está parada esperando os comandos do outro. */
   get waitingMs(): number {
     return this.lastStepAt ? performance.now() - this.lastStepAt : 0;
+  }
+
+  /** Ponto da espera, contando a paciência a partir do último ESPERAR. */
+  get waitStage(): WaitStage {
+    if (!this.lastStepAt) return 'ok';
+    const ms = this.waitingMs;
+    const patience = performance.now() - Math.max(this.lastStepAt, this.waitedAt);
+    const st = waitStage(patience);
+    return st === 'ok' && ms > WAIT_SHOW_MS ? 'slow' : st;
+  }
+
+  /** O jogador quis esperar mais: some a pergunta e o prazo recomeça. */
+  keepWaiting(): void {
+    this.waitedAt = performance.now();
   }
 
   /**

@@ -1,0 +1,784 @@
+/**
+ * CoopDirector: o modo coop "O Elo Partido" dentro da GameScene (docs/coop/ARQUITETURA.md §§1–3, 8.2).
+ *
+ * A GameScene só ganha ganchos de 1–2 linhas (`this.coop?.…`, ramos `mode === 'coop'`) e entrega um
+ * `CoopHost` com o que já tem. Toda a lógica do coop na cena fica aqui:
+ *
+ * - converte os dois `Fighter` em `CoopPlayerView` e chama `coopStep` (coop.ts) em PASSO FIXO de STEP_MS
+ *   (acumulador, no máximo 4 passos por update: num monitor de 120 Hz o coop não corre 2×);
+ * - traduz os `CoopEvent` em jogo: troca de forma no passe, item que cai, balão, reanimar, volta, degrau,
+ *   câmera da dupla (paredes invisíveis, avanço, puxão), vida da dupla, fim de jogo;
+ * - falas da fase (`COOP_BEATS`) e falas curtas (`COOP_REVIVE`, `COOP_PASS`, `COOP_WIPE`, `COOP_WAIT`);
+ * - chefe do coop (`CoopBoss`, coopboss.ts) na arena de `coop_boss`;
+ * - save do coop (coopsave.ts) e o resumo para o online (`hash()`).
+ *
+ * Determinismo: nada de Math.random/Date.now/scene.time na regra. Sorteios pelo `SeededRng` do diretor
+ * (semente da sala no online; do id da fase no local). Timers de regra contam passos do coop. O Xamã não
+ * aparece para a dupla (cânone): a volta é direta, sem a nuvem de `GameScene.revive`.
+ *
+ * Este arquivo não importa Phaser em tempo de execução (só tipos): o teste (`coopscene.test.ts`) roda o
+ * diretor com um host falso, sem navegador.
+ */
+import type Phaser from 'phaser';
+import { DEATH_Y, FLOOR_Y, TILE, W } from '../config';
+import { CHAR_TO_ITEM, type CharId, type ItemId } from './characters';
+import type { Intent } from './controls';
+import type { HitBox } from './Fighter';
+import type { BossBar } from './boss';
+import { SeededRng } from '../net/rng';
+import { hashValues } from '../net/hash';
+import {
+  BAL,
+  PERFECT_INVULN,
+  REVIVE_INVULN,
+  REVIVER_INVULN,
+  THROW_INVULN,
+  coopStep,
+  createCoopState,
+  hashCoop,
+  suppressAttack,
+  type CoopBase,
+  type CoopDifficulty,
+  type CoopEvent,
+  type CoopInput,
+  type CoopLevelView,
+  type CoopPlayerView,
+  type CoopPoint,
+  type CoopState,
+  type Pi,
+} from './coop';
+import { COOP_BEATS, COOP_BOSS as BOSS_LINES, COOP_PASS, COOP_REVIVE, COOP_WAIT, COOP_WIPE, type CoopBeat, type CoopLevelId, type CoopLine } from '../data/coop';
+import { COOP_BOSS as BOSS_SPOT, COOP_LEVEL_META, type CoopLevelMeta } from './coopLevels';
+import { CoopBoss, type BossAct, type BossPlayer } from './coopboss';
+import { markCoopDone } from './coopsave';
+
+/** Passo da simulação do coop (o mesmo 1/60 s do NetSession). */
+export const STEP_MS = 1000 / 60;
+/** No máximo isto de passos por update (aba que voltou do fundo não roda 10 s de uma vez). */
+export const MAX_STEPS = 4;
+/** Faixa da borda de saída que conta como "chegou" e parede invisível nas bordas. */
+export const EDGE_PX = 48;
+export const WALL_PX = 22;
+/** Balão sobre o último chão firme (morte na água/buraco). */
+export const BALLOON_ABOVE = 48;
+/** Quem volta "ao lado do parceiro" fica 32 px atrás dele. */
+export const BEHIND_MATE = 32;
+/** Forma que caiu fica no chão por isto (ms); na água boia 5 s. */
+export const DROP_TTL = 9000;
+export const DROP_TTL_WATER = 5000;
+/** Fim de jogo: passos até recomeçar a fase (a faixa "A dupla caiu" aparece antes). */
+export const GAMEOVER_F = 120;
+/** Vitória: passos até chamar host.win (deixa a última fala aparecer). */
+export const WIN_F = 90;
+/** Entrada do troll (parado) e onde a luta começa. */
+export const BOSS_ENTER_F = 90;
+
+/** Formas-base da v1 (sem CharId novo: recolor/acessório do coopart.ts por cima). */
+export const COOP_BASE_CHAR: Record<CoopBase, CharId> = { pico: 'goblin', bolota: 'gnome' };
+export const COOP_BASES: readonly [CoopBase, CoopBase] = ['pico', 'bolota'];
+
+// ---------------------------------------------------------------------------------------------
+// O que o diretor usa de um Fighter (o Fighter de verdade satisfaz isto sem adaptador)
+// ---------------------------------------------------------------------------------------------
+
+export interface CoopFighter {
+  readonly x: number;
+  readonly feet: number;
+  readonly onGround: boolean;
+  readonly invulnerable: boolean;
+  readonly baseChar: CharId;
+  alive: boolean;
+  facing: 1 | -1;
+  attackId: number;
+  def: { id: CharId; head: number };
+  sprite: { y: number; setVisible(v: boolean): unknown };
+  body: {
+    width: number;
+    height: number;
+    velocity: { x: number; y: number };
+    setVelocityY(v: number): unknown;
+    reset(x: number, y: number): unknown;
+  };
+  onHurt?: (f: never) => void;
+  protect(ms: number): void;
+  respawn(x: number, feetY: number): void;
+  activeHitBox(): HitBox | null;
+  setShown?(v: boolean): void;
+}
+
+/** Quem fala: o jogador (balão sobre ele), os dois (balão entre eles) ou legenda no alto. */
+export type CoopSpeakerAt = Pi | 'both' | 'caption';
+
+/** Desenhos do coop (osso em voo, balão, puxão). Opcional: sem ele o diretor roda só a regra. */
+export interface CoopFx {
+  passStart?(form: string, x: number, y: number): void;
+  pass?(x: number, y: number): void;
+  passEnd?(): void;
+  balloon?(owner: Pi, x: number, y: number, frac: number, revive: number): void;
+  balloonEnd?(owner: Pi, how: 'revive' | 'pop' | 'wipe'): void;
+  puff?(x: number, y: number): void;
+}
+
+/** O que a GameScene entrega ao diretor (ARQUITETURA §8.2, ampliado para o diretor não importar Phaser). */
+export interface CoopHost {
+  scene?: Phaser.Scene;
+  players(): CoopFighter[];
+  screen(): number;
+  screenCount(): number;
+  transitioning(): boolean;
+  goScreen(n: number): void;
+  checkpointX(): number;
+  setCheckpointX?(x: number): void;
+  /** Chão maciço sob x (null = buraco) e o chão mais perto (como Level.nearestGround). */
+  groundY(x: number): number | null;
+  nearestGround(x: number, dir: number, min?: number, max?: number): number;
+  /** Chão/parede sólido (o osso em voo cai ao encostar). */
+  solidAt(x: number, y: number): boolean;
+  /** Pés abaixo disto = água/queda (com a maré). */
+  deathY(): number;
+  tileX(screen: number, tile: number): number;
+  /** Cria o jogador `pi` (Fighter + addPlayer, com o dispositivo da tela da dupla). */
+  spawnPlayer(pi: Pi, char: CharId, x: number, feet: number): CoopFighter;
+  /** Troca de forma (GameScene.transform). `quick`: sem a fumaça demorada (passe). */
+  transform(pi: Pi, char: CharId, quick?: boolean): void;
+  spawnItem(x: number, kind: ItemId, ttl: number, floorY?: number): void;
+  /** Golpe do chefe no jogador (killFighter → died). */
+  hitPlayer(pi: Pi): void;
+  popText(x: number, y: number, text: string, color: string): void;
+  banner(text: string, ms: number, sub?: string): void;
+  speak(who: CoopSpeakerAt, text: string, ms: number): void;
+  sfx?(key: string, rate?: number): void;
+  shake?(ms: number, k: number): void;
+  /** HUD: forma atual de cada jogador. */
+  setChar?(pi: Pi, char: CharId): void;
+  bar?(): BossBar | undefined;
+  /** Recomeça a fase (fim de jogo). */
+  restart(): void;
+  /** Fase vencida: falas de fim e volta ao mapa do coop. */
+  win(text: string, timeS: number): void;
+  fx?: CoopFx;
+}
+
+export interface CoopArgs {
+  level: CoopLevelId;
+  diff: CoopDifficulty;
+  /** Semente da partida (a da sala no online). Padrão: do id da fase. */
+  seed?: number;
+  /** Só quem criou a sala salva (online). Padrão: true. */
+  save?: boolean;
+}
+
+/** Sólido estático do mapa a partir dos segmentos de chão (maciços) e flutuantes (prancha fina). */
+export function levelSolidAt(lv: { segments: ReadonlyArray<readonly number[]>; floats: ReadonlyArray<readonly number[]> }, x: number, y: number): boolean {
+  for (const [s, n, h = 0] of lv.segments) if (x >= s * TILE && x < (s + n) * TILE && y >= FLOOR_Y - h * TILE) return true;
+  for (const [s, n, h = 0] of lv.floats) {
+    const top = FLOOR_Y - h * TILE;
+    if (x >= s * TILE && x < (s + n) * TILE && y >= top && y <= top + 24) return true;
+  }
+  return false;
+}
+
+const seedOf = (id: string): number => hashValues([id, 'coop']);
+const HELD: CoopInput = { reserve: false, attack: false, jump: false, down: false, dirX: 0 };
+
+/** Comando cru do controle → comando do coop. `attack`/`jump` contam segurando (reanimar segura ATAQUE). */
+export function toCoopInput(i: Intent | undefined, reserveLatch = false): CoopInput {
+  if (!i) return { ...HELD, reserve: reserveLatch };
+  return {
+    reserve: reserveLatch || !!i.reserve,
+    attack: !!(i.attackHeld || i.attack),
+    jump: !!(i.jumpHeld || i.jump),
+    down: !!i.crouch,
+    dirX: i.move > 0.3 ? 1 : i.move < -0.3 ? -1 : 0,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------
+// Diretor
+// ---------------------------------------------------------------------------------------------
+
+export class CoopDirector {
+  readonly id: CoopLevelId;
+  readonly diff: CoopDifficulty;
+  readonly state: CoopState;
+  readonly meta?: CoopLevelMeta;
+  readonly rng: SeededRng;
+  boss?: CoopBoss;
+  /** Passos do coop desde o começo da fase (tempo da fase = frame / 60). */
+  frame = 0;
+  private acc = 0;
+  private raw: [Intent | undefined, Intent | undefined] = [undefined, undefined];
+  /** RESERVA apertada desde o último passo (o update pode não rodar passo nenhum num quadro de 120 Hz). */
+  private latch: [boolean, boolean] = [false, false];
+  private prev: [{ reserve: boolean; attack: boolean; jump: boolean }, { reserve: boolean; attack: boolean; jump: boolean }] = [
+    { reserve: false, attack: false, jump: false },
+    { reserve: false, attack: false, jump: false },
+  ];
+  private diedAt: [CoopPoint | undefined, CoopPoint | undefined] = [undefined, undefined];
+  private lastGround: [CoopPoint | undefined, CoopPoint | undefined] = [undefined, undefined];
+  private hurtAgo: [number, number] = [255, 255];
+  /** Maior x de cada jogador no cenário atual (linha de saída dos pontos de dupla). */
+  private reach: [number, number] = [0, 0];
+  private pulled?: Pi;
+  private beats: CoopBeat[];
+  private beatBusy = 0;
+  private bossLines: CoopLine[] = [];
+  private bossStarted = false;
+  private overF = 0;
+  private winF = 0;
+  private won = false;
+  private readonly save: boolean;
+  /** Fim de jogo pendente / vitória pendente: a regra para de rodar. */
+  get ended(): boolean {
+    return this.overF > 0 || this.won;
+  }
+
+  constructor(
+    private host: CoopHost,
+    args: CoopArgs,
+  ) {
+    this.id = args.level;
+    this.diff = args.diff;
+    this.save = args.save !== false;
+    this.meta = COOP_LEVEL_META[args.level as keyof typeof COOP_LEVEL_META];
+    this.state = createCoopState(args.diff, { boss: args.level === BOSS_SPOT.level, left: 0 });
+    this.rng = new SeededRng(args.seed ?? seedOf(args.level));
+    this.beats = [...(COOP_BEATS[args.level] ?? [])];
+  }
+
+  // ---------- começo ----------
+
+  /** Cria Pico (P1) e Bolota (P2) nos tiles de início da fase, 96 px entre eles por padrão. */
+  spawnPlayers(): CoopFighter[] {
+    const [t1, t2] = this.meta?.starts ?? [1, 3];
+    const out: CoopFighter[] = [];
+    for (const pi of [0, 1] as Pi[]) {
+      const want = this.host.tileX(0, pi === 0 ? t1 : t2);
+      const x = this.host.nearestGround(want, 1, 48, W - 48);
+      const feet = this.host.groundY(x) ?? FLOOR_Y;
+      const f = this.host.spawnPlayer(pi, COOP_BASE_CHAR[COOP_BASES[pi]], x, feet);
+      // A câmera da dupla pausa o puxão de quem está apanhando: anota o dano (mantém o efeito de antes).
+      const before = f.onHurt as ((ff: CoopFighter) => void) | undefined;
+      (f as { onHurt?: (ff: CoopFighter) => void }).onHurt = (ff) => {
+        before?.(ff);
+        this.noteHurt(pi);
+      };
+      this.lastGround[pi] = { x, y: feet };
+      out.push(f);
+    }
+    this.host.setCheckpointX?.(Math.min(out[0].x, out[1].x));
+    return out;
+  }
+
+  private get fs(): CoopFighter[] {
+    return this.host.players();
+  }
+
+  // ---------- ganchos de update ----------
+
+  /** Controle lido neste quadro (lido SEMPRE, mesmo do caído: ele guia o balão). */
+  noteInput(pi: number, raw: Intent): void {
+    if (pi !== 0 && pi !== 1) return;
+    this.raw[pi] = raw;
+    if (raw.reserve) this.latch[pi] = true;
+  }
+
+  /** Zera o golpe de `pi` enquanto ele reanima o parceiro (o ATAQUE não "vaza"). */
+  suppress(pi: number): boolean {
+    return (pi === 0 || pi === 1) && suppressAttack(this.state, pi);
+  }
+
+  /** Levou dano (Fighter.onHurt ou golpe que derrubou). */
+  noteHurt(pi: Pi): void {
+    this.hurtAgo[pi] = 0;
+  }
+
+  /**
+   * killFighter no coop: só anota onde fica o balão; o próximo passo entrega em `lvl.died`.
+   * Na água/queda (ou pés abaixo do chão de morte), o balão fica no último chão firme, 48 px acima.
+   */
+  died(pi: number, cause: 'hit' | 'water' | 'fall' | 'eaten' = 'hit'): void {
+    if (pi !== 0 && pi !== 1) return;
+    const f = this.fs[pi];
+    this.noteHurt(pi);
+    const sunk = cause === 'water' || cause === 'fall' || !f || f.feet > this.host.deathY() - 4;
+    const g = this.lastGround[pi];
+    this.diedAt[pi] = sunk && g ? { x: g.x, y: g.y - BALLOON_ABOVE } : { x: f ? f.x : 0, y: f ? f.feet - f.body.height / 2 : FLOOR_Y - BALLOON_ABOVE };
+  }
+
+  /** Um quadro de update: roda 0..MAX_STEPS passos fixos. Devolve os eventos aplicados (testes/HUD). */
+  tick(delta: number): CoopEvent[] {
+    this.acc += Math.max(0, delta);
+    let n = Math.floor(this.acc / STEP_MS);
+    if (n > MAX_STEPS) {
+      n = MAX_STEPS;
+      this.acc = 0;
+    } else this.acc -= n * STEP_MS;
+    const all: CoopEvent[] = [];
+    for (let i = 0; i < n; i++) all.push(...this.step());
+    return all;
+  }
+
+  /** Um passo da simulação do coop (o online chama direto, no passo fixo do NetSession). */
+  step(): CoopEvent[] {
+    const fs = this.fs;
+    if (fs.length < 2) return [];
+    if (this.overF > 0) {
+      if (--this.overF === 0) this.host.restart();
+      return [];
+    }
+    if (this.won) {
+      if (this.winF > 0 && --this.winF === 0) this.finish();
+      return [];
+    }
+    this.frame++;
+    const views = [this.view(0), this.view(1)] as [CoopPlayerView, CoopPlayerView];
+    for (const p of [0, 1] as Pi[]) {
+      const f = fs[p];
+      if (f.alive && f.onGround) this.lastGround[p] = { x: f.x, y: f.feet };
+      if (this.hurtAgo[p] < 255) this.hurtAgo[p]++;
+    }
+    const lvl = this.levelView(views);
+    const acts: BossAct[] = [];
+    const bp = this.boss ? ([this.bossPlayer(0), this.bossPlayer(1)] as [BossPlayer, BossPlayer]) : undefined;
+    if (this.boss && this.state.boss && bp) {
+      this.boss.sim.collect(this.state.boss, bp, acts);
+      lvl.boss = this.boss.sim.view();
+    }
+    const ev = coopStep(this.state, views, lvl);
+    if (this.boss && this.state.boss && bp) this.boss.sim.step(this.state.boss, bp, this.diff, ev, acts);
+    this.diedAt = [undefined, undefined];
+    for (const p of [0, 1] as Pi[]) {
+      this.prev[p] = { reserve: views[p].input.reserve, attack: views[p].input.attack, jump: views[p].input.jump };
+      this.latch[p] = false;
+    }
+    this.apply(ev);
+    if (acts.length) this.applyBoss(acts);
+    this.updateFx();
+    if (this.beatBusy > 0) this.beatBusy--;
+    return ev;
+  }
+
+  // ---------- retratos ----------
+
+  private view(p: Pi): CoopPlayerView {
+    const f = this.fs[p];
+    const base = COOP_BASES[p];
+    const input = toCoopInput(this.raw[p], this.latch[p]);
+    return {
+      x: f.x,
+      feet: f.feet,
+      vy: f.body.velocity.y,
+      grounded: f.onGround,
+      alive: f.alive,
+      form: f.def.id === f.baseChar ? base : f.def.id,
+      base,
+      facing: f.facing,
+      bodyW: f.body.width,
+      bodyH: f.body.height,
+      input,
+      inputPrev: this.prev[p],
+      hurtAgo: this.hurtAgo[p],
+    };
+  }
+
+  private bossPlayer(p: Pi): BossPlayer {
+    const f = this.fs[p];
+    return {
+      x: f.x,
+      feet: f.feet,
+      vy: f.body.velocity.y,
+      alive: f.alive,
+      invulnerable: f.invulnerable,
+      bodyW: f.body.width,
+      bodyH: f.body.height,
+      hit: f.alive ? f.activeHitBox() : null,
+      attackId: f.attackId,
+      formed: f.def.id !== f.baseChar,
+    };
+  }
+
+  /** Linha de saída (px) do ponto de dupla deste cenário, se houver. */
+  private exitLine(screen: number): number | undefined {
+    const pts = this.meta?.points.filter((q) => q.screen === screen && q.exitLine > 0);
+    if (!pts?.length) return undefined;
+    return screen * W + Math.max(...pts.map((q) => q.exitLine)) * TILE;
+  }
+
+  private levelView(v: [CoopPlayerView, CoopPlayerView]): CoopLevelView {
+    const sc = this.host.screen();
+    const right = (sc + 1) * W - EDGE_PX;
+    const line = this.exitLine(sc);
+    for (const p of [0, 1] as Pi[]) if (v[p].alive) this.reach[p] = Math.max(this.reach[p], v[p].x);
+    const lineOk = line === undefined || (this.reach[0] >= line && this.reach[1] >= line);
+    const at = (p: Pi) => !this.host.transitioning() && lineOk && v[p].alive && v[p].x >= right;
+    return {
+      screens: this.host.screenCount(),
+      screenIdx: sc,
+      edgeReached: [at(0), at(1)],
+      solidAt: (x, y) => this.host.solidAt(x, y),
+      deathY: Math.max(this.host.deathY(), DEATH_Y - 400),
+      died: this.diedAt[0] || this.diedAt[1] ? [this.diedAt[0], this.diedAt[1]] : undefined,
+    };
+  }
+
+  // ---------- telas (no lugar de updateStoryScreens) ----------
+
+  /**
+   * Paredes invisíveis do cenário atual: ninguém volta pela borda de entrada nem passa da de saída sem o
+   * outro (só o coop manda avançar, por `camAdvance`). No último cenário a saída fica aberta (meta da fase).
+   */
+  updateScreens(): void {
+    if (this.host.transitioning()) return;
+    const sc = this.host.screen();
+    const a = sc * W + WALL_PX;
+    const last = sc >= this.host.screenCount() - 1;
+    const b = last ? Infinity : (sc + 1) * W - WALL_PX;
+    for (const f of this.fs) {
+      if (!f.alive) continue;
+      if (f.x < a) f.body.reset(a, f.sprite.y);
+      else if (f.x > b) f.body.reset(b, f.sprite.y);
+    }
+  }
+
+  /** x da câmera em pé: média dos vivos (deitado a câmera mostra o cenário inteiro). */
+  cameraX(): number | undefined {
+    const alive = this.fs.filter((f) => f.alive);
+    if (!alive.length) return undefined;
+    return alive.reduce((s, f) => s + f.x, 0) / alive.length;
+  }
+
+  /** Marco de controle no coop: o jogador vivo e no chão MAIS ATRÁS (nunca deixa o atrasado sem chão). */
+  checkpointCandidate(): number | undefined {
+    const ok = this.fs.filter((f) => f.alive && f.onGround);
+    if (ok.length < 2) return undefined;
+    return Math.min(...ok.map((f) => f.x));
+  }
+
+  /** A dupla pode terminar a fase agora (os dois de pé, ou um de pé e o outro em balão). */
+  canFinish(): boolean {
+    if (this.ended || this.state.respawn[0] > 0 || this.state.respawn[1] > 0) return false;
+    const fs = this.fs;
+    return (fs[0].alive || !!this.state.balloons[0]) && (fs[1].alive || !!this.state.balloons[1]) && (fs[0].alive || fs[1].alive);
+  }
+
+  /** Vitória da fase (checkGoal da GameScene ou derrota do troll). */
+  win(): void {
+    if (this.won) return;
+    this.won = true;
+    this.winF = WIN_F;
+    this.host.sfx?.('win');
+  }
+
+  private finish(): void {
+    const t = Math.round((this.frame / 60) * 10) / 10;
+    if (this.save) markCoopDone(this.id, t);
+    this.host.win('Passaram os dois.', t);
+  }
+
+  /** Resumo para o online (somar ao `misc` do netState). */
+  hash(): number {
+    return hashValues([hashCoop(this.state), this.boss ? this.boss.sim.hash() : 0, this.rng.state, this.frame, ...this.reach]);
+  }
+
+  // ---------- falas ----------
+
+  /** No lugar de updateBeats da história: falas da fase quando a câmera chega no cenário. */
+  updateBeats(): void {
+    if (this.beatBusy > 0 || this.host.transitioning() || this.ended) return;
+    const sc = this.host.screen();
+    const b = this.beats[0];
+    if (b && b[0] <= sc) {
+      this.beats.shift();
+      const who: CoopSpeakerAt = b[1] === 'p' ? 0 : b[1] === 'b' ? 1 : b[1] === 'd' ? 'both' : 'caption';
+      this.say(who, b[2]);
+      return;
+    }
+    const l = this.bossLines[0];
+    if (l) {
+      this.bossLines.shift();
+      this.say(l.who === 'pico' ? 0 : l.who === 'bolota' ? 1 : l.who === 'dupla' ? 'both' : 'caption', l.who === 'troll' ? `Troll: ${l.text}` : l.text);
+    }
+  }
+
+  private say(who: CoopSpeakerAt, text: string, extra = 0): void {
+    const f = 90 + text.length * 3 + extra;
+    this.beatBusy = f + 20;
+    this.host.speak(who, text, Math.round(f * STEP_MS));
+  }
+
+  private quip(who: Pi, text: string): void {
+    if (this.beatBusy > 0) return;
+    this.host.speak(who, text, 1400);
+    this.beatBusy = 100;
+  }
+
+  // ---------- chefe ----------
+
+  /**
+   * Começa a luta do troll (GameScene: no lugar de updateBossArena quando o coop está na arena). Chamado a
+   * cada update; só faz algo uma vez, quando a câmera chega no cenário da arena.
+   */
+  updateBoss(): void {
+    if (!this.state.boss || this.bossStarted || this.host.transitioning()) return;
+    if (this.host.screen() !== BOSS_SPOT.screen) return;
+    this.bossStarted = true;
+    const a = BOSS_SPOT.screen * W;
+    const x = this.host.tileX(BOSS_SPOT.screen, BOSS_SPOT.tile);
+    const floor = this.host.groundY(x) ?? FLOOR_Y;
+    this.boss = new CoopBoss(
+      { scene: this.host.scene, bar: () => this.host.bar?.(), sfx: (k, r) => this.host.sfx?.(k, r), shake: (ms, k) => this.host.shake?.(ms, k) },
+      BOSS_SPOT.char,
+      { x0: a + 50, x1: a + W - 10, floor, x, seed: (this.rng.state ^ 0x7a011) >>> 0, enterF: BOSS_ENTER_F },
+      this.diff,
+    );
+    this.state.boss.facing = BOSS_SPOT.facing;
+    this.boss.show();
+    this.host.setCheckpointX?.(a + 160);
+    this.bossLines = [...BOSS_LINES.intro];
+  }
+
+  /** Visual do troll (a cada update; a regra anda no passo). */
+  updateBossFx(): void {
+    this.boss?.update(this.state.boss);
+  }
+
+  private applyBoss(acts: BossAct[]): void {
+    this.boss?.play(acts, this.state.boss);
+    for (const a of acts) {
+      if (a.k === 'hurt') this.host.hitPlayer(a.p);
+      else if (a.k === 'defended') this.host.popText(a.x, a.y - 30, 'DEFENDEU!', '#9fe3ff');
+      else if (a.k === 'damage' && a.dmg > 1) this.host.popText(a.x, a.y - 40, `×${a.dmg}`, '#ffe066');
+      else if (a.k === 'stage') this.bossLines.push(...(a.stage === 1 ? BOSS_LINES.phase2 : BOSS_LINES.phase3));
+      else if (a.k === 'defeated') {
+        this.bossLines = [...BOSS_LINES.defeat];
+        this.boss?.hideBar();
+        this.win();
+        this.winF = WIN_F * 3;
+      }
+    }
+  }
+
+  // ---------- eventos ----------
+
+  private pick<T>(a: readonly T[]): T {
+    return a[Math.floor(this.rng.next() * a.length)];
+  }
+
+  private respawnAt(p: Pi, wantX: number): void {
+    const f = this.fs[p];
+    if (f.alive) return;
+    const sc = this.host.screen();
+    const x = this.host.nearestGround(wantX, -1, sc * W + 60, (sc + 1) * W - 60);
+    const feet = this.host.groundY(x) ?? FLOOR_Y;
+    f.respawn(x, feet);
+    f.setShown?.(true);
+    this.lastGround[p] = { x, y: feet };
+    this.host.setChar?.(p, f.baseChar);
+  }
+
+  private apply(ev: CoopEvent[]): void {
+    const fs = this.fs;
+    for (const e of ev) {
+      switch (e.k) {
+        case 'passThrow': {
+          const f = fs[e.from];
+          this.host.transform(e.from, f.baseChar, true);
+          f.protect(THROW_INVULN * STEP_MS);
+          this.host.sfx?.('throw');
+          const o = this.state.pass;
+          if (o) this.host.fx?.passStart?.(e.form, o.x, o.y);
+          break;
+        }
+        case 'passDenied':
+          if (e.why !== 'base') this.host.popText(fs[e.p].x, fs[e.p].feet - fs[e.p].def.head - 30, 'NÃO', '#ff8a7a');
+          break;
+        case 'passCatch': {
+          const f = fs[e.to];
+          this.host.fx?.passEnd?.();
+          if (e.dropPrev) {
+            const kind = CHAR_TO_ITEM[e.dropPrev];
+            if (kind) this.host.spawnItem(f.x - 40 * f.facing, kind, DROP_TTL);
+          }
+          this.host.transform(e.to, e.form as CharId, true);
+          if (e.perfect) {
+            f.protect(PERFECT_INVULN * STEP_MS);
+            this.host.popText(f.x, f.feet - f.def.head - 40, 'PERFEITO!', '#ffe066');
+            this.host.sfx?.('perfect');
+          }
+          this.quip(e.to, this.pick(COOP_PASS[COOP_BASES[e.to]]));
+          break;
+        }
+        case 'passDrop': {
+          this.host.fx?.passEnd?.();
+          const kind = CHAR_TO_ITEM[e.form];
+          if (!kind) break;
+          const wet = e.y > this.host.deathY() - 8 || this.host.groundY(e.x) === null;
+          this.host.spawnItem(e.x, kind, wet ? DROP_TTL_WATER : DROP_TTL);
+          break;
+        }
+        case 'balloon':
+          fs[e.owner].setShown?.(false);
+          this.host.fx?.puff?.(e.x, e.y);
+          break;
+        case 'reviverShield':
+          fs[e.by].protect(REVIVER_INVULN * STEP_MS);
+          break;
+        case 'revive': {
+          this.host.fx?.balloonEnd?.(e.owner, 'revive');
+          const f = fs[e.owner];
+          this.respawnAt(e.owner, e.x);
+          f.protect(REVIVE_INVULN * STEP_MS);
+          this.host.sfx?.('revive');
+          this.quip(e.by, this.pick(COOP_REVIVE[COOP_BASES[e.by]]));
+          break;
+        }
+        case 'balloonPop':
+          this.host.fx?.balloonEnd?.(e.owner, 'pop');
+          this.host.sfx?.('pop');
+          break;
+        case 'respawn': {
+          const m = fs[e.p === 0 ? 1 : 0];
+          const x = e.at === 'mate' && m.alive ? m.x - BEHIND_MATE * m.facing : this.host.checkpointX();
+          this.respawnAt(e.p, x);
+          this.reach[e.p] = Math.max(this.reach[e.p], fs[e.p].x);
+          break;
+        }
+        case 'lifeLost':
+          this.host.banner(`Vidas da dupla: ${e.left}`, 1200);
+          break;
+        case 'wipe':
+          this.host.fx?.balloonEnd?.(0, 'wipe');
+          this.host.fx?.balloonEnd?.(1, 'wipe');
+          if (this.boss && this.state.boss) this.boss.sim.onWipe(this.state.boss);
+          if (this.state.boss) this.host.bar?.()?.setBossHp(this.state.boss.hp / this.state.boss.maxHp);
+          this.say('both', this.pick(COOP_WIPE));
+          break;
+        case 'gameOver':
+          this.overF = GAMEOVER_F;
+          this.host.banner('A dupla caiu', 1800, 'De novo, do começo da fase. Junto.');
+          break;
+        case 'step': {
+          fs[e.top].body.setVelocityY(e.vy);
+          if (e.pushVy) {
+            const b = fs[e.base].body;
+            b.setVelocityY(b.velocity.y + e.pushVy);
+          }
+          this.host.sfx?.('jump', 1.2);
+          break;
+        }
+        case 'camWait': {
+          const early: Pi = e.waitFor === 0 ? 1 : 0;
+          const n = Math.ceil(e.f / 60);
+          this.host.banner(`${COOP_WAIT[COOP_BASES[early]]}`, 1000, n <= 3 ? String(n) : undefined);
+          break;
+        }
+        case 'camPull':
+          this.pulled = e.who;
+          break;
+        case 'camAdvance': {
+          const sc = this.host.screen();
+          this.host.goScreen(sc + 1);
+          this.reach = [0, 0];
+          const who = this.pulled;
+          this.pulled = undefined;
+          if (who !== undefined) {
+            const f = fs[who];
+            const m = fs[who === 0 ? 1 : 0];
+            if (f.alive && m.alive) {
+              this.host.fx?.puff?.(f.x, f.feet - 30);
+              const x = this.host.nearestGround(m.x - BEHIND_MATE * m.facing, -1);
+              f.body.reset(x, f.sprite.y + (m.feet - f.feet));
+              f.body.setVelocityY(0);
+              this.host.fx?.puff?.(x, m.feet - 30);
+            }
+          }
+          break;
+        }
+        case 'bossTurn':
+          this.host.sfx?.('boss', 2.2);
+          break;
+        case 'bossParry': {
+          const f = fs[e.by];
+          this.host.popText(f.x, f.feet - f.def.head - 30, 'APAROU!', '#ffe066');
+          this.host.sfx?.('parry');
+          break;
+        }
+        case 'bossOpen':
+          break;
+      }
+    }
+  }
+
+  /** Desenhos que dependem do estado (osso em voo, balões). */
+  private updateFx(): void {
+    const fx = this.host.fx;
+    if (!fx) return;
+    const o = this.state.pass;
+    if (o) fx.pass?.(o.x, o.y);
+    const [dur, need] = BAL[this.diff];
+    for (const p of [0, 1] as Pi[]) {
+      const b = this.state.balloons[p];
+      if (b) fx.balloon?.(p, b.x, b.y, b.left / dur, b.revive / need);
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Desenhos padrão (Phaser), usados pela GameScene se o coopart.ts não trouxer os seus
+// ---------------------------------------------------------------------------------------------
+
+const TINT = [0x2f86e0, 0xe5463a] as const;
+
+/** Osso em voo e osso-balão com fio, com as texturas do coopart.ts se existirem (senão a caveira). */
+export function makeCoopFx(scene: Phaser.Scene): CoopFx {
+  const tex = (want: string, fallback: string) => (scene.textures.exists(want) ? want : fallback);
+  let bone: Phaser.GameObjects.Image | undefined;
+  const balloons: Array<{ img: Phaser.GameObjects.Image; line: Phaser.GameObjects.Graphics; ring: Phaser.GameObjects.Graphics } | undefined> = [undefined, undefined];
+  const drop = (p: Pi) => {
+    const b = balloons[p];
+    if (!b) return;
+    b.img.destroy();
+    b.line.destroy();
+    b.ring.destroy();
+    balloons[p] = undefined;
+  };
+  return {
+    passStart(form, x, y) {
+      bone?.destroy();
+      const item = CHAR_TO_ITEM[form];
+      bone = scene.add.image(x, y, tex('coop_pass_bone', item && scene.textures.exists(item) ? item : 'bone')).setDepth(14);
+    },
+    pass(x, y) {
+      bone?.setPosition(x, y).setAngle((bone.angle + 18) % 360);
+    },
+    passEnd() {
+      bone?.destroy();
+      bone = undefined;
+    },
+    balloon(owner, x, y, frac, revive) {
+      let b = balloons[owner];
+      if (!b) {
+        const img = scene.add.image(x, y, tex(`coop_balloon_${owner}`, tex('coop_balloon', 'skull_idle'))).setDepth(13).setScale(0.5);
+        if (!scene.textures.exists('coop_balloon') && !scene.textures.exists(`coop_balloon_${owner}`)) img.setTint(TINT[owner]).setAlpha(0.85);
+        b = { img, line: scene.add.graphics().setDepth(12.9), ring: scene.add.graphics().setDepth(13.1) };
+        balloons[owner] = b;
+      }
+      b.img.setPosition(x, y);
+      b.line.clear().lineStyle(2, 0xfff7dc, 0.8).lineBetween(x, y + 24, x, y + 70);
+      b.ring.clear();
+      b.ring.lineStyle(4, 0x10223a, 0.6).strokeCircle(x, y, 30);
+      b.ring.lineStyle(4, frac < 0.3 ? 0xff5a4a : 0xfff7dc, 0.9).beginPath().arc(x, y, 30, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2).strokePath();
+      if (revive > 0) b.ring.lineStyle(6, TINT[owner === 0 ? 1 : 0], 1).beginPath().arc(x, y, 38, -Math.PI / 2, -Math.PI / 2 + Math.min(1, revive) * Math.PI * 2).strokePath();
+    },
+    balloonEnd(owner) {
+      drop(owner);
+    },
+    puff(x, y) {
+      if (!scene.textures.exists('dust')) return;
+      const s = scene.add.sprite(x, y, 'dust').setDepth(14).setScale(1.2);
+      if (scene.anims.exists('dust')) s.play('dust').once('animationcomplete', () => s.destroy());
+      else scene.time.delayedCall(300, () => s.destroy());
+    },
+  };
+}

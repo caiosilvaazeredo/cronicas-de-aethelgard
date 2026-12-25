@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '../test/setup-node';
 vi.mock('phaser', async () => await import('../test/phaser-stub'));
 
-const { clean, DEFAULTS } = await import('./settings');
+const { clean, DEFAULTS, resetSettings, setSetting, textPx, textScale } = await import('./settings');
 
 describe('configurações lidas do navegador', () => {
   it('arquivo estragado volta ao padrão', () => {
@@ -41,5 +41,36 @@ describe('configurações lidas do navegador', () => {
 
   it('os valores padrão passam na própria limpeza', () => {
     expect(clean(DEFAULTS)).toEqual(DEFAULTS);
+  });
+
+  it('aba AJUDA: tamanho do texto e tiro automático com lixo voltam ao padrão', () => {
+    expect(DEFAULTS.textSize).toBe(0);
+    expect(DEFAULTS.autoFire).toBe(false);
+    expect(clean({ textSize: 3 }).textSize).toBe(0);
+    expect(clean({ textSize: 1.5 }).textSize).toBe(0);
+    expect(clean({ textSize: '2' }).textSize).toBe(0);
+    expect(clean({ textSize: 2 }).textSize).toBe(2);
+    expect(clean({ autoFire: 1 }).autoFire).toBe(false);
+    expect(clean({ autoFire: true }).autoFire).toBe(true);
+  });
+});
+
+describe('tamanho do texto', () => {
+  // Sem navegador: um `document` mínimo para o applySettings().
+  const g = globalThis as unknown as { document?: { querySelector?: () => null } };
+  g.document ??= {};
+  g.document.querySelector ??= () => null;
+  it('com 100% os px ficam iguais aos de antes; 125% e 150% crescem com teto', () => {
+    resetSettings();
+    expect(textScale()).toBe(1);
+    expect([textPx(17), textPx(15), textPx(27, 1.25), textPx(40, 1.25)]).toEqual(['17px', '15px', '27px', '40px']);
+    setSetting('textSize', 1);
+    expect(textPx(17)).toBe('21px');
+    expect(textPx(27, 1.25)).toBe('34px');
+    setSetting('textSize', 2);
+    expect(textPx(17)).toBe('26px');
+    // A visual novel não passa de 125% (a caixa deitada só cabe 3 linhas).
+    expect(textPx(27, 1.25)).toBe('34px');
+    resetSettings();
   });
 });

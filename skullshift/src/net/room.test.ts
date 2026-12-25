@@ -101,4 +101,17 @@ describe('sala amigável', () => {
     db.disconnect('ana');
     await expect(joinRoom(db.as('bia'), host.code, { version: 'v1' })).rejects.toEqual(new RoomError('not-found'));
   });
+
+  it('cancelar a espera: waitGuest falha com "cancelled" e um amigo que chegue depois não conta', async () => {
+    const db = new MemoryStore();
+    const host = await createRoom(db.as('ana'), { version: 'v1', rng: new SeededRng(1) });
+    let joined = false;
+    const p = host.waitGuest().then(() => (joined = true));
+    host.stop();
+    await expect(p).rejects.toEqual(new RoomError('cancelled'));
+    await host.close();
+    await expect(joinRoom(db.as('bia'), host.code, { version: 'v1' })).rejects.toEqual(new RoomError('not-found'));
+    await flush();
+    expect(joined).toBe(false);
+  });
 });

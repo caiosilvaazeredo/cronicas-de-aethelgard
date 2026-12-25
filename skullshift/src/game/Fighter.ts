@@ -22,6 +22,16 @@ const DOUBLE_JUMP = 0.88;
 export const JUMP_CUT_V = 230;
 /** Coyote: ainda dá o pulo do chão até este tempo depois de sair da borda (ms). */
 export const COYOTE_MS = 100;
+/** Preparo mínimo (s) do aviso ao acerto nos golpes inimigos (só a IA; formas do jogador iguais). */
+export const ENEMY_WINDUP_S = 0.3;
+/** Cor do brilho de aviso do golpe inimigo (diferente do branco do dano). */
+export const WARN_TINT = 0xfff1a8;
+
+/** Tempo extra (s) parado no quadro 0 para o golpe da IA levar pelo menos ENEMY_WINDUP_S. */
+export function enemyWindup(isPlayer: boolean, meleeFrom: number | undefined, fps: number): number {
+  if (isPlayer || meleeFrom === undefined) return 0;
+  return Math.max(0, ENEMY_WINDUP_S - meleeFrom / fps);
+}
 /** Buffer: um PULAR apertado no ar até este tempo antes de pousar pula ao tocar o chão (ms). */
 export const JUMP_BUFFER_MS = 120;
 
@@ -77,6 +87,8 @@ export class Fighter {
   shiftHide = false;
   /** Milissegundos a mais na janela do contra (Reflexo de Osso, do Empório). */
   parryBonus = 0;
+  /** Versus: o Osso Teimoso já salvou nesta vida (volta a valer ao renascer). */
+  stubbornUsed = false;
 
   /** Fica intocável por um instante (transformação). */
   protect(ms: number): void {
@@ -438,7 +450,13 @@ export class Fighter {
     }
 
     if (this.state === 'attack') {
+      const wasWindup = this.attackT < 0;
       this.attackT += dt;
+      if (wasWindup && this.attackT >= 0) {
+        // Fim do preparo: a animação segue e um som mais agudo marca o golpe saindo.
+        this.sprite.anims.resume();
+        sfx('attack', 1.3);
+      }
       const frame = this.attackFrame();
       if (d.projectile && !this.released && frame >= d.projectile.release) {
         this.released = true;
@@ -836,19 +854,29 @@ export class Fighter {
       // Aviso do golpe inimigo: som mais grave e um brilho de um instante no corpo.
       sfx('attack', 0.7);
       const s = this.sprite;
-      const prev = s.isTinted && !s.tintFill ? s.tintTopLeft : undefined;
-      s.setTintFill(0xfff1a8);
-      this.scene.time.delayedCall(60, () => {
-        // Só desfaz se o brilho ainda é o nosso (a morte, por exemplo, troca a cor).
-        if (!s.active || !s.tintFill) return;
-        if (prev !== undefined) s.setTint(prev);
-        else s.clearTint();
-      });
+      // Clarão de dano em curso (branco/vermelho) tem prioridade: o aviso não o apaga.
+      if (!s.tintFill) {
+        const prev = s.isTinted ? s.tintTopLeft : undefined;
+        s.setTintFill(WARN_TINT);
+        this.scene.time.delayedCall(60, () => {
+          // Só desfaz se o brilho ainda é o nosso (dano ou morte trocam a cor).
+          if (!s.active || !s.tintFill || s.tintTopLeft !== WARN_TINT) return;
+          if (prev !== undefined) s.setTint(prev);
+          else s.clearTint();
+        });
+      }
     }
     // Nadando (nado livre), o ataque também é deitado.
     const swimAtk = `${this.def.id}_swim_attack`;
     if (this.freeSwim && this.scene.anims.exists(swimAtk)) this.sprite.play(swimAtk);
     else this.sprite.play(this.crouching && this.hasCrouchPose ? `${this.def.id}_crouch_attack` : `${this.def.id}_attack`);
+    // IA: preparo mínimo. O tempo começa negativo (quadro "antes do 0", sem caixa de golpe) e a
+    // animação fica parada no quadro 0 até o tempo chegar a zero.
+    const extra = enemyWindup(this.isPlayer, this.def.melee?.from, this.def.attack.fps);
+    if (extra > 0) {
+      this.attackT = -extra;
+      this.sprite.anims.pause();
+    }
   }
 
   /** Até quando os quadros de golpe sofrido seguram a animação. */
@@ -941,6 +969,7 @@ export class Fighter {
     this.body.moves = true;
     this.alive = true;
     this.reviving = false;
+    this.stubbornUsed = false;
     this.knockT = 0;
     this.cooldown = 0.2;
     this.jumps = 0;

@@ -4,6 +4,7 @@ import { DEPTH, FONT } from '../config';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
+import { getDifficulty, type Difficulty } from './progress';
 
 /** O que a cena do jogo oferece a um chefe. */
 export interface BossHost {
@@ -84,13 +85,34 @@ export function stagePool(n: number, stage: number): number[] {
 export function stageOf(hp: number, max: number): number {
   return hp > (max * 2) / 3 ? 0 : hp > max / 3 ? 1 : 2;
 }
+/**
+ * Vida do chefe quando o jogador cai (R2-10): no Fácil e no Padrão ele volta no começo da parte
+ * em que estava (as partes já vencidas valem como marco); no Difícil volta com a vida cheia.
+ * `floor` e não `ceil`: com 22 de vida, ceil(22·2/3) = 15 cairia de volta na Parte I.
+ */
+export function refillHp(max: number, stage: number, diff: Difficulty): number {
+  if (diff === 'hard') return max;
+  return Math.max(1, Math.floor((max * (3 - stage)) / 3));
+}
+
+/** Trava dos avisos sonoros (ms): vários "!" no mesmo instante tocam um som só. */
+const WARN_GAP = 120;
+let lastWarnSfx = -Infinity;
+/** Som de aviso dos chefes, com trava para não empilhar. Devolve se tocou. */
+export function warnSfx(now = Date.now()): boolean {
+  if (now - lastWarnSfx < WARN_GAP) return false;
+  lastWarnSfx = now;
+  sfx('boss', 1.8);
+  return true;
+}
+
 const GRAV = 2200;
 
 /**
  * Chefe: entrada com suspense (alerta, queda do teto, barra de vida enchendo), padrões de
  * ataque em sequência que ficam mais rápidos e combinados com metade da vida, e derrota em
- * cadeia de explosões, clarão e orbes de energia. Se o jogador cai, o chefe volta com a vida
- * cheia (como nos clássicos).
+ * cadeia de explosões, clarão e orbes de energia. Se o jogador cai, o chefe volta no começo da
+ * parte da barra em que estava (no Difícil, com a vida cheia, como nos clássicos).
  */
 export abstract class Boss {
   readonly sprite: Phaser.GameObjects.Sprite;
@@ -397,7 +419,7 @@ export abstract class Boss {
   }
 
   protected async refill(): Promise<void> {
-    this.hp = this.maxHp;
+    this.hp = refillHp(this.maxHp, this.stage, getDifficulty());
     const bar = this.host.bar();
     this.fighting = false;
     this.x = this.host.x1 - 220;
@@ -405,7 +427,9 @@ export abstract class Boss {
     this.airborne = false;
     this.play(this.idleAnim);
     this.faceToPlayer();
-    for (let i = 1; i <= SEGMENTS; i++) {
+    // A barra enche só até a vida que o chefe guardou.
+    const fill = Math.round((SEGMENTS * this.hp) / this.maxHp);
+    for (let i = 1; i <= fill; i++) {
       bar?.setBossHp(i / SEGMENTS);
       await this.wait(22);
     }
@@ -469,11 +493,13 @@ export abstract class Boss {
 
   /** Aviso no chão antes de algo cair ali. */
   protected warnMark(x: number, ms: number): void {
+    warnSfx();
     const m = this.scene.add.ellipse(x, this.host.floor - 4, 70, 16, 0xff3030, 0.5).setDepth(DEPTH.deco + 1);
     this.scene.tweens.add({ targets: m, alpha: 0.1, duration: 120, yoyo: true, repeat: Math.floor(ms / 240), onComplete: () => m.destroy() });
   }
 
   protected exclaim(): void {
+    warnSfx();
     const t = this.scene.add
       .text(this.x, this.feet - this.hurtH - 40, '!', { fontFamily: FONT, fontSize: '54px', color: '#ff5c5c', stroke: '#1d1a2b', strokeThickness: 10 })
       .setOrigin(0.5)

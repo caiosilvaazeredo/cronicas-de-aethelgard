@@ -71,6 +71,26 @@ export class Px {
       }
   }
 
+  /**
+   * Desenha num Graphics do Phaser (para quem já desenha em Graphics e depois assa).
+   * Cada fileira vira poucos retângulos (cores iguais seguidas viram um só), em posições
+   * inteiras: sai pixel duro, sem serrilhado suave.
+   */
+  drawGraphics(g: Phaser.GameObjects.Graphics, ox: number, oy: number, s: number): void {
+    ox = Math.round(ox);
+    oy = Math.round(oy);
+    for (let y = 0; y < this.h; y++) {
+      let x = 0;
+      while (x < this.w) {
+        const c = this.data[y * this.w + x];
+        let e = x + 1;
+        while (e < this.w && this.data[y * this.w + e] === c) e++;
+        if (c !== -1) g.fillStyle(c).fillRect(ox + x * s, oy + y * s, (e - x) * s, s);
+        x = e;
+      }
+    }
+  }
+
   /** Vira textura do Phaser (ampliada em `s`). */
   toTexture(scene: Phaser.Scene, key: string, s: number): void {
     if (scene.textures.exists(key)) scene.textures.remove(key);
@@ -232,23 +252,32 @@ export function drawCone(px: Px, o: ConeOpts): void {
   if (o.ink !== undefined) px.outline(o.ink);
 }
 
-/** Brilho da cratera: anéis em xadrez só sobre o céu (pixels vazios ou de céu). */
+/**
+ * Brilho da cratera: anéis sólidos de pixel (sem xadrez) só sobre o céu (pixels vazios
+ * ou de céu). Miolo laranja, depois brasa e um anel de vermelho escuro que some no céu.
+ */
 function craterGlow(px: Px, cx: number, cy: number, r: number, isSky: (c: number) => boolean): void {
-  for (let y = cy - r; y <= cy + 2; y++)
+  for (let y = cy - r; y <= cy + Math.round(r * 0.7); y++)
     for (let x = cx - r; x <= cx + r; x++) {
       const d = Math.hypot((x - cx) * 0.8, (y - cy) * 1.3);
       if (d > r) continue;
       const c = px.get(x, y);
       if (!isSky(c)) continue;
-      if (d < r * 0.35) px.set(x, y, d < r * 0.22 ? 0xff7a1a : checker(x, y) ? 0xff7a1a : 0xd65a22);
-      else if (d < r * 0.6) px.set(x, y, checker(x, y) ? 0xd65a22 : 0xb9421f);
-      else if (d < r * 0.85 && checker(x, y)) px.set(x, y, 0x962e1f);
+      if (d < r * 0.32) px.set(x, y, 0xd65a22);
+      else if (d < r * 0.62) px.set(x, y, 0xb53d1f);
+      else if (d < r * 0.9) px.set(x, y, 0x7a2120);
     }
 }
 
-/** Fundo da fase do vulcão (pixel 3×): céu em faixas, cordilheira, dois vulcões e rochedos. */
+/**
+ * Fundo da fase do vulcão (pixel 2×, a mesma escala dos personagens): céu em faixas,
+ * cordilheira, dois vulcões e rochedos. As medidas foram pensadas em pixel 3× e são
+ * multiplicadas por F para o desenho ocupar o mesmo lugar na tela.
+ */
 export function makeVolcanoBackdrop(scene: Phaser.Scene, key: string, width: number, height: number): { craters: Array<[number, number]> } {
-  const S = 3;
+  const S = 2;
+  const F = 3 / S;
+  const n = (v: number) => Math.round(v * F);
   const lw = Math.ceil(width / S);
   const lh = Math.ceil(height / S);
   const px = new Px(lw, lh);
@@ -259,11 +288,11 @@ export function makeVolcanoBackdrop(scene: Phaser.Scene, key: string, width: num
   const bandH = horizon / sky.length;
   for (let y = 0; y < lh; y++) {
     const f = y / bandH;
-    let i = Math.min(sky.length - 1, Math.floor(f));
+    const i = Math.min(sky.length - 1, Math.floor(f));
     const frac = f - Math.floor(f);
     for (let x = 0; x < lw; x++) {
       let k = i;
-      if (frac > 0.75 && checker(x, y) && i < sky.length - 1) k = i + 1;
+      if (frac > 0.82 && checker(x, y) && i < sky.length - 1) k = i + 1;
       px.set(x, y, sky[k]);
     }
   }
@@ -271,141 +300,125 @@ export function makeVolcanoBackdrop(scene: Phaser.Scene, key: string, width: num
   const r = rng(77);
   for (let i = 0; i < 70; i++) px.set(Math.floor(r() * lw), Math.floor(r() * horizon * 0.5), r() < 0.3 ? 0x6a5058 : 0x4a2a34);
 
-  // Cordilheira distante (sem contorno, cor de névoa).
-  const far = noise1(5, 22);
-  const far2 = noise1(6, 7);
+  // Cordilheira distante (sem contorno, cor de névoa): crista clara de 1 px e o corpo chapado.
+  const far = noise1(5, n(22));
+  const far2 = noise1(6, n(7));
   for (let x = 0; x < lw; x++) {
-    const top = Math.round(horizon - 26 - far(x) * 22 - far2(x) * 6);
-    for (let y = top; y < lh; y++) px.set(x, y, y === top ? 0x5a2230 : y < top + 3 && checker(x, y) ? 0x5a2230 : 0x42182a);
+    const top = Math.round(horizon - n(26) - far(x) * n(22) - far2(x) * n(6));
+    for (let y = top; y < lh; y++) px.set(x, y, y < top + 2 ? 0x5a2230 : 0x42182a);
   }
 
-  // Vulcão pequeno à esquerda (mais distante) e o grande ao centro-direita.
-  const small = { cx: Math.round(lw * 0.17), peak: horizon - 78, base: horizon + 4, half: 70, crater: 14 };
-  const big = { cx: Math.round(lw * 0.66), peak: horizon - 122, base: horizon + 6, half: 132, crater: 22 };
-  craterGlow(px, small.cx, small.peak, 18, (c) => skySet.has(c));
-  craterGlow(px, big.cx, big.peak, 30, (c) => skySet.has(c));
+  // Vulcão pequeno à esquerda (mais distante, sem contorno) e o grande ao centro-direita.
+  const small = { cx: Math.round(lw * 0.17), peak: horizon - n(78), base: horizon + n(4), half: n(70), crater: n(14) };
+  const big = { cx: Math.round(lw * 0.66), peak: horizon - n(122), base: horizon + n(6), half: n(132), crater: n(22) };
+  craterGlow(px, small.cx, small.peak, n(18), (c) => skySet.has(c));
+  craterGlow(px, big.cx, big.peak, n(30), (c) => skySet.has(c));
   const sub = new Px(lw, lh);
-  drawCone(sub, { ...small, seed: 11, palette: [0x6a3434, 0x55292c, 0x452226, 0x371b20, 0x2a141a], rivers: 2, ink: 0x1f0a10, dull: true });
-  drawCone(sub, { ...big, seed: 23, rivers: 3, ink: 0x1f0a10, dull: true });
+  drawCone(sub, { ...small, seed: 11, palette: [0x6a3434, 0x55292c, 0x452226, 0x371b20, 0x2a141a], rivers: 2, dull: true });
+  drawCone(sub, { ...big, seed: 23, rivers: 3, ink: 0x1d1a2b, dull: true });
   for (let i = 0; i < sub.data.length; i++) if (sub.data[i] !== -1) px.data[i] = sub.data[i];
 
   // Rochedos de basalto na frente, com topo iluminado e contorno.
   const fg = new Px(lw, lh);
-  const ridge = noise1(9, 9);
+  const ridge = noise1(9, n(9));
   const spikes = rng(31);
   for (let x = 0; x < lw; x++) {
-    let top = Math.round(horizon - 8 - ridge(x) * 12);
-    if (spikes() < 0.04) top -= 6 + Math.floor(spikes() * 10);
+    let top = Math.round(horizon - n(8) - ridge(x) * n(12));
+    if (spikes() < 0.04) top -= n(6) + Math.floor(spikes() * n(10));
     for (let y = top; y < lh; y++) {
-      const c = y === top ? 0x5c2a2a : y === top + 1 && checker(x, y) ? 0x5c2a2a : y > horizon + 2 ? 0x2a1016 : 0x3a171c;
+      const c = y < top + 2 ? 0x5c2a2a : y > horizon + 2 ? 0x2a1016 : 0x3a171c;
       fg.set(x, y, c);
     }
   }
-  // Colunas de basalto (pilares) aqui e ali.
+  // Colunas de basalto (pilares) aqui e ali: borda clara à esquerda, escura à direita.
   for (let i = 0; i < 9; i++) {
     const x = Math.floor(spikes() * lw);
-    const h = 10 + Math.floor(spikes() * 18);
-    const w = 3 + Math.floor(spikes() * 3);
-    for (let y = horizon - 8 - h; y < horizon; y++)
+    const h = n(10) + Math.floor(spikes() * n(18));
+    const w = n(3) + Math.floor(spikes() * n(3));
+    for (let y = horizon - n(8) - h; y < horizon; y++)
       for (let j = 0; j < w; j++) fg.set(x + j, y, j === 0 ? 0x5c2a2a : j === w - 1 ? 0x24101a : 0x3a171c);
   }
   fg.outline(0x1d1a2b);
   for (let i = 0; i < fg.data.length; i++) if (fg.data[i] !== -1) px.data[i] = fg.data[i];
-  // Reflexo da lava no pé dos rochedos.
+  // Reflexo da lava no pé dos rochedos (faixa sólida, sem xadrez).
   for (let x = 0; x < lw; x++)
-    for (let y = horizon - 3; y <= horizon + 2; y++) if (checker(x, y) && px.get(x, y) === 0x2a1016) px.set(x, y, 0x7a1e16);
+    for (let y = horizon + 3; y <= horizon + 4; y++) if (px.get(x, y) === 0x2a1016) px.set(x, y, 0x521c18);
 
   px.toTexture(scene, key, S);
   return { craters: [[small.cx * S + 1, small.peak * S - 4], [big.cx * S + 1, big.peak * S - 4]] };
 }
 
-/** Vulcão do mapa-múndi (pixel 3×), com contorno escuro como o resto do mapa. */
 /**
- * Vulcão dos mapas, no traço das outras artes do mapa (Tiny Swords): formas lisas em alta
- * resolução, contorno escuro grosso, luz à esquerda e sombra à direita, cratera com lava acesa,
- * dois rios de lava e pedras na base. Textura 336×252 (pés no meio da borda de baixo).
- * Também gera 'map_smoke', uma nuvenzinha de fumaça lisa para sair da cratera.
+ * Vulcão dos mapas em pixel art (Px 84×63 ampliado 4×: 336×252, pés no meio da borda de
+ * baixo; no mapa usa escala 0,5, o que dá pixel 2× como os personagens). Cone com o mesmo
+ * `drawCone` do fundo da fase: luz à esquerda, sombra à direita, estratos, cratera acesa e
+ * dois rios de lava; pedras na base e contorno escuro. Brilho da cratera e sombra no chão são
+ * anéis sólidos de pixel com alfa por anel (nada de elipse lisa nem degradê).
+ * Também gera 'map_smoke' (Px 16×12 ampliado 4×: 64×48), fumaça de pufes com contorno.
  */
 export function makeMapVolcano(scene: Phaser.Scene, key: string): void {
-  const W = 336;
-  const H = 252;
+  const S = 4;
+  const LW = 84;
+  const LH = 63;
   const INK = 0x1d1a2b;
-  const g = scene.make.graphics({}, false);
-  const P = (pts: number[]) => pts.reduce<Phaser.Types.Math.Vector2Like[]>((a, v, i) => (i % 2 ? (a[a.length - 1].y = v, a) : [...a, { x: v, y: 0 }]), []);
-  // Encosta curva: de (x0, y0) até (x1, y1), barriga para fora.
-  const slope = (x0: number, y0: number, x1: number, y1: number, bulge: number, n = 10): number[] => {
-    const out: number[] = [];
-    for (let i = 0; i <= n; i++) {
-      const t = i / n;
-      const x = x0 + (x1 - x0) * t + Math.sin(t * Math.PI) * bulge;
-      const y = y0 + (y1 - y0) * t;
-      out.push(x, y);
+  const cx = 42;
+  const peak = 15;
+  const base = 58;
+  // Sombra no chão: meia-elipse achatada em degraus.
+  const shadow = new Px(LW, LH);
+  for (let y = base - 3; y <= base + 3; y++)
+    for (let x = 0; x < LW; x++) if (((x - cx - 2) / 38) ** 2 + ((y - base) / 4) ** 2 <= 1) shadow.set(x, y, 0x000000);
+  // Brilho da cratera: dois anéis.
+  const glowOut = new Px(LW, LH);
+  const glowIn = new Px(LW, LH);
+  for (let y = 0; y < peak + 4; y++)
+    for (let x = 0; x < LW; x++) {
+      const d = Math.hypot((x - cx) / 1.9, y - peak + 1);
+      if (d <= 7) glowIn.set(x, y, 0xff8a2a);
+      else if (d <= 11) glowOut.set(x, y, 0xff8a2a);
     }
-    return out;
+  // Cone e pedras.
+  const px = new Px(LW, LH);
+  drawCone(px, { cx, peak, base, half: 36, crater: 18, seed: 41, rivers: 2, palette: [0xb87c62, 0x9c6450, 0x7a4a3c, 0x5a3430, 0x4a2a28] });
+  const stone = (x: number, y: number, r: number) => {
+    px.disc(x, y, r, 0x6a6470);
+    for (let j = -r; j <= r; j++)
+      for (let i = -r; i <= r; i++) {
+        if (px.get(x + i, y + j) !== 0x6a6470) continue;
+        if (j > r / 3 || i > r / 2) px.set(x + i, y + j, 0x4a4652);
+        else if (j < 0 && i < 0) px.set(x + i, y + j, 0x9a94a0);
+      }
   };
-  const baseY = 232;
-  const left = 22;
-  const right = 314;
-  const cl = 132; // borda esquerda da cratera
-  const cr = 204;
-  const top = 58;
-  // Sombra no chão.
-  g.fillStyle(0x000000, 0.18).fillEllipse(W / 2 + 8, baseY + 4, 300, 34);
-  // Silhueta (contorno grosso).
-  const outline = [...slope(left - 7, baseY + 6, cl - 8, top - 6, -16), ...slope(cr + 8, top - 6, right + 7, baseY + 6, -16)];
-  g.fillStyle(INK).fillPoints(P(outline), true);
-  // Corpo em três faixas: luz, meio e sombra.
-  const body = [...slope(left, baseY, cl, top, -16), ...slope(cr, top, right, baseY, -16)];
-  g.fillStyle(0x7a4a3c).fillPoints(P(body), true);
-  g.fillStyle(0x9c6450).fillPoints(P([...slope(left, baseY, cl, top, -16), 150, top, 130, 120, 112, baseY]), true);
-  g.fillStyle(0xb87c62).fillPoints(P([...slope(left + 10, baseY - 8, cl + 2, top + 4, -14, 8), 138, 90, 92, 150, 62, baseY - 8]), true);
-  g.fillStyle(0x5a3430).fillPoints(P([186, top, ...slope(cr, top, right, baseY, -16), 230, baseY, 214, 140]), true);
-  // Faixas de rocha (estratos) e rachaduras.
-  g.lineStyle(4, 0x4a2a28, 0.55);
-  for (const [y, a, b] of [[118, 98, 150], [160, 66, 120], [190, 214, 270], [138, 222, 250], [204, 52, 96]]) g.lineBetween(a, y, b, y + 6);
-  g.lineStyle(3, 0xd89a7a, 0.6).lineBetween(70, 196, 104, 170).lineBetween(110, 132, 128, 106);
-  // Brilho da lava saindo da cratera.
-  for (let k = 0; k < 4; k++) g.fillStyle(0xff8a2a, 0.1).fillEllipse((cl + cr) / 2, top - 6, 150 - k * 28, 70 - k * 14);
-  // Cratera: borda escura e lava acesa dentro.
-  g.fillStyle(INK).fillEllipse((cl + cr) / 2, top + 2, cr - cl + 28, 40);
-  g.fillStyle(0x4a2626).fillEllipse((cl + cr) / 2, top + 2, cr - cl + 16, 30);
-  g.fillStyle(0x2a1416).fillEllipse((cl + cr) / 2, top - 2, cr - cl + 4, 18);
-  g.fillStyle(0xff5a1a).fillEllipse((cl + cr) / 2, top + 6, cr - cl - 2, 18);
-  g.fillStyle(0xffb02e).fillEllipse((cl + cr) / 2 - 4, top + 6, cr - cl - 22, 10);
-  g.fillStyle(0xfff1a8).fillEllipse((cl + cr) / 2 - 10, top + 5, 22, 5);
-  // Rios de lava descendo (contorno, laranja, miolo amarelo).
-  const river = (pts: number[], w: number) => {
-    const v = P(pts);
-    const draw = (width: number, color: number) => {
-      g.lineStyle(width, color);
-      for (let i = 1; i < v.length; i++) g.lineBetween(v[i - 1].x!, v[i - 1].y!, v[i].x!, v[i].y!);
-      for (const p of v) g.fillStyle(color).fillCircle(p.x!, p.y!, width / 2);
-    };
-    draw(w + 8, INK);
-    draw(w, 0xff6a1a);
-    draw(Math.max(3, w - 8), 0xffc23a);
-  };
-  river([150, top + 10, 146, 92, 132, 118, 136, 146, 118, 176, 112, 206], 14);
-  river([188, top + 10, 196, 96, 210, 124, 204, 158, 224, 192], 11);
-  // Pedras na base, com contorno.
-  const rock = (x: number, y: number, r: number) => {
-    g.fillStyle(INK).fillEllipse(x, y, r * 2 + 8, r * 1.5 + 8);
-    g.fillStyle(0x6a6470).fillEllipse(x, y, r * 2, r * 1.5);
-    g.fillStyle(0x9a94a0).fillEllipse(x - r * 0.3, y - r * 0.3, r, r * 0.6);
-  };
-  rock(42, baseY - 2, 14);
-  rock(70, baseY + 4, 9);
-  rock(286, baseY, 16);
-  rock(258, baseY + 6, 9);
-  g.generateTexture(key, W, H);
+  stone(9, base - 1, 3);
+  stone(16, base + 1, 2);
+  stone(72, base - 1, 4);
+  stone(64, base + 1, 2);
+  px.outline(INK);
 
-  // Fumaça lisa da cratera.
-  g.clear();
-  g.fillStyle(INK).fillCircle(18, 26, 15).fillCircle(32, 18, 17).fillCircle(44, 28, 13);
-  g.fillStyle(0x8a7f88).fillCircle(18, 26, 11).fillCircle(32, 18, 13).fillCircle(44, 28, 9);
-  g.fillStyle(0xb8aeb4).fillCircle(15, 23, 6).fillCircle(29, 14, 7);
-  g.generateTexture('map_smoke', 64, 48);
-  g.destroy();
+  if (scene.textures.exists(key)) scene.textures.remove(key);
+  const tex = scene.textures.createCanvas(key, LW * S, LH * S)!;
+  const ctx = tex.getContext();
+  ctx.globalAlpha = 0.18;
+  shadow.draw(ctx, 0, 0, S);
+  ctx.globalAlpha = 0.16;
+  glowOut.draw(ctx, 0, 0, S);
+  ctx.globalAlpha = 0.3;
+  glowIn.draw(ctx, 0, 0, S);
+  ctx.globalAlpha = 1;
+  px.draw(ctx, 0, 0, S);
+  tex.refresh();
+
+  // Fumaça da cratera: três pufes, luz em cima à esquerda, sombra embaixo, contorno.
+  const sm = new Px(16, 12);
+  for (const [x, y, r] of [[5, 7, 3], [8, 5, 4], [11, 7, 3]] as const) sm.disc(x, y, r, 0x8a7f88);
+  for (let y = 0; y < 12; y++)
+    for (let x = 0; x < 16; x++) {
+      if (sm.get(x, y) === -1) continue;
+      if (sm.get(x, y + 1) === -1 || sm.get(x + 1, y + 1) === -1) sm.set(x, y, 0x6e6470);
+      else if (sm.get(x, y - 1) === -1 || sm.get(x - 1, y) === -1) sm.set(x, y, 0xb8aeb4);
+    }
+  sm.outline(INK);
+  sm.toTexture(scene, 'map_smoke', S);
 }
 
 /** Fumaça em pixel art: nuvenzinha de cinza com luz no alto e contorno (3 tamanhos). */
@@ -452,35 +465,26 @@ export function makeLavaTextures(scene: Phaser.Scene): void {
   }
   top.toTexture(scene, 'lava_top', 2);
 
-  // Corpo da lava: veios escuros (casca esfriando) e veios quentes, emendável nos 4 lados.
+  // Corpo da lava: quase chapado, como o líquido do Tiny Swords. Base laranja-avermelhada,
+  // umas poucas cascas pequenas esfriando (miolo escuro, brilho só na borda de cima) e um ou
+  // dois pontos quentes. Emendável nos 4 lados (as cascas dão a volta na borda).
   const BW = 64;
   const BH = 48;
   const body = new Px(BW, BH);
-  const r = rng(91);
-  const cells: Array<[number, number]> = [];
-  for (let i = 0; i < 14; i++) cells.push([r() * BW, r() * BH]);
-  for (let y = 0; y < BH; y++)
-    for (let x = 0; x < BW; x++) {
-      // Distância às duas células mais próximas (com repetição nas bordas).
-      let d1 = 1e9;
-      let d2 = 1e9;
-      for (const [cx, cy] of cells)
-        for (const ox of [-BW, 0, BW])
-          for (const oy of [-BH, 0, BH]) {
-            const d = Math.hypot(x - cx - ox, (y - cy - oy) * 1.6);
-            if (d < d1) {
-              d2 = d1;
-              d1 = d;
-            } else if (d < d2) d2 = d;
-          }
-      const edge = d2 - d1;
-      let c = LAVA.red;
-      if (edge < 0.9) c = LAVA.orange;
-      else if (edge < 1.8 && checker(x, y)) c = LAVA.orange;
-      else if (d1 < 2.2) c = LAVA.dark;
-      else if (d1 < 3.6 && checker(x, y)) c = LAVA.dark;
-      body.set(x, y, c);
-    }
+  body.rect(0, 0, BW, BH, 0xe8502a);
+  const wrapSet = (x: number, y: number, c: number) => body.set(((x % BW) + BW) % BW, ((y % BH) + BH) % BH, c);
+  const crusts: Array<[number, number, number]> = [[6, 6, 4], [27, 15, 3], [48, 4, 3], [13, 30, 3], [40, 34, 4], [58, 22, 2], [30, 42, 2]];
+  for (const [x, y, w] of crusts) {
+    // Casca: losango achatado de 2 fileiras (w e w-1), brilho na borda de cima.
+    for (let i = -w; i <= w; i++) wrapSet(x + i, y, 0xb8361e);
+    for (let i = -w + 1; i <= w - 1; i++) wrapSet(x + i, y + 1, 0xb8361e);
+    for (let i = -w + 1; i <= w - 1; i++) wrapSet(x + i, y - 1, 0xff8a3a);
+  }
+  for (const [x, y] of [[20, 22], [52, 40]]) {
+    wrapSet(x, y, 0xffd36b);
+    wrapSet(x + 1, y, 0xffd36b);
+    wrapSet(x, y - 1, 0xff8a3a);
+  }
   body.toTexture(scene, 'lava_body', 2);
 
   // Bolha que cresce e estoura (6 quadros, pixel 2×).

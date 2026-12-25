@@ -3,11 +3,12 @@ import { tr, trf } from '../i18n';
 import { soloDevices } from '../game/controls';
 import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
-import { encodeLevel, decodeLevel } from '../editor/tools';
+import { encodeLevel, decodeLevelWhy, type DecodeWhy } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, importCheck, importMaker, makerDesc, makerGhost, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
+import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, codeProven, importCheck, importMakerWhy, makerCount, officeStyle, makerDesc, makerHeld, makerHeldCount, makerGhost, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
 import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPool, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
 import type { Editable } from '../editor/model';
+import { saneEditable } from '../editor/sane';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
 import { formatShort, looksShort, resolveShort, shortFor, shortOf } from '../maker/shortcode';
@@ -175,6 +176,14 @@ export class MakerScene extends Phaser.Scene {
     sub.className = 'sub';
     sub.textContent = tr('Crie, vença e compartilhe suas fases. Para compartilhar, vença a fase antes.');
     r.append(h, sub);
+    // O1: fases que esta versão não abre continuam guardadas (não somem); o jogador fica sabendo.
+    const held = makerHeldCount();
+    if (held > 0) {
+      const w = document.createElement('div');
+      w.className = 'mk-note';
+      w.textContent = held === 1 ? tr('1 fase guardada não abre nesta versão do jogo. Ela continua guardada.') : trf('{0} fases guardadas não abrem nesta versão do jogo. Elas continuam guardadas.', held);
+      r.appendChild(w);
+    }
     const bar = document.createElement('div');
     bar.className = 'mk-bar';
     this.btn(bar, `＋ ${tr('CRIAR FASE')}`, () => this.createDialog(), 'go');
@@ -415,8 +424,11 @@ export class MakerScene extends Phaser.Scene {
     };
     const st = MAKER_STYLES.find((s) => s.id === lv.style);
     if (st) chip(tr(st.name));
-    if (lv.from === 'code') chip(tr('Baixada'), 'dl');
-    else if (lv.cleared) chip(`✓ ${tr('Concluída')}`, 'ok');
+    if (lv.from === 'code') {
+      chip(tr('Baixada'), 'dl');
+      // O5: código sem a prova da Oficina (editor da campanha, montado à mão): pode ser impossível.
+      if (!lv.cleared) chip(`⚠ ${tr('Sem prova')}`, 'no');
+    } else if (lv.cleared) chip(`✓ ${tr('Concluída')}`, 'ok');
     else chip(`⚠ ${tr('Falta vencer')}`, 'no');
     const ver = lv.from === 'me' ? lv.rev ?? 0 : lv.ed.props?.share?.r ?? 0;
     if (ver > 1) chip(trf('v{0}', ver));
@@ -464,7 +476,8 @@ export class MakerScene extends Phaser.Scene {
 
   /** Mundos guardados (fases apagadas já saem pelo saneamento). */
   private worlds(): MakerWorld[] {
-    return readWorlds((u) => !!getMaker(u));
+    // Fase guardada à parte (esta versão não abre) continua no mundo: some só a fase apagada.
+    return readWorlds((u) => !!getMaker(u) || makerHeld(u));
   }
 
   private saveWorlds(list: MakerWorld[], note?: HTMLElement): boolean {
@@ -534,7 +547,7 @@ export class MakerScene extends Phaser.Scene {
         m.title = `${trf('Fase {0} de {1}', i + 1, n)}: ${lv?.name ?? ''}`;
         m.setAttribute('aria-label', m.title);
         m.dataset.k = `wm-${w.id}-${i}`;
-        m.disabled = !open;
+        m.disabled = !open || !lv;
         m.addEventListener('click', () => this.playWorld(w.id, i));
         map.appendChild(m);
       });
@@ -758,7 +771,7 @@ export class MakerScene extends Phaser.Scene {
   }
 
   private createDialog(): void {
-    if (makerLevels().length >= MAKER_MAX) {
+    if (makerCount() >= MAKER_MAX) {
       const b = this.modal(tr('Oficina cheia'));
       const p = document.createElement('p');
       p.textContent = trf('Cabem {0} fases. Apague alguma para criar outra.', MAKER_MAX);
@@ -904,27 +917,55 @@ export class MakerScene extends Phaser.Scene {
         this.play(lv);
         return;
       }
-      const got = await decodeLevel(ta.value);
-      const chk = got ? importCheck(got.ed) : null;
-      if (got && chk && chk.kind !== 'new') {
-        this.versionDialog(chk, got.ed);
+      const got = await decodeLevelWhy(ta.value);
+      if (!got.ok) {
+        note.textContent = codeWhy(got.why);
         return;
       }
-      const lv = got && chk ? importMaker(got.ed) : null;
-      if (!lv) {
-        note.textContent = tr('Código inválido. Confira se copiou tudo.');
+      const chk = importCheck(got.ed);
+      if (!chk) {
+        note.textContent = tr('Código de fase com defeito: a fase não abre. Peça o código de novo ao amigo.');
+        return;
+      }
+      if (chk.kind !== 'new') {
+        this.versionDialog(chk, got.ed, got.id);
+        return;
+      }
+      const res = importMakerWhy(got.ed, got.id);
+      if ('err' in res) {
+        if (res.err === 'invalid') note.textContent = tr('Código de fase com defeito: a fase não abre. Peça o código de novo ao amigo.');
+        else {
+          // O3: cheia ou sem espaço: a fase é boa, só não dá para guardar; dá para jogar mesmo assim.
+          note.textContent = res.err === 'full' ? trf('Oficina cheia ({0} fases). Apague alguma para guardar esta.', MAKER_MAX) : tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+          if (!row.querySelector('[data-k="play-unsaved"]')) {
+            this.btn(row, `▶ ${tr('Jogar sem guardar')}`, () => {
+              b.parentElement?.remove();
+              this.playUnsaved(got.ed, got.id);
+            }, 'blue sm').dataset.k = 'play-unsaved';
+          }
+        }
         return;
       }
       b.parentElement?.remove();
       this.tab = 'code';
-      this.play(lv);
+      this.play(res.lv);
     }, 'go sm');
     b.appendChild(row);
     ta.focus();
   }
 
+  /** Joga um código sem guardar na Oficina (cheia ou sem espaço): nada é contado nem gravado. */
+  private playUnsaved(raw: Editable, id: string): void {
+    const clean = saneEditable(raw);
+    if (!clean) return;
+    const ed = officeStyle(clean);
+    const now = Date.now();
+    const name = String(ed.props?.name ?? tr('Fase compartilhada')).slice(0, 40);
+    this.play({ uid: `tmp${now.toString(36)}`, name, ed, style: 'campo', from: 'code', cleared: codeProven(id, ed), plays: 0, clears: 0, created: now, updated: now });
+  }
+
   /** O código é de uma fase que já está aqui (item 15): avisar antes de substituir. */
-  private versionDialog(chk: Exclude<ImportCheck, { kind: 'new' }>, ed: Editable): void {
+  private versionDialog(chk: Exclude<ImportCheck, { kind: 'new' }>, ed: Editable, id?: string): void {
     const lv = chk.lv;
     const row = document.createElement('div');
     row.className = 'mk-row';
@@ -955,7 +996,7 @@ export class MakerScene extends Phaser.Scene {
       b.appendChild(note);
       this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
       main = this.btn(row, `▶ ${tr('SUBSTITUIR E JOGAR')}`, () => {
-        const nl = replaceMaker(lv.uid, ed);
+        const nl = replaceMaker(lv.uid, ed, id);
         if (!nl) {
           note.textContent = tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
           return;
@@ -1107,4 +1148,20 @@ function thumb(lv: MakerLevel): HTMLCanvasElement {
     }
   });
   return c;
+}
+
+/** Mensagem para cada motivo de um código colado não abrir (O4). */
+function codeWhy(why: DecodeWhy): string {
+  switch (why) {
+    case 'prefix':
+      return tr('Não achei um código SKS1- no texto. Confira se colou a mensagem do amigo.');
+    case 'cut':
+      return tr('O código parece cortado: faltou o fim. Peça para o amigo mandar de novo, inteiro.');
+    case 'newer':
+      return tr('Código de uma versão mais nova do jogo. Atualize o jogo para abrir esta fase.');
+    case 'big':
+      return tr('Esta fase é grande demais para a Oficina.');
+    default:
+      return tr('Não é um código de fase.');
+  }
 }

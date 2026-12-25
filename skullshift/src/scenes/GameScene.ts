@@ -11,7 +11,7 @@ import { between, chance, pickOne, randState } from '../net/random';
 import type { NetSession } from '../net/session';
 import type { NetIntent } from '../net/input';
 import { hashValues } from '../net/hash';
-import { leaveOnline } from '../net/online';
+import { currentOnline, leaveOnline } from '../net/online';
 import { BEATS, type Beat } from '../data/beats';
 import { announceAchievements } from '../game/achievements';
 import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game/finale';
@@ -28,6 +28,30 @@ let deathLog: DeathLog | undefined;
  * Vidas que sobram (caveiras do HUD) com `deaths` mortes: a mesma conta no início e depois de
  * cada morte. 0 = última vida; null = sem limite.
  */
+/**
+ * Distância (px) em que um golpe defendido quebra a defesa. Entre jogadores (Versus) segue
+ * POINT_BLANK; inimigo de golpe curto (goblin-tocha, abelha, porco, morcego) só quebra se
+ * estiver colado de verdade: metade do alcance do golpe dele.
+ */
+export function guardBreakRange(attackerIsPlayer: boolean, reach: number | undefined): number {
+  return attackerIsPlayer || reach === undefined ? POINT_BLANK : Math.min(POINT_BLANK, reach * 0.5);
+}
+
+/** Atordoamento (ms) da defesa quebrada: mais curto quando a IA quebra a defesa do jogador. */
+export function guardStunMs(attackerIsPlayer: boolean, victimIsPlayer: boolean): number {
+  return !attackerIsPlayer && victimIsPlayer ? 600 : 950;
+}
+
+/** Plaquinha atrás do texto do lampejo de memória e véu escuro (contraste ≥ 4,5:1). */
+export const MEMORY_PLATE = '#2a1a0ccc';
+export const MEMORY_VEIL = 0.45;
+
+/** Mistura duas cores 0xRRGGBB (`k` = quanto de `b`, de 0 a 1). */
+export function mixColor(a: number, b: number, k: number): number {
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 export function livesLeft(limit: number, deaths: number): number | null {
   return limit === Infinity ? null : Math.max(0, limit - 1 - deaths);
 }
@@ -163,11 +187,20 @@ const UNDERSEA_TIDE = 400;
 const SHARK_LEAP_V = 1050;
 const HANG_FEET = 236;
 
+/** Aviso (ms) da aranha pendurada entre ver o jogador e soltar do fio. */
+export const HANGER_WARN_MS = 350;
+
 interface Hanger {
   f: Fighter;
-  state: 'hang' | 'drop' | 'free';
+  /** 'warn': viu alguém embaixo, o fio treme e a sombra aparece antes de soltar. */
+  state: 'hang' | 'warn' | 'drop' | 'free';
   thread: Phaser.GameObjects.Graphics;
   bob?: Phaser.Tweens.Tween;
+  /** Quando solta do fio (estado 'warn'). */
+  dropAt?: number;
+  target?: Fighter;
+  /** Sombra no chão sob a aranha, do aviso até ela pousar. */
+  shadow?: Phaser.GameObjects.Ellipse;
 }
 const FACE_RANGE = 460;
 const SCREEN_TWEEN = 550;
@@ -648,6 +681,9 @@ export class GameScene extends Phaser.Scene {
             win: (sub) => this.storyWin(sub),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
             lights: () => this.enemies.filter((e) => e.f.alive && (e.f.def.base ?? e.f.def.id) === 'torchgob').map((e) => ({ x: e.f.x, y: e.f.feet - 50 })),
+            // Inimigos vivos e tiros inimigos: furos na escuridão para dar para vê-los (R2-06).
+            foes: () => this.enemies.filter((e) => e.f.alive).map((e) => ({ x: e.f.x, feet: e.f.feet })),
+            foeShots: () => this.projectiles.filter((p) => p.sprite.active && !p.owner.isPlayer).map((p) => ({ x: p.sprite.x, y: p.sprite.y })),
           },
           def.haunt,
         );
@@ -1141,13 +1177,13 @@ export class GameScene extends Phaser.Scene {
         const dir = Math.sign(b.x - a.x) || a.facing;
         if (parry) {
           this.parryFx(b, a.x);
-          this.guardBreak(a, -dir);
+          this.guardBreak(a, -dir, b);
           continue;
         }
         if (b.blocksFrom(a.x, hb.low)) {
-          if (Math.abs(a.x - b.x) <= POINT_BLANK) {
+          if (Math.abs(a.x - b.x) <= guardBreakRange(a.isPlayer, a.def.melee?.reach)) {
             // À queima-roupa: o golpe quebra a defesa e deixa o outro tonto.
-            this.guardBreak(b, dir);
+            this.guardBreak(b, dir, a);
             continue;
           }
           a.knockback(-dir, 360);
@@ -1185,8 +1221,9 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(90, () => (this.physics.world.timeScale = 1));
   }
 
-  private guardBreak(b: Fighter, dir: number): void {
-    b.stun(950);
+  /** Quebra a defesa de `b`. `by` é quem quebrou (define o tempo de tontura). */
+  private guardBreak(b: Fighter, dir: number, by?: Fighter): void {
+    b.stun(guardStunMs(by ? by.isPlayer : true, b.isPlayer));
     b.knockback(dir, 260);
     this.cameras.main.shake(140, 0.008);
     if (!b.def.guard) {
@@ -1499,7 +1536,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(D + 1)
       .setAlpha(0);
     const body = this.add
-      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: '25px', color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, w * 0.8) } })
+      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: '25px', color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, w * 0.8) }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(D + 1)
@@ -1537,7 +1574,8 @@ export class GameScene extends Phaser.Scene {
       this.time.delayedCall(200, () => this.cameras.main.shake(180, 0.006));
     }
     this.tweens.add({ targets: sepia, alpha: 0.85, duration: 260 });
-    this.tweens.add({ targets: dim, alpha: 0.22, duration: 260 });
+    // Véu escuro forte enquanto o texto está na tela: a lembrança se lê sobre qualquer cenário.
+    this.tweens.add({ targets: dim, alpha: MEMORY_VEIL, duration: 260 });
     this.tweens.add({ targets: [label, body], alpha: 1, duration: 320, delay: 120 });
     if (ghost) this.tweens.add({ targets: ghost, alpha: 0.6, duration: 300, yoyo: true, hold: Math.max(400, ms - 900) });
     const end = () => {
@@ -1672,6 +1710,9 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Força da VENTANIA (px/s): antes 95, sempre para um lado; agora menor e contra quem tem a vez. */
+  static readonly WIND_PX_S = 70;
+
   private updateChaos(time: number): void {
     const c = this.chaos;
     if (!c.nextDrop) {
@@ -1692,9 +1733,11 @@ export class GameScene extends Phaser.Scene {
       this.netEvents?.push(ev);
       c.event = ev;
       c.until = time + (ev === 'items' || ev === 'assist' ? 1500 : 8000);
-      c.windDir = chance(0.5) ? -1 : 1;
+      // Versus: o vento sopra contra quem tem a vez (freio de recuperação); sem líder, sorteia.
+      const lead = this.mode === 'versus' ? this.leader : -1;
+      c.windDir = lead === 0 ? -1 : lead === 1 ? 1 : chance(0.5) ? -1 : 1;
       const TEXT: Record<typeof ev, [string, string]> = {
-        wind: ['VENTANIA!', c.windDir > 0 ? 'o vento empurra para a direita ➜' : '⬅ o vento empurra para a esquerda'],
+        wind: ['VENTANIA!', lead >= 0 ? 'o vento sopra contra quem tem a vez' : c.windDir > 0 ? 'o vento empurra para a direita ➜' : '⬅ o vento empurra para a esquerda'],
         bones: ['CHUVA DE OSSOS!', 'olhe as sombras no chão'],
         items: ['CHUVA DE ITENS!', 'corra para pegar primeiro'],
         lowgrav: ['GRAVIDADE BAIXA!', 'pulos altíssimos'],
@@ -1713,7 +1756,9 @@ export class GameScene extends Phaser.Scene {
     }
     const fighters = [...this.players, ...this.enemies.map((e) => e.f)];
     if (c.event === 'wind') {
-      for (const f of fighters) if (f.alive) f.body.x += c.windDir * 95 * dt;
+      // A vez troca no meio da ventania: o vento vira junto (só usa 'leader', que está no resumo).
+      if (this.mode === 'versus' && this.leader >= 0) c.windDir = this.leader === 0 ? -1 : 1;
+      for (const f of fighters) if (f.alive) f.body.x += c.windDir * GameScene.WIND_PX_S * dt;
       if (Math.random() < 0.5) {
         const v = this.cameras.main.worldView;
         const y = Phaser.Math.Between(Math.round(v.y + 40), Math.round(v.bottom - 120));
@@ -2035,10 +2080,14 @@ export class GameScene extends Phaser.Scene {
     const story = this.mode === 'story';
     if (!this.players.includes(victim)) this.kills++;
     // Osso Teimoso (Empório): transformado, o golpe fatal só desfaz a forma e a caveira segue de pé.
-    if (story && cause === 'hit' && this.players.includes(victim) && victim.def.id !== 'skull' && victim.def.id !== 'villager' && !LEVELS[this.levelIndex].undersea && !victim.shiftHide && this.hasPerk(this.players.indexOf(victim), 'stubborn')) {
+    // No Versus vale uma vez por vida e protege menos (num jogo de um golpe ele dobraria a vida);
+    // quem acerta assim não ganha a vez (o retorno abaixo pula a troca de líder).
+    const versus = this.mode === 'versus';
+    if ((story || (versus && !victim.stubbornUsed)) && cause === 'hit' && this.players.includes(victim) && victim.def.id !== 'skull' && victim.def.id !== 'villager' && !LEVELS[this.levelIndex].undersea && !victim.shiftHide && this.hasPerk(this.players.indexOf(victim), 'stubborn')) {
+      if (versus) victim.stubbornUsed = true;
       victim.knockback(dir, 380);
       this.transform(this.players.indexOf(victim), 'skull');
-      victim.protect(1500);
+      victim.protect(versus ? 800 : 1500);
       this.popText(victim.x, victim.feet - 150, 'OSSO TEIMOSO!', '#d8b8ff');
       this.cameras.main.shake(120, 0.006);
       return;
@@ -2692,33 +2741,63 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateHangers(): void {
+    const now = this.time.now;
     for (const h of this.hangers) {
       const f = h.f;
       h.thread.clear();
-      if (!f.alive) continue;
-      if (h.state === 'hang') {
-        // Fio em pixel art: contorno escuro + seda clara.
-        const tx = Math.round(f.x);
+      if (!f.alive) {
+        h.shadow?.destroy();
+        h.shadow = undefined;
+        continue;
+      }
+      if (h.state === 'hang' || h.state === 'warn') {
+        // Fio em pixel art: contorno escuro + seda clara. No aviso, o fio treme.
+        const tx = Math.round(f.x) + (h.state === 'warn' ? (Math.floor(now / 40) % 2 ? 2 : -2) : 0);
         h.thread.fillStyle(0x1d1a2b, 1).fillRect(tx - 3, 60, 6, f.feet - f.def.head - 50);
         h.thread.fillStyle(0xeef6f8, 1).fillRect(tx - 1, 60, 3, f.feet - f.def.head - 50);
-        // Alguém passou por baixo? Salta em cima dele.
+      }
+      if (h.state === 'hang') {
+        // Alguém passou por baixo? Avisa ("!", fio tremendo e sombra no chão) e depois salta.
         const target = this.players.find((p) => p.alive && Math.abs(p.x - f.x) < 110 && p.feet > f.feet + 60);
         if (target) {
-          h.state = 'drop';
+          h.state = 'warn';
+          h.dropAt = now + HANGER_WARN_MS;
+          h.target = target;
           h.bob?.stop();
+          this.popText(f.x, f.feet - 20, '!', '#ff5c5c');
+          const gy = this.level.groundY(f.x) ?? FLOOR_Y;
+          h.shadow = this.add.ellipse(f.x, gy - 2, 34, 10, 0x000000, 0.35).setDepth(DEPTH.deco + 1);
+          this.tweens.add({ targets: h.shadow, scaleX: 1.6, scaleY: 1.4, alpha: 0.5, duration: HANGER_WARN_MS + 300 });
+        }
+      } else if (h.state === 'warn') {
+        if (now >= (h.dropAt ?? 0)) {
+          h.state = 'drop';
           this.unflipHanger(f);
           f.body.moves = true;
           f.body.setAllowGravity(true);
-          f.body.setVelocity(Math.sign(target.x - f.x) * 140, 120);
-          this.popText(f.x, f.feet - 20, '!', '#ff5c5c');
+          const tx = h.target?.alive ? h.target.x : f.x;
+          f.body.setVelocity(Math.sign(tx - f.x) * 140, 120);
         }
       } else if (h.state === 'drop') {
-        // Caindo: quem estiver embaixo é esmagado (a defesa não segura ataque de cima).
+        h.shadow?.setX(f.x);
+        // Caindo: quem estiver embaixo é esmagado (a defesa não segura ataque de cima), mas o
+        // contra no instante certo vale: a aranha fica tonta e o jogador vive.
         for (const p of this.players) {
           if (!p.alive || p.invulnerable) continue;
-          if (overlap(bodyBox(f), bodyBox(p))) this.killFighter(p, f, 'hit');
+          if (!overlap(bodyBox(f), bodyBox(p))) continue;
+          if (p.parries(f.x)) {
+            this.parryFx(p, f.x);
+            this.guardBreak(f, Math.sign(f.x - p.x) || p.facing, p);
+            h.state = 'free';
+            break;
+          }
+          this.killFighter(p, f, 'hit');
         }
         if (f.onGround) h.state = 'free';
+        if (h.state === 'free') {
+          h.shadow?.destroy();
+          h.shadow = undefined;
+        }
       }
     }
   }
@@ -3842,14 +3921,30 @@ export class GameScene extends Phaser.Scene {
     const readLocal = this.netLocal ?? (() => (quiet() ? emptyIntent() : mine.read()));
     net.attach(this, readLocal, () => this.netState());
     // O amigo saiu ou caiu, ou os dois jogos ficaram diferentes: avisa e volta ao menu.
+    // 'this.net' continua: sem ele, R e ENTER virariam "jogar de novo" do Versus local.
+    let over = false;
     const end = (title: string, sub: string) => {
-      if (!this.sys.isActive() || this.net !== net) return;
-      this.net = undefined;
+      if (over || !this.sys.isActive() || this.net !== net) return;
+      over = true;
+      // Ninguém ganha depois do aviso (a partida já não vale).
+      this.ended = true;
       this.ui?.banner(title, 2600, sub);
-      window.setTimeout(() => this.sys.isActive() && leaveOnline(this), 2800);
+      window.setTimeout(() => this.sys.isActive() && this.net === net && leaveOnline(this), 2800);
     };
-    net.onClose(() => end('O AMIGO SAIU', 'a partida terminou'));
-    net.onDesync(() => end('CONEXÃO PERDIDA', 'os dois jogos ficaram diferentes'));
+    net.onClose(() => {
+      if (!this.sys.isActive() || this.net !== net) return;
+      // Saiu depois do fim: o resultado fica na tela; só a revanche some (ver UIScene).
+      if (this.ended) {
+        if (!over) this.ui?.banner('O AMIGO SAIU', 2200, 'sem revanche desta vez');
+        over = true;
+        return;
+      }
+      const peer = this.nameOf(1 - net.seat);
+      if (currentOnline()?.leftReason === 'bye') end('VITÓRIA POR W.O.!', trf('{0} desistiu da partida', peer));
+      else end('O AMIGO CAIU', 'a conexão caiu · partida sem resultado');
+    });
+    // Divergiu: ninguém vence. Depois do fim, o resultado já mostrado continua valendo.
+    net.onDesync(() => !this.ended && end('PARTIDA ANULADA', 'os dois jogos ficaram diferentes · ninguém vence'));
   }
 
   /** Resumo de tudo que importa na partida (os dois computadores têm que dar o mesmo). */
@@ -4631,13 +4726,15 @@ export class GameScene extends Phaser.Scene {
     for (let i = 0; i < n; i++) {
       const px = x + Phaser.Math.Between(-30, 30) * size;
       const py = feet - Phaser.Math.Between(4, 70) * size;
-      const shade = Phaser.Math.RND.pick([0xf2f2ee, 0xdde3e6, 0xc9d1d6, 0xe9e4da]);
-      const puff = this.add.image(px, py, 'puff').setTint(shade).setDepth(DEPTH.fighters + 2).setScale(0.15).setAlpha(0.95);
+      // Baforada cinza puxada 40% para a cor do efeito (Xamã roxo, lava laranja...).
+      const shade = mixColor(Phaser.Math.RND.pick([0xf2f2ee, 0xdde3e6, 0xc9d1d6, 0xe9e4da]), tint, 0.4);
+      // Atrás dos lutadores e mais rala: a caveira e o inimigo continuam visíveis na fumaça.
+      const puff = this.add.image(px, py, 'puff').setTint(shade).setDepth(DEPTH.fighters - 1).setScale(0.15).setAlpha(0.7);
       this.tweens.add({
         targets: puff,
         x: px + (px - x) * 0.8 + Phaser.Math.Between(-10, 10),
         y: py - Phaser.Math.Between(25, 60) * size,
-        scale: Phaser.Math.FloatBetween(0.8, 1.35) * size,
+        scale: Phaser.Math.FloatBetween(0.7, 1.0) * size,
         alpha: 0,
         delay: Phaser.Math.Between(0, 90),
         duration: Phaser.Math.Between(650, 950),

@@ -1,0 +1,732 @@
+import Phaser from 'phaser';
+import { BODY_FONT, FONT, VIEW, W, hasKeyboard, wantsTouchControls } from '../config';
+import { CHARS, type CharId } from '../game/characters';
+import { DEVICES, connectedPads, padOrdinal, type DeviceId } from '../game/controls';
+import { LIVES, type CoopDifficulty } from '../game/coop';
+import { LEVELS } from '../game/level';
+import { playMusic } from '../game/music';
+import { sfx, typeDelay } from '../game/settings';
+import {
+  COOP_CHAPTERS,
+  COOP_ENDING,
+  COOP_INTRO,
+  COOP_LEVEL_IDS,
+  COOP_SPEAKER_NAME,
+  type CoopChapter,
+  type CoopLevelId,
+  type CoopLine,
+  type CoopSpeaker,
+} from '../data/coop';
+import { noTr, tr, trf } from '../i18n';
+import { backdrop } from '../ui/backdrop';
+import { PLAYER_HEX, PLAYER_TINT, pillButton, playerBadge } from '../ui/devices';
+import { hotkey, PAD } from '../ui/hotkey';
+
+/**
+ * Modo coop "O Elo Partido" (docs/coop/GDD-COOP.md §7.4, ARQUITETURA.md §7): tudo o que fica fora
+ * da fase numa cena só, em etapas.
+ *
+ *   intro   → abertura do modo (COOP_INTRO), na primeira vez (e no botão HISTÓRIA do mapa)
+ *   team    → a dupla: quem joga de Pico (P1, azul) e de Bolota (P2, vermelho), controles, dificuldade
+ *   map     → faixa das 4 fases (coop_1..coop_3 e o Troll do Vau), liberadas em sequência
+ *   chapter → falas do capítulo (COOP_CHAPTERS) antes de entrar na fase
+ *   ending  → final da v1 (COOP_ENDING) depois do troll, e o cartão "continua"
+ *
+ * "Quem é Pico" é a ordem dos controles: o jogador 1 da partida é sempre o Pico. TROCAR só troca os
+ * controles de lugar, então a GameScene não precisa saber de nada além de `devices`.
+ *
+ * A fase começa com `scene.start('loading', { next: 'game', data: { mode: 'coop', devices, coop: { level, diff } } })`.
+ * Ao vencer, o diretor do coop volta com `scene.start('coop', { stage: 'map', justDone: id, devices, diff })`
+ * (depois do troll a cena mostra o final sozinha).
+ *
+ * Celular: deitado, colunas lado a lado; em pé, as mesmas colunas maiores e os botões embaixo.
+ * Tudo funciona por teclado, controle e toque (como o resto das telas de fora da fase).
+ */
+
+type Stage = 'intro' | 'team' | 'map' | 'chapter' | 'ending';
+
+export interface CoopSceneData {
+  stage?: Stage;
+  devices?: DeviceId[];
+  diff?: CoopDifficulty;
+  /** Fase em foco no mapa / do capítulo. */
+  level?: CoopLevelId;
+  /** Fase recém-vencida (o mapa anda para a próxima; depois do troll vem o final). */
+  justDone?: CoopLevelId;
+}
+
+// ---------------------------------------------------------------------------------------------
+// Save do coop (leitura/escrita mínima). O dono do save é src/game/coopsave.ts (coop-programador-jogo);
+// enquanto ele não existe, a cena lê e grava a MESMA chave e o MESMO formato do contrato
+// (ARQUITETURA §5). Na etapa 2, trocar estas funções pelos imports de coopsave.ts.
+// ---------------------------------------------------------------------------------------------
+
+interface CoopSaveView {
+  v: 1;
+  done: CoopLevelId[];
+  diff: CoopDifficulty;
+  seenIntro: boolean;
+  best?: Partial<Record<CoopLevelId, number>>;
+}
+const SAVE_KEY = 'skullshift.coop.v1';
+let memSave: CoopSaveView | undefined;
+
+function readSave(): CoopSaveView {
+  const base: CoopSaveView = { v: 1, done: [], diff: 'normal', seenIntro: false };
+  if (memSave) return { ...memSave, done: [...memSave.done] };
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return base;
+    const o = JSON.parse(raw) as Partial<CoopSaveView>;
+    return {
+      ...o,
+      v: 1,
+      done: Array.isArray(o.done) ? o.done.filter((d): d is CoopLevelId => COOP_LEVEL_IDS.includes(d as CoopLevelId)) : [],
+      diff: o.diff === 'easy' || o.diff === 'hard' ? o.diff : 'normal',
+      seenIntro: !!o.seenIntro,
+    };
+  } catch {
+    return base;
+  }
+}
+
+function writeSave(patch: Partial<CoopSaveView>): void {
+  const s = { ...readSave(), ...patch };
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
+    memSave = undefined;
+  } catch {
+    memSave = s;
+  }
+}
+
+/** `coop_1` sempre; cada fase libera a seguinte (o troll depois de `coop_3`). */
+function unlocked(id: CoopLevelId, done: CoopLevelId[]): boolean {
+  const i = COOP_LEVEL_IDS.indexOf(id);
+  return i <= 0 || done.includes(COOP_LEVEL_IDS[i - 1]);
+}
+
+// ---------------------------------------------------------------------------------------------
+
+const INK = 0x1d1a2b;
+const CREAM = '#fff7dc';
+const DIFFS: CoopDifficulty[] = ['easy', 'normal', 'hard'];
+const DIFF_NAME: Record<CoopDifficulty, string> = { easy: 'FÁCIL', normal: 'PADRÃO', hard: 'DIFÍCIL' };
+/** Sem gestos: eles usam a tela inteira e não dividem com o parceiro. */
+const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'cpu'];
+/** Forma-base de cada lado (v1 sem CharId novo: ARQUITETURA §3.2). */
+const BASE_CHAR: [CharId, CharId] = ['goblin', 'gnome'];
+const HERO: Array<{ name: string; role: string }> = [
+  { name: 'PICO', role: 'Goblin batedor · lança curta, rápido e exagerado' },
+  { name: 'BOLOTA', role: 'Gnoma de funda · bolota de longe, conta tudo' },
+];
+/** Cor de cada fase no mapa (fundo do selo). */
+const LEVEL_TINT: Record<CoopLevelId, number> = { coop_1: 0x8a6a3a, coop_2: 0x2a8fd1, coop_3: 0x6a8a3a, coop_boss: 0x8a4a6a };
+
+function speakerChar(who: CoopSpeaker): CharId | undefined {
+  return who === 'pico' ? 'goblin' : who === 'bolota' ? 'gnome' : who === 'troll' ? 'troll' : undefined;
+}
+function speakerColor(who: CoopSpeaker): number {
+  return who === 'pico' ? PLAYER_TINT[0] : who === 'bolota' ? PLAYER_TINT[1] : who === 'troll' ? 0x5f8a3a : 0x9a6a36;
+}
+
+/** Índice da fase do coop em LEVELS (o slot do coop a põe lá ao carregar; −1 se ainda não). */
+function levelIndexOf(id: CoopLevelId): number {
+  return LEVELS.findIndex((l) => l.id === id);
+}
+
+export class CoopScene extends Phaser.Scene {
+  lastData: CoopSceneData = {};
+  private stage: Stage = 'team';
+  private devices: DeviceId[] = [];
+  private diff: CoopDifficulty = 'normal';
+  private sel = 0;
+  private done: CoopLevelId[] = [];
+  private prevPad: Array<Record<'l' | 'r' | 'u' | 'd' | 'a' | 'b' | 'x' | 'y' | 's', boolean>> = [];
+  /** Partes redesenhadas da etapa atual. */
+  private dyn: Phaser.GameObjects.GameObject[] = [];
+  // Diálogo
+  private lines: CoopLine[] = [];
+  private lineIdx = -1;
+  private typing?: Phaser.Time.TimerEvent;
+  private fullText = '';
+  private dlgText?: Phaser.GameObjects.Text;
+  private dlgName?: Phaser.GameObjects.Text;
+  private dlgPlate?: Phaser.GameObjects.Graphics;
+  private dlgArrow?: Phaser.GameObjects.Text;
+  private portraits: Partial<Record<CoopSpeaker, Phaser.GameObjects.Sprite>> = {};
+  private afterDialog: () => void = () => undefined;
+  private dlgDone = false;
+  // Mapa
+  private mapInfoTitle?: Phaser.GameObjects.Text;
+  private mapInfo?: Phaser.GameObjects.Text;
+  private walkers: Phaser.GameObjects.Sprite[] = [];
+  private nodeXY: Array<[number, number]> = [];
+
+  constructor() {
+    super('coop');
+  }
+
+  init(data: CoopSceneData): void {
+    this.lastData = data;
+    const save = readSave();
+    this.done = save.done;
+    this.diff = data.diff ?? save.diff;
+    this.devices = data.devices && data.devices.length === 2 && data.devices.every((d) => this.enabled(d)) ? [...data.devices] : this.defaults();
+    if (data.justDone && !this.done.includes(data.justDone)) this.done = [...this.done, data.justDone];
+    // Fase em foco: a pedida, a seguinte à recém-vencida, ou a primeira ainda não vencida e liberada.
+    const after = data.justDone ? COOP_LEVEL_IDS[Math.min(COOP_LEVEL_IDS.length - 1, COOP_LEVEL_IDS.indexOf(data.justDone) + 1)] : undefined;
+    const first = COOP_LEVEL_IDS.find((id) => !this.done.includes(id) && unlocked(id, this.done)) ?? COOP_LEVEL_IDS[COOP_LEVEL_IDS.length - 1];
+    this.sel = COOP_LEVEL_IDS.indexOf(data.level ?? after ?? first);
+    this.stage = data.stage ?? (data.justDone === 'coop_boss' ? 'ending' : save.seenIntro ? 'team' : 'intro');
+    this.prevPad = [];
+    this.dyn = [];
+    this.portraits = {};
+    this.walkers = [];
+    this.nodeXY = [];
+    this.typing = undefined;
+  }
+
+  create(): void {
+    playMusic(this.stage === 'ending' ? 'story' : 'world');
+    if (this.stage === 'intro') {
+      // Primeira vez: depois da abertura vem a dupla. Revendo pelo mapa: volta ao mapa.
+      const next: Stage = readSave().seenIntro ? 'map' : 'team';
+      return this.dialog(COOP_INTRO, () => (writeSave({ seenIntro: true }), this.go(next)));
+    }
+    if (this.stage === 'ending') return this.dialog(COOP_ENDING, () => this.endCard());
+    if (this.stage === 'chapter') {
+      const id = COOP_LEVEL_IDS[this.sel];
+      return this.dialog(COOP_CHAPTERS[id], () => this.play(id));
+    }
+    if (this.stage === 'map') return this.createMap();
+    return this.createTeam();
+  }
+
+  /** Reabre a cena em outra etapa, guardando a escolha (também é o que o giro do celular usa). */
+  private go(stage: Stage, extra: Partial<CoopSceneData> = {}): void {
+    this.scene.restart({ stage, devices: this.devices, diff: this.diff, level: COOP_LEVEL_IDS[this.sel], ...extra } satisfies CoopSceneData);
+  }
+
+  private back(): void {
+    sfx('select');
+    if (this.stage === 'map') this.go('team');
+    else this.scene.start('menu', { stage: 'modes' });
+  }
+
+  // =============================================================================================
+  // Dupla: personagens, controles e dificuldade
+  // =============================================================================================
+
+  private enabled(d: DeviceId): boolean {
+    const ord = padOrdinal(d);
+    if (ord !== null) return connectedPads(this).length > ord;
+    if (d === 'touch') return wantsTouchControls();
+    if (d.startsWith('kb')) return hasKeyboard();
+    return true;
+  }
+
+  private defaults(): DeviceId[] {
+    const pads = connectedPads(this).length;
+    if (pads >= 2) return ['pad0', 'pad1'];
+    if (wantsTouchControls() && !hasKeyboard()) return pads === 1 ? ['touch', 'pad0'] : ['touch', 'touch'];
+    return ['kb-left', pads === 1 ? 'pad0' : 'kb-right'];
+  }
+
+  /** O que o lado i pode usar agora: toque divide a tela; o resto não se repete; CPU só num lado. */
+  private options(i: number): DeviceId[] {
+    const other = this.devices[1 - i];
+    return COOP_DEVICES.filter((d) => this.enabled(d) && (d === 'touch' || d !== other));
+  }
+
+  private cycleDevice(i: number, dir: number): void {
+    const opts = this.options(i);
+    if (opts.length < 2) return void sfx('hit');
+    const at = Math.max(0, opts.indexOf(this.devices[i]));
+    this.devices[i] = opts[Phaser.Math.Wrap(at + dir, 0, opts.length)];
+    sfx('select');
+    this.drawTeam();
+  }
+
+  private swap(): void {
+    this.devices.reverse();
+    sfx('pick');
+    this.drawTeam();
+  }
+
+  private cycleDiff(dir = 1): void {
+    this.diff = DIFFS[Phaser.Math.Wrap(DIFFS.indexOf(this.diff) + dir, 0, DIFFS.length)];
+    writeSave({ diff: this.diff });
+    sfx('select');
+    this.drawTeam();
+  }
+
+  private confirmTeam(): void {
+    if (this.devices.every((d) => d === 'cpu')) return void sfx('hit');
+    sfx('pick');
+    this.go('map');
+  }
+
+  private createTeam(): void {
+    backdrop(this, 'O ELO PARTIDO');
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    this.add
+      .text(W / 2, P ? 225 : 104, 'COOP  ·  DOIS JOGADORES, UMA DUPLA', { fontFamily: FONT, fontSize: P ? '38px' : '24px', color: '#ffe066', stroke: '#10223a', strokeThickness: 7 })
+      .setOrigin(0.5);
+    const bs = P ? 1.5 : 0.9;
+    const by = P ? HH - 150 : 668;
+    hotkey(this, pillButton(this, P ? W / 2 - 300 : 170, by, '◀ VOLTAR', () => this.back(), 230).setScale(P ? 1.3 : 0.85), 'ESC', PAD.B, () => this.back());
+    hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'CONTINUAR  ▶', () => this.confirmTeam(), 270, 0xffe066).setScale(bs), 'ENTER', PAD.A, () => this.confirmTeam());
+    hotkey(this, pillButton(this, P ? W / 2 - 270 : 450, P ? HH - 330 : 668, '⇄ TROCAR', () => this.swap(), 220, 0x9fe8ff).setScale(P ? 1.3 : 0.8), 'X', PAD.Y, () => this.swap());
+    hotkey(this, pillButton(this, P ? W / 2 + 270 : 830, P ? HH - 330 : 668, 'DIFICULDADE', () => this.cycleDiff(), 270, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'T', PAD.X, () => this.cycleDiff());
+    this.add
+      .text(W / 2, P ? HH - 480 : 604, 'P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade', {
+        fontFamily: BODY_FONT,
+        fontSize: P ? '24px' : '14px',
+        color: '#bfd0e0',
+        align: 'center',
+        wordWrap: { width: P ? 1100 : 1200 },
+      })
+      .setOrigin(0.5);
+    const kb = this.input.keyboard!;
+    kb.on('keydown-A', () => this.cycleDevice(0, -1));
+    kb.on('keydown-D', () => this.cycleDevice(0, 1));
+    kb.on('keydown-LEFT', () => this.cycleDevice(1, -1));
+    kb.on('keydown-RIGHT', () => this.cycleDevice(1, 1));
+    this.drawTeam();
+  }
+
+  private clearDyn(): void {
+    this.dyn.forEach((o) => o.destroy());
+    this.dyn = [];
+  }
+
+  private keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
+    this.dyn.push(o);
+    return o;
+  }
+
+  private drawTeam(): void {
+    this.clearDyn();
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    const colW = P ? 580 : 520;
+    const colH = P ? Math.min(1100, HH - 900) : 400;
+    const top = P ? 300 : 140;
+    for (let i = 0; i < 2; i++) {
+      const cx = P ? (i === 0 ? W / 2 - 305 : W / 2 + 305) : i === 0 ? W / 2 - 290 : W / 2 + 290;
+      const g = this.keep(this.add.graphics());
+      g.fillStyle(INK, 0.9).fillRoundedRect(cx - colW / 2 - 5, top - 5, colW + 10, colH + 16, 26);
+      g.fillStyle(0x16304d, 0.96).fillRoundedRect(cx - colW / 2, top, colW, colH, 22);
+      g.lineStyle(5, PLAYER_TINT[i], 1).strokeRoundedRect(cx - colW / 2, top, colW, colH, 22);
+      this.keep(playerBadge(this, cx - colW / 2 + 40, top + 40, i + 1, P ? 30 : 24));
+      this.keep(
+        this.add
+          .text(cx, top + (P ? 46 : 38), HERO[i].name, { fontFamily: FONT, fontSize: P ? '60px' : '40px', color: PLAYER_HEX[i], stroke: '#10223a', strokeThickness: 9 })
+          .setOrigin(0.5),
+      );
+      // O bicho em pixel art, ampliado em múltiplo inteiro.
+      const d = CHARS[BASE_CHAR[i]];
+      const target = P ? colH * 0.42 : 170;
+      const sc = Math.max(1, Math.round(target / (d.head + 30)));
+      const feet = top + (P ? colH * 0.62 : 262);
+      const sp = this.keep(
+        this.add
+          .sprite(cx, feet, `${d.id}_idle`)
+          .setOrigin(0.5, d.feetY / d.frame)
+          .setScale(sc)
+          .setFlipX(i === 1),
+      );
+      if (this.anims.exists(`${d.id}_idle`)) sp.play(`${d.id}_idle`);
+      this.keep(this.add.ellipse(cx, feet + 4, 90 * sc * 0.5, 16 * sc * 0.5, 0x10223a, 0.35)).setDepth(-1);
+      this.keep(
+        this.add
+          .text(cx, feet + (P ? 40 : 26), HERO[i].role, { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: CREAM, align: 'center', wordWrap: { width: colW - 40 } })
+          .setOrigin(0.5, 0),
+      );
+      // Controle: ◀ nome ▶ (toque nas setas também troca).
+      const dy = top + colH - (P ? 80 : 54);
+      const dev = DEVICES[this.devices[i]];
+      const name = this.keep(
+        this.add.text(cx, dy, dev.name, { fontFamily: FONT, fontSize: P ? '32px' : '22px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5),
+      );
+      this.keep(this.add.text(cx, dy + (P ? 40 : 26), dev.detail, { fontFamily: BODY_FONT, fontSize: P ? '22px' : '14px', color: '#bfd0e0' }).setOrigin(0.5));
+      const many = this.options(i).length > 1;
+      for (const dir of [-1, 1]) {
+        const ax = cx + dir * Math.max(name.width / 2 + (P ? 50 : 34), colW / 2 - (P ? 50 : 36));
+        const a = this.keep(
+          this.add
+            .text(ax, dy, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: P ? '48px' : '30px', color: many ? CREAM : '#5a6878' })
+            .setOrigin(0.5)
+            .setInteractive({ useHandCursor: true }),
+        );
+        a.on('pointerdown', () => this.cycleDevice(i, dir));
+      }
+    }
+    // Vidas da dupla pela dificuldade.
+    const lives = LIVES[this.diff];
+    this.keep(
+      this.add
+        .text(W / 2, P ? top + colH + 70 : 568, trf('{0}  ·  {1} vidas da dupla', tr(DIFF_NAME[this.diff]), lives), {
+          fontFamily: FONT,
+          fontSize: P ? '40px' : '24px',
+          color: CREAM,
+          stroke: '#10223a',
+          strokeThickness: 7,
+        })
+        .setOrigin(0.5),
+    );
+  }
+
+  // =============================================================================================
+  // Mapa das 4 fases
+  // =============================================================================================
+
+  private createMap(): void {
+    backdrop(this, 'O ELO PARTIDO');
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    const n = COOP_LEVEL_IDS.length;
+    const midY = P ? HH * 0.36 : 300;
+    const span = P ? 1000 : 960;
+    this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -40 : 40) * (P ? 1.4 : 1)]);
+    // Trilha pontilhada entre as fases (aberta até onde a dupla chegou).
+    const path = this.add.graphics();
+    for (let i = 0; i < n - 1; i++) {
+      const [x0, y0] = this.nodeXY[i];
+      const [x1, y1] = this.nodeXY[i + 1];
+      const open = unlocked(COOP_LEVEL_IDS[i + 1], this.done);
+      for (let t = 0.12; t < 0.9; t += 0.08) {
+        path.fillStyle(open ? 0xfff7dc : 0x5a6878, open ? 0.95 : 0.7).fillCircle(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, P ? 7 : 5);
+      }
+    }
+    COOP_LEVEL_IDS.forEach((id, i) => this.drawNode(id, i));
+
+    // Pico e Bolota em pé sobre a fase escolhida.
+    this.walkers = BASE_CHAR.map((c, i) => {
+      const d = CHARS[c];
+      const s = this.add
+        .sprite(0, 0, `${c}_idle`)
+        .setOrigin(0.5, d.feetY / d.frame)
+        .setScale(P ? 0.9 : 0.6)
+        .setFlipX(i === 1)
+        .setDepth(5);
+      if (this.anims.exists(`${c}_idle`)) s.play(`${c}_idle`);
+      return s;
+    });
+    this.placeWalkers(false);
+
+    // Painel da fase.
+    const py = P ? HH * 0.36 + 330 : 470;
+    const pw = P ? 1120 : 1000;
+    const ph = P ? 300 : 120;
+    const g = this.add.graphics();
+    g.fillStyle(0x10223a, 0.92).fillRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
+    g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
+    this.mapInfoTitle = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 30 : 16), '', { fontFamily: FONT, fontSize: P ? '44px' : '28px', color: '#ffe066' });
+    this.mapInfo = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 100 : 56), '', {
+      fontFamily: BODY_FONT,
+      fontSize: P ? '30px' : '18px',
+      color: CREAM,
+      wordWrap: { width: pw - 52 },
+    });
+    this.add
+      .text(W / 2, P ? py + ph + 40 : py + ph + 20, trf('{0}  ·  {1} vidas da dupla', tr(DIFF_NAME[this.diff]), LIVES[this.diff]), {
+        fontFamily: BODY_FONT,
+        fontSize: P ? '26px' : '15px',
+        color: '#bfd0e0',
+      })
+      .setOrigin(0.5);
+
+    const by = P ? HH - 150 : 668;
+    hotkey(this, pillButton(this, P ? W / 2 - 300 : 170, by, '◀ DUPLA', () => this.back(), 220).setScale(P ? 1.3 : 0.85), 'ESC', PAD.B, () => this.back());
+    hotkey(this, pillButton(this, P ? W / 2 : 500, P ? HH - 330 : 668, 'HISTÓRIA', () => this.go('intro'), 220, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'H', PAD.Y, () => this.go('intro'));
+    hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(P ? 1.5 : 0.95), 'ENTER', PAD.A, () => this.enter());
+    const kb = this.input.keyboard!;
+    for (const k of ['LEFT', 'A']) kb.on(`keydown-${k}`, () => this.moveSel(-1));
+    for (const k of ['RIGHT', 'D']) kb.on(`keydown-${k}`, () => this.moveSel(1));
+    kb.on('keydown-SPACE', () => this.enter());
+    this.updateMapInfo();
+  }
+
+  private drawNode(id: CoopLevelId, i: number): void {
+    const P = VIEW.portrait;
+    const [x, y] = this.nodeXY[i];
+    const open = unlocked(id, this.done);
+    const won = this.done.includes(id);
+    const boss = id === 'coop_boss';
+    const r = (boss ? 58 : 48) * (P ? 1.35 : 1);
+    const g = this.add.graphics();
+    g.fillStyle(INK, 1).fillCircle(0, 6, r + 6);
+    g.fillStyle(open ? LEVEL_TINT[id] : 0x3a4a5a, 1).fillCircle(0, 0, r);
+    g.lineStyle(5, won ? 0xffe066 : open ? 0xfff7dc : 0x5a6878, 1).strokeCircle(0, 0, r);
+    const label = this.add
+      .text(0, 0, boss ? '☠' : String(i + 1), { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: open ? CREAM : '#6a7888', stroke: '#10223a', strokeThickness: 6 })
+      .setOrigin(0.5);
+    const parts: Phaser.GameObjects.GameObject[] = [g, label];
+    if (!open) parts.push(this.add.text(r * 0.55, r * 0.55, '🔒', { fontSize: `${Math.round(r * 0.6)}px` }).setOrigin(0.5));
+    if (won) parts.push(this.add.text(r * 0.62, -r * 0.62, '✔', { fontFamily: FONT, fontSize: `${Math.round(r * 0.6)}px`, color: '#9be37a', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5));
+    const name = this.add
+      .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: P ? '28px' : '18px', color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: P ? 260 : 220 } })
+      .setOrigin(0.5, 0);
+    parts.push(name);
+    const c = this.add.container(x, y, parts).setSize(r * 2, r * 2).setInteractive({ useHandCursor: true });
+    c.on('pointerdown', () => {
+      if (this.sel === i) this.enter();
+      else this.setSel(i);
+    });
+  }
+
+  private placeWalkers(tween: boolean): void {
+    const [x, y] = this.nodeXY[this.sel] ?? [W / 2, 300];
+    const r = (COOP_LEVEL_IDS[this.sel] === 'coop_boss' ? 58 : 48) * (VIEW.portrait ? 1.35 : 1);
+    this.walkers.forEach((s, i) => {
+      const tx = x + (i === 0 ? -1 : 1) * (VIEW.portrait ? 46 : 30);
+      const ty = y - r - 4;
+      if (!tween) return void s.setPosition(tx, ty);
+      this.tweens.killTweensOf(s);
+      s.setFlipX(tx < s.x);
+      this.tweens.add({ targets: s, x: tx, y: ty, duration: 380, ease: 'Sine.easeInOut', onComplete: () => s.setFlipX(i === 1) });
+    });
+  }
+
+  private moveSel(dir: number): void {
+    const next = Phaser.Math.Clamp(this.sel + dir, 0, COOP_LEVEL_IDS.length - 1);
+    if (next === this.sel) return;
+    this.setSel(next);
+  }
+
+  private setSel(i: number): void {
+    this.sel = i;
+    sfx('select');
+    this.placeWalkers(true);
+    this.updateMapInfo();
+  }
+
+  private updateMapInfo(): void {
+    const id = COOP_LEVEL_IDS[this.sel];
+    const ch = COOP_CHAPTERS[id];
+    const open = unlocked(id, this.done);
+    const tag = id === 'coop_boss' ? tr('CHEFE') : trf('FASE {0}', this.sel + 1);
+    this.mapInfoTitle?.setText(`${tag}  ·  ${tr(ch.title)}${this.done.includes(id) ? '  ✔' : ''}`);
+    this.mapInfo?.setText(open ? ch.blurb : id === 'coop_boss' ? 'Trancada: vençam A Mata das Teias para chegar ao Vau Fundo.' : 'Trancada: vençam a fase anterior juntos.');
+  }
+
+  private enter(): void {
+    const id = COOP_LEVEL_IDS[this.sel];
+    if (!unlocked(id, this.done)) {
+      sfx('hit');
+      this.cameras.main.shake(120, 0.004);
+      return;
+    }
+    sfx('pick');
+    this.go('chapter', { level: id });
+  }
+
+  private play(id: CoopLevelId): void {
+    const idx = levelIndexOf(id);
+    this.scene.start('loading', {
+      next: 'game',
+      data: { mode: 'coop', devices: [...this.devices], coop: { level: id, diff: this.diff }, ...(idx >= 0 ? { level: idx } : {}) },
+    });
+  }
+
+  // =============================================================================================
+  // Diálogo (abertura, capítulos e final): retratos grandes, plaquinha do nome, texto letra a letra
+  // =============================================================================================
+
+  private dialog(ch: CoopChapter, after: () => void): void {
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    this.afterDialog = after;
+    this.lines = ch.lines;
+    this.lineIdx = -1;
+    this.dlgDone = false;
+    // Céu da noite em que o elo caiu: o mesmo fundo das telas de menu, mais escuro.
+    backdrop(this, '');
+    this.add.rectangle(0, 0, W, HH, 0x0b1626, 0.55).setOrigin(0);
+    this.add
+      .text(W / 2, P ? 200 : 60, ch.title.toUpperCase(), { fontFamily: FONT, fontSize: P ? '64px' : '44px', color: CREAM, stroke: '#10223a', strokeThickness: 11 })
+      .setOrigin(0.5);
+    this.add
+      .text(W / 2, P ? 280 : 108, ch.blurb, { fontFamily: BODY_FONT, fontSize: P ? '28px' : '18px', color: '#bfd0e0', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
+      .setOrigin(0.5);
+    const boxH = P ? 420 : 190;
+    const boxTop = P ? HH - boxH - 300 : 720 - boxH - 30;
+    const g = this.add.graphics().setDepth(8);
+    g.fillStyle(INK, 0.95).fillRoundedRect(36, boxTop, W - 72, boxH, 18);
+    g.lineStyle(4, 0xfff7dc, 0.9).strokeRoundedRect(36, boxTop, W - 72, boxH, 18);
+    this.dlgPlate = this.add.graphics().setDepth(9);
+    this.dlgName = this.add.text(90, boxTop - 4, '', { fontFamily: FONT, fontSize: P ? '38px' : '26px', color: '#ffffff', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(10);
+    this.dlgText = this.add
+      .text(76, boxTop + (P ? 60 : 36), '', { fontFamily: BODY_FONT, fontSize: P ? '40px' : '26px', color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
+      .setDepth(10);
+    this.dlgArrow = this.add.text(W - 80, boxTop + boxH - 30, '▼', { fontFamily: FONT, fontSize: P ? '36px' : '24px', color: '#ffe066' }).setOrigin(0.5).setDepth(10);
+    this.tweens.add({ targets: this.dlgArrow, y: this.dlgArrow.y + 8, duration: 420, yoyo: true, repeat: -1 });
+    // Retratos: Pico à esquerda, Bolota (ou o troll) à direita; 'dupla' destaca os dois.
+    const feet = boxTop + 26;
+    const place = (who: CoopSpeaker, side: 'left' | 'right') => {
+      const id = speakerChar(who);
+      if (!id) return;
+      const d = CHARS[id];
+      const target = P ? 520 : 300;
+      const sc = Math.max(1, Math.round(target / (d.head + 40)));
+      const x = side === 'left' ? W * (P ? 0.28 : 0.22) : W * (P ? 0.72 : 0.78);
+      const sp = this.add
+        .sprite(x, feet, `${id}_idle`)
+        .setOrigin(0.5, d.feetY / d.frame)
+        .setScale(who === 'troll' ? Math.max(1, sc - 1) : sc)
+        .setFlipX(side === 'right')
+        .setDepth(6)
+        .setAlpha(0);
+      if (this.anims.exists(`${id}_idle`)) sp.play(`${id}_idle`);
+      this.portraits[who] = sp;
+    };
+    place('pico', 'left');
+    place(ch.lines.some((l) => l.who === 'troll') ? 'troll' : 'bolota', 'right');
+    // Com o troll em cena, a Bolota fica atrás do Pico (menor), para a dupla aparecer junta.
+    if (this.portraits.troll) {
+      place('bolota', 'left');
+      this.portraits.bolota?.setX(W * (P ? 0.12 : 0.08)).setDepth(5);
+    }
+
+    const zone = this.add.zone(0, 0, W, HH).setOrigin(0).setInteractive().setDepth(1);
+    zone.on('pointerdown', () => this.advance());
+    hotkey(this, pillButton(this, W - (P ? 170 : 120), P ? HH - 150 : 44, 'PULAR ▶▶', () => this.finishDialog(), 200).setScale(P ? 1.2 : 0.7).setDepth(12), 'ESC', PAD.B, () => this.finishDialog());
+    const kb = this.input.keyboard!;
+    for (const k of ['ENTER', 'SPACE', 'F', 'J']) kb.on(`keydown-${k}`, () => this.advance());
+    this.advance();
+  }
+
+  private advance(): void {
+    if (this.dlgDone) return;
+    if (this.typing) {
+      // Toque no meio da frase: mostra a frase inteira.
+      this.typing.remove();
+      this.typing = undefined;
+      noTr(this.dlgText!).setText(this.fullText);
+      this.dlgArrow?.setVisible(true);
+      return;
+    }
+    this.lineIdx++;
+    if (this.lineIdx >= this.lines.length) return this.finishDialog();
+    if (this.lineIdx > 0) sfx('click');
+    this.showLine(this.lines[this.lineIdx]);
+  }
+
+  private finishDialog(): void {
+    if (this.dlgDone) return;
+    this.dlgDone = true;
+    this.typing?.remove();
+    this.typing = undefined;
+    sfx('select');
+    this.afterDialog();
+  }
+
+  private showLine(line: CoopLine): void {
+    const P = VIEW.portrait;
+    for (const [who, sp] of Object.entries(this.portraits) as Array<[CoopSpeaker, Phaser.GameObjects.Sprite]>) {
+      const on = line.who === who || (line.who === 'dupla' && (who === 'pico' || who === 'bolota'));
+      if (sp.alpha === 0) this.tweens.add({ targets: sp, alpha: 1, duration: 240 });
+      sp.setTint(on ? 0xffffff : 0x4a5570);
+      if (on) this.tweens.add({ targets: sp, y: sp.y - 10, duration: 120, yoyo: true });
+    }
+    const name = tr(COOP_SPEAKER_NAME[line.who]).toUpperCase();
+    const t = this.dlgName!;
+    noTr(t).setText(name);
+    const pw = t.width + 50;
+    const ph = P ? 64 : 44;
+    const px = t.x - 20;
+    const py = t.y;
+    this.dlgPlate!.clear()
+      .fillStyle(INK, 1)
+      .fillRect(px - 4, py - ph / 2 - 4, pw + 8, ph + 8)
+      .fillStyle(0xfff7dc, 1)
+      .fillRect(px - 2, py - ph / 2 - 2, pw + 4, ph + 4)
+      .fillStyle(speakerColor(line.who), 1)
+      .fillRect(px, py - ph / 2, pw, ph);
+    this.fullText = tr(line.text);
+    const txt = noTr(this.dlgText!);
+    txt.setText('');
+    this.dlgArrow?.setVisible(false);
+    if (typeDelay() === 0) {
+      txt.setText(this.fullText);
+      this.dlgArrow?.setVisible(true);
+      return;
+    }
+    let n = 0;
+    this.typing = this.time.addEvent({
+      delay: typeDelay(),
+      repeat: this.fullText.length - 1,
+      callback: () => {
+        n++;
+        txt.setText(this.fullText.slice(0, n));
+        if (n >= this.fullText.length) {
+          this.typing = undefined;
+          this.dlgArrow?.setVisible(true);
+        }
+      },
+    });
+  }
+
+  /** Depois do final: cartão "continua" e volta ao mapa. */
+  private endCard(): void {
+    this.tweens.killAll();
+    this.children.removeAll(true);
+    this.input.keyboard?.removeAllListeners();
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    backdrop(this, 'O ELO PARTIDO');
+    this.add.rectangle(0, 0, W, HH, 0x0b1626, 0.4).setOrigin(0);
+    this.add
+      .text(W / 2, HH * 0.36, 'A DUPLA PASSOU O VAU', { fontFamily: FONT, fontSize: P ? '70px' : '48px', color: '#ffe066', stroke: '#10223a', strokeThickness: 11 })
+      .setOrigin(0.5);
+    this.add
+      .text(W / 2, HH * 0.36 + (P ? 110 : 70), 'O elo aponta para o meio da ilha. A história de Pico e Bolota continua...', {
+        fontFamily: BODY_FONT,
+        fontSize: P ? '34px' : '22px',
+        color: CREAM,
+        align: 'center',
+        wordWrap: { width: P ? 1100 : 900 },
+      })
+      .setOrigin(0.5);
+    // Os dois lado a lado, juntos.
+    BASE_CHAR.forEach((c, i) => {
+      const d = CHARS[c];
+      const s = this.add
+        .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 120 : 80), HH * 0.36 + (P ? 420 : 250), `${c}_idle`)
+        .setOrigin(0.5, d.feetY / d.frame)
+        .setScale(P ? 2 : 1.2)
+        .setFlipX(i === 1);
+      if (this.anims.exists(`${c}_idle`)) s.play(`${c}_idle`);
+    });
+    const done = () => this.go('map', { level: 'coop_boss' });
+    hotkey(this, pillButton(this, W / 2, P ? HH - 200 : 650, 'VOLTAR AO MAPA', done, 320, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.A, done);
+  }
+
+  // =============================================================================================
+  // Controles físicos (o teclado e o toque já são tratados pelos botões/hotkeys)
+  // =============================================================================================
+
+  update(): void {
+    const pads = connectedPads(this);
+    pads.slice(0, 2).forEach((pad, k) => {
+      const ax = pad.axes[0]?.getValue() ?? 0;
+      const ay = pad.axes[1]?.getValue() ?? 0;
+      const b = (i: number) => !!pad.buttons[i]?.pressed;
+      const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), b: b(1), x: b(2), y: b(3), s: b(9) };
+      const pv = this.prevPad[k] ?? { l: true, r: true, u: true, d: true, a: true, b: true, x: true, y: true, s: true };
+      this.prevPad[k] = st;
+      // Nas falas, A passa a frase (B já é o PULAR).
+      if ((this.stage === 'intro' || this.stage === 'chapter' || this.stage === 'ending') && st.a && !pv.a) return this.advance();
+      const dir = st.l && !pv.l ? -1 : st.r && !pv.r ? 1 : 0;
+      if (!dir) return;
+      if (this.stage === 'team') {
+        // Cada controle troca o lado em que ele está (ou o do seu número, se não estiver em nenhum).
+        const mine = this.devices.indexOf(`pad${k}` as DeviceId);
+        this.cycleDevice(mine >= 0 ? mine : k, dir);
+      } else if (this.stage === 'map') this.moveSel(dir);
+    });
+  }
+}

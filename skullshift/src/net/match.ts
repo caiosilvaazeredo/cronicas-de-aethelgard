@@ -16,7 +16,30 @@ type Ctrl =
   | { t: 'pong'; id: number }
   | { t: 'start'; level: number; seed: number; delay: number }
   | { t: 'again' }
+  | { t: 'away' }
+  | { t: 'back' }
   | { t: 'bye' };
+
+/** Por que o amigo saiu: 'bye' = de propósito (botão SAIR, fechou a sala); 'drop' = a conexão caiu. */
+export type LeftReason = 'bye' | 'drop';
+
+/** Maior mensagem aceita (o pacote do lockstep tem poucas centenas de bytes). */
+export const MAX_MSG = 4096;
+/** Quantos pings por segundo o outro lado pode pedir (mais que isso é ignorado). */
+const PING_PER_SEC = 10;
+
+/**
+ * Ida e volta e oscilação de uma série de medidas (ms), sem se deixar levar por um pico: a
+ * mediana, e como oscilação o segundo pior menos a mediana (o pior sozinho pode ser um soluço).
+ */
+export function rttStats(samples: number[]): { rtt: number; jitter: number } {
+  if (!samples.length) return { rtt: 1000, jitter: 0 };
+  const s = [...samples].sort((a, b) => a - b);
+  const mid = s.length >> 1;
+  const rtt = s.length % 2 ? s[mid] : (s[mid - 1] + s[mid]) / 2;
+  const second = s.length >= 2 ? s[s.length - 2] : s[0];
+  return { rtt, jitter: Math.max(0, second - rtt) };
+}
 
 /** Quadros de atraso de comando para uma ida e volta de 'rttMs': metade dela, mais 2 de folga (3 a 12). */
 export function delayFor(rttMs: number, jitterMs = 0): number {
@@ -50,14 +73,25 @@ export class OnlineMatch {
   /** Oscilação da rede na última medição (pior menos melhor ida e volta), em ms. */
   jitter = 0;
   peerWantsRematch = false;
+  /** O amigo trocou de janela ou minimizou o jogo (o navegador pausa a aba dele). */
+  peerAway = false;
+  /** A conexão oscilou e está tentando voltar. */
+  unstable = false;
+  /** Por que o amigo saiu (vazio enquanto ele está aqui). */
+  leftReason: LeftReason | null = null;
+  /** 'lobby' antes da primeira partida; 'playing' depois (só a revanche começa outra). */
+  phase: 'lobby' | 'playing' = 'lobby';
   private wantRematch = false;
+  private gotHello = false;
+  private pingWindow = 0;
+  private pingCount = 0;
   private lastLevel = 0;
   private lastDelay = 4;
   private startCbs: Array<(m: NetMatch) => void> = [];
   private leftCbs: Array<() => void> = [];
   private helloCbs: Array<() => void> = [];
   private gameSubs: Array<(d: string) => void> = [];
-  private pings = new Map<number, { t0: number; done: (ms: number) => void }>();
+  private pings = new Map<number, { t0: number; done: (ms: number | null) => void }>();
   private pingId = 0;
   private gone = false;
 
@@ -67,15 +101,21 @@ export class OnlineMatch {
     readonly name: string,
   ) {
     link.onMessage((d) => this.receive(d));
-    link.onClose(() => this.peerGone());
+    link.onClose(() => this.peerGone('drop'));
+    link.onUnstable?.((u) => (this.unstable = u));
     this.send({ t: 'hello', name });
   }
 
+  /** Controle vai pelo canal confiável (se houver): 'start' ou 'again' perdido travaria a sala. */
   private send(m: Ctrl): void {
-    this.link.send(JSON.stringify(m));
+    const d = JSON.stringify(m);
+    if (this.link.sendCtrl) this.link.sendCtrl(d);
+    else this.link.send(d);
   }
 
   private receive(d: string): void {
+    // Pacote gigante não é do jogo: nem chega a ser lido.
+    if (typeof d !== 'string' || d.length > MAX_MSG) return;
     let m: Ctrl | { t?: undefined };
     try {
       m = JSON.parse(d);
@@ -87,12 +127,22 @@ export class OnlineMatch {
     if (!m.t) return this.gameSubs.forEach((s) => s(d));
     switch (m.t) {
       case 'hello':
+        // Uma vez só: o nome não muda no meio da partida.
+        if (this.gotHello) break;
+        this.gotHello = true;
         this.peerName = sanePeerName(m.name);
         this.helloCbs.forEach((c) => c());
         break;
-      case 'ping':
+      case 'ping': {
+        const now = performance.now();
+        if (now - this.pingWindow >= 1000) {
+          this.pingWindow = now;
+          this.pingCount = 0;
+        }
+        if (++this.pingCount > PING_PER_SEC || typeof m.id !== 'number') break;
         this.send({ t: 'pong', id: m.id });
         break;
+      }
       case 'pong': {
         const p = this.pings.get(m.id);
         if (p) {
@@ -103,7 +153,9 @@ export class OnlineMatch {
       }
       case 'start': {
         // Só quem criou a sala começa; e uma fase ou atraso estragado travaria a partida.
-        const s = this.seat === 1 ? saneStart(m) : null;
+        // No meio da partida, só vale como revanche que os dois pediram.
+        const can = this.seat === 1 && (this.phase === 'lobby' || (this.wantRematch && this.peerWantsRematch));
+        const s = can ? saneStart(m) : null;
         if (s) this.begin({ seat: this.seat, ...s, loadouts: [[], []] });
         break;
       }
@@ -111,8 +163,14 @@ export class OnlineMatch {
         this.peerWantsRematch = true;
         this.maybeRematch();
         break;
+      case 'away':
+        this.peerAway = true;
+        break;
+      case 'back':
+        this.peerAway = false;
+        break;
       case 'bye':
-        this.peerGone();
+        this.peerGone('bye');
         break;
     }
   }
@@ -122,22 +180,29 @@ export class OnlineMatch {
     else this.helloCbs.push(cb);
   }
 
-  /** Mede a ida e volta (a menor de 'n' tentativas), em ms. */
+  /**
+   * Mede a ida e volta, em ms: 'n' respostas (no máximo 8 tentativas), sem contar a primeira
+   * (a conexão ainda está esquentando) nem as que não voltaram em 1 s. Usa a mediana.
+   */
   async measure(n = 5): Promise<number> {
-    let best = Infinity;
-    let worst = 0;
-    for (let i = 0; i < n; i++) {
+    const got: number[] = [];
+    for (let tries = 0; tries < 8 && got.length < n; tries++) {
       const id = ++this.pingId;
-      const ms = await new Promise<number>((done) => {
+      const ms = await new Promise<number | null>((done) => {
         this.pings.set(id, { t0: performance.now(), done });
         this.send({ t: 'ping', id });
-        setTimeout(() => this.pings.has(id) && (this.pings.delete(id), done(1000)), 1000);
+        setTimeout(() => this.pings.has(id) && (this.pings.delete(id), done(null)), 1000);
       });
-      best = Math.min(best, ms);
-      worst = Math.max(worst, ms);
+      if (tries > 0 && ms !== null) got.push(ms);
     }
-    this.jitter = worst - best;
-    return best;
+    const { rtt, jitter } = rttStats(got);
+    this.jitter = jitter;
+    return rtt;
+  }
+
+  /** Avisa o amigo que este jogo saiu da tela (true) ou voltou (false). */
+  away(on: boolean): void {
+    if (!this.gone) this.send({ t: on ? 'away' : 'back' });
   }
 
   /** Quem criou a sala começa a partida (fase e atraso). */
@@ -168,6 +233,7 @@ export class OnlineMatch {
   }
 
   private begin(m: NetMatch): void {
+    this.phase = 'playing';
     this.wantRematch = false;
     this.peerWantsRematch = false;
     this.lastLevel = m.level;
@@ -200,9 +266,17 @@ export class OnlineMatch {
     setTimeout(() => this.link.close(), 50);
   }
 
-  private peerGone(): void {
+  /** A espera passou do limite: trata como se a conexão tivesse caído. */
+  drop(): void {
+    if (this.gone) return;
+    this.peerGone('drop');
+    this.link.close();
+  }
+
+  private peerGone(why: LeftReason): void {
     if (this.gone) return;
     this.gone = true;
+    this.leftReason = why;
     this.leftCbs.forEach((c) => c());
   }
 }

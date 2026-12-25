@@ -2,6 +2,7 @@ import { steamPresence } from '../game/platform';
 import { sfx } from '../game/settings';
 import { seat } from '../game/foot';
 import Phaser from 'phaser';
+import { Px } from '../ui/pixelart';
 import { tr } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { playMusic } from '../game/music';
@@ -23,6 +24,35 @@ const MW = 1280;
 const MH = 720;
 const COLS = 9;
 const INK = 0x1d1a2b;
+
+/**
+ * Lagoa do mapa-múndi (Lagoa dos Lagartos) em pixel art: feijão irregular de 3 tons de água com
+ * margem de grama e contorno escuro, na escala 3 (180x78, o tamanho da antiga elipse lisa).
+ */
+function makeWorldPond(scene: Phaser.Scene): void {
+  if (scene.textures.exists('world_pond')) return;
+  const PW = 60, PH = 26;
+  const p = new Px(PW, PH);
+  const D = 0x2f9ad8, M = 0x39b5fd, L = 0x8fd9ff, BANK = 0x6a9a4a, BANKL = 0x8cc063;
+  // Feijão: soma de três "bolhas" elípticas, com um recuo no meio da margem de cima.
+  const blobs: Array<[number, number, number, number]> = [[16, 14, 14, 10], [36, 12, 15, 10], [47, 15, 10, 8]];
+  const inside = (x: number, y: number, grow = 0) =>
+    blobs.some(([cx, cy, rx, ry]) => ((x - cx) / (rx + grow)) ** 2 + ((y - cy) / (ry + grow)) ** 2 <= 1) && !(((x - 27) / 6) ** 2 + ((y - 2) / 4) ** 2 < 1);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (inside(x, y, 1)) p.set(x, y, BANK);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (inside(x, y, 1) && !inside(x, y - 1, 1)) p.set(x, y, BANKL);
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (inside(x, y)) p.set(x, y, D);
+  // Água média por dentro (borda de cima fica escura: a margem faz sombra), reflexo claro em traços.
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) if (inside(x, y) && inside(x, y - 2) && inside(x - 1, y) && inside(x + 1, y) && inside(x, y + 1)) p.set(x, y, M);
+  for (const [x, y, w] of [[9, 12, 6], [11, 13, 3], [30, 10, 8], [33, 11, 3], [43, 17, 5], [22, 18, 4]]) p.rect(x, y, w, 1, L);
+  // Tira os pixels soltos nas pontas das bolhas (contorno sem "espinhos").
+  for (let y = 0; y < PH; y++) for (let x = 0; x < PW; x++) {
+    if (p.get(x, y) === -1) continue;
+    const n = [p.get(x - 1, y), p.get(x + 1, y), p.get(x, y - 1), p.get(x, y + 1)].filter((c) => c !== -1).length;
+    if (n <= 1) p.set(x, y, -1);
+  }
+  p.outline(INK);
+  p.toTexture(scene, 'world_pond', 3);
+}
 
 /**
  * Mapa do mundo: a ilha central (Santuário do Xamã) e as áreas em volta, cada uma com o seu
@@ -526,16 +556,21 @@ export class WorldScene extends Phaser.Scene {
     return this.land()[r]?.[c] === '#';
   }
 
-  /** Chão de cada área no mapa do mundo (tileset e tom). */
+  /**
+   * Chão de cada área no mapa do mundo (tileset e tom). Uma massa de terra tem um chão só (a grama
+   * do `tilemap`), com tons quase brancos (todos os canais >= 0xe8) para não virar mosaico de
+   * quadrados: quem dá a cara da área é a decoração (casas, árvores, teia, lagoa). A areia fica só
+   * na Maré, e o chão de vulcão só nas Terras de Fogo, onde é o continente inteiro.
+   */
   private static readonly GROUND: Record<string, [string, number]> = {
     mare: ['tiles_sand', 0xffffff],
-    pradaria: ['tilemap', 0xf0e0a0],
-    lagoa: ['tilemap', 0xb0e8a8],
-    teias: ['tiles_cave', 0xc8b8e0],
-    forja: ['tiles_volcano', 0xe8a890],
-    bosque: ['tilemap', 0x8fcf80],
-    minas: ['tiles_cave', 0xf0d8a0],
-    centro: ['tilemap', 0xd8c8f0],
+    pradaria: ['tilemap', 0xfff8e8],
+    lagoa: ['tilemap', 0xe8fff0],
+    teias: ['tilemap', 0xf0e8ff],
+    forja: ['tiles_volcano', 0xffe8e8],
+    bosque: ['tilemap', 0xe8ffe8],
+    minas: ['tilemap', 0xfff0e8],
+    centro: ['tilemap', 0xf4ecff],
   };
 
   private drawSea(): void {
@@ -661,11 +696,8 @@ export class WorldScene extends Phaser.Scene {
         bush(-80, 30, 2);
         break;
       case 'lagoa': {
-        const g = this.add.graphics().setDepth(5);
-        g.fillStyle(INK, 1).fillEllipse(x + 6, y + 8, 168, 72);
-        g.fillStyle(0x2f9ad8, 1).fillEllipse(x + 6, y + 8, 160, 64);
-        g.fillStyle(0x39b5fd, 1).fillEllipse(x + 6, y + 4, 150, 52);
-        g.fillStyle(0x8fd9ff, 0.8).fillEllipse(x - 20, y - 4, 50, 8).fillEllipse(x + 40, y + 14, 34, 6);
+        makeWorldPond(this);
+        this.add.image(x + 6, y + 8, 'world_pond').setDepth(5);
         this.add.sprite(x + 30, y + 8, 'water_rocks').setScale(0.8).setDepth(5.5).play('water_rocks');
         bush(-90, 4, 3);
         bush(96, 10, 4);

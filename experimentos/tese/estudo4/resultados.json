@@ -1,0 +1,6357 @@
+{
+ "sessoesLidas": 126,
+ "sessoesAnalisadas": 126,
+ "blocosCompletos": 42,
+ "modelos": [
+  "claude-sonnet-5"
+ ],
+ "primario": {
+  "blocos": 42,
+  "distribuida_menos_centralizada": {
+   "n": 42,
+   "media": -1.0476190476190477,
+   "mediana": -1.5,
+   "positivos": 15,
+   "negativos": 24,
+   "zeros": 3,
+   "estatistica": 294.0,
+   "p": 0.08961169515115369,
+   "alternativa": "less",
+   "difMedia": -1.0476190476190477,
+   "ic95Bootstrap": [
+    -2.5,
+    0.47619047619047616
+   ]
+  },
+  "distribuida_menos_modular": {
+   "n": 42,
+   "media": -1.5476190476190477,
+   "mediana": -2.0,
+   "positivos": 14,
+   "negativos": 26,
+   "zeros": 2,
+   "estatistica": 233.0,
+   "p": 0.008495914033601459,
+   "alternativa": "less",
+   "difMedia": -1.5476190476190477,
+   "ic95Bootstrap": [
+    -2.6904761904761907,
+    -0.38095238095238093
+   ]
+  },
+  "pMaior": 0.08961169515115369,
+  "apoiada": false
+ },
+ "secundarios": {
+  "S1_ponteAtrasa": {
+   "n": 42,
+   "media": 2.876984126984127,
+   "mediana": 2.9166666666666665,
+   "positivos": 27,
+   "negativos": 15,
+   "zeros": 0,
+   "estatistica": 700.0,
+   "p": 0.0009435964893484099,
+   "alternativa": "greater"
+  },
+  "S2_tipoDeRelacao": {
+   "n": 126,
+   "ssObservado": 3674.9659863945594,
+   "p": 0.0001999600079984003,
+   "mediaCentradaPorTipo": {
+    "divida": -1.1859410430839001,
+    "negocio": -2.979591836734694,
+    "promessa": -0.9081632653061223,
+    "protecao": 2.7426303854875282,
+    "rivalidade": -0.5034013605442178,
+    "suspeita": -0.352607709750567,
+    "testemunha": 3.187074829931972
+   }
+  },
+  "S3_distancia3Depois2": {
+   "n": 84,
+   "media": 1.195436507936508,
+   "mediana": 1.333333333333334,
+   "positivos": 59,
+   "negativos": 13,
+   "zeros": 12,
+   "estatistica": 2234.0,
+   "p": 1.2034701635297927e-07,
+   "alternativa": "greater"
+  },
+  "S4_fechamentoCentralizada": {
+   "n": 42,
+   "media": 0.02199546485260771,
+   "mediana": 0.0,
+   "positivos": 10,
+   "negativos": 6,
+   "zeros": 26,
+   "estatistica": 90.0,
+   "p": 0.12524217444941416,
+   "alternativa": "greater",
+   "mediaCentralizada": 0.06904761904761904,
+   "mediaDistribuida": 0.04705215419501133
+  }
+ },
+ "holmSecundarios": {
+  "S1": 0.0018871929786968198,
+  "S2": 0.0005998800239952009,
+  "S3": 4.813880654119171e-07,
+  "S4": 0.12524217444941416
+ },
+ "descritivos": {
+  "desfechoAntigoMedio": {
+   "centralizada": 8.404761904761905,
+   "distribuida": 7.357142857142857,
+   "modular": 8.69047619047619
+  },
+  "referenciaEstudo3_compartilhada": {
+   "distribuida": 6.1,
+   "centralizada": 9.7,
+   "modular": 11.0
+  },
+  "vivaMedia": {
+   "centralizada": 7.619047619047619,
+   "distribuida": 6.571428571428571,
+   "modular": 8.119047619047619
+  },
+  "convergencia": {
+   "centralizada": {
+    "sessoes": 42,
+    "convergem": 35,
+    "fracao": 0.8333333333333334,
+    "diaMedioEntreAsQueConvergem": 6.542857142857143
+   },
+   "distribuida": {
+    "sessoes": 42,
+    "convergem": 38,
+    "fracao": 0.9047619047619048,
+    "diaMedioEntreAsQueConvergem": 5.894736842105263
+   },
+   "modular": {
+    "sessoes": 42,
+    "convergem": 37,
+    "fracao": 0.8809523809523809,
+    "diaMedioEntreAsQueConvergem": 7.45945945945946
+   }
+  },
+  "rhoDistanciaPrimeiroDiaMediano": {
+   "centralizada": 0.6568523159794797,
+   "distribuida": 0.5901696137949954,
+   "modular": 0.7759881297495722
+  },
+  "diaMedioAcoplamentoTipoXTopologia": {
+   "divida": {
+    "centralizada": 4.595238095238095,
+    "distribuida": 3.880952380952381,
+    "modular": 4.071428571428571
+   },
+   "negocio": {
+    "centralizada": 2.7142857142857144,
+    "distribuida": 2.142857142857143,
+    "modular": 2.3095238095238093
+   },
+   "promessa": {
+    "centralizada": 4.428571428571429,
+    "distribuida": 4.5476190476190474,
+    "modular": 4.404761904761905
+   },
+   "protecao": {
+    "centralizada": 8.452380952380953,
+    "distribuida": 8.071428571428571,
+    "modular": 7.809523809523809
+   },
+   "rivalidade": {
+    "centralizada": 5.571428571428571,
+    "distribuida": 4.190476190476191,
+    "modular": 4.833333333333333
+   },
+   "suspeita": {
+    "centralizada": 5.023809523809524,
+    "distribuida": 5.071428571428571,
+    "modular": 4.9523809523809526
+   },
+   "testemunha": {
+    "centralizada": 7.333333333333333,
+    "distribuida": 10.80952380952381,
+    "modular": 7.523809523809524
+   }
+  }
+ },
+ "porSessao": [
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a01",
+   "bloco": "ferro-a01",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6070558734457533,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "rivalidade",
+     8.0
+    ],
+    [
+     3,
+     "divida",
+     6.0
+    ],
+    [
+     4,
+     "protecao",
+     13.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "promessa",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a01",
+   "bloco": "ferro-a01",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5991481790720805,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 3.5,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "suspeita",
+     4.0
+    ],
+    [
+     2,
+     "rivalidade",
+     2.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     3.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "promessa",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a01",
+   "bloco": "ferro-a01",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8796626572059929,
+   "ponteMenosOutras": -2.333333333333333,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "suspeita",
+     3.0
+    ],
+    [
+     2,
+     "rivalidade",
+     3.0
+    ],
+    [
+     3,
+     "divida",
+     3.0
+    ],
+    [
+     4,
+     "protecao",
+     7.0
+    ],
+    [
+     5,
+     "testemunha",
+     8.0
+    ],
+    [
+     6,
+     "promessa",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a02",
+   "bloco": "ferro-a02",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7166913629591608,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     10.0
+    ],
+    [
+     1,
+     "rivalidade",
+     3.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "protecao",
+     3.0
+    ],
+    [
+     4,
+     "testemunha",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a02",
+   "bloco": "ferro-a02",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6508288997284652,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "protecao",
+     4.0
+    ],
+    [
+     4,
+     "testemunha",
+     13.0
+    ],
+    [
+     5,
+     "promessa",
+     6.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a02",
+   "bloco": "ferro-a02",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.16666666666666666,
+   "rhoDistanciaPrimeiroDia": 0.5423567726174406,
+   "ponteMenosOutras": -4.833333333333333,
+   "d3MenosD2": 2.75,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     6.0
+    ],
+    [
+     1,
+     "rivalidade",
+     4.0
+    ],
+    [
+     2,
+     "divida",
+     13.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "testemunha",
+     8.0
+    ],
+    [
+     5,
+     "promessa",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a03",
+   "bloco": "ferro-a03",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.09713537440963384,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     7.0
+    ],
+    [
+     1,
+     "divida",
+     11.0
+    ],
+    [
+     2,
+     "protecao",
+     13.0
+    ],
+    [
+     3,
+     "testemunha",
+     13.0
+    ],
+    [
+     4,
+     "promessa",
+     2.0
+    ],
+    [
+     5,
+     "negocio",
+     3.0
+    ],
+    [
+     6,
+     "suspeita",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a03",
+   "bloco": "ferro-a03",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 12,
+   "diaLinhaUnicaAntigo": 12,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.525488366540151,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 0.3333333333333339,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     13.0
+    ],
+    [
+     1,
+     "divida",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     13.0
+    ],
+    [
+     3,
+     "testemunha",
+     8.0
+    ],
+    [
+     4,
+     "promessa",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a03",
+   "bloco": "ferro-a03",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7082162437659025,
+   "ponteMenosOutras": 5.333333333333334,
+   "d3MenosD2": 0.25,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     9.0
+    ],
+    [
+     1,
+     "divida",
+     3.0
+    ],
+    [
+     2,
+     "protecao",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     3.0
+    ],
+    [
+     4,
+     "promessa",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     9.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a04",
+   "bloco": "ferro-a04",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.835326545522666,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "protecao",
+     9.0
+    ],
+    [
+     2,
+     "testemunha",
+     3.0
+    ],
+    [
+     3,
+     "promessa",
+     3.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "suspeita",
+     3.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a04",
+   "bloco": "ferro-a04",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.36001504160734643,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 4.833333333333334,
+   "arestas": [
+    [
+     0,
+     "divida",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "promessa",
+     5.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "suspeita",
+     13.0
+    ],
+    [
+     6,
+     "rivalidade",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a04",
+   "bloco": "ferro-a04",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6983679021473281,
+   "ponteMenosOutras": 8.833333333333332,
+   "d3MenosD2": -1.25,
+   "arestas": [
+    [
+     0,
+     "divida",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     7.0
+    ],
+    [
+     2,
+     "testemunha",
+     7.0
+    ],
+    [
+     3,
+     "promessa",
+     4.0
+    ],
+    [
+     4,
+     "negocio",
+     3.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "rivalidade",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a05",
+   "bloco": "ferro-a05",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.4856768720481692,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     7.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "promessa",
+     2.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "suspeita",
+     5.0
+    ],
+    [
+     5,
+     "rivalidade",
+     4.0
+    ],
+    [
+     6,
+     "divida",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a05",
+   "bloco": "ferro-a05",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.14285714285714285,
+   "rhoDistanciaPrimeiroDia": 0.42226191514972783,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.666666666666666,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     11.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "promessa",
+     6.0
+    ],
+    [
+     3,
+     "negocio",
+     4.0
+    ],
+    [
+     4,
+     "suspeita",
+     11.0
+    ],
+    [
+     5,
+     "rivalidade",
+     3.0
+    ],
+    [
+     6,
+     "divida",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a05",
+   "bloco": "ferro-a05",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7836760515445784,
+   "ponteMenosOutras": -0.666666666666667,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     7.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "promessa",
+     2.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     8.0
+    ],
+    [
+     6,
+     "divida",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a06",
+   "bloco": "ferro-a06",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.943308278599619,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     8.0
+    ],
+    [
+     1,
+     "promessa",
+     6.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     3.0
+    ],
+    [
+     4,
+     "rivalidade",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a06",
+   "bloco": "ferro-a06",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.4097217358481806,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -2.5,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "promessa",
+     3.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     3.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a06",
+   "bloco": "ferro-a06",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6552136222433735,
+   "ponteMenosOutras": 1.833333333333333,
+   "d3MenosD2": -0.25,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     7.0
+    ],
+    [
+     1,
+     "promessa",
+     4.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     2.0
+    ],
+    [
+     4,
+     "rivalidade",
+     13.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     7.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a07",
+   "bloco": "ferro-a07",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.3155552979170965,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     7.0
+    ],
+    [
+     1,
+     "negocio",
+     4.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "rivalidade",
+     5.0
+    ],
+    [
+     4,
+     "divida",
+     9.0
+    ],
+    [
+     5,
+     "protecao",
+     6.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a07",
+   "bloco": "ferro-a07",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 9,
+   "diaLinhaUnicaAntigo": 9,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5513931271035201,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.166666666666666,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "suspeita",
+     13.0
+    ],
+    [
+     3,
+     "rivalidade",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     9.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a07",
+   "bloco": "ferro-a07",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.2,
+   "rhoDistanciaPrimeiroDia": 0.4036672175354535,
+   "ponteMenosOutras": 5.5,
+   "d3MenosD2": -1.75,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     13.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "suspeita",
+     8.0
+    ],
+    [
+     3,
+     "rivalidade",
+     5.0
+    ],
+    [
+     4,
+     "divida",
+     4.0
+    ],
+    [
+     5,
+     "protecao",
+     13.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a08",
+   "bloco": "ferro-a08",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 10,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6657670603233778,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     5.0
+    ],
+    [
+     2,
+     "rivalidade",
+     11.0
+    ],
+    [
+     3,
+     "divida",
+     5.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     11.0
+    ],
+    [
+     6,
+     "promessa",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a08",
+   "bloco": "ferro-a08",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5533490295540121,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.333333333333334,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     13.0
+    ],
+    [
+     1,
+     "protecao",
+     3.0
+    ],
+    [
+     2,
+     "rivalidade",
+     3.0
+    ],
+    [
+     3,
+     "divida",
+     5.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "promessa",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a08",
+   "bloco": "ferro-a08",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.789124618097038,
+   "ponteMenosOutras": 3.666666666666667,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     2.0
+    ],
+    [
+     2,
+     "rivalidade",
+     5.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "promessa",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a09",
+   "bloco": "ferro-a09",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 12,
+   "diaLinhaUnicaAntigo": 12,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6644819060911328,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     9.0
+    ],
+    [
+     1,
+     "rivalidade",
+     13.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     13.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a09",
+   "bloco": "ferro-a09",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5807644548963081,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 3.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     10.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     5.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     13.0
+    ],
+    [
+     5,
+     "promessa",
+     5.0
+    ],
+    [
+     6,
+     "suspeita",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a09",
+   "bloco": "ferro-a09",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6996637753850632,
+   "ponteMenosOutras": 10.0,
+   "d3MenosD2": 1.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     5.0
+    ],
+    [
+     1,
+     "rivalidade",
+     3.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a10",
+   "bloco": "ferro-a10",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7755667343294813,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     7.0
+    ],
+    [
+     1,
+     "divida",
+     6.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     4.0
+    ],
+    [
+     4,
+     "promessa",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a10",
+   "bloco": "ferro-a10",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.15912743354052425,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -4.666666666666666,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     13.0
+    ],
+    [
+     1,
+     "divida",
+     5.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     13.0
+    ],
+    [
+     4,
+     "promessa",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a10",
+   "bloco": "ferro-a10",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8376181331770651,
+   "ponteMenosOutras": 4.0,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     6.0
+    ],
+    [
+     1,
+     "divida",
+     2.0
+    ],
+    [
+     2,
+     "negocio",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     9.0
+    ],
+    [
+     4,
+     "promessa",
+     2.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a11",
+   "bloco": "ferro-a11",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6728393933977954,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     5.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     8.0
+    ],
+    [
+     3,
+     "promessa",
+     6.0
+    ],
+    [
+     4,
+     "suspeita",
+     9.0
+    ],
+    [
+     5,
+     "protecao",
+     4.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a11",
+   "bloco": "ferro-a11",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.7511616819035066,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.166666666666666,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "promessa",
+     3.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     2.0
+    ],
+    [
+     6,
+     "rivalidade",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a11",
+   "bloco": "ferro-a11",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 10,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6275046315777728,
+   "ponteMenosOutras": 5.333333333333333,
+   "d3MenosD2": -0.5,
+   "arestas": [
+    [
+     0,
+     "divida",
+     5.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     3.0
+    ],
+    [
+     3,
+     "promessa",
+     2.0
+    ],
+    [
+     4,
+     "suspeita",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     13.0
+    ],
+    [
+     6,
+     "rivalidade",
+     10.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a12",
+   "bloco": "ferro-a12",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 11,
+   "diaLinhaUnicaAntigo": 11,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7228787413176918,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "testemunha",
+     4.0
+    ],
+    [
+     2,
+     "promessa",
+     4.0
+    ],
+    [
+     3,
+     "suspeita",
+     6.0
+    ],
+    [
+     4,
+     "protecao",
+     13.0
+    ],
+    [
+     5,
+     "rivalidade",
+     4.0
+    ],
+    [
+     6,
+     "divida",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a12",
+   "bloco": "ferro-a12",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7581334432300463,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 3.5,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "testemunha",
+     6.0
+    ],
+    [
+     2,
+     "promessa",
+     4.0
+    ],
+    [
+     3,
+     "suspeita",
+     3.0
+    ],
+    [
+     4,
+     "protecao",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     4.0
+    ],
+    [
+     6,
+     "divida",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a12",
+   "bloco": "ferro-a12",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8898626327690213,
+   "ponteMenosOutras": -1.0,
+   "d3MenosD2": 1.5,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "promessa",
+     3.0
+    ],
+    [
+     3,
+     "suspeita",
+     5.0
+    ],
+    [
+     4,
+     "protecao",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     3.0
+    ],
+    [
+     6,
+     "divida",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a13",
+   "bloco": "ferro-a13",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.594536442292066,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     6.0
+    ],
+    [
+     1,
+     "promessa",
+     2.0
+    ],
+    [
+     2,
+     "suspeita",
+     13.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "divida",
+     6.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a13",
+   "bloco": "ferro-a13",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.41619505738518237,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -0.16666666666666607,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "promessa",
+     6.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "protecao",
+     5.0
+    ],
+    [
+     4,
+     "rivalidade",
+     5.0
+    ],
+    [
+     5,
+     "divida",
+     7.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a13",
+   "bloco": "ferro-a13",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.5,
+   "rhoDistanciaPrimeiroDia": 0.5659722432345691,
+   "ponteMenosOutras": -4.0,
+   "d3MenosD2": 1.75,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     4.0
+    ],
+    [
+     1,
+     "promessa",
+     2.0
+    ],
+    [
+     2,
+     "suspeita",
+     13.0
+    ],
+    [
+     3,
+     "protecao",
+     2.0
+    ],
+    [
+     4,
+     "rivalidade",
+     13.0
+    ],
+    [
+     5,
+     "divida",
+     2.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a14",
+   "bloco": "ferro-a14",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.4215665787817731,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     13.0
+    ],
+    [
+     1,
+     "suspeita",
+     13.0
+    ],
+    [
+     2,
+     "protecao",
+     3.0
+    ],
+    [
+     3,
+     "rivalidade",
+     4.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     3.0
+    ],
+    [
+     6,
+     "testemunha",
+     10.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a14",
+   "bloco": "ferro-a14",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 9,
+   "diaLinhaUnicaAntigo": 9,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5893670382046742,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.5,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     4.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     13.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     9.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a14",
+   "bloco": "ferro-a14",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7809937525691144,
+   "ponteMenosOutras": 7.666666666666667,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     11.0
+    ],
+    [
+     3,
+     "rivalidade",
+     4.0
+    ],
+    [
+     4,
+     "divida",
+     10.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a15",
+   "bloco": "ferro-a15",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.5965830453920569,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "suspeita",
+     13.0
+    ],
+    [
+     2,
+     "testemunha",
+     3.0
+    ],
+    [
+     3,
+     "rivalidade",
+     4.0
+    ],
+    [
+     4,
+     "promessa",
+     2.0
+    ],
+    [
+     5,
+     "negocio",
+     3.0
+    ],
+    [
+     6,
+     "divida",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a15",
+   "bloco": "ferro-a15",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.3612023606863626,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -1.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     12.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     13.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a15",
+   "bloco": "ferro-a15",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8787303170847633,
+   "ponteMenosOutras": 2.1666666666666665,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     8.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     4.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     5.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a16",
+   "bloco": "ferro-a16",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5897783771988251,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     9.0
+    ],
+    [
+     2,
+     "rivalidade",
+     4.0
+    ],
+    [
+     3,
+     "promessa",
+     13.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a16",
+   "bloco": "ferro-a16",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6112448564778006,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     5.0
+    ],
+    [
+     1,
+     "testemunha",
+     8.0
+    ],
+    [
+     2,
+     "rivalidade",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     5.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a16",
+   "bloco": "ferro-a16",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7818847896559035,
+   "ponteMenosOutras": 9.833333333333334,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "rivalidade",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     4.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     5.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a17",
+   "bloco": "ferro-a17",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.3776149912211246,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     10.0
+    ],
+    [
+     2,
+     "promessa",
+     5.0
+    ],
+    [
+     3,
+     "negocio",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     4.0
+    ],
+    [
+     6,
+     "suspeita",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a17",
+   "bloco": "ferro-a17",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5535608249777209,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 0.5,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "promessa",
+     3.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     6.0
+    ],
+    [
+     6,
+     "suspeita",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a17",
+   "bloco": "ferro-a17",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8898626327690213,
+   "ponteMenosOutras": 3.1666666666666665,
+   "d3MenosD2": 1.25,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     7.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "promessa",
+     2.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     7.0
+    ],
+    [
+     6,
+     "suspeita",
+     7.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a18",
+   "bloco": "ferro-a18",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.42639611542157385,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     2.0
+    ],
+    [
+     1,
+     "promessa",
+     5.0
+    ],
+    [
+     2,
+     "negocio",
+     10.0
+    ],
+    [
+     3,
+     "divida",
+     7.0
+    ],
+    [
+     4,
+     "protecao",
+     13.0
+    ],
+    [
+     5,
+     "suspeita",
+     3.0
+    ],
+    [
+     6,
+     "testemunha",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a18",
+   "bloco": "ferro-a18",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.4938611165812624,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     8.0
+    ],
+    [
+     1,
+     "promessa",
+     3.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "divida",
+     3.0
+    ],
+    [
+     4,
+     "protecao",
+     10.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a18",
+   "bloco": "ferro-a18",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7759881297495722,
+   "ponteMenosOutras": 10.166666666666666,
+   "d3MenosD2": 1.25,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     3.0
+    ],
+    [
+     1,
+     "promessa",
+     4.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "divida",
+     3.0
+    ],
+    [
+     4,
+     "protecao",
+     3.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a19",
+   "bloco": "ferro-a19",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.3955709590666522,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     9.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a19",
+   "bloco": "ferro-a19",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 9,
+   "diaLinhaUnicaAntigo": 9,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6203972697527831,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     2.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     9.0
+    ],
+    [
+     6,
+     "rivalidade",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a19",
+   "bloco": "ferro-a19",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.757727621026055,
+   "ponteMenosOutras": -1.0,
+   "d3MenosD2": 3.75,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     5.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     5.0
+    ],
+    [
+     3,
+     "protecao",
+     7.0
+    ],
+    [
+     4,
+     "suspeita",
+     4.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "rivalidade",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a20",
+   "bloco": "ferro-a20",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6119300426526225,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     10.0
+    ],
+    [
+     2,
+     "protecao",
+     8.0
+    ],
+    [
+     3,
+     "suspeita",
+     6.0
+    ],
+    [
+     4,
+     "testemunha",
+     4.0
+    ],
+    [
+     5,
+     "rivalidade",
+     6.0
+    ],
+    [
+     6,
+     "promessa",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a20",
+   "bloco": "ferro-a20",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5743216288852964,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.833333333333334,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     3.0
+    ],
+    [
+     2,
+     "protecao",
+     13.0
+    ],
+    [
+     3,
+     "suspeita",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     13.0
+    ],
+    [
+     5,
+     "rivalidade",
+     7.0
+    ],
+    [
+     6,
+     "promessa",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a20",
+   "bloco": "ferro-a20",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8898626327690213,
+   "ponteMenosOutras": -1.333333333333333,
+   "d3MenosD2": 1.0,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     6.0
+    ],
+    [
+     2,
+     "protecao",
+     6.0
+    ],
+    [
+     3,
+     "suspeita",
+     6.0
+    ],
+    [
+     4,
+     "testemunha",
+     3.0
+    ],
+    [
+     5,
+     "rivalidade",
+     3.0
+    ],
+    [
+     6,
+     "promessa",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-centralizada-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-centralizada-a21",
+   "bloco": "ferro-a21",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.2,
+   "rhoDistanciaPrimeiroDia": 0.6703499973185999,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     5.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "suspeita",
+     8.0
+    ],
+    [
+     3,
+     "testemunha",
+     8.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-distribuida-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-distribuida-a21",
+   "bloco": "ferro-a21",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.3333333333333333,
+   "rhoDistanciaPrimeiroDia": 0.6867932210233655,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -1.333333333333334,
+   "arestas": [
+    [
+     0,
+     "divida",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     7.0
+    ],
+    [
+     2,
+     "suspeita",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     9.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-ferro-modular-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-ferro-modular-a21",
+   "bloco": "ferro-a21",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.15422842723373115,
+   "ponteMenosOutras": -6.166666666666666,
+   "d3MenosD2": -1.75,
+   "arestas": [
+    [
+     0,
+     "divida",
+     3.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "suspeita",
+     7.0
+    ],
+    [
+     3,
+     "testemunha",
+     13.0
+    ],
+    [
+     4,
+     "rivalidade",
+     10.0
+    ],
+    [
+     5,
+     "promessa",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a01",
+   "bloco": "sargaco-a01",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.8708167288884996,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "testemunha",
+     9.0
+    ],
+    [
+     2,
+     "protecao",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     2.0
+    ],
+    [
+     4,
+     "suspeita",
+     5.0
+    ],
+    [
+     5,
+     "rivalidade",
+     2.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a01",
+   "bloco": "sargaco-a01",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8607808370159515,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.833333333333334,
+   "arestas": [
+    [
+     0,
+     "divida",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "protecao",
+     3.0
+    ],
+    [
+     3,
+     "promessa",
+     6.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     6.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a01_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a01",
+   "bloco": "sargaco-a01",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 10,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6527487587715666,
+   "ponteMenosOutras": -3.833333333333333,
+   "d3MenosD2": 1.25,
+   "arestas": [
+    [
+     0,
+     "divida",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "protecao",
+     13.0
+    ],
+    [
+     3,
+     "promessa",
+     3.0
+    ],
+    [
+     4,
+     "suspeita",
+     3.0
+    ],
+    [
+     5,
+     "rivalidade",
+     6.0
+    ],
+    [
+     6,
+     "negocio",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a02",
+   "bloco": "sargaco-a02",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.3333333333333333,
+   "rhoDistanciaPrimeiroDia": 0.31584897438635096,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     4.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "promessa",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     4.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a02",
+   "bloco": "sargaco-a02",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.7430468675930721,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     7.0
+    ],
+    [
+     1,
+     "protecao",
+     7.0
+    ],
+    [
+     2,
+     "promessa",
+     6.0
+    ],
+    [
+     3,
+     "suspeita",
+     10.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a02_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a02",
+   "bloco": "sargaco-a02",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7759881297495722,
+   "ponteMenosOutras": 1.166666666666667,
+   "d3MenosD2": 0.25,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     5.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "promessa",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     2.0
+    ],
+    [
+     4,
+     "rivalidade",
+     5.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a03",
+   "bloco": "sargaco-a03",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5595501532890519,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "promessa",
+     5.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "rivalidade",
+     9.0
+    ],
+    [
+     4,
+     "negocio",
+     7.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "testemunha",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a03",
+   "bloco": "sargaco-a03",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.47874532624093885,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.333333333333334,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "promessa",
+     13.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "rivalidade",
+     4.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a03_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a03",
+   "bloco": "sargaco-a03",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5491444032596535,
+   "ponteMenosOutras": 7.0,
+   "d3MenosD2": 1.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "promessa",
+     2.0
+    ],
+    [
+     2,
+     "suspeita",
+     13.0
+    ],
+    [
+     3,
+     "rivalidade",
+     3.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a04",
+   "bloco": "sargaco-a04",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7030499971877998,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     7.0
+    ],
+    [
+     1,
+     "suspeita",
+     7.0
+    ],
+    [
+     2,
+     "rivalidade",
+     4.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     6.0
+    ],
+    [
+     5,
+     "testemunha",
+     5.0
+    ],
+    [
+     6,
+     "protecao",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a04",
+   "bloco": "sargaco-a04",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.26091719957945236,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -1.0,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     4.0
+    ],
+    [
+     1,
+     "suspeita",
+     13.0
+    ],
+    [
+     2,
+     "rivalidade",
+     4.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     13.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a04_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a04",
+   "bloco": "sargaco-a04",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.16666666666666666,
+   "rhoDistanciaPrimeiroDia": 0.7809784585415562,
+   "ponteMenosOutras": 9.666666666666666,
+   "d3MenosD2": 0.75,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "suspeita",
+     4.0
+    ],
+    [
+     2,
+     "rivalidade",
+     4.0
+    ],
+    [
+     3,
+     "negocio",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "testemunha",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a05",
+   "bloco": "sargaco-a05",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5649670284102085,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     6.0
+    ],
+    [
+     1,
+     "rivalidade",
+     13.0
+    ],
+    [
+     2,
+     "negocio",
+     4.0
+    ],
+    [
+     3,
+     "divida",
+     6.0
+    ],
+    [
+     4,
+     "testemunha",
+     8.0
+    ],
+    [
+     5,
+     "protecao",
+     4.0
+    ],
+    [
+     6,
+     "promessa",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a05",
+   "bloco": "sargaco-a05",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 11,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.16666666666666666,
+   "rhoDistanciaPrimeiroDia": 0.8553447176363128,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 0.5,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     12.0
+    ],
+    [
+     1,
+     "rivalidade",
+     6.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "divida",
+     4.0
+    ],
+    [
+     4,
+     "testemunha",
+     7.0
+    ],
+    [
+     5,
+     "protecao",
+     4.0
+    ],
+    [
+     6,
+     "promessa",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a05",
+   "bloco": "sargaco-a05",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8796626572059929,
+   "ponteMenosOutras": -1.5,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     2.0
+    ],
+    [
+     1,
+     "rivalidade",
+     3.0
+    ],
+    [
+     2,
+     "negocio",
+     3.0
+    ],
+    [
+     3,
+     "divida",
+     4.0
+    ],
+    [
+     4,
+     "testemunha",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     6.0
+    ],
+    [
+     6,
+     "promessa",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a06",
+   "bloco": "sargaco-a06",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.2,
+   "rhoDistanciaPrimeiroDia": 0.7695428075141013,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     3.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     7.0
+    ],
+    [
+     3,
+     "testemunha",
+     9.0
+    ],
+    [
+     4,
+     "protecao",
+     10.0
+    ],
+    [
+     5,
+     "promessa",
+     3.0
+    ],
+    [
+     6,
+     "suspeita",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a06",
+   "bloco": "sargaco-a06",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8231448862510925,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     3.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     6.0
+    ],
+    [
+     4,
+     "protecao",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     4.0
+    ],
+    [
+     6,
+     "suspeita",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a06_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a06",
+   "bloco": "sargaco-a06",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.8733706966938319,
+   "ponteMenosOutras": 2.833333333333333,
+   "d3MenosD2": 1.25,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     8.0
+    ],
+    [
+     4,
+     "protecao",
+     6.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     7.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a07",
+   "bloco": "sargaco-a07",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6492227258678266,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     7.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "promessa",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a07",
+   "bloco": "sargaco-a07",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.5824470208213628,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 3.666666666666666,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "protecao",
+     10.0
+    ],
+    [
+     4,
+     "promessa",
+     2.0
+    ],
+    [
+     5,
+     "suspeita",
+     7.0
+    ],
+    [
+     6,
+     "rivalidade",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a07_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a07",
+   "bloco": "sargaco-a07",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8362688505084631,
+   "ponteMenosOutras": 2.6666666666666665,
+   "d3MenosD2": 2.0,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     2.0
+    ],
+    [
+     3,
+     "protecao",
+     7.0
+    ],
+    [
+     4,
+     "promessa",
+     5.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "rivalidade",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a08",
+   "bloco": "sargaco-a08",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5439100687166467,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     13.0
+    ],
+    [
+     2,
+     "suspeita",
+     5.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     2.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a08",
+   "bloco": "sargaco-a08",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.49313669816759376,
+   "ponteMenosOutras": null,
+   "d3MenosD2": -3.0,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     8.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     3.0
+    ],
+    [
+     5,
+     "testemunha",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a08_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a08",
+   "bloco": "sargaco-a08",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 9,
+   "diaLinhaUnicaAntigo": 9,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6831082107813695,
+   "ponteMenosOutras": -4.166666666666667,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     9.0
+    ],
+    [
+     1,
+     "rivalidade",
+     5.0
+    ],
+    [
+     2,
+     "suspeita",
+     13.0
+    ],
+    [
+     3,
+     "divida",
+     3.0
+    ],
+    [
+     4,
+     "promessa",
+     4.0
+    ],
+    [
+     5,
+     "testemunha",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a09",
+   "bloco": "sargaco-a09",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6723686236013818,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     8.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "divida",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     13.0
+    ],
+    [
+     4,
+     "testemunha",
+     5.0
+    ],
+    [
+     5,
+     "negocio",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a09",
+   "bloco": "sargaco-a09",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6209864344078477,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.333333333333334,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     2.0
+    ],
+    [
+     1,
+     "suspeita",
+     3.0
+    ],
+    [
+     2,
+     "divida",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     13.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a09_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a09",
+   "bloco": "sargaco-a09",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.670182650491158,
+   "ponteMenosOutras": 8.166666666666668,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     5.0
+    ],
+    [
+     1,
+     "suspeita",
+     6.0
+    ],
+    [
+     2,
+     "divida",
+     5.0
+    ],
+    [
+     3,
+     "promessa",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     8.0
+    ],
+    [
+     5,
+     "negocio",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a10",
+   "bloco": "sargaco-a10",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 10,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6721018087315278,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     5.0
+    ],
+    [
+     1,
+     "divida",
+     7.0
+    ],
+    [
+     2,
+     "promessa",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     13.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     6.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a10",
+   "bloco": "sargaco-a10",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6884303306001023,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 4.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     8.0
+    ],
+    [
+     2,
+     "promessa",
+     3.0
+    ],
+    [
+     3,
+     "testemunha",
+     4.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     6.0
+    ],
+    [
+     6,
+     "rivalidade",
+     8.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a10_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a10",
+   "bloco": "sargaco-a10",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5828912605277797,
+   "ponteMenosOutras": -2.666666666666667,
+   "d3MenosD2": -3.75,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     3.0
+    ],
+    [
+     2,
+     "promessa",
+     4.0
+    ],
+    [
+     3,
+     "testemunha",
+     7.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     10.0
+    ],
+    [
+     6,
+     "rivalidade",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a11",
+   "bloco": "sargaco-a11",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.7214899240092979,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "promessa",
+     3.0
+    ],
+    [
+     2,
+     "testemunha",
+     4.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     13.0
+    ],
+    [
+     5,
+     "rivalidade",
+     2.0
+    ],
+    [
+     6,
+     "suspeita",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a11",
+   "bloco": "sargaco-a11",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 2,
+   "diaLinhaUnicaAntigo": 2,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7426334037151985,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 3.166666666666666,
+   "arestas": [
+    [
+     0,
+     "divida",
+     2.0
+    ],
+    [
+     1,
+     "promessa",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     4.0
+    ],
+    [
+     6,
+     "suspeita",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a11_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a11",
+   "bloco": "sargaco-a11",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.12581636074897914,
+   "ponteMenosOutras": 2.833333333333333,
+   "d3MenosD2": 2.0,
+   "arestas": [
+    [
+     0,
+     "divida",
+     7.0
+    ],
+    [
+     1,
+     "promessa",
+     7.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     4.0
+    ],
+    [
+     5,
+     "rivalidade",
+     4.0
+    ],
+    [
+     6,
+     "suspeita",
+     9.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a12",
+   "bloco": "sargaco-a12",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5374439029585246,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "negocio",
+     4.0
+    ],
+    [
+     3,
+     "protecao",
+     4.0
+    ],
+    [
+     4,
+     "rivalidade",
+     6.0
+    ],
+    [
+     5,
+     "suspeita",
+     3.0
+    ],
+    [
+     6,
+     "divida",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a12",
+   "bloco": "sargaco-a12",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5903468660919639,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "rivalidade",
+     2.0
+    ],
+    [
+     5,
+     "suspeita",
+     3.0
+    ],
+    [
+     6,
+     "divida",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a12",
+   "bloco": "sargaco-a12",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 12,
+   "diaLinhaUnicaAntigo": 12,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8759509838694177,
+   "ponteMenosOutras": 7.666666666666667,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     6.0
+    ],
+    [
+     1,
+     "testemunha",
+     2.0
+    ],
+    [
+     2,
+     "negocio",
+     3.0
+    ],
+    [
+     3,
+     "protecao",
+     3.0
+    ],
+    [
+     4,
+     "rivalidade",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     8.0
+    ],
+    [
+     6,
+     "divida",
+     12.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a13",
+   "bloco": "sargaco-a13",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 11,
+   "diaLinhaUnicaAntigo": 11,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8008872337900932,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     6.0
+    ],
+    [
+     2,
+     "protecao",
+     11.0
+    ],
+    [
+     3,
+     "rivalidade",
+     12.0
+    ],
+    [
+     4,
+     "suspeita",
+     7.0
+    ],
+    [
+     5,
+     "divida",
+     2.0
+    ],
+    [
+     6,
+     "promessa",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a13",
+   "bloco": "sargaco-a13",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6340790673797801,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.666666666666666,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     8.0
+    ],
+    [
+     3,
+     "rivalidade",
+     3.0
+    ],
+    [
+     4,
+     "suspeita",
+     3.0
+    ],
+    [
+     5,
+     "divida",
+     10.0
+    ],
+    [
+     6,
+     "promessa",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a13_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a13",
+   "bloco": "sargaco-a13",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8787303170847633,
+   "ponteMenosOutras": 3.0,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     5.0
+    ],
+    [
+     1,
+     "negocio",
+     3.0
+    ],
+    [
+     2,
+     "protecao",
+     4.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "divida",
+     2.0
+    ],
+    [
+     6,
+     "promessa",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a14",
+   "bloco": "sargaco-a14",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.16666666666666666,
+   "rhoDistanciaPrimeiroDia": 0.081587312945254,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     7.0
+    ],
+    [
+     2,
+     "rivalidade",
+     13.0
+    ],
+    [
+     3,
+     "suspeita",
+     13.0
+    ],
+    [
+     4,
+     "divida",
+     4.0
+    ],
+    [
+     5,
+     "promessa",
+     8.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a14",
+   "bloco": "sargaco-a14",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6769141579838059,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     2.0
+    ],
+    [
+     2,
+     "rivalidade",
+     3.0
+    ],
+    [
+     3,
+     "suspeita",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     6.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a14_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a14",
+   "bloco": "sargaco-a14",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.789124618097038,
+   "ponteMenosOutras": 10.5,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "protecao",
+     2.0
+    ],
+    [
+     2,
+     "rivalidade",
+     2.0
+    ],
+    [
+     3,
+     "suspeita",
+     4.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a15",
+   "bloco": "sargaco-a15",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.3333333333333333,
+   "rhoDistanciaPrimeiroDia": 0.6439031654709827,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     4.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "suspeita",
+     6.0
+    ],
+    [
+     3,
+     "protecao",
+     6.0
+    ],
+    [
+     4,
+     "rivalidade",
+     8.0
+    ],
+    [
+     5,
+     "promessa",
+     2.0
+    ],
+    [
+     6,
+     "divida",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a15",
+   "bloco": "sargaco-a15",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5899923614980269,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.0,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     2.0
+    ],
+    [
+     1,
+     "testemunha",
+     13.0
+    ],
+    [
+     2,
+     "suspeita",
+     2.0
+    ],
+    [
+     3,
+     "protecao",
+     4.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     4.0
+    ],
+    [
+     6,
+     "divida",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a15_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a15",
+   "bloco": "sargaco-a15",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6304936586033749,
+   "ponteMenosOutras": -0.16666666666666696,
+   "d3MenosD2": 0.5,
+   "arestas": [
+    [
+     0,
+     "negocio",
+     4.0
+    ],
+    [
+     1,
+     "testemunha",
+     3.0
+    ],
+    [
+     2,
+     "suspeita",
+     3.0
+    ],
+    [
+     3,
+     "protecao",
+     13.0
+    ],
+    [
+     4,
+     "rivalidade",
+     3.0
+    ],
+    [
+     5,
+     "promessa",
+     11.0
+    ],
+    [
+     6,
+     "divida",
+     6.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a16",
+   "bloco": "sargaco-a16",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6880747733986293,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     7.0
+    ],
+    [
+     3,
+     "rivalidade",
+     6.0
+    ],
+    [
+     4,
+     "promessa",
+     3.0
+    ],
+    [
+     5,
+     "divida",
+     6.0
+    ],
+    [
+     6,
+     "negocio",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a16",
+   "bloco": "sargaco-a16",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 6,
+   "diaLinhaUnicaAntigo": 6,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5450763331453897,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.666666666666666,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "suspeita",
+     2.0
+    ],
+    [
+     2,
+     "protecao",
+     6.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     7.0
+    ],
+    [
+     5,
+     "divida",
+     4.0
+    ],
+    [
+     6,
+     "negocio",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a16",
+   "bloco": "sargaco-a16",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.650209775355106,
+   "ponteMenosOutras": -3.5,
+   "d3MenosD2": 4.25,
+   "arestas": [
+    [
+     0,
+     "testemunha",
+     13.0
+    ],
+    [
+     1,
+     "suspeita",
+     7.0
+    ],
+    [
+     2,
+     "protecao",
+     5.0
+    ],
+    [
+     3,
+     "rivalidade",
+     2.0
+    ],
+    [
+     4,
+     "promessa",
+     9.0
+    ],
+    [
+     5,
+     "divida",
+     3.0
+    ],
+    [
+     6,
+     "negocio",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a17",
+   "bloco": "sargaco-a17",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 3,
+   "diaLinhaUnicaAntigo": 3,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.5109458221277591,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     13.0
+    ],
+    [
+     1,
+     "protecao",
+     13.0
+    ],
+    [
+     2,
+     "rivalidade",
+     3.0
+    ],
+    [
+     3,
+     "promessa",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     2.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a17",
+   "bloco": "sargaco-a17",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 8,
+   "diaLinhaUnicaAntigo": 8,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6684519970245286,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.833333333333334,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     13.0
+    ],
+    [
+     1,
+     "protecao",
+     2.0
+    ],
+    [
+     2,
+     "rivalidade",
+     8.0
+    ],
+    [
+     3,
+     "promessa",
+     3.0
+    ],
+    [
+     4,
+     "divida",
+     3.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     12.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a17_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a17",
+   "bloco": "sargaco-a17",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.790043808412256,
+   "ponteMenosOutras": 9.333333333333334,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "suspeita",
+     7.0
+    ],
+    [
+     1,
+     "protecao",
+     7.0
+    ],
+    [
+     2,
+     "rivalidade",
+     2.0
+    ],
+    [
+     3,
+     "promessa",
+     2.0
+    ],
+    [
+     4,
+     "divida",
+     2.0
+    ],
+    [
+     5,
+     "negocio",
+     2.0
+    ],
+    [
+     6,
+     "testemunha",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a18",
+   "bloco": "sargaco-a18",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.16666666666666666,
+   "rhoDistanciaPrimeiroDia": 0.7580155810175508,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     13.0
+    ],
+    [
+     1,
+     "rivalidade",
+     5.0
+    ],
+    [
+     2,
+     "promessa",
+     9.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     4.0
+    ],
+    [
+     6,
+     "suspeita",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a18",
+   "bloco": "sargaco-a18",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 5,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.7949105415727228,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.5,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     9.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "promessa",
+     3.0
+    ],
+    [
+     3,
+     "divida",
+     5.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     7.0
+    ],
+    [
+     6,
+     "suspeita",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a18_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a18",
+   "bloco": "sargaco-a18",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 10,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6898962120473735,
+   "ponteMenosOutras": -4.0,
+   "d3MenosD2": 4.5,
+   "arestas": [
+    [
+     0,
+     "protecao",
+     10.0
+    ],
+    [
+     1,
+     "rivalidade",
+     2.0
+    ],
+    [
+     2,
+     "promessa",
+     13.0
+    ],
+    [
+     3,
+     "divida",
+     2.0
+    ],
+    [
+     4,
+     "negocio",
+     2.0
+    ],
+    [
+     5,
+     "testemunha",
+     7.0
+    ],
+    [
+     6,
+     "suspeita",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a19",
+   "bloco": "sargaco-a19",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8665499965337999,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     7.0
+    ],
+    [
+     1,
+     "promessa",
+     8.0
+    ],
+    [
+     2,
+     "divida",
+     2.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     4.0
+    ],
+    [
+     6,
+     "protecao",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a19",
+   "bloco": "sargaco-a19",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 10,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.25,
+   "rhoDistanciaPrimeiroDia": 0.5743216288852964,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.5,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     3.0
+    ],
+    [
+     1,
+     "promessa",
+     13.0
+    ],
+    [
+     2,
+     "divida",
+     5.0
+    ],
+    [
+     3,
+     "negocio",
+     2.0
+    ],
+    [
+     4,
+     "testemunha",
+     10.0
+    ],
+    [
+     5,
+     "suspeita",
+     2.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a19_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a19",
+   "bloco": "sargaco-a19",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 7,
+   "diaLinhaUnicaAntigo": 7,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.6416130691304072,
+   "ponteMenosOutras": 8.833333333333332,
+   "d3MenosD2": 0.0,
+   "arestas": [
+    [
+     0,
+     "rivalidade",
+     4.0
+    ],
+    [
+     1,
+     "promessa",
+     8.0
+    ],
+    [
+     2,
+     "divida",
+     3.0
+    ],
+    [
+     3,
+     "negocio",
+     3.0
+    ],
+    [
+     4,
+     "testemunha",
+     4.0
+    ],
+    [
+     5,
+     "suspeita",
+     3.0
+    ],
+    [
+     6,
+     "protecao",
+     13.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a20",
+   "bloco": "sargaco-a20",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8011499967953999,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     3.0
+    ],
+    [
+     1,
+     "divida",
+     5.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     7.0
+    ],
+    [
+     4,
+     "suspeita",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     5.0
+    ],
+    [
+     6,
+     "rivalidade",
+     4.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a20",
+   "bloco": "sargaco-a20",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 4,
+   "diaLinhaUnicaAntigo": 4,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.849149463459511,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 2.833333333333334,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     3.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     4.0
+    ],
+    [
+     4,
+     "suspeita",
+     2.0
+    ],
+    [
+     5,
+     "protecao",
+     5.0
+    ],
+    [
+     6,
+     "rivalidade",
+     3.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a20_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a20",
+   "bloco": "sargaco-a20",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 12,
+   "diaLinhaUnicaAntigo": 12,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8908715777417942,
+   "ponteMenosOutras": 3.8333333333333335,
+   "d3MenosD2": 2.25,
+   "arestas": [
+    [
+     0,
+     "promessa",
+     2.0
+    ],
+    [
+     1,
+     "divida",
+     2.0
+    ],
+    [
+     2,
+     "negocio",
+     2.0
+    ],
+    [
+     3,
+     "testemunha",
+     5.0
+    ],
+    [
+     4,
+     "suspeita",
+     3.0
+    ],
+    [
+     5,
+     "protecao",
+     5.0
+    ],
+    [
+     6,
+     "rivalidade",
+     7.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-centralizada-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-centralizada-a21",
+   "bloco": "sargaco-a21",
+   "topologia": "centralizada",
+   "diaLinhaUnicaViva": 13,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.5,
+   "rhoDistanciaPrimeiroDia": 0.7661752949294937,
+   "ponteMenosOutras": null,
+   "d3MenosD2": null,
+   "arestas": [
+    [
+     0,
+     "divida",
+     2.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     3.0
+    ],
+    [
+     3,
+     "suspeita",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     13.0
+    ],
+    [
+     5,
+     "rivalidade",
+     3.0
+    ],
+    [
+     6,
+     "promessa",
+     2.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-distribuida-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-distribuida-a21",
+   "bloco": "sargaco-a21",
+   "topologia": "distribuida",
+   "diaLinhaUnicaViva": 5,
+   "diaLinhaUnicaAntigo": 13,
+   "fechamento": 0.3333333333333333,
+   "rhoDistanciaPrimeiroDia": 0.7504101442647111,
+   "ponteMenosOutras": null,
+   "d3MenosD2": 1.5,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     13.0
+    ],
+    [
+     3,
+     "suspeita",
+     2.0
+    ],
+    [
+     4,
+     "protecao",
+     2.0
+    ],
+    [
+     5,
+     "rivalidade",
+     3.0
+    ],
+    [
+     6,
+     "promessa",
+     5.0
+    ]
+   ]
+  },
+  {
+   "sessao": "e4-principal/t4-sargaco-modular-a21_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01",
+   "mundo": "t4-sargaco-modular-a21",
+   "bloco": "sargaco-a21",
+   "topologia": "modular",
+   "diaLinhaUnicaViva": 11,
+   "diaLinhaUnicaAntigo": 11,
+   "fechamento": 0.0,
+   "rhoDistanciaPrimeiroDia": 0.8742418896253438,
+   "ponteMenosOutras": 7.0,
+   "d3MenosD2": 0.5,
+   "arestas": [
+    [
+     0,
+     "divida",
+     4.0
+    ],
+    [
+     1,
+     "negocio",
+     2.0
+    ],
+    [
+     2,
+     "testemunha",
+     10.0
+    ],
+    [
+     3,
+     "suspeita",
+     3.0
+    ],
+    [
+     4,
+     "protecao",
+     3.0
+    ],
+    [
+     5,
+     "rivalidade",
+     2.0
+    ],
+    [
+     6,
+     "promessa",
+     11.0
+    ]
+   ]
+  }
+ ]
+}

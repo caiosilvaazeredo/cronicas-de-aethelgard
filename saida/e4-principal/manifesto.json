@@ -211,6 +211,20 @@
         "openai": "7.23.0",
         "@anthropic-ai/sdk": "0.128.0"
       }
+    },
+    {
+      "data": "2026-12-25T02:58:31.494Z",
+      "git": {
+        "commit": "fa2a32933cd463c25e4fddce1e4c3cbe635e32eb",
+        "modificado": false
+      },
+      "versoes": {
+        "node": "v22.23.5",
+        "zod": "4.6.5",
+        "@google/genai": "1.52.0",
+        "openai": "7.23.0",
+        "@anthropic-ai/sdk": "0.128.0"
+      }
     }
   ],
   "sessoes": [

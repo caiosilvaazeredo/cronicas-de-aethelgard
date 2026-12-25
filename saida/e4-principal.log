@@ -138,3 +138,11 @@ claude-cli: limite de uso atingido; aguardando 184 min até o reset
 claude-cli: limite de uso atingido; aguardando 183 min até o reset
 claude-cli: limite de uso atingido; aguardando 183 min até o reset
 claude-cli: limite de uso atingido; aguardando 183 min até o reset
+=== retomada automática Fri Dec 25 02:58:30 UTC 2026
+
+> cronicas-de-aethelgard@0.0.0 campanha
+> tsx sim/campanha.ts --config campanhas/tese/e4-principal.json --confirmar --saida saida
+
+Campanha e4-principal: 126 sessões (112 já concluídas, 14 pendentes).
+Estimativa para as pendentes: ~406 chamadas de IA (sem contar novas tentativas), ~US$ 5.60.
+AVISO: pre-registro.md mudou desde o início da campanha; a versão atual foi copiada para saida/e4-principal/pre-registro-2026-12-25.md.

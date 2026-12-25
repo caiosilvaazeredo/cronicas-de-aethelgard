@@ -90,7 +90,7 @@ import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
 import { PICK_LABEL, PlayerController, emptyIntent, type Controller, type DeviceId } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
-import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea } from '../game/level';
+import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea, type LevelDef } from '../game/level';
 import { loadBld } from '../game/bld';
 import { MinotaurBoss, SpiderQueenBoss, type Boss } from '../game/boss';
 import { PrincesBoss } from '../game/princes';
@@ -142,8 +142,12 @@ import { carryDropX, chestNear, hoverFeet, hoverVy, WING_SWOOP_DX } from '../gam
 import { makeComboArt } from '../game/propart';
 import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
 import { goalKey } from '../editor/goals';
+import { CoopDirector, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
+import { coopIdAt, coopIndex } from '../game/coopslot';
+import { COOP_CHAPTERS, COOP_SPEAKER_NAME } from '../data/coop';
+import type { Pi } from '../game/coop';
 
-type Mode = 'story' | 'versus';
+type Mode = 'story' | 'versus' | 'coop';
 
 interface Item {
   kind: ItemId;
@@ -209,6 +213,10 @@ const POINT_BLANK = 58;
 
 export class GameScene extends Phaser.Scene {
   mode: Mode = 'story';
+  /** Modo coop "O Elo Partido" (docs/coop/ARQUITETURA.md): o diretor da dupla. Fora do coop, indefinido. */
+  coop?: CoopDirector;
+  /** Coop: fase e dificuldade pedidas pela CoopScene (repassadas no recomeço). */
+  private coopArgs?: CoopArgs;
   devices: DeviceId[] = [];
   level!: Level;
   players: Fighter[] = [];
@@ -369,7 +377,7 @@ export class GameScene extends Phaser.Scene {
   private allies: Fighter[] = [];
   private bossAnchor?: Fighter;
 
-  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[]; names?: string[]; series?: Series }): void {
+  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number; loadouts?: string[][]; finalePhase?: number; deaths?: number; net?: NetSession; netLocal?: () => NetIntent; netEvents?: string[]; names?: string[]; series?: Series; coop?: CoopArgs }): void {
     this.net = data.net;
     this.names = data.names;
     this.netLocal = data.netLocal;
@@ -385,6 +393,10 @@ export class GameScene extends Phaser.Scene {
     this.perks = (data.loadouts ?? []).map((l) => new Set(l));
     this.levelIndex = Phaser.Math.Clamp(data.level ?? 0, 0, LEVELS.length - 1);
     this.mode = data.mode ?? 'story';
+    // Coop: a fase vem pelo id (o índice do slot é só desta carga).
+    this.coop = undefined;
+    this.coopArgs = this.mode === 'coop' ? (data.coop ?? { level: coopIdAt(this.levelIndex) ?? 'coop_1', diff: 'normal' }) : undefined;
+    if (this.coopArgs) this.levelIndex = coopIndex(this.coopArgs.level);
     this.makerUid = this.mode === 'story' && isMakerSlot(this.levelIndex) ? activeMaker() : null;
     this.goalSt = undefined;
     this.makerFromStart = true;
@@ -490,7 +502,8 @@ export class GameScene extends Phaser.Scene {
     setDecoArea((def.dungeon ? getRun()?.area : undefined) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.levelIndex)?.id);
     this.level = new Level(this, def);
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
-    this.reserveOn = !def.shmup && !def.finale && !def.undersea && !def.secret;
+    // Coop: a RESERVA é o passe da forma (sem caixa).
+    this.reserveOn = this.mode !== 'coop' && !def.shmup && !def.finale && !def.undersea && !def.secret;
     this.beatsLeft = this.mode === 'story' ? [...(BEATS[def.id] ?? [])] : [];
     // Rachadura na memória: só para quem viu o sonho (e uma vez só).
     const crack = CRACKS[def.id];
@@ -504,7 +517,7 @@ export class GameScene extends Phaser.Scene {
     } else this.reserves = [undefined, undefined];
     // Trilha: tema da área (voo tem o seu; versus, o duelo).
     const moodMusic = levelMood(def as unknown as Record<string, unknown>).music;
-    if (this.mode !== 'story') playMusic('versus');
+    if (this.mode === 'versus') playMusic('versus');
     else if (def.shmup) playMusic('flight', def.id);
     else if (def.village) playMusic('pradaria' as Track, def.village.kind === 'arena' ? 'dungeon' : 'vila');
     // Oficina (item 8): a trilha que o criador escolheu (fora de voo, vila e dungeon).
@@ -525,27 +538,7 @@ export class GameScene extends Phaser.Scene {
       const x = this.level.tileX(sc, tile);
       this.addPlayer(new Fighter(this, x, ground(x), 'skull', 0, this.nameOf(0), PLAYER_TINT[0], 'P1'), this.devices[0]);
       this.checkpointX = x;
-      def.screens.forEach((s, si) => {
-        for (const tup of s.enemies ?? []) {
-          const [t, rawChar] = tup;
-          const ex = this.level.tileX(si, t);
-          const char = this.resolveWing(rawChar);
-          // Inimigo que o jogo não conhece (fase editada à mão ou código estragado): fica de fora.
-          if (!CHARS[char as CharId] && !variantOf(char)) continue;
-          const f = new Fighter(this, ex, ground(ex), char as CharId, 1, 'enemy');
-          this.setupSwim(f);
-          f.facing = -1;
-          f.onProjectile = (ff) => this.spawnProjectile(ff);
-          this.physics.add.collider(f.sprite, this.level.ground);
-          // Casa assombrada: os inimigos são assombrações (lilás e translúcidos).
-          if (def.haunt && def.theme === 'haunted') f.sprite.setTint(0xc8b8ff);
-          this.enemies.push({ f, ai: new EnemyAI(f, () => this.players[0], this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
-          this.dungeonArmor(f);
-          const combo = foeCombo(tup as readonly unknown[]);
-          if (combo.wings || combo.carry) this.setupCombo(this.enemies[this.enemies.length - 1], combo.wings, combo.carry, ground(ex));
-        }
-        for (const [t, kind, h] of s.storyItems ?? []) if (ITEM_TEXTURE[kind]) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
-      });
+      this.spawnStoryFoes(def);
       // Trono do Xamã: a caveira, de volta ao corpo, é o aldeão.
       if (def.finale) this.time.delayedCall(10, () => this.becomeMinion(this.players[0], true));
       // Prólogo: o Xamã desce e ensina a forma deste mundo.
@@ -688,6 +681,8 @@ export class GameScene extends Phaser.Scene {
           def.haunt,
         );
       }
+    } else if (this.mode === 'coop') {
+      this.setupCoop(def);
     } else {
       this.screen = Math.floor(def.screens.length / 2);
       // Em pé a câmera mostra menos: os dois começam mais perto, na plataforma longa.
@@ -737,9 +732,10 @@ export class GameScene extends Phaser.Scene {
       this.time.addEvent({ delay: 100, loop: true, callback: tick });
     }
     if (this.net) this.startNet();
-    this.time.delayedCall(0, () => this.ui?.banner(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`, 1600, def.intro));
+    const title = this.coopArgs ? `COOP · ${COOP_CHAPTERS[this.coopArgs.level]?.title ?? def.name}` : this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`;
+    this.time.delayedCall(0, () => this.ui?.banner(title, 1600, def.intro));
     // Steam: os amigos veem em que fase o jogador está.
-    steamPresence(tr(this.mode === 'story' ? (def.dungeon || def.village ? def.name : `${this.levelTag()} — ${def.name}`) : `VERSUS · ${def.name}`));
+    steamPresence(tr(title));
     // Falas da fase só depois que o título e a frase de abertura saem (some em ~3,6 s): antes o
     // balão aparecia por baixo da frase.
     if (def.intro) this.beatBusyUntil = this.time.now + 3800;
@@ -826,6 +822,163 @@ export class GameScene extends Phaser.Scene {
     this.cam2?.centerOn(this.camX, cy);
   }
 
+  /** Inimigos e itens de história de cada cenário (história e coop). */
+  private spawnStoryFoes(def: LevelDef): void {
+    const ground = (x: number) => this.level.groundY(x) ?? FLOOR_Y;
+    def.screens.forEach((s, si) => {
+      for (const tup of s.enemies ?? []) {
+        const [t, rawChar] = tup;
+        const ex = this.level.tileX(si, t);
+        const char = this.resolveWing(rawChar);
+        // Inimigo que o jogo não conhece (fase editada à mão ou código estragado): fica de fora.
+        if (!CHARS[char as CharId] && !variantOf(char)) continue;
+        const f = new Fighter(this, ex, ground(ex), char as CharId, 1, 'enemy');
+        this.setupSwim(f);
+        f.facing = -1;
+        f.onProjectile = (ff) => this.spawnProjectile(ff);
+        this.physics.add.collider(f.sprite, this.level.ground);
+        // Casa assombrada: os inimigos são assombrações (lilás e translúcidos).
+        if (def.haunt && def.theme === 'haunted') f.sprite.setTint(0xc8b8ff);
+        this.enemies.push({ f, ai: new EnemyAI(f, this.foeTarget(f), this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
+        this.dungeonArmor(f);
+        const combo = foeCombo(tup as readonly unknown[]);
+        if (combo.wings || combo.carry) this.setupCombo(this.enemies[this.enemies.length - 1], combo.wings, combo.carry, ground(ex));
+      }
+      for (const [t, kind, h] of s.storyItems ?? []) if (ITEM_TEXTURE[kind]) this.spawnItem(this.level.tileX(si, t), kind, true, 0, h);
+    });
+  }
+
+  /**
+   * Coop "O Elo Partido" (docs/coop/ARQUITETURA.md §3.2): a dupla, os inimigos e as peças da fase como na
+   * história, mas sem o que é só da história (prólogo, prova, perks, segredos, Xamã). Placas, chave, maré e
+   * perigos enxergam os dois jogadores (`players` dos sistemas).
+   */
+  private setupCoop(def: LevelDef): void {
+    const args = this.coopArgs!;
+    this.screen = def.storyStart[0];
+    this.coop = new CoopDirector(this.coopHost(), { ...args, save: args.save ?? (!this.net || this.net.seat === 0) });
+    this.coop.spawnPlayers();
+    // As habilidades da dupla não dependem do save da história (e são iguais nos dois aparelhos, no online).
+    const kit = ABILITIES.map((ab) => ab.id as string);
+    this.perks = [new Set(kit), new Set(kit)];
+    this.applyPerks(0);
+    this.applyPerks(1);
+    this.spawnStoryFoes(def);
+    const all = () => this.players;
+    const kill = (p?: Fighter) => this.killFighter(p ?? this.players[0], null, 'hit');
+    const pop = (x: number, y: number, text: string, color: string) => this.popText(x, y, text, color);
+    if (def.puzzle) {
+      this.puzzle = new PuzzleSystem(
+        {
+          scene: this,
+          level: this.level,
+          player: () => this.players[0],
+          players: all,
+          pickLabel: () => PICK_LABEL[this.devices[0]],
+          giftsBefore: [],
+          gift: () => undefined,
+          win: () => this.coop?.win(),
+          popText: pop,
+          killPlayer: kill,
+        },
+        def.puzzle,
+      );
+    }
+    if (def.field) this.field = new FieldSystem({ scene: this, level: this.level, player: () => this.players[0], players: all, killPlayer: kill, popText: pop }, def.field);
+    if (def.sea) this.sea = new SeaSystem({ scene: this, level: this.level, player: () => this.players[0], players: all, killPlayer: kill, popText: pop }, def.sea);
+    if (def.winds) this.setupWinds(def.winds);
+  }
+
+  /** O que o diretor do coop usa da cena (coopscene.ts, CoopHost). */
+  private coopHost(): CoopHost {
+    const SFX: Record<string, Parameters<typeof sfx>[0]> = { throw: 'attack', perfect: 'coin', revive: 'select', pop: 'hit', parry: 'clack', boss: 'boss', jump: 'jump' };
+    const lv = this.level;
+    const solid = { segments: [] as number[][], floats: [] as number[][] };
+    lv.def.screens.forEach((sc, si) => {
+      for (const [a, n, h = 0] of sc.segments) solid.segments.push([si * 20 + a, n, h]);
+      for (const [a, n, h = 0] of sc.floats ?? []) solid.floats.push([si * 20 + a, n, h]);
+    });
+    return {
+      scene: this,
+      players: () => this.players,
+      screen: () => this.screen,
+      screenCount: () => this.level.screenCount,
+      transitioning: () => this.transitioning,
+      goScreen: (n) => this.goScreen(n),
+      checkpointX: () => this.checkpointX,
+      setCheckpointX: (x) => (this.checkpointX = x),
+      groundY: (x) => this.level.groundY(x),
+      nearestGround: (x, dir, min, max) => this.level.nearestGround(x, dir, min, max),
+      solidAt: (x, y) => levelSolidAt(solid, x, y),
+      deathY: () => this.level.deathY,
+      tileX: (sc, t) => this.level.tileX(sc, t),
+      spawnPlayer: (pi, char, x, feet) => {
+        const name = COOP_SPEAKER_NAME[pi === 0 ? 'pico' : 'bolota'];
+        const f = new Fighter(this, x, feet, char, 0, name, PLAYER_TINT[pi], pi === 0 ? 'P1' : 'P2');
+        this.addPlayer(f, this.devices[pi] ?? (pi === 0 ? 'kb-left' : 'kb-right'));
+        if (pi === 1) f.facing = 1;
+        return f;
+      },
+      transform: (pi, char, quick) => {
+        const p = this.players[pi];
+        if (!p) return;
+        if (!quick) return this.transform(pi, char);
+        // Passe: troca na hora, só um sopro (o giro do Xamã não é da dupla).
+        p.applyChar(char);
+        this.ui?.hud?.setChar(pi, char);
+        this.fx('dust', p.x, p.feet - 20, 1.1, p.color);
+      },
+      spawnItem: (x, kind, ttl, floorY) => this.spawnItem(x, kind, false, ttl, undefined, floorY),
+      hitPlayer: (pi) => this.players[pi] && this.killFighter(this.players[pi], null, 'hit'),
+      popText: (x, y, text, color) => this.popText(x, y, text, color),
+      banner: (text, ms, sub) => this.ui?.banner(text, ms, sub),
+      speak: (who, text, ms) => this.coopSpeak(who, text, ms),
+      sfx: (key, rate) => (key === 'win' ? jingle('win') : SFX[key] && sfx(SFX[key], rate)),
+      shake: (ms, k) => this.cameras.main.shake(ms, k),
+      setChar: (pi, char) => this.ui?.hud?.setChar(pi, char),
+      bar: () => this.ui,
+      restart: () => this.restartMatch(),
+      win: (text, t) => this.coopWin(text, t),
+      fx: makeCoopFx(this),
+    };
+  }
+
+  /** Fala do coop: sobre Pico (0), sobre Bolota (1), entre os dois ou legenda no alto. */
+  private coopSpeak(who: CoopSpeakerAt, text: string, ms: number): void {
+    if (this.ended) return;
+    const cam = this.cameras.main;
+    const at = (p: Fighter | undefined) => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: cam.worldView.centerX, y: cam.worldView.y + 120 });
+    const [a, b] = this.players;
+    const b0 =
+      who === 'caption'
+        ? new SpeechBubble(this, () => ({ x: cam.worldView.right - 24, y: cam.worldView.y }), text, '', 0xfff7dc, true)
+        : who === 'both'
+          ? new SpeechBubble(this, () => {
+              const pa = at(a);
+              const pb = at(b);
+              return { x: (pa.x + pb.x) / 2, y: Math.min(pa.y, pb.y) };
+            }, text, `${COOP_SPEAKER_NAME.pico} e ${COOP_SPEAKER_NAME.bolota}`, 0xfff7dc)
+          : new SpeechBubble(this, () => at(this.players[who as Pi]), text, COOP_SPEAKER_NAME[who === 0 ? 'pico' : 'bolota'], PLAYER_TINT[who as number]);
+    this.time.delayedCall(ms, () => b0.close());
+  }
+
+  /** Fase do coop vencida: faixa e volta ao mapa do coop (o save já foi marcado pelo diretor). */
+  private coopWin(text: string, timeS: number): void {
+    if (this.ended) return;
+    this.ended = true;
+    this.fighters.forEach((f) => (f.intent = emptyIntent()));
+    jingle('win');
+    this.ui?.banner('PASSARAM OS DOIS!', 2200, `${text}  ·  ${timeS.toFixed(1)} s`);
+    const args = this.coopArgs!;
+    const to = { key: 'coop', data: { stage: 'map', justDone: args.level, devices: this.devices, diff: args.diff } };
+    this.time.delayedCall(2600, () => (this.net ? leaveOnline(this, to) : this.scene.start(to.key, to.data)));
+  }
+
+  /** Alvo dos inimigos: o jogador (história) ou o vivo mais perto (coop). */
+  private foeTarget(f: Fighter): () => Fighter {
+    return this.mode === 'coop' ? () => this.nearestPlayer(f) ?? this.players[0] : () => this.players[0];
+  }
+
   /** Para onde a câmera quer olhar, presa ao cenário atual. */
   private cameraTarget(screen = this.screen): number {
     const a = screen * W;
@@ -834,6 +987,7 @@ export class GameScene extends Phaser.Scene {
     const lead = this.players[this.leader];
     const alive = this.players.filter((p) => p.alive);
     if (this.mode === 'story') x = this.players[0].x;
+    else if (this.mode === 'coop') x = this.coop?.cameraX() ?? a + W / 2;
     else if (lead && lead.alive) x = lead.x + (lead.team === 0 ? 1 : -1) * 120;
     else x = alive.length ? alive.reduce((s, p) => s + p.x, 0) / alive.length : a + W / 2;
     return Phaser.Math.Clamp(x, a + this.halfView, a + W - this.halfView);
@@ -908,7 +1062,7 @@ export class GameScene extends Phaser.Scene {
 
   restartMatch(): void {
     // Na luta final, recomeça no mundo em que estava (não volta ao primeiro).
-    this.scene.restart({ mode: this.mode, devices: this.devices, level: this.levelIndex, loadouts: this.loadouts, finalePhase: this.finalePhase });
+    this.scene.restart({ mode: this.mode, devices: this.devices, level: this.levelIndex, loadouts: this.loadouts, finalePhase: this.finalePhase, ...(this.coopArgs ? { coop: this.coopArgs } : {}) });
   }
 
   update(time: number, delta: number): void {
@@ -948,7 +1102,12 @@ export class GameScene extends Phaser.Scene {
     }
 
     this.players.forEach((p, i) => {
-      p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
+      if (this.coop) {
+        // Coop: lido SEMPRE (o caído guia o balão); o golpe de quem reanima o parceiro não "vaza".
+        const raw = this.controllers[i].read();
+        this.coop.noteInput(i, raw);
+        p.intent = !p.alive ? emptyIntent() : this.coop.suppress(i) ? { ...raw, attack: false } : raw;
+      } else p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
       if (i === 0) this.napCheck(p, this.time.now);
       // Corrida e tiro: ATACAR dispara ossos em vez do golpe corpo a corpo.
       if (i === 0 && this.mode === 'story' && LEVELS[this.levelIndex].gun) {
@@ -961,7 +1120,7 @@ export class GameScene extends Phaser.Scene {
     });
     for (const e of this.enemies) {
       // Nos 2 primeiros segundos da fase os inimigos ainda não agem (dá tempo de se situar).
-      const awake = this.mode !== 'story' || this.time.now - this.startTime > 2000;
+      const awake = this.mode === 'versus' || this.time.now - this.startTime > 2000;
       const active = awake && e.f.alive && !this.transitioning && this.level.screenOf(e.f.x) === this.screen;
       const hanging = this.hangers.some((h) => h.f === e.f && h.state !== 'free');
       e.f.intent = active && !hanging ? e.ai.read() : emptyIntent();
@@ -974,6 +1133,17 @@ export class GameScene extends Phaser.Scene {
       this.ui?.pads[0]?.showClimb(!!lad || climb.isClimbing);
       if (p0.intent.climb && (lad?.dir === 'up' || climb.isClimbing)) p0.intent = { ...p0.intent, jump: false, jumpHeld: false };
     }
+    // Coop: a escada do parceiro (cada um sobe a sua).
+    if (this.coop && this.puzzle) {
+      const pz = this.puzzle;
+      this.players.forEach((p, i) => {
+        if (i === 0) return;
+        const lad = pz.ladderFor(p);
+        const on = pz.climbingOf(p);
+        this.ui?.pads[i]?.showClimb(!!lad || on);
+        if (p.intent.climb && (lad?.dir === 'up' || on)) p.intent = { ...p.intent, jump: false, jumpHeld: false };
+      });
+    }
     if (this.mode === 'story') this.updateHouses(time);
     this.updateHangers();
     this.updateWebTraps();
@@ -985,9 +1155,12 @@ export class GameScene extends Phaser.Scene {
     this.level.update(time, delta);
 
     if (this.mode === 'story') this.updateStoryScreens();
+    else if (this.coop) this.coop.updateScreens();
     else this.updateVersusScreens();
     if (!this.transitioning) this.camX += (this.cameraTarget() - this.camX) * 0.12;
     this.applyCamera();
+    // Coop: a regra da dupla (passe, balão, degrau, câmera) em passo fixo.
+    this.coop?.tick(delta);
 
     this.updateSpiderSense();
     if (this.waterMaskG) this.waterMaskG.y = -Math.round(this.level.tide);
@@ -1008,11 +1181,16 @@ export class GameScene extends Phaser.Scene {
     this.resolveMelee();
     this.updateProjectiles(dt);
     this.updateItems(time);
-    this.updateReserve(time);
-    this.updateBeats(time);
-    if (this.mode !== 'story' && !this.ended) this.updateChaos(time);
+    if (this.coop) this.coop.updateBeats();
+    else {
+      this.updateReserve(time);
+      this.updateBeats(time);
+    }
+    if (this.mode === 'versus' && !this.ended) this.updateChaos(time);
     this.haunt?.update(time);
     this.updateBossArena(time, dt);
+    this.coop?.updateBoss();
+    this.coop?.updateBossFx();
     this.escape?.update(time, dt);
     this.puzzle?.update(time, dt);
     if (!this.ended) this.areaTriggers?.update();
@@ -1067,8 +1245,8 @@ export class GameScene extends Phaser.Scene {
       onComplete: () => (this.transitioning = false),
     });
 
-    if (this.mode === 'story') {
-      // Checkpoint na entrada do novo cenário.
+    if (this.mode !== 'versus') {
+      // Checkpoint na entrada do novo cenário (história e coop).
       const entry = dir > 0 ? a + 70 : a + W - 70;
       this.checkpointX = this.level.nearestGround(entry, -dir, a + 40, a + W - 40);
       return;
@@ -1130,7 +1308,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private updateCheckpoint(): void {
-    if (this.mode !== 'story') return;
+    if (this.mode === 'versus') return;
+    if (this.coop) {
+      // Coop: o marco segue quem está MAIS ATRÁS (vivo e no chão), nunca deixa o atrasado sem chão.
+      const cx = this.coop.checkpointCandidate();
+      if (cx === undefined || this.transitioning) return;
+      if (cx > this.checkpointX + 320 && this.level.screenOf(cx) === this.screen && this.level.isGround(cx)) this.checkpointX = cx;
+      return;
+    }
     const p = this.players[0];
     if (!p.alive || !p.onGround || this.transitioning) return;
     // Avança o checkpoint conforme o jogador progride dentro do cenário.
@@ -2152,6 +2337,11 @@ export class GameScene extends Phaser.Scene {
       return;
     }
 
+    if (this.coop) {
+      // Coop: o balão e a volta são do diretor (sem o Xamã).
+      this.coop.died(pi, cause);
+      return;
+    }
     if (this.mode === 'story') {
       if (this.countStoryDeath(cause === 'eaten' ? 3400 : 700)) return;
       // Virou comida de aranha: dá tempo de ler a faixa antes de o Xamã voltar.
@@ -3514,7 +3704,7 @@ export class GameScene extends Phaser.Scene {
       // A IA só anda onde há chão na altura dos pés: voando, todo passo é seguro.
       const air = Object.create(this.level) as Level;
       air.groundY = () => f.feet;
-      e.ai = new EnemyAI(f, () => this.players[0], air, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
+      e.ai = new EnemyAI(f, this.foeTarget(f), air, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
     }
     if (carry && !e.carry) e.carry = { kind: carry, img: this.add.image(f.x, f.feet, ITEM_TEXTURE[carry], 0).setScale(0.6).setDepth(DEPTH.fighters + 0.3) };
   }
@@ -3530,7 +3720,7 @@ export class GameScene extends Phaser.Scene {
     }
     this.smokeBurst(f.x, f.feet - f.def.head * 0.6, 0xf4f0e6, 0.6);
     f.body.setAllowGravity(true);
-    e.ai = new EnemyAI(f, () => this.players[0], this.level, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
+    e.ai = new EnemyAI(f, this.foeTarget(f), this.level, abilityOf(f.def.id as EnemyId), variantOf(f.def.id)?.mound);
   }
 
   /** Voo, asinhas batendo e item carregado seguindo o inimigo (chamado a cada quadro). */
@@ -3955,7 +4145,7 @@ export class GameScene extends Phaser.Scene {
     const enemies = this.enemies.map((e) => fighter(e.f));
     const items = this.items.filter((it) => it.active).map((it) => [it.kind, r(it.sprite.x), r(it.floor)]);
     const c = this.chaos;
-    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now)];
+    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now), ...(this.coop ? [this.coop.hash()] : [])];
     const flat = [...players.flat(), '|', ...enemies.flat(), '|', ...items.flat(), '|', ...misc] as Array<number | string | boolean>;
     return { hash: hashValues(flat), detail: { players, enemies: enemies.length, items, misc } };
   }
@@ -4053,7 +4243,7 @@ export class GameScene extends Phaser.Scene {
     f.facing = -1;
     f.onProjectile = (ff) => this.spawnProjectile(ff);
     this.physics.add.collider(f.sprite, this.level.ground);
-    this.enemies.push({ f, ai: new EnemyAI(f, () => this.players[0], this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
+    this.enemies.push({ f, ai: new EnemyAI(f, this.foeTarget(f), this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
     this.dungeonArmor(f);
     if (wings) this.setupCombo(this.enemies[this.enemies.length - 1], true, undefined, feet);
     this.smokeBurst(x, feet, 0x8a6ad0, 0.7);
@@ -4290,6 +4480,11 @@ export class GameScene extends Phaser.Scene {
     if (this.shmup) return; // voo: vence quando a rolagem termina
     if (this.puzzle || this.mausoleum) return; // chave e porta / mausoléu: vitória própria
     const end = this.level.width - 70;
+    if (this.coop) {
+      // Coop: a dupla junta no fim do último cenário (no Vau, vence derrotando o troll).
+      if (!this.coop.state.boss && this.players.some((p) => p.alive && p.x >= end - 20) && this.coop.canFinish()) this.coop.win();
+      return;
+    }
     const [p1, p2] = this.players;
     if (this.mode === 'story' && (LEVELS[this.levelIndex].dungeon || LEVELS[this.levelIndex].village)) {
       if (p1.alive && p1.x >= end - 20) this.storyWin('');

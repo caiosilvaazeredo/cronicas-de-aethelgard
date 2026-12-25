@@ -63,6 +63,8 @@ export interface PuzzleHost {
   scene: Phaser.Scene;
   level: Level;
   player(): Fighter;
+  /** Coop: todos os jogadores (pisar placa, pegar chave, escada, golpe). Sem isto, só `player()` (história). */
+  players?(): Fighter[];
   pickLabel(): string;
   /** Presentes já pegos antes (ficam translúcidos). */
   giftsBefore: number[];
@@ -70,7 +72,7 @@ export interface PuzzleHost {
   win(gifts: number): void;
   popText(x: number, y: number, text: string, color: string): void;
   /** Beliscão do caranguejo. */
-  killPlayer?(): void;
+  killPlayer?(p?: Fighter): void;
 }
 
 const topOf = (h: number) => FLOOR_Y - h * TILE;
@@ -95,6 +97,8 @@ export class PuzzleSystem {
   private keyHome: [number, number];
   private sheep: Phaser.Physics.Arcade.Sprite[] = [];
   private held?: Phaser.Physics.Arcade.Sprite;
+  /** Quem está carregando `held` (na história, sempre o jogador). */
+  private holder?: Fighter;
   private house: HouseDoor;
   private lock?: Phaser.GameObjects.Graphics;
   private doorX: number;
@@ -102,6 +106,9 @@ export class PuzzleSystem {
   private prompt: Phaser.GameObjects.Text;
   private gifts: Array<{ img: Phaser.GameObjects.Image; ring: Phaser.GameObjects.Image; x: number; y: number; got: boolean }> = [];
   readonly climb: Climb;
+  /** Coop: uma escada lógica por jogador além do primeiro (cada um sobe a sua); sem desenho. */
+  private climbs: Climb[] = [];
+  private ladders: Array<[number, number, number]> = [];
   private springs: Array<{ x: number; top: number; img: Phaser.GameObjects.Sprite }> = [];
   private switches: Array<{ x: number; floor: number; img: Phaser.GameObjects.Image }> = [];
   private blocks: Block[] = [];
@@ -110,10 +117,11 @@ export class PuzzleSystem {
   private plates: Array<{ x: number; top: number; gate: string; img: Phaser.GameObjects.Image }> = [];
   private trees: Array<{ x: number; top: number; len: number; sprite: Phaser.GameObjects.Sprite; down: boolean }> = [];
   private active: 'red' | 'blue' = 'red';
-  private prevAttack = false;
+  /** Por jogador (índice de `all()`): ATAQUE do quadro anterior e se estava vivo. */
+  private prevAttack: boolean[] = [];
   private won = false;
   private got = 0;
-  private wasAlive = true;
+  private wasAlive: boolean[] = [];
   private crabs: Crab[] = [];
 
   constructor(
@@ -126,13 +134,15 @@ export class PuzzleSystem {
 
     // Escadas (atrás de tudo), nas cores do mundo; o desenho vai do chão até encostar de leve
     // embaixo da plataforma de cima (a escada lógica continua até o alto dela).
-    this.climb = new Climb(s, lvl, () => !!this.held);
+    this.climb = new Climb(s, lvl, () => !!this.held && this.holder === this.all()[0]);
+    this.climbs = [this.climb];
     const art = makeLadder(s, ladderPalette(lvl.tilesKey));
     for (const [sc, t, fromH, toH] of def.ladders ?? []) {
       const x = X(sc, t);
       const top = topOf(toH);
       const bottom = topOf(fromH);
       this.climb.add(x, top, bottom, { ...art, artTop: lvl.undersideAt(x, top) - 12 });
+      this.ladders.push([x, top, bottom]);
     }
     // Porta trancada.
     const [ds, dt, dh] = def.door;
@@ -277,34 +287,63 @@ export class PuzzleSystem {
     }
   }
 
+  /** Quem joga: os dois no coop, só o jogador na história. */
+  private all(): Fighter[] {
+    return this.host.players?.() ?? [this.host.player()];
+  }
+
+  /** Escada lógica do jogador `i` (a do desenho é a do primeiro). */
+  private climbOf(i: number): Climb {
+    while (this.climbs.length <= i) {
+      const k = this.climbs.length;
+      const c = new Climb(this.host.scene, this.host.level, () => !!this.held && this.holder === this.all()[k]);
+      for (const [x, top, bottom] of this.ladders) c.add(x, top, bottom);
+      this.climbs.push(c);
+    }
+    return this.climbs[i];
+  }
+
   update(time: number, dt: number): void {
     if (this.won) return;
-    const p = this.host.player();
-    const attackEdge = p.intent.attack && !this.prevAttack;
-    this.prevAttack = p.intent.attack;
-    // Morreu: a chave e o que estava na mão voltam ao lugar.
-    if (!p.alive && this.wasAlive) this.dropHeld(false);
-    if (p.alive && !this.wasAlive) this.resetKey();
-    this.wasAlive = p.alive;
+    const ps = this.all();
+    const solo = ps.length === 1;
+    const edges = ps.map((p, i) => {
+      const edge = p.intent.attack && !this.prevAttack[i];
+      this.prevAttack[i] = p.intent.attack;
+      const was = this.wasAlive[i] ?? true;
+      // Morreu: a chave e o que estava na mão voltam ao lugar (no coop, só larga onde está: o parceiro busca).
+      if (!p.alive && was && this.holder === p) this.dropHeld(false);
+      if (p.alive && !was && solo) this.resetKey();
+      this.wasAlive[i] = p.alive;
+      return edge;
+    });
     if (this.key.y > 700) this.resetKey();
 
-    this.climb.update(p, dt);
-    this.updateCarry(p, attackEdge);
-    this.updateSprings(p, time);
-    this.updateSwitches(p, attackEdge);
+    ps.forEach((p, i) => this.climbOf(i).update(p, dt));
+    ps.forEach((p, i) => this.updateCarry(p, edges[i]));
+    this.updateSprings(ps, time);
+    const hitters = ps.filter((p, i) => edges[i] && p.alive);
+    this.updateSwitches(hitters);
     this.updatePlates();
-    this.updateTrees(p, attackEdge);
+    this.updateTrees(hitters);
     this.updateSheep(dt);
-    this.updateCrabs(time, dt, p);
-    this.updateGifts(p);
-    this.updateDoor(p);
+    this.updateCrabs(time, dt, ps);
+    for (const p of ps) this.updateGifts(p);
+    this.updateDoor(ps);
   }
 
   // ---------- escadas ----------
 
   /** Escada que a caveira pode usar agora (ao pé dela ou no alto dela), se houver. */
   ladderFor(p: Fighter): { x: number; top: number; bottom: number; dir: 'up' | 'down' } | undefined {
-    return this.climb.ladderFor(p);
+    const i = this.all().indexOf(p);
+    return (i > 0 ? this.climbOf(i) : this.climb).ladderFor(p);
+  }
+
+  /** Coop: este jogador está agarrado numa escada? */
+  climbingOf(p: Fighter): boolean {
+    const i = this.all().indexOf(p);
+    return (i > 0 ? this.climbOf(i) : this.climb).isClimbing;
   }
 
   get isClimbing(): boolean {
@@ -315,6 +354,7 @@ export class PuzzleSystem {
 
   private updateCarry(p: Fighter, attackEdge: boolean): void {
     if (this.held) {
+      if (this.holder && this.holder !== p) return;
       const o = this.held;
       o.setPosition(p.x, p.feet - p.labelHeight - 16 + Math.sin(this.host.scene.time.now / 120) * 2);
       o.setFlipX(p.facing < 0 && o !== this.key);
@@ -331,6 +371,7 @@ export class PuzzleSystem {
       return;
     }
     this.held = near;
+    this.holder = p;
     (near.body as Phaser.Physics.Arcade.Body).enable = false;
     p.carrying = true;
     sfx('pick');
@@ -339,8 +380,9 @@ export class PuzzleSystem {
   private dropHeld(place: boolean): void {
     const o = this.held;
     if (!o) return;
-    const p = this.host.player();
+    const p = this.holder ?? this.host.player();
     this.held = undefined;
+    this.holder = undefined;
     p.carrying = false;
     const body = o.body as Phaser.Physics.Arcade.Body;
     body.enable = true;
@@ -352,6 +394,7 @@ export class PuzzleSystem {
     const o = this.held;
     if (!o) return;
     this.held = undefined;
+    this.holder = undefined;
     p.carrying = false;
     const body = o.body as Phaser.Physics.Arcade.Body;
     body.enable = true;
@@ -376,7 +419,7 @@ export class PuzzleSystem {
 
   // ---------- molas, alavancas, placas e portões ----------
 
-  private updateSprings(p: Fighter, time: number): void {
+  private updateSprings(ps: Fighter[], time: number): void {
     for (const sp of this.springs) {
       const bounce = (body: Phaser.Physics.Arcade.Body, x: number, bottom: number, v: number) => {
         if (body.velocity.y <= 0 || Math.abs(x - sp.x) > 30 || bottom < sp.top - 10 || bottom > sp.top + 34) return false;
@@ -395,7 +438,7 @@ export class PuzzleSystem {
         sp.img.setData('until', time + 200);
         return true;
       };
-      if (p.alive && !p.zipping && bounce(p.body, p.x, p.feet, 1080)) sfx('jump');
+      for (const p of ps) if (p.alive && !p.zipping && bounce(p.body, p.x, p.feet, 1080)) sfx('jump');
       for (const o of [this.key, ...this.sheep]) {
         const b = o.body as Phaser.Physics.Arcade.Body;
         if (b.enable) bounce(b, o.x, b.bottom, 900);
@@ -403,10 +446,11 @@ export class PuzzleSystem {
     }
   }
 
-  private updateSwitches(p: Fighter, attackEdge: boolean): void {
-    if (attackEdge && p.alive) {
-      for (const sw of this.switches) {
-        if (Math.abs(p.x - sw.x) > 80 || Math.abs(p.feet - sw.floor) > 50) continue;
+  private updateSwitches(hitters: Fighter[]): void {
+    // Um toque por quadro (os dois batendo juntos não desfazem um ao outro).
+    for (const p of hitters) {
+      const sw = this.switches.find((w) => Math.abs(p.x - w.x) <= 80 && Math.abs(p.feet - w.floor) <= 50);
+      if (sw) {
         this.active = this.active === 'red' ? 'blue' : 'red';
         sfx('select');
         this.host.scene.cameras.main.flash(90, this.active === 'red' ? 224 : 47, this.active === 'red' ? 72 : 134, this.active === 'red' ? 72 : 224);
@@ -422,9 +466,8 @@ export class PuzzleSystem {
   }
 
   private updatePlates(): void {
-    const p = this.host.player();
     const weights: Array<[number, number]> = [];
-    if (p.alive && p.onGround) weights.push([p.x, p.feet]);
+    for (const p of this.all()) if (p.alive && p.onGround) weights.push([p.x, p.feet]);
     for (const o of [this.key, ...this.sheep]) {
       const b = o.body as Phaser.Physics.Arcade.Body;
       if (b.enable) weights.push([o.x, b.bottom]);
@@ -447,8 +490,11 @@ export class PuzzleSystem {
 
   // ---------- árvores (machado) ----------
 
-  private updateTrees(p: Fighter, attackEdge: boolean): void {
-    if (!attackEdge || !p.alive) return;
+  private updateTrees(hitters: Fighter[]): void {
+    for (const p of hitters) this.chop(p);
+  }
+
+  private chop(p: Fighter): void {
     for (const t of this.trees) {
       if (t.down || Math.abs(p.x - t.x) > 90 || Math.abs(p.feet - t.top) > 40) continue;
       if (!p.abilities.has('axe')) {
@@ -608,9 +654,11 @@ export class PuzzleSystem {
     this.host.popText(sp.x, c.floor - 70, '!', '#ff9a8a');
   }
 
-  private updateCrabs(time: number, dt: number, p: Fighter): void {
-    const hb = p.alive ? p.activeHitBox() : null;
+  private updateCrabs(time: number, dt: number, ps: Fighter[]): void {
+    const hbs = ps.map((q) => (q.alive ? q.activeHitBox() : null));
     for (const c of this.crabs) {
+      // Alvo do caranguejo: o jogador vivo mais perto (na história, sempre o jogador).
+      const p = ps.length === 1 ? ps[0] : ps.reduce((a, b) => (!a.alive || (b.alive && Math.abs(b.x - c.sprite.x) < Math.abs(a.x - c.sprite.x)) ? b : a));
       const sp = c.sprite;
       const stunned = time < c.stunUntil;
       if (stunned) {
@@ -640,9 +688,14 @@ export class PuzzleSystem {
       // Leva a chave nas costas.
       if (c.carrying) this.key.setPosition(sp.x, c.floor - 52 + Math.sin(time / 90) * 2).setAngle(Math.sin(time / 200) * 8);
       // Um golpe vira o caranguejo de barriga para cima: a chave cai.
-      if (hb && p.attackId !== c.hitBy && !stunned) {
-        const box = { x1: sp.x - 34, x2: sp.x + 34, y1: c.floor - 44, y2: c.floor };
-        if (hb.x1 < box.x2 && hb.x2 > box.x1 && hb.y1 < box.y2 && hb.y2 > box.y1) {
+      const box = { x1: sp.x - 34, x2: sp.x + 34, y1: c.floor - 44, y2: c.floor };
+      const hi = stunned ? -1 : ps.findIndex((q, i) => {
+        const hb = hbs[i];
+        return !!hb && q.attackId !== c.hitBy && hb.x1 < box.x2 && hb.x2 > box.x1 && hb.y1 < box.y2 && hb.y2 > box.y1;
+      });
+      if (hi >= 0) {
+        const p = ps[hi];
+        {
           c.hitBy = p.attackId;
           c.stunUntil = time + 2600;
           c.atk = undefined;
@@ -669,7 +722,7 @@ export class PuzzleSystem {
         this.host.popText(sp.x, c.floor - 110, 'O CARANGUEJO PEGOU A CHAVE!', '#ff9a8a');
       }
       // Beliscão.
-      if (p.alive && !p.invulnerable && !p.zipping && Math.abs(p.x - sp.x) < 34 && p.feet > c.floor - 40 && p.feet <= c.floor + 6) this.host.killPlayer?.();
+      for (const q of ps) if (q.alive && !q.invulnerable && !q.zipping && Math.abs(q.x - sp.x) < 34 && q.feet > c.floor - 40 && q.feet <= c.floor + 6) this.host.killPlayer?.(q);
     }
   }
 
@@ -688,13 +741,15 @@ export class PuzzleSystem {
     });
   }
 
-  private updateDoor(p: Fighter): void {
-    const near = p.alive && Math.abs(p.x - this.doorX) < 50 && Math.abs(p.feet - this.doorFloor) < 20;
-    if (!near) {
+  private updateDoor(ps: Fighter[]): void {
+    const at = ps.filter((q) => q.alive && Math.abs(q.x - this.doorX) < 50 && Math.abs(q.feet - this.doorFloor) < 20);
+    if (!at.length) {
       this.prompt.setVisible(false);
       return;
     }
-    if (this.held !== this.key) {
+    // Abre com quem chegou carregando a chave (na história, o próprio jogador).
+    const p = at.find((q) => this.held === this.key && (ps.length === 1 || this.holder === q));
+    if (!p) {
       this.prompt.setText('Traga a CHAVE dourada').setVisible(true);
       return;
     }

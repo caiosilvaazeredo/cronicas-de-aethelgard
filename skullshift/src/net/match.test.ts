@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { delayFor, MAX_DELAY, OnlineMatch, rttStats, saneStart, sanePeerName } from './match';
+import { delayFor, MAX_DELAY, OnlineMatch, rttStats, saneMode, saneStart, sanePeerName, type StartedMatch } from './match';
 import type { Link } from './peer';
 
 /**
@@ -316,5 +316,42 @@ describe('nome que chega do outro lado', () => {
     expect(sanePeerName({})).toBe('');
     expect(sanePeerName(42)).toBe('');
     expect(sanePeerName('😀'.repeat(13))).toBe('😀'.repeat(12));
+  });
+});
+
+describe('start do coop (campos opcionais)', () => {
+  it('quem entrou recebe modo, fase e dificuldade do coop; a revanche repete o coop', async () => {
+    const [a, b] = linkPair();
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    const got: StartedMatch[] = [];
+    guest.onStart((m) => got.push(m));
+    host.start(9, 4, { mode: 'coop', coop: { level: 'coop_2', diff: 'easy' } });
+    await wait();
+    expect(got[0].mode).toBe('coop');
+    expect(got[0].coop).toEqual({ level: 'coop_2', diff: 'easy' });
+    expect(got[0].level).toBe(9);
+    host.rematch();
+    guest.rematch();
+    await wait();
+    expect(got.length).toBe(2);
+    expect(got[1].coop).toEqual({ level: 'coop_2', diff: 'easy' });
+  });
+
+  it('sem modo (peer antigo) ou com coop estragado é Versus', async () => {
+    const [a, b] = linkPair();
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    const got: StartedMatch[] = [];
+    guest.onStart((m) => got.push(m));
+    host.start(3, 4);
+    await wait();
+    expect(got[0].mode).toBeUndefined();
+    expect(got[0].coop).toBeUndefined();
+    expect(saneMode({ mode: 'coop', coop: { level: 'coop_9', diff: 'easy' } })).toEqual({});
+    expect(saneMode({ mode: 'coop', coop: { level: 'coop_1', diff: 'insane' } })).toEqual({});
+    expect(saneMode({ mode: 'coop' })).toEqual({});
+    expect(saneMode({ mode: 'versus', coop: { level: 'coop_1', diff: 'easy' } })).toEqual({});
+    expect(saneMode({ mode: 'coop', coop: { level: 'coop_boss', diff: 'hard' } })).toEqual({ mode: 'coop', coop: { level: 'coop_boss', diff: 'hard' } });
   });
 });

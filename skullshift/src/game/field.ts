@@ -31,7 +31,10 @@ export interface FieldHost {
   scene: Phaser.Scene;
   level: Level;
   player(): Fighter;
-  killPlayer(): void;
+  /** Coop: todos os jogadores (pisar, ser atingido). Sem isto, só `player()` (história). */
+  players?(): Fighter[];
+  /** Derruba `p` (sem argumento: o jogador da história). */
+  killPlayer(p?: Fighter): void;
   popText(x: number, y: number, text: string, color: string): void;
 }
 
@@ -98,24 +101,31 @@ export class FieldSystem {
     }
   }
 
+  /** Quem pisa e quem é atingido: os dois no coop, só o jogador na história. */
+  private all(): Fighter[] {
+    return this.host.players?.() ?? [this.host.player()];
+  }
+
   update(time: number, dt: number): void {
     const p = this.host.player();
     this.updateStampede(time, dt, p);
     this.updateBoulders(time, dt, p);
     this.updateGeysers(time, p);
-    this.updateMushrooms(p);
+    this.updateMushrooms();
     this.updateRockfall(time, dt, p);
   }
 
   // ---------- cogumelos e desabamento ----------
 
-  private updateMushrooms(p: Fighter): void {
-    for (const m of this.mushrooms) {
-      if (!p.alive || p.zipping || p.body.velocity.y <= 0) continue;
-      if (Math.abs(p.x - m.x) > 34 || p.feet < m.top - 60 || p.feet > m.top - 20) continue;
-      p.body.setVelocityY(-1050);
-      sfx('jump');
-      this.host.scene.tweens.add({ targets: m.img, scaleY: 0.7, scaleX: 1.2, duration: 80, yoyo: true });
+  private updateMushrooms(): void {
+    for (const p of this.all()) {
+      for (const m of this.mushrooms) {
+        if (!p.alive || p.zipping || p.body.velocity.y <= 0) continue;
+        if (Math.abs(p.x - m.x) > 34 || p.feet < m.top - 60 || p.feet > m.top - 20) continue;
+        p.body.setVelocityY(-1050);
+        sfx('jump');
+        this.host.scene.tweens.add({ targets: m.img, scaleY: 0.7, scaleX: 1.2, duration: 80, yoyo: true });
+      }
     }
   }
 
@@ -170,7 +180,7 @@ export class FieldSystem {
         }
         continue;
       }
-      if (p.alive && !p.invulnerable && Math.abs(p.x - r.img.x) < 30 && Math.abs(p.feet - 40 - r.img.y) < 44) this.host.killPlayer();
+      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - r.img.x) < 30 && Math.abs(q.feet - 40 - r.img.y) < 44) this.host.killPlayer(q);
     }
     this.rocks = this.rocks.filter((r) => {
       if (r.dead) r.img.destroy();
@@ -219,7 +229,7 @@ export class FieldSystem {
           const e = s.add.image(gy.x + Phaser.Math.Between(-14, 14), gy.floor - h, 'spark').setTint(0xffb040).setScale(0.3).setDepth(DEPTH.fx);
           s.tweens.add({ targets: e, y: e.y - 60, alpha: 0, duration: 500, onComplete: () => e.destroy() });
         }
-        if (p.alive && !p.invulnerable && Math.abs(p.x - gy.x) < 26 && p.feet > gy.floor - h - 10 && p.feet <= gy.floor + 4) this.host.killPlayer();
+        for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - gy.x) < 26 && q.feet > gy.floor - h - 10 && q.feet <= gy.floor + 4) this.host.killPlayer(q);
         if (t >= 1) {
           g.clear();
           gy.state = 'idle';
@@ -270,7 +280,7 @@ export class FieldSystem {
         d.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => d.destroy());
       }
       // Só quem está no chão baixo é atropelado (no alto ou em plataforma, a manada passa por baixo).
-      if (p.alive && !p.invulnerable && Math.abs(p.x - r.sprite.x) < 44 && p.feet > FLOOR_Y - 30) this.host.killPlayer();
+      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - r.sprite.x) < 44 && q.feet > FLOOR_Y - 30) this.host.killPlayer(q);
     }
     this.runners = this.runners.filter((r) => {
       const out = r.vx > 0 ? r.sprite.x > cam.scrollX + cam.width + 300 : r.sprite.x < cam.scrollX - 300;
@@ -296,7 +306,7 @@ export class FieldSystem {
       const img = s.add.image(sp.x, sp.y, this.def.boulderTex ?? 'stone1').setScale(this.def.boulderTex ? 1 : 1.1).setDepth(DEPTH.fighters - 0.2);
       this.boulders.push({ img, vx: sp.dir * 230, vy: 0, r: 30 });
     }
-    const hb = p.alive ? p.activeHitBox() : null;
+    const hbs = this.all().map((q) => (q.alive ? q.activeHitBox() : null));
     for (const b of this.boulders) {
       b.vy += 1500 * dt;
       const prevY = b.img.y;
@@ -311,7 +321,7 @@ export class FieldSystem {
       b.img.angle += (b.vx * dt * 180) / (Math.PI * b.r);
       if (b.img.y > 900 || Math.abs(b.img.x - p.x) > W * 1.5) b.dead = true;
       // Um golpe quebra a rocha.
-      if (hb && hb.x1 < b.img.x + b.r && hb.x2 > b.img.x - b.r && hb.y1 < b.img.y + b.r && hb.y2 > b.img.y - b.r) {
+      if (hbs.some((hb) => hb && hb.x1 < b.img.x + b.r && hb.x2 > b.img.x - b.r && hb.y1 < b.img.y + b.r && hb.y2 > b.img.y - b.r)) {
         b.dead = true;
         sfx('hit');
         for (let i = 0; i < 5; i++) {
@@ -320,7 +330,7 @@ export class FieldSystem {
         }
         continue;
       }
-      if (p.alive && !p.invulnerable && Math.abs(p.x - b.img.x) < b.r + 10 && Math.abs(p.feet - 30 - b.img.y) < b.r + 20) this.host.killPlayer();
+      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - b.img.x) < b.r + 10 && Math.abs(q.feet - 30 - b.img.y) < b.r + 20) this.host.killPlayer(q);
     }
     this.boulders = this.boulders.filter((b) => {
       if (b.dead) b.img.destroy();

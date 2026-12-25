@@ -2,6 +2,8 @@ import type { Link } from './peer';
 import type { NetMatch, Transport } from './session';
 import { STEP_MS } from './stepper';
 import { cleanName } from '../game/names';
+import { COOP_LEVEL_IDS, type CoopLevelId } from '../data/coop';
+import type { CoopDifficulty } from '../game/coop';
 
 /**
  * O que acontece em volta da partida online, pela conexão direta: os dois se apresentam, quem
@@ -14,11 +16,37 @@ type Ctrl =
   | { t: 'hello'; name: string }
   | { t: 'ping'; id: number }
   | { t: 'pong'; id: number }
-  | { t: 'start'; level: number; seed: number; delay: number }
+  | ({ t: 'start'; level: number; seed: number; delay: number } & StartMode)
   | { t: 'again' }
   | { t: 'away' }
   | { t: 'back' }
   | { t: 'bye' };
+
+/** Modo da partida online. Sem o campo (peer antigo), é Versus. */
+export type MatchMode = 'versus' | 'coop';
+/** Coop online (docs/coop/ARQUITETURA.md §6): fase pelo id (o índice do slot é só desta carga) e dificuldade. */
+export interface CoopStart {
+  level: CoopLevelId;
+  diff: CoopDifficulty;
+}
+/** Campos opcionais do 'start' (aditivos: quem não manda nem lê continua no Versus). */
+export interface StartMode {
+  mode?: MatchMode;
+  coop?: CoopStart;
+}
+/** O que o onStart recebe: a partida e, no coop, o modo e a fase. */
+export type StartedMatch = NetMatch & StartMode;
+
+const DIFFS: readonly CoopDifficulty[] = ['easy', 'normal', 'hard'];
+
+/** Modo de um 'start' recebido: coop só com fase e dificuldade válidas; qualquer outra coisa é Versus. */
+export function saneMode(m: { mode?: unknown; coop?: unknown }): StartMode {
+  if (m.mode !== 'coop') return {};
+  const c = m.coop as { level?: unknown; diff?: unknown } | null | undefined;
+  if (!c || typeof c !== 'object') return {};
+  if (!COOP_LEVEL_IDS.includes(c.level as CoopLevelId) || !DIFFS.includes(c.diff as CoopDifficulty)) return {};
+  return { mode: 'coop', coop: { level: c.level as CoopLevelId, diff: c.diff as CoopDifficulty } };
+}
 
 /** Por que o amigo saiu: 'bye' = de propósito (botão SAIR, fechou a sala); 'drop' = a conexão caiu. */
 export type LeftReason = 'bye' | 'drop';
@@ -87,7 +115,8 @@ export class OnlineMatch {
   private pingCount = 0;
   private lastLevel = 0;
   private lastDelay = 4;
-  private startCbs: Array<(m: NetMatch) => void> = [];
+  private lastMode: StartMode = {};
+  private startCbs: Array<(m: StartedMatch) => void> = [];
   private leftCbs: Array<() => void> = [];
   private helloCbs: Array<() => void> = [];
   private gameSubs: Array<(d: string) => void> = [];
@@ -156,7 +185,7 @@ export class OnlineMatch {
         // No meio da partida, só vale como revanche que os dois pediram.
         const can = this.seat === 1 && (this.phase === 'lobby' || (this.wantRematch && this.peerWantsRematch));
         const s = can ? saneStart(m) : null;
-        if (s) this.begin({ seat: this.seat, ...s, loadouts: [[], []] });
+        if (s) this.begin({ seat: this.seat, ...s, loadouts: [[], []], ...saneMode(m) });
         break;
       }
       case 'again':
@@ -205,17 +234,18 @@ export class OnlineMatch {
     if (!this.gone) this.send({ t: on ? 'away' : 'back' });
   }
 
-  /** Quem criou a sala começa a partida (fase e atraso). */
-  start(level: number, delay: number): void {
+  /** Quem criou a sala começa a partida (fase e atraso; `mode` opcional: o coop manda fase e dificuldade). */
+  start(level: number, delay: number, mode: StartMode = {}): void {
     if (this.seat !== 0) throw new Error('só quem criou a sala começa a partida');
     this.lastLevel = level;
     this.lastDelay = delay;
+    const extra = saneMode(mode);
     const seed = (Math.floor(Math.random() * 4294967296) ^ Date.now()) >>> 0;
-    this.send({ t: 'start', level, seed, delay });
-    this.begin({ seat: 0, seed, level, delay, loadouts: [[], []] });
+    this.send({ t: 'start', level, seed, delay, ...extra });
+    this.begin({ seat: 0, seed, level, delay, loadouts: [[], []], ...extra });
   }
 
-  onStart(cb: (m: NetMatch) => void): void {
+  onStart(cb: (m: StartedMatch) => void): void {
     this.startCbs.push(cb);
   }
 
@@ -229,10 +259,11 @@ export class OnlineMatch {
 
   private maybeRematch(): void {
     if (!this.wantRematch || !this.peerWantsRematch) return;
-    if (this.seat === 0) this.start(this.lastLevel, this.lastDelay);
+    if (this.seat === 0) this.start(this.lastLevel, this.lastDelay, this.lastMode);
   }
 
-  private begin(m: NetMatch): void {
+  private begin(m: StartedMatch): void {
+    this.lastMode = m.mode === 'coop' && m.coop ? { mode: 'coop', coop: m.coop } : {};
     this.phase = 'playing';
     this.wantRematch = false;
     this.peerWantsRematch = false;

@@ -50,7 +50,10 @@ export interface SeaHost {
   scene: Phaser.Scene;
   level: Level;
   player(): Fighter;
-  killPlayer(): void;
+  /** Coop: todos os jogadores (alavanca, tábua, ser atingido). Sem isto, só `player()` (história). */
+  players?(): Fighter[];
+  /** Derruba `p` (sem argumento: o jogador da história). */
+  killPlayer(p?: Fighter): void;
   popText(x: number, y: number, text: string, color: string): void;
 }
 
@@ -75,7 +78,8 @@ export class SeaSystem {
   private balls: Array<{ img: Phaser.GameObjects.Image; vx: number; vy: number; life: number }> = [];
   private jellies: Array<{ sprite: Phaser.GameObjects.Sprite; top: number; bottom: number; t: number }> = [];
   private corals: Array<{ x: number; top: number }> = [];
-  private prevAttack = false;
+  /** ATAQUE do quadro anterior, por jogador (borda do golpe na alavanca). */
+  private prevAttack: boolean[] = [];
   private beam?: Phaser.GameObjects.Graphics;
   private beamAt?: [number, number];
 
@@ -187,16 +191,25 @@ export class SeaSystem {
     this.tideTarget = target;
   }
 
+  /** Quem pisa e quem é atingido: os dois no coop, só o jogador na história. */
+  private all(): Fighter[] {
+    return this.host.players?.() ?? [this.host.player()];
+  }
+
   update(time: number, dt: number): void {
     const p = this.host.player();
-    const attackEdge = p.intent.attack && !this.prevAttack;
-    this.prevAttack = p.intent.attack;
-    this.updateTide(time, dt, p, attackEdge);
+    // Quem bateu agora (borda do ATAQUE), vivo: só esses mexem na alavanca.
+    const hitters = this.all().filter((q, i) => {
+      const edge = q.intent.attack && !this.prevAttack[i];
+      this.prevAttack[i] = q.intent.attack;
+      return edge && q.alive;
+    });
+    this.updateTide(time, dt, p, hitters);
     this.updateCrates(time);
-    this.updatePlanks(time, p);
+    this.updatePlanks(time);
     this.updateCannons(time, dt, p);
-    this.updateJellies(dt, p);
-    this.updateCorals(p);
+    this.updateJellies(dt);
+    this.updateCorals();
     if (this.beam && this.beamAt) {
       const [bx, by] = this.beamAt;
       const a = time / 1400;
@@ -216,7 +229,7 @@ export class SeaSystem {
 
   // ---------- maré ----------
 
-  private updateTide(time: number, dt: number, p: Fighter, attackEdge: boolean): void {
+  private updateTide(time: number, dt: number, p: Fighter, hitters: Fighter[]): void {
     const lvl = this.host.level;
     const td = this.def.tide;
     if (td && !this.levers.length && !td.manual) {
@@ -247,9 +260,9 @@ export class SeaSystem {
     // Sem maré nesta fase (a água fica onde a fase deixou, ex.: Caverna Submarina).
     if (!td) return;
     // Alavancas (ou o chefe): a maré vai até o alvo.
-    if (attackEdge && p.alive) {
-      for (const l of this.levers) {
-        if (Math.abs(p.x - l.x) > 80 || Math.abs(p.feet - l.floor) > 50) continue;
+    for (const h of hitters) {
+      const l = this.levers.find((lv) => Math.abs(h.x - lv.x) <= 80 && Math.abs(h.feet - lv.floor) <= 50);
+      if (l) {
         this.tideTarget = this.tideTarget > 0 ? 0 : td.high;
         sfx('door');
         this.host.scene.cameras.main.shake(300, 0.004);
@@ -286,9 +299,9 @@ export class SeaSystem {
     }
   }
 
-  private updatePlanks(time: number, p: Fighter): void {
+  private updatePlanks(time: number): void {
     for (const pl of this.planks) {
-      const on = p.alive && p.onGround && Math.abs(p.x - pl.x) < pl.w / 2 + 10 && Math.abs(p.feet - pl.top) < 6;
+      const on = this.all().some((q) => q.alive && q.onGround && Math.abs(q.x - pl.x) < pl.w / 2 + 10 && Math.abs(q.feet - pl.top) < 6);
       if (pl.state === 'up' && on) {
         pl.state = 'shaking';
         pl.at = time;
@@ -348,15 +361,17 @@ export class SeaSystem {
       b.img.y += b.vy * dt;
       const land = lvl.landingY(b.img.x, b.img.y - b.vy * dt - 12, b.img.y + 12);
       if (land !== null || b.img.y > lvl.waterY + 10) b.life = 0;
-      if (p.alive && !p.invulnerable && Math.abs(p.x - b.img.x) < 26 && Math.abs(p.feet - 34 - b.img.y) < 34) {
-        if (p.blocksFrom(b.img.x - Math.sign(b.vx) * 10)) {
+      for (const q of this.all()) {
+        if (!q.alive || q.invulnerable || Math.abs(q.x - b.img.x) >= 26 || Math.abs(q.feet - 34 - b.img.y) >= 34) continue;
+        if (q.blocksFrom(b.img.x - Math.sign(b.vx) * 10)) {
           b.vx = -b.vx * 0.4;
           b.vy = -260;
           sfx('hit');
         } else {
           b.life = 0;
-          this.host.killPlayer();
+          this.host.killPlayer(q);
         }
+        break;
       }
     }
     this.balls = this.balls.filter((b) => {
@@ -368,22 +383,24 @@ export class SeaSystem {
 
   // ---------- águas-vivas e corais ----------
 
-  private updateJellies(dt: number, p: Fighter): void {
+  private updateJellies(dt: number): void {
     for (const j of this.jellies) {
       j.t += dt;
       const k = (Math.sin(j.t * 0.9) + 1) / 2;
       j.sprite.y = Phaser.Math.Linear(j.top, j.bottom, k);
       j.sprite.x += Math.sin(j.t * 1.7) * 0.3;
-      if (p.alive && !p.invulnerable && Math.abs(p.x - j.sprite.x) < 30 && Math.abs(p.feet - 30 - j.sprite.y) < 40) this.host.killPlayer();
+      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - j.sprite.x) < 30 && Math.abs(q.feet - 30 - j.sprite.y) < 40) this.host.killPlayer(q);
     }
   }
 
-  private updateCorals(p: Fighter): void {
-    if (!p.alive || p.invulnerable) return;
-    for (const c of this.corals) {
-      if (Math.abs(p.x - c.x) < 26 && p.feet > c.top - 40 && p.feet <= c.top + 4) {
-        this.host.killPlayer();
-        return;
+  private updateCorals(): void {
+    for (const p of this.all()) {
+      if (!p.alive || p.invulnerable) continue;
+      for (const c of this.corals) {
+        if (Math.abs(p.x - c.x) < 26 && p.feet > c.top - 40 && p.feet <= c.top + 4) {
+          this.host.killPlayer(p);
+          break;
+        }
       }
     }
   }

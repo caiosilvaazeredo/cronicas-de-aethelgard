@@ -156,3 +156,20 @@ ok t4-sargaco-centralizada-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-ne
 ok t4-sargaco-distribuida-a12_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.1865)
 ok t4-ferro-distribuida-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.1592)
 ok t4-ferro-modular-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.0936)
+ok t4-ferro-centralizada-a16_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9978)
+ok t4-ferro-modular-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.8068)
+ok t4-ferro-centralizada-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 1.0492)
+ok t4-ferro-distribuida-a05_claude-cli-claude-sonnet-5_nao-informa_6ag_jog-nenhum_info-compartilhada_rep-texto_r01 (US$ 0.9956)
+{
+  "diretorio": "saida/e4-principal",
+  "total": 126,
+  "jaConcluidas": 112,
+  "executadas": 14,
+  "falharam": [],
+  "interrompidaPorOrcamento": false,
+  "custoUsd": 13.108448999999997,
+  "estimativa": {
+    "chamadas": 406,
+    "usd": 5.596080000000001
+  }
+}

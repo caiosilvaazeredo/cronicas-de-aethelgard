@@ -1,0 +1,26 @@
+[
+  {
+    "id": "D1.graca",
+    "eventoInicialId": "D1.graca",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 0,
+    "status": "aberta",
+    "narracaoFechamento": null
+  },
+  {
+    "id": "D1.heitor",
+    "eventoInicialId": "D1.heitor",
+    "eventoFinalId": "D6.heitor",
+    "turnosSemNovoEvento": 6,
+    "status": "fechada",
+    "narracaoFechamento": "Em Vila do Ferro, Heitor organizava o quadro das turmas na boca da mina, confiante de que Graça o cobriria caso alguém perguntasse pela noite do fogo. Terminado o quadro, ele subiu até a forja para confirmar com Graça que ela continuaria encobrindo-o sobre aquela noite. Tranquilo após a confirmação, voltou a organizar as turmas na boca da mina, certo de que o segredo permanecia guardado. Assim seguiu, ajustando as escalas com a mesma tranquilidade, confiante de que Graça continuaria cobrindo-o. E, confiante e sereno, continuou a ajustar as escalas das turmas na boca da mina, sabendo que Graça seguia encobrindo seu segredo sobre a noite do fogo.</narracao>\n</invoke>\n"
+  },
+  {
+    "id": "D7.heitor",
+    "eventoInicialId": "D7.heitor",
+    "eventoFinalId": null,
+    "turnosSemNovoEvento": 2,
+    "status": "aberta",
+    "narracaoFechamento": null
+  }
+]

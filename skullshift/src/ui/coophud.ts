@@ -229,7 +229,8 @@ export class CoopHud {
       const blink = b.left < 120 && Math.floor(b.left / 8) % 2 === 0;
       this.g.lineStyle(5, PLAYER_TINT[p], blink ? 0.35 : 1).beginPath().arc(x, y, r + 5, top, top + t * Math.PI * 2, false).strokePath();
       if (k > 0) this.g.lineStyle(10, 0xffe066, 1).beginPath().arc(x, y, r - 4, top, top + k * Math.PI * 2, false).strokePath();
-      const key = ATTACK_LABEL[this.game.devices[mate] ?? 'cpu'];
+      const raw = ATTACK_LABEL[this.game.devices[mate] ?? 'cpu'];
+      const key = raw ? tr(raw) : raw;
       if (mateUp && key && k < 1) {
         prompt
           .setText(k > 0 ? trf('SEGURE {0}...', key) : trf('{0}: SEGURE {1}', tr(NAME[mate]).toUpperCase(), key))

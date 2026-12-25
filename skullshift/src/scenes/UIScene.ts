@@ -16,6 +16,7 @@ import { sfx } from '../game/settings';
 import { getPact } from '../game/progress';
 import type { GameScene } from './GameScene';
 import { champion, statRows, type Series } from '../game/series';
+import { CoopHud, type CoopHudGame, type CoopHudStyle } from '../ui/coophud';
 
 export interface VictoryInfo {
   pi: number;
@@ -37,6 +38,8 @@ export class UIScene extends Phaser.Scene {
   pads: Array<TouchPad | undefined> = [];
   private g!: GameScene;
   private menuButton?: Phaser.GameObjects.Container;
+  /** HUD da dupla (só no modo coop: docs/coop/ARQUITETURA.md §7). */
+  coopHud?: CoopHud;
 
   constructor() {
     super('ui');
@@ -51,6 +54,12 @@ export class UIScene extends Phaser.Scene {
     this.g = data.game;
     this.pads = [];
     this.hud = undefined;
+    this.coopHud = undefined;
+  }
+
+  /** Modo coop: o HUD da dupla por cima do Hud de sempre. */
+  private addCoopHud(style: CoopHudStyle): void {
+    if ((this.g.mode as string) === 'coop') this.coopHud = new CoopHud(this, this.g as unknown as CoopHudGame, style);
   }
 
   /** Centro vertical da faixa do mundo (para faixas e vitória). No modo dividido, a do P1. */
@@ -124,6 +133,7 @@ export class UIScene extends Phaser.Scene {
     const g = this.g;
     if (g.split) {
       this.createSplit();
+      this.addCoopHud('split');
       this.hud?.setScreen(g.screen, g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
       if (g.victoryInfo) this.showVictory(g.victoryInfo, true);
       return;
@@ -161,6 +171,7 @@ export class UIScene extends Phaser.Scene {
     );
     g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     this.hud.setScreen(g.screen, g.mode === 'versus' && g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
+    this.addCoopHud(style);
 
     const sides = g.mode === 'story' ? (['full'] as const) : (['left', 'right'] as const);
     // Fases de voo: manche e TIRO no lugar dos botões de sempre.
@@ -585,6 +596,7 @@ export class UIScene extends Phaser.Scene {
   update(): void {
     this.goalTick();
     this.netWaitTick();
+    this.coopHud?.update();
     if (this.chooseBox && !this.pauseBox) {
       const cp = this.input.gamepad?.gamepads.find((p) => p && p.connected);
       if (cp) {

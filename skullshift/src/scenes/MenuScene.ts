@@ -20,12 +20,16 @@ import { takeInvite } from './OnlineScene';
 const OPTIONS = [
   { label: 'HISTÓRIA  ·  1 jogador', mode: 'story' },
   { label: 'VERSUS  ·  2 jogadores', mode: 'versus' },
+  { label: 'COOP  ·  2 jogadores', mode: 'coop' },
   { label: 'ONLINE  ·  com um amigo', mode: 'online' },
   { label: 'LIVRE  ·  testes', mode: 'free' },
   { label: 'OFICINA DE FASES', mode: 'maker' },
   { label: 'EDITOR DE FASES', mode: 'editor' },
   { label: 'CONFIGURAÇÕES', mode: 'settings' },
 ] as const;
+/** Espaço entre as opções (deitado / em pé). */
+const OPT_GAP = 36;
+const OPT_GAP_P = 90;
 
 export class MenuScene extends Phaser.Scene {
   private index = 0;
@@ -323,7 +327,7 @@ export class MenuScene extends Phaser.Scene {
     }
     OPTIONS.forEach((o, i) => {
       const t = this.add
-        .text(W / 2, P ? 630 + i * 100 : 256 + i * 38, o.label, {
+        .text(W / 2, P ? 630 + i * OPT_GAP_P : 256 + i * OPT_GAP, o.label, {
           fontFamily: FONT,
           fontSize: P ? '68px' : '36px',
           color: '#fff7dc',
@@ -339,7 +343,8 @@ export class MenuScene extends Phaser.Scene {
     });
 
     // Escolha da fase: ◀ FASE 1 · ILHAS DA MARÉ ▶
-    const ly = P ? 1230 : 486;
+    // Logo abaixo da última opção (8 opções desde o COOP).
+    const ly = P ? 630 + OPTIONS.length * OPT_GAP_P - 20 : 256 + OPTIONS.length * OPT_GAP - 6;
     this.levelText = this.add
       .text(W / 2, ly, '', { fontFamily: FONT, fontSize: P ? '44px' : '26px', color: '#bfe9ff', stroke: '#10223a', strokeThickness: P ? 10 : 7 })
       .setOrigin(0.5);
@@ -628,6 +633,12 @@ export class MenuScene extends Phaser.Scene {
     }
     if (mode === 'settings') {
       this.scene.start('settings', { from: 'menu' });
+      return;
+    }
+    if (mode === 'coop') {
+      // Modo coop "O Elo Partido": dupla, mapa e capítulos ficam na CoopScene.
+      setFreePlay(false);
+      this.scene.start('coop');
       return;
     }
     if (mode === 'online') {

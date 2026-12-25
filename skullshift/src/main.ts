@@ -2,6 +2,7 @@ import { VillageScene } from './scenes/VillageScene';
 import { MakerScene } from './scenes/MakerScene';
 import { MinigameScene } from './scenes/MinigameScene';
 import { DungeonScene } from './scenes/DungeonScene';
+import { CoopScene } from './scenes/CoopScene';
 import { installTransitions, TRANSITION_SCENE } from './ui/transition';
 import Phaser from 'phaser';
 import { GRAVITY, VIEW, W, computeView } from './config';
@@ -103,7 +104,7 @@ function boot(): void {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },
-    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, MakerScene, TRANSITION_SCENE],
+    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, MakerScene, CoopScene, TRANSITION_SCENE],
   });
   installTransitions(game);
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;
@@ -145,7 +146,7 @@ function onResize(): void {
     for (const s of game.scene.getScenes(true)) {
       const key = s.scene.key;
       if (key === 'game') (s as GameScene).relayout();
-      else if (key === 'menu' || key === 'slots' || key === 'settings' || key === 'controls' || key === 'howto' || key === 'map' || key === 'world' || key === 'memory' || key === 'vn' || key === 'language') {
+      else if (key === 'menu' || key === 'slots' || key === 'settings' || key === 'controls' || key === 'howto' || key === 'map' || key === 'world' || key === 'memory' || key === 'vn' || key === 'language' || key === 'coop') {
         s.scene.restart((s as unknown as { lastData?: object }).lastData);
       }
     }

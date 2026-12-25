@@ -4,6 +4,9 @@ import { CHARS, type CharId } from '../game/characters';
 import { DEVICES, connectedPads, padOrdinal, type DeviceId } from '../game/controls';
 import { LIVES, type CoopDifficulty } from '../game/coop';
 import { LEVELS } from '../game/level';
+// Põe as fases do coop em LEVELS antes de iniciar a GameScene (ARQUITETURA §4).
+import { coopIndex } from '../game/coopslot';
+import { coopUnlocked, loadCoop, saveCoop, type CoopSave } from '../game/coopsave';
 import { playMusic } from '../game/music';
 import { sfx, typeDelay } from '../game/settings';
 import {
@@ -56,54 +59,18 @@ export interface CoopSceneData {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Save do coop (leitura/escrita mínima). O dono do save é src/game/coopsave.ts (coop-programador-jogo);
-// enquanto ele não existe, a cena lê e grava a MESMA chave e o MESMO formato do contrato
-// (ARQUITETURA §5). Na etapa 2, trocar estas funções pelos imports de coopsave.ts.
+// Save do coop: dono é src/game/coopsave.ts (chave própria, fora dos slots da história).
 // ---------------------------------------------------------------------------------------------
 
-interface CoopSaveView {
-  v: 1;
-  done: CoopLevelId[];
-  diff: CoopDifficulty;
-  seenIntro: boolean;
-  best?: Partial<Record<CoopLevelId, number>>;
-}
-const SAVE_KEY = 'skullshift.coop.v1';
-let memSave: CoopSaveView | undefined;
+const readSave = (): CoopSave => loadCoop();
 
-function readSave(): CoopSaveView {
-  const base: CoopSaveView = { v: 1, done: [], diff: 'normal', seenIntro: false };
-  if (memSave) return { ...memSave, done: [...memSave.done] };
-  try {
-    const raw = localStorage.getItem(SAVE_KEY);
-    if (!raw) return base;
-    const o = JSON.parse(raw) as Partial<CoopSaveView>;
-    return {
-      ...o,
-      v: 1,
-      done: Array.isArray(o.done) ? o.done.filter((d): d is CoopLevelId => COOP_LEVEL_IDS.includes(d as CoopLevelId)) : [],
-      diff: o.diff === 'easy' || o.diff === 'hard' ? o.diff : 'normal',
-      seenIntro: !!o.seenIntro,
-    };
-  } catch {
-    return base;
-  }
-}
-
-function writeSave(patch: Partial<CoopSaveView>): void {
-  const s = { ...readSave(), ...patch };
-  try {
-    localStorage.setItem(SAVE_KEY, JSON.stringify(s));
-    memSave = undefined;
-  } catch {
-    memSave = s;
-  }
+function writeSave(patch: Partial<CoopSave>): void {
+  saveCoop({ ...loadCoop(), ...patch });
 }
 
 /** `coop_1` sempre; cada fase libera a seguinte (o troll depois de `coop_3`). */
 function unlocked(id: CoopLevelId, done: CoopLevelId[]): boolean {
-  const i = COOP_LEVEL_IDS.indexOf(id);
-  return i <= 0 || done.includes(COOP_LEVEL_IDS[i - 1]);
+  return coopUnlocked(id, { ...loadCoop(), done });
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -130,9 +97,10 @@ function speakerColor(who: CoopSpeaker): number {
   return who === 'pico' ? PLAYER_TINT[0] : who === 'bolota' ? PLAYER_TINT[1] : who === 'troll' ? 0x5f8a3a : 0x9a6a36;
 }
 
-/** Índice da fase do coop em LEVELS (o slot do coop a põe lá ao carregar; −1 se ainda não). */
+/** Índice da fase do coop em LEVELS (o slot do coop já a pôs lá ao importar). */
 function levelIndexOf(id: CoopLevelId): number {
-  return LEVELS.findIndex((l) => l.id === id);
+  const i = coopIndex(id);
+  return LEVELS[i]?.id === id ? i : LEVELS.findIndex((l) => l.id === id);
 }
 
 export class CoopScene extends Phaser.Scene {

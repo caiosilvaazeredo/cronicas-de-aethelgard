@@ -26,7 +26,7 @@ import {
 import { noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
 import { PLAYER_HEX, PLAYER_TINT, pillButton, playerBadge } from '../ui/devices';
-import { hotkey, PAD } from '../ui/hotkey';
+import { hotkey, inputMode, PAD, type InputMode } from '../ui/hotkey';
 
 /**
  * Modo coop "O Elo Partido" (docs/coop/GDD-COOP.md §7.4, ARQUITETURA.md §7): tudo o que fica fora
@@ -83,6 +83,13 @@ const CREAM = '#fff7dc';
 const DIFFS: CoopDifficulty[] = ['easy', 'normal', 'hard'];
 const DIFF_NAME: Record<CoopDifficulty, string> = { easy: 'FÁCIL', normal: 'PADRÃO', hard: 'DIFÍCIL' };
 /** Sem gestos: eles usam a tela inteira e não dividem com o parceiro. */
+/** Ajuda da tela da dupla por jeito de jogar (no toque, os botões ◀ ▶ e ⇄ já são tocáveis). */
+const TEAM_HINT: Record<InputMode, string> = {
+  kb: 'P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade',
+  pad: 'Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade',
+  touch: 'Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem',
+};
+
 const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'cpu'];
 /** Forma-base de cada lado (v1 sem CharId novo: ARQUITETURA §3.2). */
 const BASE_CHAR: [CharId, CharId] = ['goblin', 'gnome'];
@@ -125,6 +132,8 @@ export class CoopScene extends Phaser.Scene {
   private prevPad: Array<Record<'l' | 'r' | 'u' | 'd' | 'a' | 'b' | 'x' | 'y' | 's', boolean>> = [];
   /** Partes redesenhadas da etapa atual. */
   private dyn: Phaser.GameObjects.GameObject[] = [];
+  private teamHint?: Phaser.GameObjects.Text;
+  private hintMode?: InputMode;
   // Diálogo
   private lines: CoopLine[] = [];
   private lineIdx = -1;
@@ -272,8 +281,9 @@ export class CoopScene extends Phaser.Scene {
     hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'CONTINUAR  ▶', () => this.confirmTeam(), 270, 0xffe066).setScale(bs), 'ENTER', PAD.A, () => this.confirmTeam());
     hotkey(this, pillButton(this, P ? W / 2 - 270 : 450, P ? HH - 330 : 668, '⇄ TROCAR', () => this.swap(), 220, 0x9fe8ff).setScale(P ? 1.3 : 0.8), 'X', PAD.Y, () => this.swap());
     hotkey(this, pillButton(this, P ? W / 2 + 270 : 830, P ? HH - 330 : 668, 'DIFICULDADE', () => this.cycleDiff(), 270, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'T', PAD.X, () => this.cycleDiff());
-    this.add
-      .text(W / 2, P ? HH - 480 : 604, 'P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade', {
+    this.hintMode = undefined;
+    this.teamHint = this.add
+      .text(W / 2, P ? HH - 480 : 604, '', {
         fontFamily: BODY_FONT,
         fontSize: P ? '24px' : '14px',
         color: '#bfd0e0',
@@ -281,12 +291,23 @@ export class CoopScene extends Phaser.Scene {
         wordWrap: { width: P ? 1100 : 1200 },
       })
       .setOrigin(0.5);
+    this.refreshTeamHint();
     const kb = this.input.keyboard!;
     kb.on('keydown-A', () => this.cycleDevice(0, -1));
     kb.on('keydown-D', () => this.cycleDevice(0, 1));
     kb.on('keydown-LEFT', () => this.cycleDevice(1, -1));
     kb.on('keydown-RIGHT', () => this.cycleDevice(1, 1));
     this.drawTeam();
+  }
+
+  /** Ajuda da tela da dupla conforme o que se está usando: teclas, botões do controle ou os botões de toque. */
+  private refreshTeamHint(): void {
+    if (!this.teamHint?.scene) return;
+    let m = inputMode();
+    if (m === 'kb' && !hasKeyboard()) m = 'touch';
+    if (m === this.hintMode) return;
+    this.hintMode = m;
+    this.teamHint.setText(TEAM_HINT[m]);
   }
 
   private clearDyn(): void {
@@ -702,6 +723,7 @@ export class CoopScene extends Phaser.Scene {
   // =============================================================================================
 
   update(): void {
+    if (this.stage === 'team') this.refreshTeamHint();
     const pads = connectedPads(this);
     pads.slice(0, 2).forEach((pad, k) => {
       const ax = pad.axes[0]?.getValue() ?? 0;

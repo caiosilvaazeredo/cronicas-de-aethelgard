@@ -53,6 +53,8 @@ export const TROLL = {
   chargeWarn: 45,
   chargeV: 850 / 60,
   chargeMaxF: 150,
+  /** Altura que a investida acerta (cabeça baixa): pulo duplo passa por cima com folga (MECANICAS §6.1). */
+  chargeH: 170,
   exposeF: 60,
   stompWarn: 50,
   rockW: 80,
@@ -310,11 +312,12 @@ export class TrollSim {
       case 'charge': {
         this.x += this.dir * TROLL.chargeV;
         const wall = this.clampX();
-        const box = this.box();
+        const box = { ...this.box(), y1: this.feet - TROLL.chargeH };
         for (const p of [0, 1] as Pi[]) {
           const v = pl[p];
           const pb = { x1: v.x - v.bodyW / 2, x2: v.x + v.bodyW / 2, y1: v.feet - v.bodyH, y2: v.feet };
-          if (overlaps(pb, box)) this.strike(p, pl, acts);
+          // Só quem está à frente do centro (no caminho): encostado nas costas não leva a investida (MECANICAS §6.1).
+          if (Math.sign(v.x - this.x) === this.dir && overlaps(pb, box)) this.strike(p, pl, acts);
         }
         if (wall || --this.t <= 0) {
           if (wall) acts.push({ k: 'wall', x: this.x + this.dir * (TROLL.hurtW / 2) });

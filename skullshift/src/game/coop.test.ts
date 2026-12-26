@@ -426,15 +426,12 @@ describe('coop: degrau', () => {
     expect(find(coopStep(s, [top(), base()], lvl()), 'step')).toBeDefined();
   });
 
-  it('degrau aéreo: empurra a base para baixo e vale 1 por pouso', () => {
+  it('S2-4: sem degrau aéreo — base no ar não serve de degrau; no chão, sim', () => {
     const s = createCoopState('normal');
     const air = () => [top(), base({ grounded: false })] as [CoopPlayerView, CoopPlayerView];
-    expect(find(coopStep(s, air(), lvl()), 'step')).toMatchObject({ vy: -638, pushVy: 120 });
-    const later = run(s, STEP_LOCK + 5, air);
-    expect(find(later, 'step')).toBeUndefined();
-    // pousou: libera de novo
-    coopStep(s, [top({ grounded: true, vy: 0 }), base({ grounded: false })], lvl());
-    expect(find(coopStep(s, air(), lvl()), 'step')).toBeDefined();
+    expect(find(run(s, STEP_LOCK + 5, air), 'step')).toBeUndefined();
+    expect(find(coopStep(s, air(), lvl()), 'step')).toBeUndefined();
+    expect(find(coopStep(s, [top(), base()], lvl()), 'step')).toEqual({ k: 'step', top: 0, base: 1, vy: -638, pushVy: 0 });
   });
 
   it('o degrau nunca vale com parceiro caído', () => {

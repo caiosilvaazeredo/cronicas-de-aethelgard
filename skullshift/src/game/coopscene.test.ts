@@ -585,6 +585,25 @@ describe('TrollSim (puro)', () => {
     expect(sim.x).toBe(TROLL.hurtW / 2 + 10);
   });
 
+  it('volta 2: investida não acerta quem está nas costas nem quem pulou acima de chargeH', () => {
+    const sim = new TrollSim({ x0: 0, x1: 1280, floor: FLOOR_Y, x: 900, seed: 1 });
+    const b = createBossCoop('easy');
+    sim.phase = 'chargeWarn';
+    sim.t = 1;
+    sim.dir = -1;
+    const acts: Array<{ k: string; p?: number }> = [];
+    // P1 encostado atrás (x 960), P2 no caminho mas no alto (pés 10 px acima de chargeH).
+    const pl = [P(960), P(500, { feet: FLOOR_Y - TROLL.chargeH - 10 })] as [BossPlayer, BossPlayer];
+    for (let i = 0; i < 60; i++) sim.step(b, pl, 'easy', [], acts as never[]);
+    expect(acts.filter((a) => a.k === 'hurt')).toEqual([]);
+    pl[1].feet = FLOOR_Y;
+    const sim2 = new TrollSim({ x0: 0, x1: 1280, floor: FLOOR_Y, x: 900, seed: 1 });
+    Object.assign(sim2, { phase: 'chargeWarn', t: 1, dir: -1 });
+    const acts2: Array<{ k: string; p?: number }> = [];
+    for (let i = 0; i < 60; i++) sim2.step(createBossCoop('easy'), pl, 'easy', [], acts2 as never[]);
+    expect(acts2.filter((a) => a.k === 'hurt')).toEqual([{ k: 'hurt', p: 1 }]);
+  });
+
   it('pisão: uma pedra sobre cada jogador, igual com a mesma semente', () => {
     const run = (seed: number) => {
       const sim = new TrollSim({ x0: 0, x1: 1280, floor: FLOOR_Y, x: 900, seed });

@@ -736,7 +736,14 @@ export class CoopDirector {
         case 'wipe':
           this.host.fx?.balloonEnd?.(0, 'wipe');
           this.host.fx?.balloonEnd?.(1, 'wipe');
-          if (this.boss && this.state.boss) this.boss.sim.onWipe(this.state.boss);
+          if (this.boss && this.state.boss) {
+            // Testes v1, volta 2 (S3-6): a queda da dupla devolve o troll ao começo da parte da barra (de
+            // propósito, MECANICAS §6). Mostra quanto voltou, para não parecer que ele se cura sozinho.
+            const before = this.state.boss.hp;
+            this.boss.sim.onWipe(this.state.boss);
+            const up = this.state.boss.hp - before;
+            if (up > 0) { this.host.popText(this.boss.x, this.boss.sim.top - 24, `+${up}`, '#ff9a7a'); this.host.popText(this.boss.x, this.boss.sim.top - 58, 'queda da dupla', '#ff9a7a'); }
+          }
           if (this.state.boss) this.host.bar?.()?.setBossHp(this.state.boss.hp / this.state.boss.maxHp);
           this.say('both', this.pick(COOP_WIPE));
           break;

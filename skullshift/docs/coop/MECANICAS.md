@@ -273,15 +273,15 @@ function spendLife(s, ev) {
 | Efeito | `top.vy = -JUMP_V * 1,10` (= -638 px/s, pulo ~136 px vs. ~112 px do pulo normal). Repõe o pulo duplo de `top` (`jumps = 1`, ele ainda tem o 2º pulo). |
 | Segurar PULAR | Não precisa: o degrau é automático ao cair na cabeça. Se `top` estiver com PULAR segurado no contato, vale o mesmo valor (sem pulo variável para baixo: o corte `JUMP_CUT_V` só aplica se soltar depois). |
 | Base agachada | Se `base` está agachado (`down` + no chão): degrau **baixo** ×0,85 (pular por cima dele, não dele) — evita degrau acidental quando o parceiro só queria passar por baixo. |
-| Base no ar | Funciona também (degrau aéreo), mas a base recebe `vy += 120 px/s` para baixo (peso). Dá a "escada" de pulo em cima de pulo, sem ser infinita. |
-| Trava | `stepLock[top] = 20` f (0,33 s): não repete o degrau logo em seguida (sem quicar parado na cabeça). E 1 degrau aéreo por pouso de `top` (zera ao tocar o chão). |
+| Base no ar | **Não vale** (testes v1, volta 2, S2-4). O degrau aéreo (base no meio do pulo + degrau + pulo duplo de `top`) passava de 400 px e subia o paredão h5 sem a forma. Só vale com `base.grounded` (chão, caixote, plataforma); o degrau normal segue chegando a h3,5. `pushVy` fica no evento, sempre 0. |
+| Trava | `stepLock[top] = 20` f (0,33 s): não repete o degrau logo em seguida (sem quicar parado na cabeça). |
 | Dano | Degrau **nunca** fere o parceiro (não há fogo amigo no coop em geral: golpes e bolotas atravessam o parceiro). |
 | Ficar em pé em cima | Sem velocidade ou PULAR, `top` pousa e fica de pé na cabeça (plataforma de 1 tile móvel que segue `base`) — é a "plataforma viva", só 1 por vez. `base` anda com 85% da velocidade enquanto carrega. |
 
 ### Pseudo-código
 
 ```ts
-const STEP_K = 1.10, STEP_K_CROUCH = 0.85, STEP_LOCK = 20, BASE_PUSH = 120;
+const STEP_K = 1.10, STEP_K_CROUCH = 0.85, STEP_LOCK = 20;
 
 function stepStep(s, v, ev): Array<{ p: Pi; vy: number } | { p: Pi; pushVy: number }> {
   const out = [];
@@ -292,15 +292,13 @@ function stepStep(s, v, ev): Array<{ p: Pi; vy: number } | { p: Pi; pushVy: numb
     const headY = base.feet - base.bodyH;
     if (top.feet < headY - 6 || top.feet > headY + 10) continue;
     if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 + 6) continue;
-    if (!base.grounded && s.airStepUsed[t]) continue;
+    if (!base.grounded) continue;                              // sem degrau aéreo (S2-4)
     const crouch = base.grounded && base.input.down;
     const vy = -JUMP_V * (crouch ? STEP_K_CROUCH : STEP_K);
     out.push({ p: t, vy });                                  // cena: setVelocityY, jumps = 1
-    if (!base.grounded) { out.push({ p: 1 - t, pushVy: BASE_PUSH }); s.airStepUsed[t] = true; }
     s.stepLock[t] = STEP_LOCK; s.stats.steps++;
     ev.push({ k: 'step', top: t, base: 1 - t as Pi, vy });
   }
-  for (const p of [0, 1] as Pi[]) if (v[p].grounded) s.airStepUsed[p] = false;
   return out;
 }
 ```
@@ -377,9 +375,9 @@ Base: `troll_swamp` + `Boss` (`boss.ts`). A regra de frente e de atenção fica 
 | Atenção | O troll vira para o jogador com mais **ameaça** `T[p]`. `T[p] += 3` por golpe que ele dá (defendido ou não), `+1` por quadro a menos de 220 px; `T[p] *= 0,98` por quadro (inteiro: `T = T - (T >> 6)`, decai ~1,5%/f). Troca de alvo só se `T[outro] > T[alvo] + 20` e passou 90 f (1,5 s) da última virada (`TURN_LOCK`). Virar leva 18 f (0,3 s) de animação em que as costas ficam meio expostas (dano ×1 de qualquer lado). |
 | Contra-golpe (aparar) | O alvo aperta ATAQUE nos 10 f (≈167 ms) antes do impacto de uma pancada do troll → **aparou**: sem dano, troll fica **atordoado** 120 f (2 s), não vira nesse tempo, costas recebem dano ×2. Fora da janela: dano normal. Janela Fácil 14 f, Difícil 8 f. |
 | Atenção sem aparar | Mesmo sem aparar, quem está na frente "segura" o troll: ele só bate em quem olha. As bolotas de Bolota à distância contam como ameaça (`+3`), então Bolota pode chamar a atenção de longe. |
-| Ataques do troll (por parte) | P1: pancada frontal (aviso 36 f, impacto área 220×200 à frente). P2: + investida (`vx 850`, aviso 45 f), atravessa a arena e se vira no fim (expõe as costas 60 f). P3: + pisão que solta 2 pedras de cima (posições pelo `rng`, aviso de sombra 50 f), uma sobre cada jogador. |
+| Ataques do troll (por parte) | P1: pancada frontal (aviso 36 f, impacto área 220×200 à frente). P2: + investida (`vx 850`, aviso 45 f, cabeça baixa: acerta só até 170 px do chão e só quem está à frente do centro), atravessa a arena e se vira no fim (expõe as costas 60 f). P3: + pisão que solta 2 pedras de cima (posições pelo `rng`, aviso de sombra 50 f), uma sobre cada jogador. |
 | Sozinho não dá | Um jogador sozinho só faz dano de costas durante viradas (18 f), fim de investida e quedas em cima: possível mas ~4× mais lento — cumpre C1 sem trava total (o robô "sozinho" do testador não deve fechar no tempo limite de 6 min). |
-| Morte na arena | Regras de balão valem; reanimar perto do troll é o grande risco da luta. Queda da dupla volta ao começo da **parte** atual da barra (não da luta toda). |
+| Morte na arena | Regras de balão valem; reanimar perto do troll é o grande risco da luta. Queda da dupla volta ao começo da **parte** atual da barra (não da luta toda). É de propósito; a cena mostra `+N: queda da dupla` sobre o troll e a barra sobe junto (S3-6: o "17 → 18" do Fácil era isso, não `refillHp`). |
 
 ```ts
 const TURN_LOCK = 90, TURN_ANIM = 18, STUN = 120;
@@ -428,6 +426,49 @@ maior do pacote). **Arquivos**: `coop.ts` (`stepBossCoop`, `bossImpact`, `bossDa
 
 ---
 
+### 6.1 Calibração (testes v1, volta 2)
+
+**Problema.** Os robôs não venciam nem no Fácil (28 → 17 e fim de jogo). Dois motivos, achados na simulação
+`coopbalance.ts` (mesmas regras de `coopStep`/`TrollSim`, dupla em quadros, sem Phaser):
+
+1. **Investida impossível de desviar.** Acertava a caixa inteira do troll (180 px de altura): o pulo duplo chega a
+   ~198 px, então só passava com o 2º pulo no ápice e ~±3 f de folga. Era ~45% das mortes da parte 2.
+2. **Investida pegava pelas costas.** Quem batia encostado atrás (Pico a 60 px) era acertado no 1º quadro da
+   investida, que vai para o outro lado.
+
+Com isso, toda queda da dupla na parte 2 devolvia o troll a 18/28 e a dupla ficava presa em 17–18 até o fim de jogo
+(é o S3-6).
+
+**Dupla média simulada** (`AVERAGE`/`NOVICE` em `coopbalance.ts`): reação 18 ± 6 f (24 ± 8 na 1ª tentativa); o
+alvo fica a ~300 px, mas em 30% dos ciclos (60% na 1ª) chega perto para bater de frente; tenta aparar 30% das
+pancadas com erro de ±6 f; pulo duplo na investida com erro de ±6 f; esquece de sair da sombra do pisão 12%; o caído
+guia o balão e o outro reanima fora dos avisos. Sem passe de forma e sem plataformas (a dupla humana tem os dois a
+mais). Aprende da 1ª para a 4ª tentativa.
+
+| Mudança | Antes | Agora | Por quê |
+|---|---|---|---|
+| Altura da investida (`TROLL.chargeH`) | 180 (caixa toda) | **170** | Pulo duplo passa com ~±6 f de folga: dá para aprender em 1–2 investidas. 110–160 deixava fácil demais (Padrão em ~3 tentativas, sem aprender nada); 180 é o problema acima. |
+| Quem a investida acerta | qualquer um que encosta | só quem está **à frente do centro**, no sentido dela | Bater nas costas é o certo; não pode ser punido. |
+| Vida (Fácil/Padrão/Difícil) | 28 / 36 / 44 | **igual** | Com as duas correções a vida já cai na faixa; subir a vida mexia pouco no Fácil (a investida decide). |
+| Dano por forma (`baseDmg`/`formDmg`) | 1 / 2 | **igual** | A simulação nem usa forma; o passe fica como bônus da dupla boa. |
+| Costas expostas (`exposeF`) | 60 f | **igual** | 90 f aliviava demais: com a investida antiga já levava o Padrão de 28% para 59% de vitória por tentativa. |
+| Virar para o próprio alvo (`REFACE_F`) | 30 f | **igual** | Testei uma espera depois de virar (45/30 f): deixou mais difícil (mais viradas no ócio) e não era o que matava. |
+| Vidas | 12 / 8 / 4 | **igual** | São da campanha inteira (`LIVES`); a luta fecha sem mexer. |
+| Queda da dupla | volta ao começo da parte | **igual**, agora com aviso `+N` | É o que dá peso à queda; o tester leu como cura porque não havia aviso. |
+
+**Resultado** (`attemptsToWin`, 100 duplas, até 10 tentativas):
+
+| Dificuldade | Tentativas até vencer (média) | Vence na 1ª | Luta vencida em |
+|---|---|---|---|
+| Fácil | **2,4** | 17% | ~80 s |
+| Padrão | **3,8** | 3% | ~70 s |
+| Difícil | 7,9 | 0% | ~55 s |
+| Robôs dos testes (não desviam nem aparam) | não vencem | — | — |
+
+Os robôs simples (P1 parado na frente batendo, P2 atrás) continuam perdendo: não pulam a investida nem saem da
+pancada. Isso é "robô fraco", não chefe difícil; o testador precisa de um robô que pule no aviso laranja.
+`coopbalance.test.ts` segura a faixa (Fácil 1,7–3,2; Padrão 3–5,2): mexeu no troll, rode e atualize esta tabela.
+
 ## 7. Outras regras alteradas em relação ao modo história
 
 | Regra | História | Coop |
@@ -464,7 +505,7 @@ maior do pacote). **Arquivos**: `coop.ts` (`stepBossCoop`, `bossImpact`, `bossDa
    `passDrop`; recarga 45 f; P1 ganha empate de lançamento.
 3. Balão: reanima em exatamente `need` quadros; soltar 1 quadro tira 2; estoura em `left` e gasta 1 vida; queda da
    dupla gasta 1 (não 2); `gameOver` repõe vidas.
-4. Degrau: vy = −638 em cima; ×0,85 com base agachada; trava 20 f; 1 aéreo por pouso.
+4. Degrau: vy = −638 em cima; ×0,85 com base agachada; trava 20 f; base no ar não vale.
 5. Câmera: avança com os dois; puxa em 240 f; carência de 60 f uma vez.
 6. Chefe: golpe de frente = 0; de costas = base; atordoado de costas = 2×; aparar dentro da janela; virada respeita
    `TURN_LOCK`.

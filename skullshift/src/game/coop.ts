@@ -179,6 +179,7 @@ export interface CoopState {
   respawn: [number, number];
   respawnAt: [RespawnAt, RespawnAt];
   stepLock: [number, number];
+  /** Sobra do degrau aéreo (tirado na volta 2, S2-4): fica no estado/hash, nunca vira true. */
   airStepUsed: [boolean, boolean];
   cam: { left: number; waitFor?: Pi; pull: number; graceUsed: boolean };
   boss?: BossCoopState;
@@ -252,7 +253,6 @@ export const STEP_VY_CROUCH = -493; // −JUMP_V × 0,85
 export const STEP_LOCK = 20;
 /** Folga horizontal do degrau além das meias larguras (era −4; corpos de 30 px → janela de ±36 px). */
 export const STEP_REACH = 6;
-export const BASE_PUSH = 120;
 
 /** Câmera. */
 export const PULL_F = 240;
@@ -606,7 +606,9 @@ function stepCheck(s: CoopState, v: [CoopPlayerView, CoopPlayerView], t: Pi): bo
   if (top.feet < headY - 6 || top.feet > headY + Math.max(10, Math.ceil(top.vy / 60) + 4)) return false;
   // Janela horizontal (testes v1, S2-2: com −4 px só ~1 em 3–7 pulos acionava): meia largura dos dois + STEP_REACH.
   if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 + STEP_REACH) return false;
-  if (!base.grounded && s.airStepUsed[t]) return false;
+  // Testes v1, volta 2 (S2-4): sem degrau aéreo. Com a base no ar (pulo + degrau + pulo duplo) a dupla passava o
+  // paredão h5 sem a forma; só vale com a base pisando no chão (o degrau normal segue chegando a h3,5).
+  if (!base.grounded) return false;
   return true;
 }
 
@@ -619,11 +621,10 @@ function stepStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], ev: CoopEve
   if (t !== undefined) {
     const base = v[other(t)];
     const vy = base.grounded && base.input.down ? STEP_VY_CROUCH : STEP_VY;
-    const pushVy = base.grounded ? 0 : BASE_PUSH;
-    if (!base.grounded) s.airStepUsed[t] = true;
     s.stepLock[t] = STEP_LOCK;
     s.stats.steps++;
-    ev.push({ k: 'step', top: t, base: other(t), vy, pushVy });
+    // pushVy fica no evento (sempre 0 agora: só havia empurrão no degrau aéreo).
+    ev.push({ k: 'step', top: t, base: other(t), vy, pushVy: 0 });
   }
   for (const p of [0, 1] as Pi[]) if (v[p].grounded) s.airStepUsed[p] = false;
 }

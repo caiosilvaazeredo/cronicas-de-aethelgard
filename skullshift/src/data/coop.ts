@@ -247,5 +247,5 @@ export const COOP_WIPE: string[] = [
 /** Aviso quando um chegou na borda e o outro vai ser puxado (4 s). Quem fala é quem chegou. */
 export const COOP_WAIT: Record<'pico' | 'bolota', string> = {
   pico: 'Bora, Bolota! Vou te puxar!',
-  bolota: 'Pico! Estou esperando. Quatro... três...',
+  bolota: 'Pico! Estou te esperando aqui na frente.',
 };

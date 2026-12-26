@@ -8,7 +8,7 @@ const L = require('./lib.cjs');
   for (let i = 0; i < 20 && (await L.state(p)).screen === 0; i++) await L.drive(p, [1268, 1248], { timeout: 2500 });
   await L.sleep(3500);
   await p.evaluate(() => { const g = window.__skullshift.scene.getScene('game'); g.coop.state.boss.hp = 2; });
-  await L.shot(p, 'coop_boss-arena');
+  await L.shot(p, 'coop_boss-arena'); await L.sleep(4000); await L.shot(p, 'coop_boss-barra-meialua');
   const t0 = Date.now(); let st;
   while (Date.now() - t0 < 90000) {
     st = await L.state(p);

@@ -2,7 +2,7 @@
 const { chromium, devices } = require('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const BASE = process.env.BASE || 'http://localhost:5176';
-const OUT = __dirname + '/../../validacao/coop/v1/';
+const OUT = __dirname + '/../../validacao/coop/v1/' + (process.env.OUTSUB || '');
 const KEYS = [
   { left: 'a', right: 'd', jump: 'w', attack: 'f', pick: 'e', down: 's', reserve: 'r', guard: 'q' },
   { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', attack: 'Enter', pick: 'Period', down: 'ArrowDown', reserve: 'Comma', guard: 'Shift' },

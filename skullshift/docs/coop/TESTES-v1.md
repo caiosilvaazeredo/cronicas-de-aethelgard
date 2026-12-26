@@ -175,3 +175,61 @@ escala). Travamentos de página: nenhum; erros de página: nenhum (só o 404 de 
 3. S1-3: `coop_1` cenário 1 sem aranha: os dois ficam presos (sozinho não conclui em 6 min).
 4. S1-4: queda da dupla no poço volta em chão firme.
 5. Alturas: degrau + 2º pulo alcança o galho h4 em pelo menos 50% das tentativas.
+
+---
+
+## Volta 2 (commit 36e2437)
+
+Sem contornos (`FIXGNOME=0`, nada injetado). **Servidor:** a cópia em :5176 ganhou `public/` com o Vite já
+rodando, e ele não serve pastas `public/` criadas depois de iniciar: toda imagem voltava como `text/html` e a página
+parava no `boot`. Sem parar o :5176, subi um Vite meu do mesmo `frozen2` (fonte igual a 36e2437) em
+**:5177**, usei para tudo e desliguei no fim. Capturas e registros: `validacao/coop/v1/volta2/`. Scripts novos:
+`scripts/coop/volta2.cjs` (texturas, kit, reanimar de pé, degrau) e `scripts/coop/portao.cjs` (poço, portão,
+aranha). Os outros foram ajustados (`BASE`, `OUTSUB`, `FIXGNOME`).
+
+| Achado | Volta 2 | Evidência |
+|---|---|---|
+| S1-1 texturas gnomo/troll | **Passou**: Bolota nasce em pé (quadro 192, pés 472); retrato e mapa certos; troll desenhado | `cel-em-pe-dupla.png`, `coop_boss-barra-meialua.png` |
+| S1-2 reanimar de pé | **Passou**: de pé ao lado do balão, segurando F, reanima em 1,1 s (Padrão), sem gastar vida; no chefe os robôs reanimaram quase todas as mortes | `v2-reanimar-de-pe.png` |
+| S1-3 picareta/cambalhota | **Passou**: kit = `carry, hammer, axe`. Paredão h5 do `coop_1` c1 e do `coop_3` c1 seguram quem não tem a forma (P1 preso em x 1841 até a ajuda) | `coop_1-log.txt`, `coop_3-log.txt` |
+| S1-4 checkpoint em chão firme | **Passou**: os dois caem juntos no poço (`coop_1` c3) e voltam em x 3910 com chão (`groundY` 472), −1 vida, sem repetir. No `coop_2` c2 as quedas da dupla seguidas vêm dos robôs entrando na água (cada volta é em chão firme) | `portao.cjs`, `trace.cjs coop_2` |
+| S2-1 final depois do troll | **Passou**: vitória → `coop:ending` (COOP_ENDING) → mapa; save com `coop_boss` | `coop_boss-apos-vitoria.png` |
+| S2-2 degrau | **Passou**: acionou em 5 de 10 pulos (antes ~1 em 5); toda vez que acionou, chegou ao galho h3,5 (subida 244–258 px) | `v2-degrau-galho.png` |
+| S2-3 barra e meia-lua do troll | **Passou**: uma barra só com o título, "DE OLHO EM …" embaixo, meia-lua vermelha na frente do troll | `coop_boss-barra-meialua.png` |
+| Aranha no portão da dupla | **Passou**: sem ninguém na placa nem goblin nem aranha passam do portão h5 (aranha fica em pés 436). Com P2 na placa segura (t3), P1 passa; com P1 na placa t14, P2 passa | `v2-aranha-no-portao.png`, `v2-portao-passou.png` |
+| S3-1 toque deitado (844×390) | **Passou**: botões embaixo do chão, Pico e Bolota à vista; os círculos de cima (DEF/PEGA) ainda tocam a faixa do chão | `cel-deitado-fase.png` |
+| S3-2 títulos do chefe | **Passou** (ver S2-3) | idem |
+| S3-3 novas alturas | **Passou** para galhos h3,5 (degrau com 0–10 px de folga). Os presentes a h4,5/h5,5 não foram medidos um a um | `volta2.cjs` |
+| História e versus | Sem mudança (como na volta 1) | `telas.cjs` |
+| Erros de página | 0 em todas as rodadas | logs |
+
+### Fases com os robôs (Padrão; os robôs não passam forma, então as ajudas marcam os pontos de dupla)
+
+| Fase | Resultado | Ajudas | Mortes P1/P2 | Reanimar |
+|---|---|---|---|---|
+| `coop_1` | vencida em 97 s | 3: paredão h5 do c1 (passe obrigatório), poço do c3 (pulos dos robôs) e portão | 3/5 | ok, sem estourar |
+| `coop_2` | não fecha: no c2 (passe do lagarto sobre a água) os robôs entram na água → quedas da dupla → fim de jogo | 2 | — | ok |
+| `coop_3` | vencida em 84 s | 2: paredões do c1 (passe em série) e c2 (casulo) | 0/0 | — |
+| `coop_boss` Padrão (240 s) | não vence: no máximo 36 → 29, depois fim de jogo | 1 (cenário 0) | — | quase sempre |
+| `coop_boss` Fácil (420 s) | **não vence**: 28 → 17 em 44 s, depois fica em 17–18 até o fim de jogo | 0 | 7/9 | 2 reanimados, 7 quedas da dupla |
+
+Com a vida do troll baixada a 1 (ajuda, `chefe-fim.cjs`), a dupla vence em 46 s e o final aparece.
+
+### O que falta
+
+- **S2-4 (novo).** No `coop_1` c1 a Bolota passou do paredão h5 sem aranha. Foram 6 degraus no cenário e o P1
+  ficou embaixo, então foi provavelmente o degrau no ar (P1 pulando + degrau + 2º pulo). FASES.md diz "h5: nem
+  degrau alcança". A porta continua exigindo os dois (o P1 não sobe), mas o "um passa a forma para baixo" pode ser
+  pulado por quem ficou em cima. Arquivo: `src/game/coop.ts` (degrau no ar: `pushVy`, limite) ou
+  `src/game/coopLevels.ts` (paredão h5 → h5,5). Dono: **programador-jogo** com o **level-designer**.
+- **S3-6 (novo).** Na fase 2 de vida (≈ 18/28 no Fácil) a vida do troll **sobe 1** várias vezes (17 → 18 → 17 → 18
+  em 50 s). Pode ser o piso da fase em `coopboss.ts` (`b.hp = b.maxHp − ceil(st·maxHp/3)`) devolvendo vida a cada
+  golpe. Conferir se é de propósito (piso da fase) e, se for, mostrar na barra. Dono: **programador-jogo**.
+- **Chefe de verdade:** os robôs simples (P1 na frente, P2 nas costas, sem passe nem aparar) não vencem nem no
+  Fácil. Isso fica entre "chefe difícil demais para dupla fraca" e "robô fraco"; MECANICAS pede que sem forma e sem
+  aparar também feche. Pedido: o **coop-mecanicas** confere com uma dupla humana ou baixa a vida/dano no Fácil.
+- **S3-5 restante:** no celular a tela da dupla ainda mostra a ajuda de teclado ("P1: A/D troca o controle…").
+  Dono: **programador-ui** (`CoopScene.ts`).
+- **S4 (antes da volta 2):** a fala "ESTOU ESPERANDO. QUATRO… TRÊS…" e o 404 de `leveledits.json` (é o GitHub
+  raw, fora do coop) não foram mexidos.
+- Para o orquestrador: o servidor :5176 precisa ser reiniciado para servir o `public/` novo.

@@ -76,6 +76,20 @@ const LANDSCAPE_HALF: Spec[] = [
   ['attack', 294, 600, 54, ''],
   ['pick', 294, 484, 40, ''],
 ];
+/**
+ * Deitado, coop: a dupla anda junta no chão (pés ~472) e a câmera mostra os dois, muitas vezes perto
+ * das bordas. Os botões ficam abaixo do chão (topo de cada um ≥ ~520) e mais abertos para o meio,
+ * em vez de subir até a altura dos personagens como no versus.
+ */
+const LANDSCAPE_COOP: Spec[] = [
+  ['left', 56, 662, 42, ''],
+  ['right', 164, 662, 42, ''],
+  ['crouch', 110, 592, 28, ''],
+  ['guard', 232, 556, 32, ''],
+  ['jump', 292, 644, 46, ''],
+  ['attack', 402, 664, 48, ''],
+  ['pick', 384, 562, 34, ''],
+];
 
 /** Em pé: frações da área do painel (x da largura, y da altura; raio da largura). */
 const PORTRAIT_FULL: Spec[] = [
@@ -170,6 +184,8 @@ export function touchLayout(
   special: boolean,
   preset: 'walk' | 'walk-jump' | undefined,
   touchSize: number,
+  /** Modo coop (só muda o layout deitado das metades). */
+  coop = false,
 ): { specs: Array<[ButtonId, number, number, number]>; divider?: { y: number; h: number } } {
   let divider: { y: number; h: number } | undefined;
   const specs: Array<[ButtonId, number, number, number]> = [];
@@ -196,7 +212,7 @@ export function touchLayout(
     }
     if (side === 'left') divider = { y: top + h / 2, h: h * 0.8 };
   } else {
-    for (const [id, x0, y, r] of side === 'full' ? LANDSCAPE_FULL : LANDSCAPE_HALF) {
+    for (const [id, x0, y, r] of side === 'full' ? LANDSCAPE_FULL : coop ? LANDSCAPE_COOP : LANDSCAPE_HALF) {
       specs.push([id, side === 'right' ? W - x0 : x0, y, r]);
     }
   }
@@ -258,7 +274,9 @@ export class TouchPad {
     /** 'walk': só ◀ ▶ PULA e USAR (vila e minijogos); sem 'pick' fica só ◀ ▶ PULA. */
     preset?: 'walk' | 'walk-jump',
   ) {
-    const { specs, divider } = touchLayout(side, area, flip, flight, special, preset, settings().touchSize);
+    // Coop: a UIScene guarda a GameScene em `g` (ver UIScene.create); só o layout deitado muda.
+    const coop = (scene as unknown as { g?: { mode?: string } }).g?.mode === 'coop';
+    const { specs, divider } = touchLayout(side, area, flip, flight, special, preset, settings().touchSize, coop);
     // Divisória entre os dois jogadores.
     if (divider) scene.add.rectangle(W / 2, divider.y, 6, divider.h, 0xfff7dc, 0.25).setDepth(DEPTH.hud + 4);
     trackTouches();

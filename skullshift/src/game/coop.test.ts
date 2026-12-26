@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { SeededRng } from '../net/rng';
 import {
   BAL,
+  BALLOON_UP,
   CAM_GRACE,
   LIVES,
   PASS_COOLDOWN,
   PULL_F,
   RESPAWN_F,
   STEP_LOCK,
+  STEP_REACH,
   STUN,
   TURN_ANIM,
   TURN_LOCK,
@@ -295,6 +297,22 @@ describe('coop: vidas da dupla e osso-balão', () => {
     expect(s.stats.revives).toBe(1);
   });
 
+  it('S1-2: de pé no mesmo chão, ao lado, reanima o balão já parado no alto (morte no chão e na água)', () => {
+    for (const diff of ['easy', 'normal', 'hard'] as const) {
+      const [, needD, rD] = BAL[diff];
+      // morte no chão: balão no centro de quem caiu (pés 600, corpo 50 → 575) e sobe BALLOON_UP
+      // água/queda: último chão firme 48 px acima (coopscene.BALLOON_ABOVE) e sobe BALLOON_UP
+      for (const y0 of [575, 600 - 48]) {
+        const s = createCoopState(diff);
+        coopDeath(s, 1, { x: 400, y: y0 }, true, []);
+        run(s, 200, () => [pico({ x: 1200 }), bolota({ alive: false })]); // sobe até parar
+        expect(s.balloons[1]!.y).toBe(y0 - BALLOON_UP);
+        const ev = run(s, needD, () => [pico({ x: 400 + rD / 2, feet: 600, bodyH: 50, input: { attack: true } }), bolota({ alive: false })]);
+        expect(find(ev, 'revive')).toBeDefined();
+      }
+    }
+  });
+
   it('soltar ATAQUE um quadro tira 2 do progresso (não zera)', () => {
     const s = createCoopState('normal');
     coopDeath(s, 1, { x: 400, y: 570 }, true, []);
@@ -324,12 +342,12 @@ describe('coop: vidas da dupla e osso-balão', () => {
     expect(s.stats.maxOutF[0]).toBe(dur + RESPAWN_F - 1);
   });
 
-  it('o balão nasce por lvl.died, sobe até 96 px e o dono guia com o direcional (±160 px)', () => {
+  it('o balão nasce por lvl.died, sobe até BALLOON_UP (48 px) e o dono guia com o direcional (±160 px)', () => {
     const s = createCoopState('normal');
     coopStep(s, [pico({ alive: false }), bolota({ x: 1200 })], lvl({ died: [{ x: 300, y: 500 }, undefined] }));
     expect(s.balloons[0]).toMatchObject({ x: 300, y: 500 });
     run(s, 300, () => [pico({ alive: false, input: { dirX: 1 } }), bolota({ x: 1200 })]);
-    expect(s.balloons[0]!.y).toBe(404);
+    expect(s.balloons[0]!.y).toBe(500 - BALLOON_UP);
     expect(s.balloons[0]!.x).toBe(460);
   });
 
@@ -390,7 +408,15 @@ describe('coop: degrau', () => {
     const s = createCoopState('normal');
     expect(find(coopStep(s, [top({ vy: -100 }), base()], lvl()), 'step')).toBeUndefined();
     expect(find(coopStep(s, [top({ feet: 520 }), base()], lvl()), 'step')).toBeUndefined();
-    expect(find(coopStep(s, [top({ x: 440 }), base()], lvl()), 'step')).toBeUndefined();
+    expect(find(coopStep(s, [top({ x: 400 + 40 + STEP_REACH + 1 }), base()], lvl()), 'step')).toBeUndefined();
+  });
+
+  it('S2-2: janela mais larga — a meia largura dos dois + STEP_REACH na horizontal, e a queda de um quadro abaixo', () => {
+    const s = createCoopState('normal');
+    expect(find(coopStep(s, [top({ x: 400 + 40 + STEP_REACH }), base()], lvl()), 'step')).toBeDefined();
+    const s2 = createCoopState('normal');
+    // caindo a 900 px/s (15 px/f): pés 18 px abaixo da cabeça ainda valem
+    expect(find(coopStep(s2, [top({ feet: 558, vy: 900 }), base()], lvl()), 'step')).toBeDefined();
   });
 
   it('trava de 20 f', () => {

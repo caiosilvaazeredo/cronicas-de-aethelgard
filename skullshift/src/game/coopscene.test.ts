@@ -4,7 +4,7 @@ import type { CharId, ItemId } from './characters';
 import type { Intent } from './controls';
 import type { HitBox } from './Fighter';
 import { BAL, BOSS_HP, LIVES, PULL_F, RESPAWN_F, type CoopDifficulty } from './coop';
-import { BOSS_ENTER_F, CoopDirector, GAMEOVER_F, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
+import { BOSS_ENTER_F, COOP_KIT_DROP, CoopDirector, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
 import { TROLL, TrollSim, type BossPlayer } from './coopboss';
 import { createBossCoop } from './coop';
 import type { CoopLevelId } from '../data/coop';
@@ -375,6 +375,91 @@ describe('CoopDirector: falas, vitória, determinismo', () => {
       return out;
     };
     expect(run()).toEqual(run());
+  });
+});
+
+describe('testes v1: kit, chão firme, barra do troll', () => {
+  it('S1-3: o kit da dupla não tem picareta nem cambalhota', () => {
+    expect(coopKit(['carry', 'flip', 'hammer', 'axe', 'pickaxe'])).toEqual(['carry', 'hammer', 'axe']);
+    expect(COOP_KIT_DROP.has('pickaxe')).toBe(true);
+  });
+
+  it('S1-4: marco só em chão firme e a volta da queda da dupla nunca cai sobre o vão', () => {
+    const s = setup();
+    // vão de 300 a 500 (sem chão); o resto é chão em FLOOR_Y
+    const gap = (x: number) => x > 300 && x < 500;
+    s.host.groundY = (x) => (gap(x) ? null : FLOOR_Y);
+    const { dir, ps } = s;
+    ps[0].x = 600;
+    ps[1].x = 310; // na beirada (o corpo passa do chão)
+    ps[0].feet = ps[1].feet = FLOOR_Y;
+    expect(dir.checkpointCandidate()).toBeUndefined();
+    ps[1].x = 250;
+    expect(dir.checkpointCandidate()).toBe(250);
+    ps[1].feet = FLOOR_Y - 128; // numa plataforma acima do chão: não serve
+    expect(dir.checkpointCandidate()).toBeUndefined();
+    // marco ruim (de antes) em cima do vão: a volta procura chão firme perto
+    s.host.setCheckpointX!(420);
+    ps[0].alive = ps[1].alive = false;
+    dir.died(0, 'fall');
+    dir.died(1, 'fall');
+    for (let i = 0; i < RESPAWN_F + 2 && !(ps[0].alive && ps[1].alive); i++) step(dir);
+    expect(ps[0].alive && ps[1].alive).toBe(true);
+    for (const f of ps) {
+      expect(gap(f.x - 24) || gap(f.x) || gap(f.x + 24)).toBe(false);
+      expect(f.feet).toBe(FLOOR_Y);
+    }
+  });
+
+  it('S1-4: dryAt (maré) tira o chão alagável do marco', () => {
+    const s = setup();
+    s.host.dryAt = (x) => x < 400;
+    s.ps[0].x = 500;
+    s.ps[1].x = 700;
+    s.ps[0].feet = s.ps[1].feet = FLOOR_Y;
+    expect(s.dir.checkpointCandidate()).toBeUndefined();
+    expect(s.dir.firmAt(300)).toBe(true);
+  });
+
+  it('FASES §6.8: a aranha que encosta no portão fechado perde a forma (vira item); aberto, passa', () => {
+    const s = setup();
+    let closed = true;
+    s.host.closedGates = () => (closed ? [{ x1: 768, x2: 832, top: FLOOR_Y - 320, bottom: FLOOR_Y }] : []);
+    const { dir, ps, log } = s;
+    ps[0].def = { id: 'spider', head: 40 };
+    ps[0].x = 700; // longe
+    step(dir);
+    expect(log.transforms).toEqual([]);
+    closed = false;
+    ps[0].x = 768 - 20; // encostado, mas aberto
+    step(dir);
+    expect(log.transforms).toEqual([]);
+    closed = true;
+    ps[0].feet = FLOOR_Y - 100; // escalando
+    step(dir);
+    expect(log.transforms).toEqual([[0, 'goblin']]);
+    expect(log.items.length).toBe(1);
+    // forma-base não é afetada
+    ps[0].def = { id: 'goblin', head: 60 };
+    step(dir);
+    expect(log.transforms.length).toBe(1);
+  });
+
+  it('S2-3: fim de jogo no chefe esconde a barra do troll antes de recomeçar', () => {
+    const s = setup('coop_boss', 'hard', 2);
+    const bar = { showBossBar: vi.fn(), setBossHp: vi.fn(), hideBossBar: vi.fn() };
+    s.host.bar = () => bar as never;
+    s.setScreen(1);
+    s.dir.updateBoss();
+    expect(bar.showBossBar).toHaveBeenCalled();
+    s.dir.state.lives = 1;
+    s.ps[0].alive = s.ps[1].alive = false;
+    s.dir.died(0, 'hit');
+    s.dir.died(1, 'hit');
+    for (let i = 0; i < GAMEOVER_F + 5 && s.log.restarts === 0; i++) step(s.dir);
+    expect(s.log.restarts).toBe(1);
+    expect(bar.hideBossBar).toHaveBeenCalled();
+    expect(s.dir.boss).toBeUndefined();
   });
 });
 

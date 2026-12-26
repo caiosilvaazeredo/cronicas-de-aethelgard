@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 const LEVELS = vi.hoisted(() => [{ id: 'shore' }, { id: 'cave' }] as Array<{ id: string; secret?: boolean }>);
 vi.mock('./level', () => ({ LEVELS }));
 
-import { COOP_START, coopDef, coopIdAt, coopIndex, isCoopIndex } from './coopslot';
+import { COOP_START, coopCast, coopDef, coopIdAt, coopIndex, isCoopIndex } from './coopslot';
 import { COOP_LEVEL_IDS } from '../data/coop';
 
 describe('coopslot', () => {
@@ -21,6 +21,16 @@ describe('coopslot', () => {
     }
     expect(isCoopIndex(0)).toBe(false);
     expect(coopIdAt(1)).toBeUndefined();
+  });
+
+  it('a def leva o elenco que ela não cita (S1-1: gnomo da dupla, troll do chefe) para o preload', () => {
+    for (const id of COOP_LEVEL_IDS) {
+      const d = LEVELS[coopIndex(id)] as unknown as { coopCast?: string[] };
+      expect(d.coopCast).toEqual(coopCast(id));
+      expect(JSON.stringify(d)).toContain('"gnome"');
+    }
+    expect(coopCast('coop_boss')).toContain('troll_swamp');
+    expect(coopCast('coop_1')).not.toContain('troll_swamp');
   });
 
   it('aceita COOP_LEVELS como lista ou como Record', () => {

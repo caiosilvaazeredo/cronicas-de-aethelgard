@@ -1,5 +1,5 @@
 import { LEVELS, type LevelDef } from './level';
-import { COOP_LEVELS } from './coopLevels';
+import { COOP_BOSS, COOP_LEVELS } from './coopLevels';
 import { COOP_LEVEL_IDS, type CoopLevelId } from '../data/coop';
 
 /**
@@ -21,12 +21,27 @@ export function coopDef(id: CoopLevelId, src: Source = COOP_LEVELS as Source): L
   return d;
 }
 
+/**
+ * Elenco que a LevelDef não cita (Pico/Bolota e o troll do chefe): o preload da GameScene
+ * (`queueBeasts(charsIn(def))`) e o `levelArt` do create leem os ids de dentro da def, então a lista vai
+ * junto dela (gnome/troll são BEASTS: sem isso a folha não é baixada e o corpo nasce dentro do chão).
+ */
+export function coopCast(id: CoopLevelId): string[] {
+  const out: string[] = ['goblin', 'gnome']; // COOP_BASE_CHAR (coopart/coopscene puxam Phaser)
+  if (id === COOP_BOSS.level) out.push(COOP_BOSS.char);
+  return out;
+}
+
+function withCast(d: LevelDef, id: CoopLevelId): LevelDef {
+  return { ...d, id, secret: true, coopCast: coopCast(id) } as LevelDef;
+}
+
 /** Primeiro índice do coop em LEVELS (as fases ficam na ordem de COOP_LEVEL_IDS). */
 export const COOP_START = (() => {
   const at = LEVELS.findIndex((l) => l.id === COOP_LEVEL_IDS[0]);
   if (at >= 0) return at; // módulo recarregado (HMR): não empilha de novo
   const start = LEVELS.length;
-  for (const id of COOP_LEVEL_IDS) LEVELS.push({ ...coopDef(id), id, secret: true });
+  for (const id of COOP_LEVEL_IDS) LEVELS.push(withCast(coopDef(id), id));
   return start;
 })();
 

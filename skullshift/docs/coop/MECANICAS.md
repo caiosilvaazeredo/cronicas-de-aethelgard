@@ -194,9 +194,10 @@ morcego passou").
 Regras:
 1. Quando um jogador morre (dano letal, espinho, água), **não gasta vida**: vira **osso-balão** na posição da
    morte (se morreu na água ou abaixo de `DEATH_Y`: no último chão firme dele, guardado pela cena, 48 px acima).
-2. O balão sobe 0,5 px/f até 96 px acima do ponto e flutua (seno só visual na cena; no estado `y` é fixo depois
+2. O balão sobe 0,5 px/f até 48 px acima do ponto (era 96: testes v1, S1-2) e flutua (seno só visual na cena; no estado `y` é fixo depois
    de subir, para o hash não depender de `Math.sin`).
-3. O parceiro **vivo** segura ATAQUE dentro do raio: `revive` sobe 1 por quadro; sair do raio ou soltar ATAQUE faz
+3. O parceiro **vivo** segura ATAQUE dentro do raio (medido do balão ao **corpo** dele, dos pés à cabeça, não ao
+   centro: de pé ao lado do balão alcança): `revive` sobe 1 por quadro; sair do raio ou soltar ATAQUE faz
    `revive` cair 2 por quadro (não zera de vez: tolera um tropeço). Segurar ATAQUE perto do balão **não ataca**
    (a cena suprime o golpe enquanto `revive > 0`), para o golpe não "vazar".
 4. `revive` chega ao alvo → o caído volta **no ponto do balão**, forma-base, 1 de vida-coração cheia como no
@@ -268,7 +269,7 @@ function spendLife(s, ev) {
 
 | Item | Valor |
 |---|---|
-| Condição | Jogador `top` caindo (`vy > 0`) com os pés dentro da faixa `[headY - 6, headY + 10]` do parceiro `base` vivo, e `|top.x - base.x| <= (top.bodyW + base.bodyW)/2 - 4`. |
+| Condição | Jogador `top` caindo (`vy > 0`) com os pés dentro da faixa `[headY - 6, headY + max(10, vy/60 + 4)]` do parceiro `base` vivo, e `|top.x - base.x| <= (top.bodyW + base.bodyW)/2 + 6` (era −4 e `+10`: testes v1, S2-2). |
 | Efeito | `top.vy = -JUMP_V * 1,10` (= -638 px/s, pulo ~136 px vs. ~112 px do pulo normal). Repõe o pulo duplo de `top` (`jumps = 1`, ele ainda tem o 2º pulo). |
 | Segurar PULAR | Não precisa: o degrau é automático ao cair na cabeça. Se `top` estiver com PULAR segurado no contato, vale o mesmo valor (sem pulo variável para baixo: o corte `JUMP_CUT_V` só aplica se soltar depois). |
 | Base agachada | Se `base` está agachado (`down` + no chão): degrau **baixo** ×0,85 (pular por cima dele, não dele) — evita degrau acidental quando o parceiro só queria passar por baixo. |
@@ -290,7 +291,7 @@ function stepStep(s, v, ev): Array<{ p: Pi; vy: number } | { p: Pi; pushVy: numb
     if (!top.alive || !base.alive || top.vy <= 0) continue;
     const headY = base.feet - base.bodyH;
     if (top.feet < headY - 6 || top.feet > headY + 10) continue;
-    if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 - 4) continue;
+    if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 + 6) continue;
     if (!base.grounded && s.airStepUsed[t]) continue;
     const crouch = base.grounded && base.input.down;
     const vy = -JUMP_V * (crouch ? STEP_K_CROUCH : STEP_K);

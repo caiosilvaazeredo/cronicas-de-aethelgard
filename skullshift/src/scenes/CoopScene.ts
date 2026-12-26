@@ -6,6 +6,9 @@ import { LIVES, type CoopDifficulty } from '../game/coop';
 import { LEVELS } from '../game/level';
 // Põe as fases do coop em LEVELS antes de iniciar a GameScene (ARQUITETURA §4).
 import { coopIndex } from '../game/coopslot';
+import { makeCoopArt } from '../game/coopart';
+import { finishBeasts, makeLazy, queueBeasts } from '../game/lazytex';
+import { watchLoader } from '../game/health';
 import { coopUnlocked, loadCoop, saveCoop, type CoopSave } from '../game/coopsave';
 import { playMusic } from '../game/music';
 import { sfx, typeDelay } from '../game/settings';
@@ -90,6 +93,15 @@ const HERO: Array<{ name: string; role: string }> = [
 /** Cor de cada fase no mapa (fundo do selo). */
 const LEVEL_TINT: Record<CoopLevelId, number> = { coop_1: 0x8a6a3a, coop_2: 0x2a8fd1, coop_3: 0x6a8a3a, coop_boss: 0x8a4a6a };
 
+/** Bichos que só são baixados sob demanda (lazytex.BEASTS): a Bolota (gnomo) e o troll dos retratos. */
+const LAZY_CHARS: CharId[] = ['gnome', 'troll'];
+/** Pico e Bolota recoloridos (makeCoopSkins), com o bicho original de reserva se a folha faltar. */
+const SKIN: Partial<Record<CharId, string>> = { goblin: 'pico', gnome: 'bolota' };
+function idleKey(scene: Phaser.Scene, id: CharId): string {
+  const skin = SKIN[id] ? `${SKIN[id]}_idle` : undefined;
+  return skin && scene.textures.exists(skin) ? skin : `${id}_idle`;
+}
+
 function speakerChar(who: CoopSpeaker): CharId | undefined {
   return who === 'pico' ? 'goblin' : who === 'bolota' ? 'gnome' : who === 'troll' ? 'troll' : undefined;
 }
@@ -146,7 +158,8 @@ export class CoopScene extends Phaser.Scene {
     const after = data.justDone ? COOP_LEVEL_IDS[Math.min(COOP_LEVEL_IDS.length - 1, COOP_LEVEL_IDS.indexOf(data.justDone) + 1)] : undefined;
     const first = COOP_LEVEL_IDS.find((id) => !this.done.includes(id) && unlocked(id, this.done)) ?? COOP_LEVEL_IDS[COOP_LEVEL_IDS.length - 1];
     this.sel = COOP_LEVEL_IDS.indexOf(data.level ?? after ?? first);
-    this.stage = data.stage ?? (data.justDone === 'coop_boss' ? 'ending' : save.seenIntro ? 'team' : 'intro');
+    // A vitória volta com { stage: 'map', justDone }: depois do troll, o final vem antes do mapa.
+    this.stage = data.justDone === 'coop_boss' && (data.stage ?? 'map') === 'map' ? 'ending' : data.stage ?? (save.seenIntro ? 'team' : 'intro');
     this.prevPad = [];
     this.dyn = [];
     this.portraits = {};
@@ -155,7 +168,18 @@ export class CoopScene extends Phaser.Scene {
     this.typing = undefined;
   }
 
+  /** Baixa as folhas do gnomo e do troll (fora do carregamento inicial) para a dupla, o mapa e as falas. */
+  preload(): void {
+    watchLoader(this);
+    queueBeasts(this, LAZY_CHARS);
+  }
+
   create(): void {
+    // Depois do preload: animações do gnomo, troll encolhido e só então as peles de Pico/Bolota
+    // (makeCoopSkins lembra a folha que faltou, então não pode rodar antes de ela chegar).
+    finishBeasts(LAZY_CHARS);
+    makeLazy('troll_idle');
+    makeCoopArt(this);
     playMusic(this.stage === 'ending' ? 'story' : 'world');
     if (this.stage === 'intro') {
       // Primeira vez: depois da abertura vem a dupla. Revendo pelo mapa: volta ao mapa.
@@ -301,12 +325,12 @@ export class CoopScene extends Phaser.Scene {
       const feet = top + (P ? colH * 0.62 : 262);
       const sp = this.keep(
         this.add
-          .sprite(cx, feet, `${d.id}_idle`)
+          .sprite(cx, feet, idleKey(this, d.id))
           .setOrigin(0.5, d.feetY / d.frame)
           .setScale(sc)
           .setFlipX(i === 1),
       );
-      if (this.anims.exists(`${d.id}_idle`)) sp.play(`${d.id}_idle`);
+      if (this.anims.exists(idleKey(this, d.id))) sp.play(idleKey(this, d.id));
       this.keep(this.add.ellipse(cx, feet + 4, 90 * sc * 0.5, 16 * sc * 0.5, 0x10223a, 0.35)).setDepth(-1);
       this.keep(
         this.add
@@ -375,12 +399,12 @@ export class CoopScene extends Phaser.Scene {
     this.walkers = BASE_CHAR.map((c, i) => {
       const d = CHARS[c];
       const s = this.add
-        .sprite(0, 0, `${c}_idle`)
+        .sprite(0, 0, idleKey(this, c))
         .setOrigin(0.5, d.feetY / d.frame)
         .setScale(P ? 0.9 : 0.6)
         .setFlipX(i === 1)
         .setDepth(5);
-      if (this.anims.exists(`${c}_idle`)) s.play(`${c}_idle`);
+      if (this.anims.exists(idleKey(this, c))) s.play(idleKey(this, c));
       return s;
     });
     this.placeWalkers(false);
@@ -542,13 +566,13 @@ export class CoopScene extends Phaser.Scene {
       const sc = Math.max(1, Math.round(target / (d.head + 40)));
       const x = side === 'left' ? W * (P ? 0.28 : 0.22) : W * (P ? 0.72 : 0.78);
       const sp = this.add
-        .sprite(x, feet, `${id}_idle`)
+        .sprite(x, feet, idleKey(this, id))
         .setOrigin(0.5, d.feetY / d.frame)
         .setScale(who === 'troll' ? Math.max(1, sc - 1) : sc)
         .setFlipX(side === 'right')
         .setDepth(6)
         .setAlpha(0);
-      if (this.anims.exists(`${id}_idle`)) sp.play(`${id}_idle`);
+      if (this.anims.exists(idleKey(this, id))) sp.play(idleKey(this, id));
       this.portraits[who] = sp;
     };
     place('pico', 'left');
@@ -663,11 +687,11 @@ export class CoopScene extends Phaser.Scene {
     BASE_CHAR.forEach((c, i) => {
       const d = CHARS[c];
       const s = this.add
-        .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 120 : 80), HH * 0.36 + (P ? 420 : 250), `${c}_idle`)
+        .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 120 : 80), HH * 0.36 + (P ? 420 : 250), idleKey(this, c))
         .setOrigin(0.5, d.feetY / d.frame)
         .setScale(P ? 2 : 1.2)
         .setFlipX(i === 1);
-      if (this.anims.exists(`${c}_idle`)) s.play(`${c}_idle`);
+      if (this.anims.exists(idleKey(this, c))) s.play(idleKey(this, c));
     });
     const done = () => this.go('map', { level: 'coop_boss' });
     hotkey(this, pillButton(this, W / 2, P ? HH - 200 : 650, 'VOLTAR AO MAPA', done, 320, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.A, done);

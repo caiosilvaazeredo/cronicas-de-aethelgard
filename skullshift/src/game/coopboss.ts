@@ -446,7 +446,9 @@ export class CoopBoss {
     const key = `${char}_idle`;
     this.sprite = s.add.sprite(o.x, o.floor, s.textures.exists(key) ? key : '__MISSING').setOrigin(0.5, CHARS[char as CharId] ? CHARS[char as CharId].feetY / CHARS[char as CharId].frame : 0.76).setScale(1.25).setDepth(9.5);
     if (s.anims.exists(key)) this.sprite.play(key);
-    this.arc = s.add.image(o.x, o.floor - 100, 'guard_arc').setDepth(11).setScale(1.6, 1.4).setAlpha(0.75);
+    // Nasce escondida e já na cor do alvo: só aparece quando update() a põe na frente do troll (S4-2: ficava
+    // branca e parada no chão da entrada quando o update não rodava).
+    this.arc = s.add.image(o.x, o.floor - TROLL.hurtH * 0.5, 'guard_arc').setDepth(11).setScale(1.6, 1.4).setAlpha(0.75).setTint(TINT[0]).setVisible(false);
     this.warn = s.add.graphics().setDepth(14);
   }
 
@@ -483,6 +485,7 @@ export class CoopBoss {
   /** Visual a cada quadro de update (não muda a simulação). */
   update(b: BossCoopState | undefined): void {
     const s = this.host.scene;
+    if (!b) this.arc?.setVisible(false);
     if (!s || !this.sprite || !b) return;
     const sim = this.sim;
     this.sprite.setPosition(sim.x, sim.feet).setFlipX(b.facing < 0);
@@ -494,7 +497,7 @@ export class CoopBoss {
     else if (this.flashF > 0 && this.flashF % 4 < 2) this.sprite.setTintFill(0xffffff);
     else this.sprite.clearTint();
     // Meia-lua da frente na cor do alvo (some atordoado, virando, exposto e na derrota).
-    const open = b.stun > 0 || b.turning > 0 || b.exposed > 0 || sim.phase === 'dead';
+    const open = !this.shown || sim.phase === 'enter' || b.stun > 0 || b.turning > 0 || b.exposed > 0 || sim.phase === 'dead';
     this.arc
       ?.setVisible(!open)
       .setPosition(sim.x + b.facing * (TROLL.hurtW / 2 + 8), sim.feet - TROLL.hurtH * 0.5)
@@ -563,10 +566,15 @@ export class CoopBoss {
     this.host.bar?.()?.hideBossBar();
   }
 
+  /** Some com tudo, a barra da UIScene inclusive (ela vive fora da GameScene: S2-3, fim de jogo/saída). */
   destroy(): void {
+    this.hideBar();
     this.sprite?.destroy();
+    this.sprite = undefined;
     this.arc?.destroy();
+    this.arc = undefined;
     this.warn?.destroy();
+    this.warn = undefined;
     for (const o of this.shadows) o.destroy();
     this.shadows = [];
   }

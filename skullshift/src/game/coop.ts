@@ -224,7 +224,12 @@ export const BAL: Record<CoopDifficulty, readonly [number, number, number]> = {
   hard: [360, 75, 64],
 };
 export const BALLOON_RISE = 0.5;
-export const BALLOON_UP = 96;
+/**
+ * Quanto o balão sobe (testes v1, S1-2: com 96 px e a distância medida do centro do vivo, reanimar de pé era
+ * impossível). 48 px + distância até o CORPO do vivo (pés..cabeça, `reviveDist2`): de pé ao lado, o balão de
+ * uma morte no chão fica a ~23 px da cabeça; o de água/queda (último chão firme − 48 − 48), a ~46 px.
+ */
+export const BALLOON_UP = 48;
 export const BALLOON_ROAM = 160;
 export const REVIVE_INVULN = 90;
 export const REVIVER_INVULN = 30;
@@ -245,6 +250,8 @@ export const GUIDE_PX = 3;
 export const STEP_VY = -638; // −JUMP_V × 1,10
 export const STEP_VY_CROUCH = -493; // −JUMP_V × 0,85
 export const STEP_LOCK = 20;
+/** Folga horizontal do degrau além das meias larguras (era −4; corpos de 30 px → janela de ±36 px). */
+export const STEP_REACH = 6;
 export const BASE_PUSH = 120;
 
 /** Câmera. */
@@ -406,6 +413,12 @@ export function center(v: CoopPlayerView): CoopPoint {
   return { x: v.x, y: v.feet - v.bodyH / 2 };
 }
 
+/** Distância² do ponto ao corpo do jogador (segmento vertical dos pés à cabeça): o raio de reanimar. */
+export function reviveDist2(v: CoopPlayerView, b: CoopPoint): number {
+  const y = clamp(b.y, v.feet - v.bodyH, v.feet);
+  return dist2({ x: v.x, y }, b);
+}
+
 /**
  * Mira do passe: velocidades (px/f) para o osso sair de `from` e estar em `to` no quadro T, com o passo
  * discreto "vy += G; x += vx; y += vy" que stepPass usa.
@@ -468,7 +481,7 @@ function stepBalloons(s: CoopState, v: [CoopPlayerView, CoopPlayerView], ev: Coo
     b.x = clamp(b.x + v[p].input.dirX, b.originX - BALLOON_ROAM, b.originX + BALLOON_ROAM);
     const m = other(p);
     const mv = v[m];
-    const near = mv.alive && dist2(center(mv), b) <= r * r;
+    const near = mv.alive && reviveDist2(mv, b) <= r * r;
     if (near && mv.input.attack) {
       if (b.revive === 0 && !b.shield) {
         b.shield = true;
@@ -589,8 +602,10 @@ function stepCheck(s: CoopState, v: [CoopPlayerView, CoopPlayerView], t: Pi): bo
   const base = v[other(t)];
   if (!top.alive || !base.alive || top.vy <= 0) return false;
   const headY = base.feet - base.bodyH;
-  if (top.feet < headY - 6 || top.feet > headY + 10) return false;
-  if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 - 4) return false;
+  // Janela vertical: 10 px abaixo da cabeça ou o que a queda anda num quadro (caindo rápido não "pula" a cabeça).
+  if (top.feet < headY - 6 || top.feet > headY + Math.max(10, Math.ceil(top.vy / 60) + 4)) return false;
+  // Janela horizontal (testes v1, S2-2: com −4 px só ~1 em 3–7 pulos acionava): meia largura dos dois + STEP_REACH.
+  if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 + STEP_REACH) return false;
   if (!base.grounded && s.airStepUsed[t]) return false;
   return true;
 }

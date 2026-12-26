@@ -21,7 +21,7 @@
  */
 import type Phaser from 'phaser';
 import { DEATH_Y, FLOOR_Y, TILE, W } from '../config';
-import { CHAR_TO_ITEM, type CharId, type ItemId } from './characters';
+import { CHAR_TO_ITEM, CHARS, type CharId, type ItemId } from './characters';
 import type { Intent } from './controls';
 import type { HitBox } from './Fighter';
 import type { BossBar } from './boss';
@@ -61,6 +61,10 @@ export const EDGE_PX = 48;
 export const WALL_PX = 22;
 /** Balão sobre o último chão firme (morte na água/buraco). */
 export const BALLOON_ABOVE = 48;
+/** Meia largura de chão maciço exigida dos dois lados para marco e volta (corpo ~40 px + folga). */
+export const FIRM_HALF = 24;
+/** Folga (px) além da meia largura do corpo para contar como encostado no portão. */
+export const GATE_TOUCH = 4;
 /** Quem volta "ao lado do parceiro" fica 32 px atrás dele. */
 export const BEHIND_MATE = 32;
 /** Forma que caiu fica no chão por isto (ms); na água boia 5 s. */
@@ -76,6 +80,14 @@ export const BOSS_ENTER_F = 90;
 /** Formas-base da v1 (sem CharId novo: recolor/acessório do coopart.ts por cima). */
 export const COOP_BASE_CHAR: Record<CoopBase, CharId> = { pico: 'goblin', bolota: 'gnome' };
 export const COOP_BASES: readonly [CoopBase, CoopBase] = ['pico', 'bolota'];
+
+/**
+ * Habilidades da história fora do kit da dupla (testes v1, S1-3): a picareta escala qualquer paredão ou portão
+ * e a cambalhota/parada de mão salta 1,34×; as duas furam as réguas de altura feitas para o passe e o degrau.
+ */
+export const COOP_KIT_DROP: ReadonlySet<string> = new Set(['pickaxe', 'flip']);
+/** O kit da dupla a partir da lista de habilidades da história (igual nos dois aparelhos). */
+export const coopKit = (all: readonly string[]): string[] => all.filter((id) => !COOP_KIT_DROP.has(id));
 
 // ---------------------------------------------------------------------------------------------
 // O que o diretor usa de um Fighter (o Fighter de verdade satisfaz isto sem adaptador)
@@ -132,6 +144,13 @@ export interface CoopHost {
   /** Chão maciço sob x (null = buraco) e o chão mais perto (como Level.nearestGround). */
   groundY(x: number): number | null;
   nearestGround(x: number, dir: number, min?: number, max?: number): number;
+  /**
+   * Chão que a maré (ou outra água da fase) nunca cobre sob x. Opcional: sem ele, todo chão maciço serve.
+   * O diretor junta com `firmAt` (chão maciço dos dois lados do corpo) para marco e volta (testes v1, S1-4).
+   */
+  dryAt?(x: number): boolean;
+  /** Portões da dupla FECHADOS agora (retângulos do mundo). A forma que escala cai ao encostar (FASES §6.8). */
+  closedGates?(): ReadonlyArray<{ x1: number; x2: number; top: number; bottom: number }>;
   /** Chão/parede sólido (o osso em voo cai ao encostar). */
   solidAt(x: number, y: number): boolean;
   /** Pés abaixo disto = água/queda (com a maré). */
@@ -324,7 +343,10 @@ export class CoopDirector {
     const fs = this.fs;
     if (fs.length < 2) return [];
     if (this.overF > 0) {
-      if (--this.overF === 0) this.host.restart();
+      if (--this.overF === 0) {
+        this.dispose();
+        this.host.restart();
+      }
       return [];
     }
     if (this.won) {
@@ -332,10 +354,11 @@ export class CoopDirector {
       return [];
     }
     this.frame++;
+    this.gateDrop();
     const views = [this.view(0), this.view(1)] as [CoopPlayerView, CoopPlayerView];
     for (const p of [0, 1] as Pi[]) {
       const f = fs[p];
-      if (f.alive && f.onGround) this.lastGround[p] = { x: f.x, y: f.feet };
+      if (f.alive && f.onGround && this.standsFirm(f)) this.lastGround[p] = { x: f.x, y: f.feet };
       if (this.hurtAgo[p] < 255) this.hurtAgo[p]++;
     }
     const lvl = this.levelView(views);
@@ -452,7 +475,59 @@ export class CoopDirector {
   checkpointCandidate(): number | undefined {
     const ok = this.fs.filter((f) => f.alive && f.onGround);
     if (ok.length < 2) return undefined;
-    return Math.min(...ok.map((f) => f.x));
+    const f = ok[0].x <= ok[1].x ? ok[0] : ok[1];
+    // Só chão firme (S1-4): em pé sobre o chão maciço (não plataforma, caixote ou beirada do vão) e seco.
+    return this.standsFirm(f) ? f.x : undefined;
+  }
+
+  /**
+   * Porta da dupla (FASES §6.8): a forma que escala parede (aranha) não sobe o portão fechado. Ao encostar
+   * nele, a forma cai (vira item no chão, como o passe perdido) e o jogador volta à base: o portão só abre
+   * com o parceiro na placa.
+   */
+  private gateDrop(): void {
+    const gates = this.host.closedGates?.();
+    if (!gates?.length) return;
+    const fs = this.fs;
+    for (const p of [0, 1] as Pi[]) {
+      const f = fs[p];
+      if (!f.alive || f.def.id === f.baseChar || !CHARS[f.def.id]?.climb) continue;
+      const hw = f.body.width / 2 + GATE_TOUCH;
+      const touch = gates.some((g) => f.x >= g.x1 - hw && f.x <= g.x2 + hw && f.feet > g.top && f.feet - f.body.height < g.bottom);
+      if (!touch) continue;
+      const form = f.def.id;
+      this.host.transform(p, f.baseChar, true);
+      this.host.setChar?.(p, f.baseChar);
+      const kind = CHAR_TO_ITEM[form];
+      const back = f.facing === 1 ? -1 : 1;
+      if (kind) this.host.spawnItem(f.x + back * 48, kind, DROP_TTL);
+      this.host.popText(f.x, f.feet - f.def.head - 30, 'PORTÃO!', '#ff8a7a');
+    }
+  }
+
+  /** Chão firme em x: maciço de `x − FIRM_HALF` a `x + FIRM_HALF`, na mesma altura, e fora da maré. */
+  firmAt(x: number): boolean {
+    const y = this.host.groundY(x);
+    if (y === null) return false;
+    if (this.host.groundY(x - FIRM_HALF) !== y || this.host.groundY(x + FIRM_HALF) !== y) return false;
+    return this.host.dryAt ? this.host.dryAt(x) : true;
+  }
+
+  private standsFirm(f: CoopFighter): boolean {
+    const y = this.host.groundY(f.x);
+    return y !== null && Math.abs(f.feet - y) <= 4 && this.firmAt(f.x);
+  }
+
+  /** O x de chão firme mais perto de `want` no cenário (de 8 em 8 px; empate: para trás). */
+  private firmNear(want: number, sc: number): number | undefined {
+    const a = sc * W + 60;
+    const b = (sc + 1) * W - 60;
+    const x0 = Math.round(Math.max(a, Math.min(b, want)));
+    for (let d = 0; d <= W; d += 8) {
+      if (x0 - d >= a && this.firmAt(x0 - d)) return x0 - d;
+      if (d && x0 + d <= b && this.firmAt(x0 + d)) return x0 + d;
+    }
+    return undefined;
   }
 
   /** A dupla pode terminar a fase agora (os dois de pé, ou um de pé e o outro em balão). */
@@ -538,6 +613,15 @@ export class CoopDirector {
     this.bossLines = [...BOSS_LINES.intro];
   }
 
+  /**
+   * Sai da fase (fim de jogo, recomeço, cena fechando): o troll some e a barra dele na UIScene também
+   * (testes v1, S2-3: a barra ficava sobre o cenário 0 depois do fim de jogo).
+   */
+  dispose(): void {
+    this.boss?.destroy();
+    this.boss = undefined;
+  }
+
   /** Visual do troll (a cada update; a regra anda no passo). */
   updateBossFx(): void {
     this.boss?.update(this.state.boss);
@@ -569,7 +653,9 @@ export class CoopDirector {
     const f = this.fs[p];
     if (f.alive) return;
     const sc = this.host.screen();
-    const x = this.host.nearestGround(wantX, -1, sc * W + 60, (sc + 1) * W - 60);
+    let x = this.host.nearestGround(wantX, -1, sc * W + 60, (sc + 1) * W - 60);
+    // Nunca volta sobre o vão, a beirada ou a água (S1-4): o marco pode ter ficado onde a maré cobre.
+    if (!this.firmAt(x)) x = this.firmNear(x, sc) ?? x;
     const feet = this.host.groundY(x) ?? FLOOR_Y;
     f.respawn(x, feet);
     f.setShown?.(true);

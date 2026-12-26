@@ -7,12 +7,16 @@
  * teia e casulos (`sea.ts`); aranhas penduradas (`hangers`). Nada aqui é importado por outro arquivo
  * ainda: o arquiteto/programador liga depois (o modo história e o versus não enxergam estas fases).
  *
- * Régua de alturas (FLOOR_Y = 472, TILE = 64; JUMP_V 580, GRAVITY 1500, pulo duplo ×0,88):
+ * Régua de alturas (FLOOR_Y = 472, TILE = 64; JUMP_V 580, GRAVITY 1500, pulo duplo ×0,88; corpo 50 px),
+ * medida pelo testador (docs/coop/TESTES-v1.md) e refeita em FASES.md §0:
  *  - pulo duplo solo sobe ~199 px: h ≤ 2 é fácil, h3 é o limite de quem é bom;
- *  - degrau (×1,10 na cabeça do parceiro, + pulo duplo) sobe ~287 px a partir do chão do parceiro:
- *    h4 acima do chão da dupla = **só com degrau** (ou forma/escada/mola);
- *  - h5 acima do chão = nem degrau alcança: só aranha, escada ou mola;
- *  - portão de altura 5 não se pula nem com degrau; vão de 5 tiles não se pula (o pulo duplo cobre ~3,7).
+ *  - degrau (cabeça do parceiro + pulo duplo no topo do arco) sobe **256–262 px** a partir do chão do parceiro:
+ *    galho/paredão de degrau = **h3,5 (224 px)** acima do chão da dupla (folga ≥ 32 px; solo fica 25 px abaixo);
+ *  - presente de degrau = **1 tile acima do galho** (h4,5 do chão): pega-se com |pés − 40 − y| ≤ 60, então
+ *    basta pés a 232 px (degrau direto: folga ≥ 24; do galho: um pulinho; solo: 33 px abaixo);
+ *  - h5 acima do chão = nem degrau alcança: só aranha, escada ou mola (o coop não tem picareta);
+ *  - portão de altura 5 não se pula nem com degrau; vão de 5 tiles não se pula (o pulo duplo cobre ~3,7);
+ *  - nada de galho a menos de 8 tiles de um portão da dupla (do galho, a parada de mão passaria por cima).
  *
  * Toda fase de 1 a 3 é um quebra-cabeça (`puzzle`): termina na porta com a chave e tem os três presentes
  * em lugares que **só a dupla alcança** (degrau). Cada ponto de dupla tem uma alternativa mais lenta
@@ -39,7 +43,7 @@ export const COOP_LEVEL_1: LevelDef = {
     // 0 · KI: andar junto (a câmera espera os dois) e o primeiro degrau, opcional (presente no alto).
     {
       segments: [[0, 11, 0], [11, 2, 2], [13, 7, 0]],
-      floats: [[4, 3, 4]],
+      floats: [[4, 3, 3.5]],
       deco: [[1, 'goblin_hut'], [8, 'rock1'], [18, 'gnome_hut']],
       enemies: [[16, 'snake']],
       sign: [6, 'Andem juntos: a tela só\navança com os DOIS\nna borda.'],
@@ -52,9 +56,9 @@ export const COOP_LEVEL_1: LevelDef = {
       sign: [2, 'Derrube o bicho, vire ele.\nRESERVA joga a forma\npara o parceiro.'],
     },
     // 2 · SHŌ: o degrau. Um sobe na cabeça do outro; lá em cima a alavanca acende a escada azul
-    // para quem ficou. Alternativa lenta: escada no fundo + galhos (floats h4).
+    // para quem ficou. Paredão h3,5 (degrau com folga). Alternativa lenta: escada no fundo + galhos (floats h4).
     {
-      segments: [[0, 8, 0], [8, 12, 4]],
+      segments: [[0, 8, 0], [8, 12, 3.5]],
       floats: [[0, 3, 4], [4, 2, 4]],
       deco: [[11, 'rails'], [19, 'gold']],
       enemies: [[17, 'torchgob_miner']],
@@ -64,17 +68,18 @@ export const COOP_LEVEL_1: LevelDef = {
     // parceiro levanta. Presente no alto do vão do meio (degrau em cima de um pilar).
     {
       segments: [[0, 5, 0], [7, 2, 1], [11, 2, 1], [15, 5, 0]],
-      floats: [[9, 2, 5]],
+      floats: [[9, 2, 4.5]],
       hangers: [8, 12],
       deco: [[1, 'bones'], [18, 'crystal']],
       enemies: [[17, 'spider_web']],
       sign: [2, 'Caiu? Vira osso-balão.\nSegure ATACAR perto\ndele para levantar.'],
     },
     // 4 · KETSU: a porta da dupla. Portão alto; uma placa de cada lado. A placa rápida fica embaixo
-    // de uma aranha pendurada; a segura fica longe. Chave e porta depois do portão.
+    // de uma aranha pendurada; a segura fica longe. Chave e porta depois do portão. O galho do presente
+    // fica longe do portão (tiles 1–2): de perto, a parada de mão pularia do galho para cima do portão.
     {
       segments: [[0, 20, 0]],
-      floats: [[6, 2, 4]],
+      floats: [[1, 2, 3.5]],
       hangers: [10],
       deco: [[1, 'rock1'], [19, 'goblin_hut']],
       sign: [5, 'PORTA DA DUPLA:\num segura a placa,\no outro passa.'],
@@ -84,12 +89,12 @@ export const COOP_LEVEL_1: LevelDef = {
     key: [4, 16, 0],
     door: [4, 18, 0],
     gifts: [
-      [0, 5, 4],
-      [3, 9, 5],
-      [4, 6, 4],
+      [0, 5, 4.5],
+      [3, 9, 5.5],
+      [4, 2, 4.5],
     ],
     ladders: [[2, 1, 0, 4]],
-    switches: [[2, 15, 4]],
+    switches: [[2, 15, 3.5]],
     blocks: [
       [2, 5, 0, 'blue'],
       [2, 6, 0, 'blue'],
@@ -133,14 +138,15 @@ export const COOP_LEVEL_2: LevelDef = {
     // 0 · KI: o portão que um segura (sem perigo, tudo em h1, a maré não chega).
     {
       segments: [[0, 20, 1]],
-      floats: [[15, 2, 5]],
+      floats: [[15, 2, 4.5]],
       deco: [[1, 'tree'], [7, 'bush'], [18, 'tree']],
       sign: [6, 'Um segura a placa,\no outro passa. Depois\ntroquem de lado.'],
     },
-    // 1 · SHŌ: os caixotes. Na maré alta o caixote sobe e dá o degrau até o paredão (h5); lá em cima a
-    // alavanca acende a escada azul (só serve na maré alta). Lenta: escada + tábuas altas (h5).
+    // 1 · SHŌ: os caixotes. Na maré alta o caixote (topo a 82 px do chão) dá o degrau até o paredão (h4,75:
+    // 222 px acima do caixote); na baixa, não. Lá em cima a alavanca acende a escada azul (só serve na maré
+    // alta). Lenta: escada + tábuas altas (h5).
     {
-      segments: [[0, 6, 1], [14, 6, 5]],
+      segments: [[0, 6, 1], [14, 6, 4.75]],
       floats: [[0, 3, 5], [4, 2, 5], [8, 2, 5], [11, 2, 5]],
       deco: [[3, 'barrel'], [19, 'pirate_tower']],
       enemies: [[18, 'goblin_pirate']],
@@ -150,7 +156,7 @@ export const COOP_LEVEL_2: LevelDef = {
     // está no 1º. O vão entre os caixotes (5 tiles) não se pula.
     {
       segments: [[0, 4, 1], [16, 4, 1]],
-      floats: [[12, 2, 5]],
+      floats: [[12, 2, 4.75]],
       deco: [[1, 'rock2'], [18, 'fish_hut']],
       enemies: [[2, 'lizard_tide']],
       sign: [1, 'O LAGARTO nada. Pare no\ncaixote do meio e passe\na forma para o outro.'],
@@ -166,7 +172,7 @@ export const COOP_LEVEL_2: LevelDef = {
     // 4 · KETSU: a outra margem. Calmo: chave, porta e o presente do alto.
     {
       segments: [[0, 20, 1]],
-      floats: [[8, 2, 5]],
+      floats: [[8, 2, 4.5]],
       deco: [[2, 'tree'], [12, 'rock1'], [19, 'fish_hut']],
     },
   ],
@@ -174,12 +180,12 @@ export const COOP_LEVEL_2: LevelDef = {
     key: [4, 15, 1],
     door: [4, 18, 1],
     gifts: [
-      [0, 15, 5],
-      [2, 12, 5],
-      [4, 8, 5],
+      [0, 15, 5.5],
+      [2, 12, 5.75],
+      [4, 8, 5.5],
     ],
     ladders: [[1, 1, 1, 5]],
-    switches: [[1, 17, 5]],
+    switches: [[1, 17, 4.75]],
     blocks: [
       [1, 12, 2, 'blue'],
       [1, 13, 3, 'blue'],
@@ -231,7 +237,7 @@ export const COOP_LEVEL_3: LevelDef = {
     // 0 · KI: a orla. Pega a aranha; presente no galho (degrau).
     {
       segments: [[0, 20, 0]],
-      floats: [[5, 2, 4], [13, 3, 3]],
+      floats: [[5, 2, 3.5], [13, 3, 3]],
       hangers: [15],
       deco: [[1, 'tree'], [10, 'bush'], [18, 'dead_tree']],
       enemies: [[9, 'spider']],
@@ -245,11 +251,11 @@ export const COOP_LEVEL_3: LevelDef = {
       deco: [[1, 'stump'], [18, 'tree']],
       enemies: [[18, 'spider_web']],
     },
-    // 2 · TEN: o casulo. Paredão h4 no fim; um sobe no outro e quem subiu **volta** pelos galhos até a
+    // 2 · TEN: o casulo. Paredão h3,5 no fim (degrau com folga); um sobe no outro e quem subiu **volta** pelos galhos até a
     // alavanca (tile 9, h4) para acender a escada azul de quem ficou. Casulos balançam no caminho de volta.
     // Lenta: escada no fundo (tile 1) + galhos, que também chegam na alavanca.
     {
-      segments: [[0, 13, 0], [13, 7, 4]],
+      segments: [[0, 13, 0], [13, 7, 3.5]],
       floats: [[0, 3, 4], [5, 2, 4], [9, 2, 4]],
       deco: [[17, 'old_tree']],
       enemies: [[16, 'spider_jumper']],
@@ -258,25 +264,26 @@ export const COOP_LEVEL_3: LevelDef = {
     // 3 · (respiro) A colina: pontes de teia que afundam; a visão de longe (figura roxa e caveira pequena).
     {
       segments: [[0, 4, 0], [16, 4, 0]],
-      floats: [[9, 2, 5]],
+      floats: [[9, 2, 4.5]],
       hangers: [9],
       deco: [[1, 'old_tree'], [18, 'tree']],
     },
     // 4 · KETSU: a porta da dupla na saída da mata; a placa rápida fica sob um casulo que balança.
+    // O galho do presente fica longe do portão (tiles 2–3), como em coop_1.
     {
       segments: [[0, 20, 0]],
-      floats: [[6, 2, 4]],
+      floats: [[2, 2, 3.5]],
       deco: [[1, 'dead_tree'], [19, 'tree']],
-      sign: [2, 'PORTA DA DUPLA.\nO casulo balança:\nolhe antes de pisar.'],
+      sign: [6, 'PORTA DA DUPLA.\nO casulo balança:\nolhe antes de pisar.'],
     },
   ],
   puzzle: {
     key: [4, 16, 0],
     door: [4, 18, 0],
     gifts: [
-      [0, 5, 4],
-      [3, 9, 5],
-      [4, 6, 4],
+      [0, 5, 4.5],
+      [3, 9, 5.5],
+      [4, 3, 4.5],
     ],
     ladders: [[2, 1, 0, 4]],
     switches: [[2, 9, 4]],
@@ -303,10 +310,10 @@ export const COOP_LEVEL_3: LevelDef = {
 // coop_boss — O Troll do Vau (arena da v1)
 // ---------------------------------------------------------------------------------------------
 
-/** Arena do Troll do Vau: chão inteiro (a investida atravessa), dois galhos baixos e um alto no meio. */
+/** Arena do Troll do Vau: chão inteiro (a investida atravessa), dois galhos baixos e um alto (h3,5, degrau) no meio. */
 export const COOP_BOSS_ARENA: ScreenDef = {
   segments: [[0, 20, 0]],
-  floats: [[2, 3, 2], [8, 4, 4], [15, 3, 2]],
+  floats: [[2, 3, 2], [8, 4, 3.5], [15, 3, 2]],
   deco: [[0, 'dead_tree'], [5, 'bones'], [14, 'skull_spike'], [19, 'dead_tree']],
   storyItems: [[16, 'bone', 2]],
 };
@@ -420,8 +427,8 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
         id: 'c1_degrau',
         kind: 'degrau',
         screen: 2,
-        fast: 'Um sobe na cabeça do outro (h4), golpeia a alavanca (tile 15) e a escada azul acende para quem ficou.',
-        slow: 'Escada no fundo (tile 1) até os galhos h4 e dois pulos curtos até o paredão; os dois podem ir por ela.',
+        fast: 'Um sobe na cabeça do outro (paredão h3,5), golpeia a alavanca (tile 15) e a escada azul acende para quem ficou.',
+        slow: 'Escada no fundo (tile 1) até os galhos h4 e dois pulos curtos (descendo) até o paredão; os dois podem ir por ela.',
         slowCostS: [10, 15],
         exitLine: 9,
       },
@@ -468,8 +475,8 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
         id: 'c2_caixotes',
         kind: 'degrau',
         screen: 1,
-        fast: 'Na maré alta, degrau em cima do caixote do tile 11 até o paredão (h5); a alavanca (tile 17) acende a escada azul para o outro.',
-        slow: 'Escada no tile 1 até as tábuas altas (h5) e quatro pulos curtos até o paredão, sem depender da maré.',
+        fast: 'Na maré alta, degrau em cima do caixote do tile 11 até o paredão (h4,75; na baixa não dá); a alavanca (tile 17) acende a escada azul para o outro.',
+        slow: 'Escada no tile 1 até as tábuas altas (h5) e quatro pulos curtos até o paredão (h4,75), sem depender da maré.',
         slowCostS: [12, 18],
         exitLine: 15,
       },
@@ -518,7 +525,7 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
         id: 'c3_casulo',
         kind: 'abre_para_o_outro',
         screen: 2,
-        fast: 'Degrau no paredão h4; quem subiu volta pelos galhos (tile 9) e golpeia a alavanca; a escada azul acende. Com a aranha: subir e passar para baixo.',
+        fast: 'Degrau no paredão h3,5; quem subiu volta pelos galhos (tile 9) e golpeia a alavanca; a escada azul acende. Com a aranha: subir e passar para baixo.',
         slow: 'Escada no tile 1 e galhos h4 até a alavanca, que serve aos dois; o casulo do tile 10 pede espera.',
         slowCostS: [12, 18],
         exitLine: 14,

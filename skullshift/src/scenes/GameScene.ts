@@ -142,7 +142,7 @@ import { carryDropX, chestNear, hoverFeet, hoverVy, WING_SWOOP_DX } from '../gam
 import { makeComboArt } from '../game/propart';
 import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
 import { goalKey } from '../editor/goals';
-import { CoopDirector, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
+import { CoopDirector, coopKit, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
 import { coopIdAt, coopIndex } from '../game/coopslot';
 import { COOP_CHAPTERS, COOP_SPEAKER_NAME } from '../data/coop';
 import type { Pi } from '../game/coop';
@@ -482,6 +482,8 @@ export class GameScene extends Phaser.Scene {
     // Padrões do chefe que ainda estejam no meio param quando a cena sai (ou reinicia).
     this.events.once('shutdown', () => {
       this.boss?.destroy();
+      // Coop: o troll e a barra dele (na UIScene, que continua aberta) saem junto.
+      this.coop?.dispose();
       setMusicIntensity('normal');
       // Rastro: saiu no meio (voltou ao editor); não faz nada se a tentativa já acabou.
       if (this.trailOn) trailEnd('quit');
@@ -859,7 +861,9 @@ export class GameScene extends Phaser.Scene {
     this.coop = new CoopDirector(this.coopHost(), { ...args, save: args.save ?? (!this.net || this.net.seat === 0) });
     this.coop.spawnPlayers();
     // As habilidades da dupla não dependem do save da história (e são iguais nos dois aparelhos, no online).
-    const kit = ABILITIES.map((ab) => ab.id as string);
+    // Sem picareta (escala qualquer paredão/portão) nem cambalhota (salto 1,34×): as réguas de altura do coop
+    // contam com o passe da aranha e o degrau (testes v1, S1-3). Ficam as de chave, pedra e árvore.
+    const kit = coopKit(ABILITIES.map((ab) => ab.id as string));
     this.perks = [new Set(kit), new Set(kit)];
     this.applyPerks(0);
     this.applyPerks(1);
@@ -909,6 +913,20 @@ export class GameScene extends Phaser.Scene {
       setCheckpointX: (x) => (this.checkpointX = x),
       groundY: (x) => this.level.groundY(x),
       nearestGround: (x, dir, min, max) => this.level.nearestGround(x, dir, min, max),
+      dryAt: (x) => {
+        // Como o checkpoint da história: só chão que fica seco mesmo com a maré cheia.
+        const tide = lv.def.sea?.tide;
+        const gy = this.level.groundY(x);
+        return gy !== null && (!tide || gy < DEATH_Y - tide.high - 12);
+      },
+      closedGates: () => {
+        // Só no coop (este host é do coop): os portões fechados da PuzzleSystem (corpo estático ligado).
+        const gs = (this.puzzle as unknown as { gates?: Array<{ zone: Phaser.GameObjects.Zone; x: number; top: number; height: number }> } | undefined)?.gates;
+        if (!gs?.length) return [];
+        return gs
+          .filter((g) => (g.zone.body as Phaser.Physics.Arcade.StaticBody | null)?.enable)
+          .map((g) => ({ x1: g.x - TILE / 2, x2: g.x + TILE / 2, top: g.top, bottom: g.top + g.height * TILE }));
+      },
       solidAt: (x, y) => levelSolidAt(solid, x, y),
       deathY: () => this.level.deathY,
       tileX: (sc, t) => this.level.tileX(sc, t),
@@ -1313,7 +1331,8 @@ export class GameScene extends Phaser.Scene {
       // Coop: o marco segue quem está MAIS ATRÁS (vivo e no chão), nunca deixa o atrasado sem chão.
       const cx = this.coop.checkpointCandidate();
       if (cx === undefined || this.transitioning) return;
-      if (cx > this.checkpointX + 320 && this.level.screenOf(cx) === this.screen && this.level.isGround(cx)) this.checkpointX = cx;
+      // (o candidato já vem só de chão firme e seco: coopscene.firmAt)
+      if (cx > this.checkpointX + 320 && this.level.screenOf(cx) === this.screen && this.coop.firmAt(cx)) this.checkpointX = cx;
       return;
     }
     const p = this.players[0];

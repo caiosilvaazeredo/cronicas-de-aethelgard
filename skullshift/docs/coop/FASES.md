@@ -10,12 +10,27 @@ cenários 0–3), e cada fase põe o lugar certo embaixo de cada fala.
 
 Alturas em tiles (`h`) acima do chão base (`FLOOR_Y = 472`, `TILE = 64`):
 
+Revisada com as medidas do testador (`TESTES-v1.md`): corpo de Pico e Bolota = **50 px**; degrau + pulo duplo no
+topo do arco = **256–262 px** (2º pulo cedo: 183–235); pulo duplo solo ~199 px. O coop **não tem picareta** (o
+`programador-jogo` tira do kit): paredão e portão só se passam por degrau, passe ou alternativa lenta.
+
 | Altura que falta | Quem chega | Uso nas fases |
 |---|---|---|
 | ≤ 2 (≤ 128 px) | qualquer um | caminho normal, para o jogador mais fraco |
 | 3 (192 px) | só quem é bom no pulo duplo (~199 px) | quase não uso |
-| **4 (256 px)** | **só com degrau** (~287 px a partir do chão do parceiro) | presentes, paredões de degrau |
+| **3,5 (224 px)** | **só com degrau**, folga 32–38 px (solo fica 25 px abaixo) | galhos de presente, paredões de degrau, galho alto do chefe |
+| 4,75 sobre o caixote na maré alta (222 px) | só com degrau, folga 34–40 px | paredão e galho do vau (`coop_2` cen. 1 e 2) |
 | **5 (320 px)** | nem degrau: só aranha, escada ou mola | paredões de passe, portões |
+
+- **Presentes de degrau**: 1 tile acima do galho (h4,5 do chão da dupla). O presente é pego com
+  `|pés − 40 − y| ≤ 60` (`puzzle.updateGifts`), ou seja, pés a 232 px bastam: degrau direto com folga ≥ 24 px, do
+  galho com um pulinho; solo fica 33 px abaixo. (Antes, h4 pedia pés a 200 px: o pulo duplo solo quase pegava.)
+- **Galho longe da porta**: nenhum galho fica a menos de 8 tiles de um portão da dupla. Com o galho a 4 tiles
+  (como era em `coop_1`/`coop_3` cen. 4), quem chegasse nele pularia de lá para cima do portão.
+- **Cambalhota/parada de mão** (`flip`, ×1,34): se continuar no kit do coop, um sozinho sobe ~288 px. Isso alcança
+  galhos e paredões h3,5 (o presente deixa de ser "só da dupla" e o degrau vira opcional, mas há sempre a escada
+  lenta), e **não** passa portão h5 (32 px abaixo, mesmo sobre o chão h1 do vau). Recomendo tirar `flip` do kit do
+  coop junto com a picareta; o desenho não depende dela.
 
 - Portão de altura 5 não se pula nem com degrau. Vão de 5 tiles não se pula (o pulo duplo cobre ~3,7 tiles).
 - Passe por cima de parede alta **não funciona** (o arco do `aimPass` sobe pouco em distância curta e bate na
@@ -68,11 +83,11 @@ Dentro de cada fase, o mesmo padrão: ki (cenário 0, seguro) → shō (1–2) �
 
 | Cen. | Tempo | O que tem | Ponto de dupla | Alternativa lenta | Fala (COOP_BEATS) |
 |---|---|---|---|---|---|
-| 0 | Ki | Chão inteiro, degrauzinho h2, cobra. Casa de goblin à esquerda, de gnomo à direita. Placa "andem juntos". | — (presente 1 no galho h4: só com degrau, opcional) | — | briga pelo elo |
+| 0 | Ki | Chão inteiro, degrauzinho h2, cobra. Casa de goblin à esquerda, de gnomo à direita. Placa "andem juntos". | — (presente 1 sobre o galho h3,5: só com degrau, opcional) | — | briga pelo elo |
 | 1 | Shō | Paredão h5 (tiles 9–12, 4 de largura no alto). Aranha saltadora no tile 5. | **Passe obrigatório**: quem vira aranha sobe e, do alto, passa para baixo; o outro sobe. | Vale da esquerda é a bacia; teia reaparece no tile 4 se a aranha sumir. | "e se eu jogar isso pra tu?" |
-| 2 | Shō | Paredão h4 a partir do tile 8. Alavanca no alto (tile 15). Escada azul fantasma nos tiles 5–7. | **Degrau**: um sobe no outro, golpeia a alavanca, a escada azul acende para quem ficou. | Escada no tile 1 até galhos h4 e dois pulos curtos até o paredão (+10–15 s). | "Sobe na minha cabeça. Uma vez." |
-| 3 | Ten | Poço: pilares h1, vãos de 2 tiles, duas aranhas penduradas, aranha de teia no fim. | **Reanimar**: cair é quase certo; o balão ensina que errar não expulsa. Presente 2 no galho h5 sobre o vão do meio (degrau em cima de pilar). | Vãos curtos; balão anda até o parceiro. | "Goblin não volta pra buscar ninguém." |
-| 4 | Ketsu | Porta da dupla: portão h5 no tile 12; placas nos tiles 10 (sob aranha pendurada), 3 (segura) e 14 (do outro lado). Chave 16, porta 18. Presente 3 no galho h4. | **Botão duplo** | Placa segura no tile 3 (+3–6 s). | — |
+| 2 | Shō | Paredão h3,5 a partir do tile 8. Alavanca no alto (tile 15). Escada azul fantasma nos tiles 5–7 (topos h1–h3). | **Degrau**: um sobe no outro, golpeia a alavanca, a escada azul acende para quem ficou. | Escada no tile 1 até galhos h4 e dois pulos curtos (descendo) até o paredão (+10–15 s). | "Sobe na minha cabeça. Uma vez." |
+| 3 | Ten | Poço: pilares h1, vãos de 2 tiles, duas aranhas penduradas, aranha de teia no fim. | **Reanimar**: cair é quase certo; o balão ensina que errar não expulsa. Presente 2 sobre o galho h4,5 no vão do meio (degrau em cima de pilar h1: 224 px). | Vãos curtos; balão anda até o parceiro. | "Goblin não volta pra buscar ninguém." |
+| 4 | Ketsu | Porta da dupla: portão h5 no tile 12; placas nos tiles 10 (sob aranha pendurada), 3 (segura) e 14 (do outro lado). Chave 16, porta 18. Presente 3 sobre o galho h3,5 dos tiles 1–2 (longe do portão). | **Botão duplo** | Placa segura no tile 3 (+3–6 s). | — |
 
 ## 3. `coop_2` — O Vau da Maré
 
@@ -82,11 +97,11 @@ Referência 150 s, teto 300 s.
 
 | Cen. | Tempo | O que tem | Ponto de dupla | Alternativa lenta | Fala |
 |---|---|---|---|---|---|
-| 0 | Ki | Tudo em h1 (a maré não chega). Portão h5 no tile 11; placas 9, 3 e 13. Presente 1 no galho h5 depois do portão (degrau). | **Botão duplo** (ensino, sem perigo) | Placa no tile 3 (+3–5 s) | "Um segura o portão, o outro passa." |
-| 1 | Shō | Margem h1 (0–5), água 6–13 com caixotes nos tiles 8 e 11, paredão h5 (14–19), alavanca no tile 17. Escada azul fantasma sobre a água (tiles 12–13). | **Degrau no caixote**: só na maré alta o caixote sobe o bastante para o degrau alcançar o h5; a escada azul também só serve na maré alta. | Escada no tile 1 até as tábuas h5 e quatro pulos curtos, sem esperar maré (+12–18 s). | "eu subo, tu sobe em mim" |
-| 2 | Shō | Margens h1 (0–3 e 16–19), água no meio, caixotes nos tiles 5 e 12 (vão de 5 tiles entre eles). Lagarto da maré no tile 2. Presente 2 no galho h5 sobre o caixote 12 (degrau na maré alta). | **Passe obrigatório**: o lagarto nada até o caixote 12 e passa o leque para quem está no caixote 5 (7 tiles, dentro do alcance de 480 px); o outro nada. | O leque que cai na água boia 5 s; se sumir, reaparece no tile 1 (quem está no caixote 5 volta com 1 pulo). | "Me passa a forma, eu estou do lado de lá!" |
+| 0 | Ki | Tudo em h1 (a maré não chega). Portão h5 no tile 11; placas 9, 3 e 13. Presente 1 sobre o galho h4,5 depois do portão (degrau: 224 px acima do h1). | **Botão duplo** (ensino, sem perigo) | Placa no tile 3 (+3–5 s) | "Um segura o portão, o outro passa." |
+| 1 | Shō | Margem h1 (0–5), água 6–13 com caixotes nos tiles 8 e 11, paredão h4,75 (14–19), alavanca no tile 17. Escada azul fantasma sobre a água (tiles 12–13). | **Degrau no caixote**: o caixote boia com o topo a 30 px sob a água (82 px do chão na maré alta, 2 px na baixa); só na maré alta o degrau alcança o paredão (222 px, folga 34–40); na baixa faltam 302 px. A escada azul também só serve na maré alta. | Escada no tile 1 até as tábuas h5 e quatro pulos curtos, sem esperar maré (+12–18 s). | "eu subo, tu sobe em mim" |
+| 2 | Shō | Margens h1 (0–3 e 16–19), água no meio, caixotes nos tiles 5 e 12 (vão de 5 tiles entre eles). Lagarto da maré no tile 2. Presente 2 sobre o galho h4,75 do caixote 12 (degrau na maré alta; presente em h5,75 pega-se com folga 26). | **Passe obrigatório**: o lagarto nada até o caixote 12 e passa o leque para quem está no caixote 5 (7 tiles, dentro do alcance de 480 px); o outro nada. | O leque que cai na água boia 5 s; se sumir, reaparece no tile 1 (quem está no caixote 5 volta com 1 pulo). | "Me passa a forma, eu estou do lado de lá!" |
 | 3 | Ten | Fundo h0 (tiles 4–11) entre margens h1. Portão h5 no tile 14; placa rápida no fundo (tile 10), seca no tile 1, do outro lado no 16. | **Segurar sob a maré**: a placa rápida só segura na maré baixa — ou de lagarto, que fica na água (a forma do cenário 2 serve de novo). | Placa seca no tile 1; quem segurou atravessa o fundo na maré baixa (+6–12 s). | os dois reis querem o elo |
-| 4 | Ketsu | Margem calma, chave 15, porta 18, presente 3 no galho h5. | — | — | — |
+| 4 | Ketsu | Margem calma, chave 15, porta 18, presente 3 sobre o galho h4,5 (224 px acima do h1). | — | — | — |
 
 Nota para o roteirista (só leitura minha, não mudo o arquivo): o caixote do jogo **boia** (sobe e desce com a maré),
 não é empurrado; a fala "Tu empurra o caixote" pode virar "Tu espera o caixote subir".
@@ -99,11 +114,11 @@ Referência 160 s, teto 320 s.
 
 | Cen. | Tempo | O que tem | Ponto de dupla | Alternativa lenta | Fala |
 |---|---|---|---|---|---|
-| 0 | Ki | Orla: aranha no tile 9, uma pendurada, presente 1 no galho h4 (degrau). | — | — | "O elo esfriou aqui." |
+| 0 | Ki | Orla: aranha no tile 9, uma pendurada, presente 1 sobre o galho h3,5 (degrau). | — | — | "O elo esfriou aqui." |
 | 1 | Shō | **Três paredões h5** (tiles 4–5, 9–10, 14–15) com vales de 3 tiles e aranhas penduradas nos vales 7 e 12. | **Passe em série**: em cada paredão quem é aranha sobe e passa para baixo; a forma vai A→B, B→A, A→B. As penduradas apressam quem espera. | Cada vale é a bacia; teia reaparece no vale onde a dupla está (tiles 1, 7, 12). | "Passou, voltou, passou. Três vezes." |
-| 2 | Ten | **O casulo**: chão h0 até o tile 12 e paredão h4 no 13. Alavanca num galho atrás (tile 9, h4), escada azul fantasma nos tiles 10–12, casulos balançando nos tiles 6 e 10. | **Abre para o outro**: degrau no paredão; quem subiu **volta** pelos galhos até a alavanca e acende a escada de quem ficou. Se a aranha chegou até aqui, subir e passar para baixo também resolve (C2). | Escada no tile 1 + galhos h4, que levam à alavanca (+12–18 s). | "Fiquei presa no casulo!" / "goblin volta" |
-| 3 | respiro | **A colina**: pontes de teia que afundam logo depois de pisadas (não parem os dois juntos), presente 2 no galho h5 (degrau em cima de tábua que afunda). Visão de longe no tile 14 (`vision`). | — | — | figura roxa e caveira pequena |
-| 4 | Ketsu | Porta da dupla: portão h5 no tile 12; placa rápida no 10 sob um casulo que balança, segura no 4, outra no 14. Presente 3 no galho h4. | **Botão duplo** | Placa no tile 4 (+3–6 s) | — |
+| 2 | Ten | **O casulo**: chão h0 até o tile 12 e paredão h3,5 no 13. Alavanca num galho atrás (tile 9, h4), escada azul fantasma nos tiles 10–12, casulos balançando nos tiles 6 e 10. | **Abre para o outro**: degrau no paredão; quem subiu **volta** pelos galhos até a alavanca e acende a escada de quem ficou. Se a aranha chegou até aqui, subir e passar para baixo também resolve (C2). | Escada no tile 1 + galhos h4, que levam à alavanca (+12–18 s). | "Fiquei presa no casulo!" / "goblin volta" |
+| 3 | respiro | **A colina**: pontes de teia que afundam logo depois de pisadas (não parem os dois juntos), presente 2 sobre o galho h4,5 (degrau em cima de tábua h1 que afunda: pisar e subir logo). Visão de longe no tile 14 (`vision`). | — | — | figura roxa e caveira pequena |
+| 4 | Ketsu | Porta da dupla: portão h5 no tile 12; placa rápida no 10 sob um casulo que balança, segura no 4, outra no 14. Presente 3 sobre o galho h3,5 dos tiles 2–3 (longe do portão). | **Botão duplo** | Placa no tile 4 (+3–6 s) | — |
 
 A visão (cenário 3) não tem perigo de propósito: a dupla anda devagar pelas teias e olha para o horizonte.
 
@@ -115,7 +130,7 @@ A visão (cenário 3) não tem perigo de propósito: a dupla anda devagar pelas 
 | Cen. | O que tem |
 |---|---|
 | 0 | A ponte caída: conversa da dupla, um gnoll caçador (dá a forma do osso, arremesso em arco), placa "o troll defende a frente". |
-| 1 | **Arena** (`COOP_BOSS_ARENA`): chão inteiro (a investida atravessa tudo), galhos baixos h2 nas pontas (tiles 2–4 e 15–17, fáceis para qualquer um, bons para fugir da pancada e da pedra), galho alto h4 no meio (tiles 8–11, só com degrau: cair de cima do troll dá dano de qualquer lado). Osso no galho da direita (fonte reaparece se a forma sumir). |
+| 1 | **Arena** (`COOP_BOSS_ARENA`): chão inteiro (a investida atravessa tudo), galhos baixos h2 nas pontas (tiles 2–4 e 15–17, fáceis para qualquer um, bons para fugir da pancada e da pedra), galho alto h3,5 no meio (tiles 8–11, só com degrau: cair de cima do troll dá dano de qualquer lado). Osso no galho da direita (fonte reaparece se a forma sumir). |
 
 Kishōtenketsu da luta (partes da barra, MECANICAS §6): **P1** ensina frente x costas (pancada frontal);
 **P2** desenvolve e torce: a investida atravessa a arena e **troca os lados**, então quem estava nas costas vira a
@@ -138,8 +153,19 @@ Para o `coop-programador-jogo` / `coop-arquiteto` (não alterei nada fora dos me
    caixote**, então a regra só evita um erro bobo.
 6. **Início**: `COOP_LEVEL_META[id].starts` dá os tiles de Pico (P1) e Bolota (P2) no cenário 0 (o `storyStart` de
    `LevelDef` tem um só tile).
-7. Os galhos h4/h5 dos presentes e os paredões de degrau supõem a altura da cabeça de Pico/Bolota ~64 px (degrau
-   alcança ~287 px). Se o corpo for bem menor, o testador avisa e eu baixo os galhos de presente em meio tile.
+7. ~~Altura da cabeça ~64 px~~: o corpo tem 50 px e o degrau sobe 256–262 px. Feito: galhos de presente e
+   paredões de degrau baixaram para h3,5 (vau: h4,75 sobre o caixote na maré alta), presentes 1 tile acima do
+   galho (§0). Se o degrau ganhar a janela maior de S2-2, as alturas continuam valendo.
+8. **Aranha escala o portão da dupla** (pedido novo, S1-3 sem picareta): `updateClimb` gruda em qualquer parede
+   bloqueada, e o portão é um corpo sólido. Quem chega à porta de aranha (`coop_1` cen. 4: forma do cen. 1 ou das
+   penduradas/aranha de teia do cen. 3; `coop_3` cen. 4: aranha a fase inteira) sobe o portão **sozinho** e quebra
+   o "sozinho não conclui" (C1). Não dá para resolver com dados (não há teto; a escalada não tem limite).
+   Sugestão: portões de `puzzle.gates` não contam como parede para a escalada (`wallProbe`/`blocked` ignoram o
+   corpo do portão), ou a forma cai ao encostar no portão fechado. Dono: **programador-jogo**.
+9. **Degrau aéreo + parada de mão**: com `flip` no kit, quem cai da parada de mão (~288 px) na cabeça do parceiro
+   no alto do pulo dele (cabeça a ~251 px) ganha o degrau aéreo e passa de 400 px: sobe paredão de passe h5 sem a
+   aranha (o testador viu a Bolota subir assim). Precisa dos dois e quem ficou embaixo ainda depende do passe, então
+   não quebra C1; mas é mais um motivo para tirar `flip` do coop (ou negar o degrau aéreo a quem veio de truque).
 
 ## 7. Checagem rápida (para o testador e o revisor)
 
@@ -148,5 +174,23 @@ Para o `coop-programador-jogo` / `coop-arquiteto` (não alterei nada fora dos me
 | Passe obrigatório | paredão (cen. 1) | vau (cen. 2) | três paredões (cen. 1) | troca de lados (P2) |
 | Ponto de dupla com alternativa lenta | degrau, porta | margem, caixote, comporta | casulo, porta | frente/costas |
 | Sozinho não conclui | porta da dupla (cen. 4) | margem (0) e comporta (3) | porta da dupla (4) | ~4× mais lento (MECANICAS) |
-| Presentes só da dupla | 3 (degrau) | 3 (degrau) | 3 (degrau) | — |
+| Presentes só da dupla | 3 (degrau, galho h3,5) | 3 (degrau, galho h3,5 do h1 / h4,75 no caixote) | 3 (degrau, galho h3,5) | — |
 | Peças usadas | placas, portão, alavanca, blocos, escada, penduradas | maré, caixotes, placas, portões, alavanca, blocos, escada | tábuas de teia, casulos, alavanca, blocos, escada, placas, portão | arena + `troll_swamp` |
+
+## 8. Conferência sem picareta (revisão depois de `TESTES-v1.md`)
+
+Réguas: degrau 256 px (pior medida), solo 199 px, parada de mão 288 px (só se `flip` ficar no kit).
+
+| Trecho | Como a dupla passa | Alternativa lenta | Um sozinho |
+|---|---|---|---|
+| `coop_1` cen. 1, paredão h5 (320) | passe da aranha de cima para baixo | bacia + teia no tile 4 | não passa (degrau 256, parada 288) |
+| `coop_1` cen. 2, paredão h3,5 (224) | degrau (folga 32) + alavanca | escada tile 1 + galhos h4 | só pela escada (ou parada de mão) |
+| `coop_1` cen. 4, portão h5 | placa + placa | placa segura tile 3 | não passa (galho a 9 tiles); **exceto de aranha** (§6.8) |
+| `coop_2` cen. 0, portão h5 sobre h1 | placa + placa | placa tile 3 | não passa (parada 288 < 320) |
+| `coop_2` cen. 1, paredão h4,75 | degrau no caixote na maré alta (222, folga 34) + alavanca | escada tile 1 + tábuas h5 | só pela escada (do caixote faltam 23 px) |
+| `coop_2` cen. 2, vau | passe do lagarto entre os caixotes | leque boia + fonte no tile 1 | não (vão de 5 tiles sobre água) |
+| `coop_2` cen. 3, portão h5 sobre h1 | placa do fundo (maré baixa/lagarto) + placa 16 | placa seca tile 1 | não passa (sem galho, sem aranha na fase) |
+| `coop_3` cen. 1, três paredões h5 | passe em série | vales-bacia + teias | não passa |
+| `coop_3` cen. 2, paredão h3,5 | degrau (folga 32) + volta à alavanca | escada tile 1 + galhos h4 | só pela escada |
+| `coop_3` cen. 4, portão h5 | placa + placa | placa tile 4 | não passa (galho a 9 tiles); **exceto de aranha** (§6.8) |
+| `coop_boss`, galho h3,5 | degrau → queda em cima do troll | galhos h2 nas pontas | — |

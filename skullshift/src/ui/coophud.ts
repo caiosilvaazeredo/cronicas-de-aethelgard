@@ -15,7 +15,8 @@ import { PLAYER_HEX, PLAYER_TINT } from './devices';
  *   - anel de reanimar sobre cada osso-balão: aro fino = tempo até estourar, aro grosso = quanto
  *     o parceiro já segurou ATAQUE (BAL[diff][1] quadros), e o aviso "SEGURE F" na cor de quem salva
  *   - faixa de espera da câmera: "Esperando Bolota... 3" (s.cam.pull)
- *   - barra do Troll do Vau em 3 partes, com de quem ele está de olho (só na arena)
+ *   - de quem o Troll do Vau está de olho, logo abaixo da barra do chefe (a barra com nome e título é
+ *     a da UIScene, que o coopboss abre: aqui não se desenha outra, senão os títulos se sobrepõem)
  *   - "não" do passe negado, por cima de quem tentou (onEvent, opcional: o diretor repassa os eventos)
  *
  * Estilos como o Hud: 'bottom' (deitado), 'top' (deitado com toque), 'portrait' (em pé).
@@ -62,27 +63,33 @@ export class CoopHud {
   private shownLives = -1;
   private waitText: Phaser.GameObjects.Text;
   private prompts: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
-  private bossName: Phaser.GameObjects.Text;
   private bossEye: Phaser.GameObjects.Text;
   private objs: Phaser.GameObjects.GameObject[] = [];
   private portrait: boolean;
+  private style: CoopHudStyle;
   private livesY: number;
   private bossY: number;
   private waitY: number;
+  /** Quanto o aviso de espera desce quando a barra do chefe está na tela. */
+  private waitBossDy: number;
 
   constructor(
     private scene: Phaser.Scene,
     private game: CoopHudGame,
     style: CoopHudStyle,
   ) {
+    this.style = style;
     this.portrait = style === 'portrait' || style === 'split';
     const pad = this.portrait ? PORTRAIT.topPad : 0;
     // Deitado: entre os dois avatares (embaixo) ou logo abaixo dos pontos (toque, HUD no alto).
     // Em pé: abaixo do MENU, ainda na faixa do HUD.
     this.livesY = style === 'bottom' ? H - 96 : style === 'top' ? 74 : 205 + pad;
-    this.bossY = style === 'top' ? 128 : this.portrait ? PORTRAIT.hudH + 46 : 84;
-    // Abaixo da barra do troll (quando houver), no alto do mundo.
+    // "De olho em..." embaixo da barra do chefe da UIScene (showBossBar: y 88 deitado, topPad + hudH + 56
+    // em pé; gomos + marcas I/II/III ocupam ~52 px deitado e ~70 px em pé).
+    this.bossY = this.portrait ? PORTRAIT.topPad + PORTRAIT.hudH + 136 : 146;
+    // No alto do mundo; com o chefe na tela, desce para baixo do "De olho em...".
     this.waitY = this.portrait ? PORTRAIT.hudH + 130 : style === 'top' ? 200 : 152;
+    this.waitBossDy = this.portrait ? 110 : style === 'top' ? 90 : 60;
     const fs = this.portrait ? 1.5 : 1;
 
     this.g = this.add(scene.add.graphics());
@@ -118,15 +125,9 @@ export class CoopHud {
           .setVisible(false),
       );
     this.prompts = [prompt(), prompt()];
-    this.bossName = this.add(
-      scene.add
-        .text(W / 2, this.bossY - (this.portrait ? 34 : 24), 'TROLL DO VAU', { fontFamily: FONT, fontSize: this.portrait ? '34px' : '22px', color: '#c8e6a0', stroke: '#10223a', strokeThickness: 7 })
-        .setOrigin(0.5, 1)
-        .setVisible(false),
-    );
     this.bossEye = this.add(
       scene.add
-        .text(W / 2, this.bossY + (this.portrait ? 34 : 22), '', { fontFamily: BODY_FONT, fontSize: this.portrait ? '26px' : '16px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
+        .text(W / 2, this.bossY, '', { fontFamily: BODY_FONT, fontSize: this.portrait ? '26px' : '16px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
         .setOrigin(0.5, 0)
         .setVisible(false),
     );
@@ -181,7 +182,6 @@ export class CoopHud {
     if (!s) {
       this.waitText.setVisible(false);
       this.prompts.forEach((p) => p.setVisible(false));
-      this.bossName.setVisible(false);
       this.bossEye.setVisible(false);
       return;
     }
@@ -249,6 +249,7 @@ export class CoopHud {
     }
     const secs = Math.max(1, Math.ceil(s.cam.pull / 60));
     this.waitText
+      .setY(this.waitY + (s.boss ? this.waitBossDy : 0))
       .setText(trf('Esperando {0}... {1}', tr(NAME[late]), secs))
       .setColor(PLAYER_HEX[late])
       .setVisible(true);
@@ -262,20 +263,10 @@ export class CoopHud {
 
   private updateBoss(s: CoopState): void {
     const b = s.boss;
-    this.bossName.setVisible(!!b);
     this.bossEye.setVisible(!!b);
+    // Deitado com toque (HUD no alto): as vidas saem de baixo da barra do chefe e vão para baixo do "De olho em...".
+    if (this.style === 'top') this.livesBox.setY(b ? 204 : this.livesY);
     if (!b) return;
-    const w = this.portrait ? 900 : 560;
-    const h = this.portrait ? 30 : 20;
-    const x0 = W / 2 - w / 2;
-    const y0 = this.bossY - h / 2;
-    const f = Phaser.Math.Clamp(b.hp / Math.max(1, b.maxHp), 0, 1);
-    this.g.fillStyle(INK, 0.9).fillRoundedRect(x0 - 5, y0 - 5, w + 10, h + 10, 8);
-    this.g.fillStyle(0x3a2a2a, 1).fillRect(x0, y0, w, h);
-    this.g.fillStyle(b.stun > 0 ? 0xffe066 : 0x8fcf5a, 1).fillRect(x0, y0, w * f, h);
-    this.g.fillStyle(0xffffff, 0.25).fillRect(x0, y0, w * f, h * 0.35);
-    // As 3 partes da barra (cada parte que cai traz falas novas).
-    for (const k of [1, 2]) this.g.fillStyle(INK, 1).fillRect(x0 + (w * k) / 3 - 2, y0 - 3, 4, h + 6);
     const target = b.target;
     this.bossEye
       .setText(b.stun > 0 ? tr('ATORDOADO! Batam agora!') : b.turning > 0 ? tr('Virando...') : trf('De olho em {0}', tr(NAME[target])))

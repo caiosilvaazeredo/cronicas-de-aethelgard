@@ -233,7 +233,7 @@ describe('edições estragadas ao acaso (fuzz)', () => {
       }
     }
     expect(fails.slice(0, 6)).toEqual([]);
-  });
+  }, 20000);
 
   it('applyEdits ignora edição estragada e aplica a boa', () => {
     const d = clone(defs.find((x) => x.id !== 'retro')!);

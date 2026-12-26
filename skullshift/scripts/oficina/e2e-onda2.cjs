@@ -395,7 +395,7 @@ async function main() {
   check(5, 'com 2 baixadas ainda desligado', goDis);
   await q.evaluate(() => document.querySelector('.mk-modal')?.remove());
   // terceira e quarta pela API (sem jogar: plays = 0)
-  await store(q, `for (const c of a) { const g = await t.decodeLevel(c); m.importMaker(g.ed); }`, [codes['Mina Funda'], codes[LONG]]);
+  await store(q, `for (const c of a) { const g = await t.decodeLevel(c); m.importMaker(g.ed, g.id); }`, [codes['Mina Funda'], codes[LONG]]);
   await toHub(q);
   await tabCode(q);
   const dl = await store(q, `return m.makerLevels().filter((l) => l.from === 'code').map((l) => ({ uid: l.uid, name: l.name, plays: l.plays, r: l.ed.props?.share?.r }));`);

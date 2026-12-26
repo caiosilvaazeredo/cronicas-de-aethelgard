@@ -1097,3 +1097,35 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
   emissores reaproveitados, chefes de voo com aviso e vida pela montaria, vinhetas fora do abafamento
   (`music.ts jingleGain`), faixa do Rei Tubarão, TROCAR BOTÕES em pé, lore coerente com a ordem livre.
   Backlog da rodada 2 no `RELATORIO.md`.
+
+### Rodada 2 de qualidade (aprovada, f3b654b)
+14 mudanças S2 (mecânica, estética, dinâmica, roteiro); detalhes e medidas em
+`docs/qualidade/rodadas/2/RELATORIO.md`. Pendências para a rodada 3 no fim do relatório.
+
+## Arte (rodadas, dezembro de 2026)
+Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
+código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +
+`pranchas.py` → `validacao/arte/rodada-N/` (fora do git).
+- Rodada 1 (aprovada, 3d0734b): 15 correções R1-01..R1-15 (`docs/arte/rodadas/1/`). Para a rodada 2:
+  paletas dos reis (`sheets.ts`, `kingsart.ts`, `sharkart.ts`), acessório carimbado em cada quadro,
+  tint do `mine_brace` e fios da teia (`level.ts:4019`, `sea.ts:126`), escala 3x, `ember_isle`.
+
+## Multiplayer (rodadas, dezembro de 2026)
+Skill `multiplayer-jogo` (13 agentes). Rodada 1 (aprovada, 8ab6ebf): Versus V1–V7 (canal `ctrl`
+confiável, ping pela mediana, 8 s de tolerância, W.O./partida anulada, ESPERAR/ENCERRAR, cancelar sala,
+Osso Teimoso e ventania) e Oficina O1–O5 (fase recusada guardada, limites no `sane.ts`, importação
+honesta, `decodeLevelWhy`, prova só da Oficina). Ainda fora: botão COLAR, código de mundo `SKW1-`, coop
+online na `OnlineScene` (a `match.ts` já aceita `mode:'coop'`).
+
+## Modo coop "O Elo Partido" (v1, dezembro de 2026)
+Skill `modo-coop` (10 agentes). Pico (goblin, P1 azul) e Bolota (gnoma, P2 vermelho), história paralela,
+4 fases (`coop_1`, `coop_2`, `coop_3`, `coop_boss` com o Troll do Vau). Docs em `docs/coop/` (GDD-COOP,
+HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
+- Regras puras em `src/game/coop.ts`; diretor na cena `coopscene.ts`; chefe `coopboss.ts`; fases
+  `coopLevels.ts` entram em `LEVELS` por `coopslot.ts`; save próprio `coopsave.ts`
+  (`skullshift.coop.v1`); tela `CoopScene.ts`; HUD `src/ui/coophud.ts`; arte `coopart.ts`.
+- Kit fixo da dupla: carregar, martelo, machado (sem picareta e sem cambalhota, para o passe valer).
+- Revisor: APROVADO com ressalvas (R1–R5 em REVISAO-v1.md). Falta a volta 3 do testador (chefe vencido
+  por robô que pula no aviso laranja; `coop_2` com passe de verdade) e o coop online na OnlineScene.
+- Servir cópia congelada: copiar `src scripts tests public vendor index.html` antes de subir o Vite
+  (pasta criada depois de iniciar não é servida).

@@ -106,10 +106,11 @@ export const MINO_BOSS_PALETTE: Record<number, number> = {
 
 /** Paleta da chefe Aranha-Rainha (viúva-negra), escolhida à mão a partir das cores da aranha. */
 export const SPIDER_QUEEN_PALETTE: Record<number, number> = {
-  0x161c2e: 0x0a0608, // contorno
-  0x764e7b: 0x2e2c3a, // corpo: preto lustroso
-  0x4c375e: 0x18161f,
-  0x2c283e: 0x0e0d14,
+  // Corpo: preto-arroxeado lustroso em 3 tons legíveis (o mais escuro ≥ 25 de luminância acima do
+  // contorno 0x161c2e, que fica o original; regra da R1-06/R2-06).
+  0x764e7b: 0x625a78,
+  0x4c375e: 0x48405a,
+  0x2c283e: 0x3a3446,
   0xb487a3: 0xd42a3c, // manchas: vermelho de viúva-negra
   0xdde678: 0xff2d2d, // olhos acesos
   0xbeb080: 0xc8b0ff, // presas: lilás pálido
@@ -128,11 +129,12 @@ export const BAT_PRINCE_PALETTE: Record<number, number> = {
 };
 /** Rei dos Morcegos: preto e carmim. */
 export const BAT_KING_PALETTE: Record<number, number> = {
-  0x4d4162: 0x5a1020,
-  0x71568d: 0xa01e30,
-  0x5d657c: 0x2a2a30,
-  0x8f9eae: 0x4a4a52,
-  0x464554: 0x1a1a1e,
+  // Carmim e preto-ardósia em degraus legíveis acima do contorno (R2-06).
+  0x4d4162: 0x741a2e,
+  0x71568d: 0xb02838,
+  0x5d657c: 0x504c62,
+  0x8f9eae: 0x747488,
+  0x464554: 0x3a3446,
   0xca8451: 0xd8a530,
   0xe4ee67: 0xff2d2d,
 };

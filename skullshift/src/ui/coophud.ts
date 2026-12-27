@@ -5,6 +5,8 @@ import { BAL, LIVES, PULL_F, type CoopEvent, type CoopState, type Pi } from '../
 import { COOP_SPEAKER_NAME } from '../data/coop';
 import { tr, trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT } from './devices';
+import { Px } from './pixelart';
+import { makeCoopArt } from '../game/coopart';
 
 /**
  * HUD da dupla no modo coop (ARQUITETURA §7). Fica por cima do Hud de sempre (que continua com os
@@ -48,7 +50,55 @@ const ATTACK_LABEL: Record<DeviceId, string> = {
 const NAME: [string, string] = [COOP_SPEAKER_NAME.pico, COOP_SPEAKER_NAME.bolota];
 const INK = 0x10223a;
 const BONE = 0xfff7dc;
-const BONE_SHADE = 0xc8bca4;
+/** Contorno da arte em pixel (o mesmo dos sprites). */
+const PX_INK = 0x1d1a2b;
+/** Quadradinho apagado do anel do balão. */
+const RING_OFF = 0x445566;
+/** Tons (luz, base, sombra) das fitinhas da dupla: Pico azul, Bolota vermelho. */
+const KNOT: [[number, number, number], [number, number, number]] = [
+  [0x6fb4ff, 0x2f86e0, 0x1f4f99],
+  [0xff8a6e, 0xe5463a, 0x8f2430],
+];
+
+/**
+ * Vidas da dupla: dois ossos em X (o da frente `\\`, o de trás `/` um tom abaixo) amarrados no meio por
+ * um nó azul/vermelho. `Px(15,15)`, em 3× (45 px, deitado) e 4× (60 px, em pé). Gerado uma vez.
+ */
+export function makeCoopBones(scene: Phaser.Scene): void {
+  if (scene.textures.exists('coop_bones') && scene.textures.exists('coop_bones_p')) return;
+  const p = new Px(15, 15);
+  // Osso na diagonal: haste de 3 px (|u| <= 1, u = distância à diagonal) e duas cabeças 2×2 em cada ponta.
+  const bone = (mirror: boolean, light: number, base: number, shade: number): void => {
+    const X = (x: number) => (mirror ? 14 - x : x);
+    for (let y = 1; y <= 13; y++)
+      for (let x = 1; x <= 13; x++) {
+        const u = x - y;
+        if (Math.abs(u) > 1 || x + y < 6 || x + y > 22) continue;
+        // Espelhar não troca cima/baixo: u < 0 é sempre o lado de baixo (sombra).
+        p.set(X(x), y, u < 0 ? shade : base);
+      }
+    for (const [hx, hy] of [[3, 1], [1, 3], [10, 12], [12, 10]] as const) {
+      p.rect(X(hx) - (mirror ? 1 : 0), hy, 2, 2, base);
+      // Sombra embaixo/direita das cabeças, luz no alto à esquerda das de cima.
+      p.set(X(hx) + (mirror ? 0 : 1), hy + 1, shade);
+      if (hy + hx === 4) p.set(X(hx) - (mirror ? 1 : 0), hy, light);
+    }
+  };
+  bone(true, 0xfff7dc, 0xe0d4b8, 0xb0a48c);
+  bone(false, 0xffffff, 0xfff7dc, 0xc8bca4);
+  // Nó no cruzamento: azul à esquerda, vermelho à direita, com 1 px de sombra embaixo.
+  for (let i = 0; i < 2; i++) {
+    const [l, b, d] = KNOT[i];
+    const x0 = i === 0 ? 5 : 8;
+    p.rect(x0, 6, 2, 3, b);
+    p.set(x0, 6, l);
+    p.rect(x0, 8, 2, 1, d);
+  }
+  p.rect(7, 6, 1, 3, PX_INK);
+  p.outline(PX_INK);
+  p.toTexture(scene, 'coop_bones', 3);
+  p.toTexture(scene, 'coop_bones_p', 4);
+}
 const DENY: Record<'base' | 'cooldown' | 'mateDown' | 'dead', string> = {
   base: 'Nada pra passar!',
   cooldown: 'Calma, já vai!',
@@ -93,14 +143,18 @@ export class CoopHud {
     const fs = this.portrait ? 1.5 : 1;
 
     this.g = this.add(scene.add.graphics());
-    const icon = scene.add.graphics();
-    this.drawBones(icon, 0, 0, 22 * fs);
+    makeCoopBones(scene);
+    // Sem a textura (não devia acontecer), o ícone de vidas de coopart em escala inteira.
+    if (!scene.textures.exists('coop_bones')) makeCoopArt(scene);
+    const icon = scene.textures.exists('coop_bones')
+      ? scene.add.image(0, 0, this.portrait ? 'coop_bones_p' : 'coop_bones')
+      : scene.add.image(0, 0, 'coop_lives').setScale(this.portrait ? 2 : 1);
     this.livesText = scene.add
       .text(30 * fs, 0, '', { fontFamily: FONT, fontSize: `${Math.round(34 * fs)}px`, color: '#fff7dc', stroke: '#10223a', strokeThickness: 8 })
       .setOrigin(0, 0.5);
     const plate = scene.add.graphics();
     plate.fillStyle(INK, 0.85).fillRoundedRect(-36 * fs, -28 * fs, 132 * fs, 56 * fs, 16 * fs);
-    plate.lineStyle(3, BONE, 0.7).strokeRoundedRect(-36 * fs, -28 * fs, 132 * fs, 56 * fs, 16 * fs);
+    plate.lineStyle(3, BONE, 1).strokeRoundedRect(-36 * fs, -28 * fs, 132 * fs, 56 * fs, 16 * fs);
     this.livesBox = this.add(scene.add.container(W / 2 - 30 * fs, this.livesY, [plate, icon, this.livesText]));
 
     this.waitText = this.add(
@@ -138,34 +192,6 @@ export class CoopHud {
     o.setScrollFactor(0).setDepth(DEPTH.hud + 2);
     this.objs.push(o);
     return o;
-  }
-
-  /** Dois ossos cruzados (o laço da dupla), desenhados em pixel grosso como o resto da interface. */
-  private drawBones(g: Phaser.GameObjects.Graphics, x: number, y: number, r: number): void {
-    const bone = (ang: number, tint: number) => {
-      const c = Math.cos(ang);
-      const s = Math.sin(ang);
-      const ex = c * r * 0.8;
-      const ey = s * r * 0.8;
-      g.lineStyle(r * 0.42 + 6, INK, 1).lineBetween(x - ex, y - ey, x + ex, y + ey);
-      for (const k of [-1, 1]) {
-        const bx = x + k * ex;
-        const by = y + k * ey;
-        // Duas bolinhas em cada ponta, viradas para os lados do osso.
-        g.fillStyle(INK, 1).fillCircle(bx - s * r * 0.2, by + c * r * 0.2, r * 0.3 + 3).fillCircle(bx + s * r * 0.2, by - c * r * 0.2, r * 0.3 + 3);
-      }
-      g.lineStyle(r * 0.42, tint, 1).lineBetween(x - ex, y - ey, x + ex, y + ey);
-      for (const k of [-1, 1]) {
-        const bx = x + k * ex;
-        const by = y + k * ey;
-        g.fillStyle(tint, 1).fillCircle(bx - s * r * 0.2, by + c * r * 0.2, r * 0.3).fillCircle(bx + s * r * 0.2, by - c * r * 0.2, r * 0.3);
-      }
-    };
-    bone(Math.PI / 4, BONE_SHADE);
-    bone(-Math.PI / 4, BONE);
-    // Fitinhas nas cores da dupla amarrando o meio.
-    g.fillStyle(PLAYER_TINT[0], 1).fillRect(x - r * 0.28, y - r * 0.14, r * 0.28, r * 0.28);
-    g.fillStyle(PLAYER_TINT[1], 1).fillRect(x, y - r * 0.14, r * 0.28, r * 0.28);
   }
 
   /** Mundo → tela da UIScene (câmera principal da GameScene, com zoom e viewport). */
@@ -220,15 +246,13 @@ export class CoopHud {
       const r = 40 * Math.max(0.8, z);
       const mate = (1 - p) as Pi;
       const mateUp = !s.balloons[mate] && s.respawn[mate] === 0;
-      // Fundo escuro, aro do tempo (cor do dono) e aro do reanimar (amarelo, de quem salva).
+      // Aro do tempo (cor do dono) e aro do reanimar (amarelo, de quem salva), em quadradinhos de pixel.
       const t = Phaser.Math.Clamp(b.left / life, 0, 1);
       const k = Phaser.Math.Clamp(b.revive / need, 0, 1);
-      const top = -Math.PI / 2;
-      this.g.lineStyle(14, INK, 0.55).strokeCircle(x, y, r);
-      // Últimos 2 s: o aro do tempo pisca.
+      // Últimos 2 s: o aro do tempo pisca (troca de cor, não de alfa).
       const blink = b.left < 120 && Math.floor(b.left / 8) % 2 === 0;
-      this.g.lineStyle(5, PLAYER_TINT[p], blink ? 0.35 : 1).beginPath().arc(x, y, r + 5, top, top + t * Math.PI * 2, false).strokePath();
-      if (k > 0) this.g.lineStyle(10, 0xffe066, 1).beginPath().arc(x, y, r - 4, top, top + k * Math.PI * 2, false).strokePath();
+      this.ring(x, y, r + 5, 24, 6, t, blink ? RING_OFF : PLAYER_TINT[p], PLAYER_TINT[p], true);
+      if (k > 0) this.ring(x, y, r - 8, 16, 8, k, 0xffe066, 0xd8a530, false);
       const raw = ATTACK_LABEL[this.game.devices[mate] ?? 'cpu'];
       const key = raw ? tr(raw) : raw;
       if (mateUp && key && k < 1) {
@@ -238,6 +262,27 @@ export class CoopHud {
           .setPosition(x, y - r - 12)
           .setVisible(true);
       } else prompt.setVisible(false);
+    }
+  }
+
+  /**
+   * Anel em degraus: `n` quadradinhos de `size` px em volta de (x, y), do alto no sentido horário. Os `f·n`
+   * primeiros acesos em `on` (sombra de 2 px embaixo/direita em `shade`, se diferente); `framed` dá o
+   * contorno INK de 2 px e mostra os apagados em RING_OFF (sem `framed`, os apagados não aparecem).
+   */
+  private ring(x: number, y: number, r: number, n: number, size: number, f: number, on: number, shade: number, framed: boolean): void {
+    const lit = Math.round(f * n);
+    const h = size / 2;
+    for (let i = 0; i < n; i++) {
+      if (!framed && i >= lit) break;
+      const a = -Math.PI / 2 + (i / n) * Math.PI * 2;
+      const qx = Math.round(x + Math.cos(a) * r - h);
+      const qy = Math.round(y + Math.sin(a) * r - h);
+      const c = i < lit ? on : RING_OFF;
+      if (framed) this.g.fillStyle(INK, 1).fillRect(qx - 2, qy - 2, size + 4, size + 4);
+      else this.g.fillStyle(PX_INK, 1).fillRect(qx - 1, qy - 1, size + 2, size + 2);
+      this.g.fillStyle(c, 1).fillRect(qx, qy, size, size);
+      if (i < lit && shade !== on && c === on) this.g.fillStyle(shade, 1).fillRect(qx + 2, qy + size - 2, size - 2, 2).fillRect(qx + size - 2, qy + 2, 2, size - 2);
     }
   }
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ENDLESS_KEY, ENDLESS_LIVES, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessLose, endlessPool, endlessRun, endlessSkip, endlessTakeResult, endlessWin } from './endless';
+import { ENDLESS_KEY, ENDLESS_LIVES, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessLose, endlessPool, endlessPoolInfo, endlessRun, endlessSkip, endlessTakeResult, endlessWin } from './endless';
 import { blankLevel } from './store';
 
 const mem = new Map<string, string>();
@@ -34,6 +34,22 @@ describe('desafio sem fim', () => {
     expect(endlessBegin(['a', 'a', 'b'])).toBeNull();
     expect(endlessRun()).toBeNull();
     expect(endlessCurrent()).toBeNull();
+  });
+
+  it('O5: o sorteio se explica (sem prova, filtro, quanto falta)', () => {
+    const dl = (n: string, cleared: boolean) => ({ ...blankLevel('campo', n), from: 'code' as const, cleared });
+    const a = dl('A', true);
+    const b = dl('B', true);
+    const c = dl('C', false);
+    const me = blankLevel('campo', 'Minha');
+    const all = [me, a, b, c];
+    const i = endlessPoolInfo(all);
+    expect({ pool: i.pool.length, total: i.total, semProva: i.semProva, filtradas: i.filtradas, falta: i.falta }).toEqual({ pool: 2, total: 3, semProva: 1, filtradas: 0, falta: 1 });
+    // Filtro da aba deixou só a A: a B (com prova) conta como filtrada.
+    const f = endlessPoolInfo(all, [a, c]);
+    expect({ pool: f.pool, semProva: f.semProva, filtradas: f.filtradas, falta: f.falta }).toEqual({ pool: [a.uid], semProva: 1, filtradas: 1, falta: 2 });
+    expect(f.total).toBe(f.semProva + f.filtradas + f.pool.length);
+    expect(endlessPoolInfo([a, b, dl('D', true)]).falta).toBe(0);
   });
 
   it('sorteia sem repetir na volta e não repete na virada', () => {

@@ -5,8 +5,24 @@ import type { Fighter } from './Fighter';
 import type { Level } from './level';
 import { sfx } from './settings';
 import { makeSeaArt, makeShipArt } from './seaart';
+import { Px } from '../ui/pixelart';
+import { dsin, easeInOut, triBob } from '../net/detmath';
+import { STEP_MS } from '../net/stepper';
 
 type At = [screen: number, tile: number, h: number];
+
+/** Fio de teia em pixel (emenda na vertical), na família da `web_plank`: `web_thread` 8×16. */
+function makeWebThread(scene: Phaser.Scene): void {
+  if (scene.textures.exists('web_thread')) return;
+  const p = new Px(4, 8);
+  p.rect(0, 0, 1, 8, 0x2a3a44);
+  p.rect(1, 0, 1, 8, 0xd6e6ea);
+  p.rect(2, 0, 1, 8, 0x9fbcc4);
+  p.rect(3, 0, 1, 8, 0x2a3a44);
+  p.set(2, 3, 0xd6e6ea);
+  p.set(1, 6, 0x9fbcc4);
+  p.toTexture(scene, 'web_thread', 2);
+}
 
 /**
  * Elementos do mar das Ilhas da Maré: maré (automática ou por alavancas), caixotes que boiam
@@ -110,13 +126,14 @@ export class SeaSystem {
       const img = s.add.image(x, topOf(h) + 2, 'lever_off').setOrigin(0.5, 1).setDepth(DEPTH.deco + 0.5);
       this.levers.push({ x, floor: topOf(h), img });
     }
-    for (const [sc, t, n] of def.crates ?? []) {
+    // O balanço do caixote é regra (é o chão em que se pisa): a fase é o índice dele na lista, nada de sorteio.
+    for (const [k, [sc, t, n]] of (def.crates ?? []).entries()) {
       const x = X(sc, t) - TILE / 2 + (n * TILE) / 2;
       const w = n * TILE;
       const zone = this.ledge(x, 0, w);
       const imgs: Phaser.GameObjects.Image[] = [];
       for (let k = 0; k < n; k++) imgs.push(s.add.image(0, 0, def.crateTex ?? 'crate').setOrigin(0, 0).setDepth(DEPTH.terrain + 0.4));
-      this.crates.push({ x, w, zone, imgs, phase: Math.random() * 6 });
+      this.crates.push({ x, w, zone, imgs, phase: k });
     }
     for (const [sc, t, n, h] of def.planks ?? []) {
       const x = X(sc, t) - TILE / 2 + (n * TILE) / 2;
@@ -132,9 +149,11 @@ export class SeaSystem {
       if (def.plankTex === 'web_plank') {
         ties = s.add.graphics().setDepth(DEPTH.terrain + 0.35);
         const ty = Math.max(24, top - 300);
-        for (const [ax, bx] of [[x - w / 2 + 4, x - w / 2 - 70], [x + w / 2 - 4, x + w / 2 + 70], [x - w / 4, x - w / 4 - 20], [x + w / 4, x + w / 4 + 20]]) {
-          ties.lineStyle(5, 0x1d1a2b, 1).lineBetween(ax, top + 4, bx, ty);
-          ties.lineStyle(2, 0xe8e8f0, 1).lineBetween(ax, top + 4, bx, ty);
+        // Só 2 fios (um em cada ponta), na família de cor da `web_plank`: escuros e meio
+        // transparentes, para não serem o elemento mais claro da caverna.
+        for (const [ax, bx] of [[x - w / 2 + 4, x - w / 2 - 70], [x + w / 2 - 4, x + w / 2 + 70]]) {
+          ties.lineStyle(4, 0x2a3a44, 0.6).lineBetween(ax, top + 4, bx, ty);
+          ties.lineStyle(2, 0x9fbcc4, 0.7).lineBetween(ax, top + 4, bx, ty);
         }
       }
       this.planks.push({ x, w, top, zone, imgs, state: 'up', at: 0, ties });
@@ -151,11 +170,15 @@ export class SeaSystem {
         : s.add.sprite(X(sc, t), topOf(hBottom), 'jelly').setDepth(DEPTH.fighters + 0.2).play({ key: 'jelly', startFrame: t % 2 });
       // Casulo pendurado: um fio de teia até o teto.
       if (def.jellyTex === 'cocoon') {
-        const thread = s.add.graphics().setDepth(DEPTH.fighters + 0.1);
+        makeWebThread(s);
+        const thread = s.add.tileSprite(sprite.x, 0, 8, 16, 'web_thread').setOrigin(0.5, 0).setAlpha(0.75).setDepth(DEPTH.fighters + 0.1);
         const draw = () => {
           if (!sprite.active || !thread.active) return;
-          thread.clear().lineStyle(2, 0xe8e8f0, 0.8).lineBetween(sprite.x, 0, sprite.x, sprite.y - 30);
+          const h = Math.max(1, Math.round(sprite.y - 30));
+          thread.setX(Math.round(sprite.x));
+          if (thread.height !== h) thread.setSize(8, h);
         };
+        draw();
         s.events.on('update', draw);
         s.events.once('shutdown', () => s.events.off('update', draw));
       }
@@ -217,7 +240,7 @@ export class SeaSystem {
       g.clear();
       const spread = 0.16;
       const len = 900;
-      const side = Math.cos(a);
+      const side = Math.cos(a); // só visual (facho do farol)
       // Facho morno em três camadas (miolo mais forte), sem tapar o céu.
       for (const [k, al] of [[1, 0.05], [0.62, 0.06], [0.3, 0.08]] as const) {
         const w = len * spread * Math.abs(side) * k;
@@ -244,12 +267,12 @@ export class SeaSystem {
         }
         if (since > td.hold) this.go('rising', time);
       } else if (this.tidePhase === 'rising') {
-        lvl.tide = td.high * Phaser.Math.Easing.Sine.InOut(Math.min(1, since / td.move));
+        lvl.tide = td.high * easeInOut(since / td.move);
         if (since >= td.move) this.go('high', time);
       } else if (this.tidePhase === 'high') {
         if (since > td.hold) this.go('falling', time);
       } else {
-        lvl.tide = td.high * (1 - Phaser.Math.Easing.Sine.InOut(Math.min(1, since / td.move)));
+        lvl.tide = td.high * (1 - easeInOut(since / td.move));
         if (since >= td.move) {
           this.go('low', time);
           this.warned = false;
@@ -282,6 +305,18 @@ export class SeaSystem {
     if (phase === 'rising') this.host.scene.cameras.main.shake(400, 0.003);
   }
 
+  /**
+   * Resumo do mar para o online (só inteiros; entra no `hash` a cada 30 quadros): fase da maré, altura da
+   * maré arredondada, tábuas afundadas (um bit por tábua) e quantas balas de canhão estão no ar.
+   */
+  netValues(): number[] {
+    const phase = SeaSystem.PHASES.indexOf(this.tidePhase);
+    let planks = 0;
+    this.planks.forEach((pl, i) => pl.state !== 'up' && (planks |= 1 << (i % 30)));
+    return [phase, Math.round(this.host.level.tide), planks, this.balls.length];
+  }
+  private static readonly PHASES = ['low', 'rising', 'high', 'falling'] as const;
+
   /** Maré atual chegou ao alto? (para quem quiser saber) */
   get tideHigh(): boolean {
     return this.host.level.tide > (this.def.tide?.high ?? 0) * 0.5;
@@ -291,8 +326,10 @@ export class SeaSystem {
 
   private updateCrates(time: number): void {
     const wy = this.host.level.waterY;
+    // Por quadro do passo fixo (no online o `time` é o do passo): onda triangular inteira, igual em todo motor.
+    const f = Math.round(time / STEP_MS);
     for (const c of this.crates) {
-      const bob = Math.round(Math.sin(time / 500 + c.phase) * 2);
+      const bob = triBob(f + 23 * c.phase);
       const top = wy - 30 + bob;
       this.moveLedge(c.zone, c.x, top);
       c.imgs.forEach((img, k) => img.setPosition(c.x - c.w / 2 + k * TILE + 1, top - 2));
@@ -307,7 +344,7 @@ export class SeaSystem {
         pl.at = time;
       }
       if (pl.state === 'shaking') {
-        const dx = Math.round(Math.sin(time / 30) * 2);
+        const dx = Math.round(Math.sin(time / 30) * 2); // só visual (tremor da tábua)
         pl.imgs.forEach((img, k) => img.setX(pl.x - pl.w / 2 + k * TILE + dx));
         if (time - pl.at > 650) {
           pl.state = 'down';
@@ -323,7 +360,7 @@ export class SeaSystem {
         pl.imgs.forEach((img, k) => img.setPosition(pl.x - pl.w / 2 + k * TILE, pl.top - 2).setAlpha(0));
         this.host.scene.tweens.add({ targets: pl.ties ? [...pl.imgs, pl.ties] : pl.imgs, alpha: 1, duration: 300 });
       } else if (pl.state === 'up') {
-        const bob = Math.round(Math.sin(time / 600 + pl.x) * 1.5);
+        const bob = Math.round(Math.sin(time / 600 + pl.x) * 1.5); // só visual (balanço da tábua)
         pl.imgs.forEach((img) => img.setY(pl.top - 2 + bob));
       }
     }
@@ -341,7 +378,7 @@ export class SeaSystem {
         continue;
       }
       // Aviso: o canhão treme e solta uma fagulha antes do tiro.
-      if (time > c.next - 450) c.img.setX(c.x + Math.round(Math.sin(time / 25) * 1.5));
+      if (time > c.next - 450) c.img.setX(c.x + Math.round(Math.sin(time / 25) * 1.5)); // só visual (tremor do canhão)
       if (time < c.next) continue;
       c.next = time + c.every;
       c.img.setX(c.x);
@@ -386,9 +423,10 @@ export class SeaSystem {
   private updateJellies(dt: number): void {
     for (const j of this.jellies) {
       j.t += dt;
-      const k = (Math.sin(j.t * 0.9) + 1) / 2;
-      j.sprite.y = Phaser.Math.Linear(j.top, j.bottom, k);
-      j.sprite.x += Math.sin(j.t * 1.7) * 0.3;
+      // Regra (a posição derruba quem encosta): seno determinístico.
+      const k = (dsin(j.t * 0.9) + 1) / 2;
+      j.sprite.y = j.top + (j.bottom - j.top) * k;
+      j.sprite.x += dsin(j.t * 1.7) * 0.3;
       for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - j.sprite.x) < 30 && Math.abs(q.feet - 30 - j.sprite.y) < 40) this.host.killPlayer(q);
     }
   }

@@ -5,12 +5,13 @@ import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
 import { encodeLevel, decodeLevelWhy, type DecodeWhy } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, blankLevel, filterByTag, filterFav, getMaker, codeProven, importCheck, importMakerWhy, makerCount, officeStyle, makerDesc, makerHeld, makerHeldCount, makerGhost, makerGoal, makerLevels, makerStats, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
-import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPool, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
+import { MAKER_MAX, MAKER_STYLES, SHARE_TEXT, blankLevel, filterByTag, filterFav, getMaker, codeProven, importCheck, importMakerWhy, makerCount, officeStyle, makerDesc, makerHeld, makerHeldCount, makerGhost, makerGoal, makerLevels, makerStats, makerName, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
+import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPoolInfo, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
 import type { Editable } from '../editor/model';
 import { saneEditable } from '../editor/sane';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
+import { COOP_LEVEL_IDS } from '../data/coop';
 import { formatShort, looksShort, resolveShort, shortFor, shortOf } from '../maker/shortcode';
 import { WORLDS_MAX, WORLD_LEVELS_MAX, WORLD_NAME_MAX, readWorlds, worldAdd, worldBegin, worldCurrent, worldDone, worldEnd, worldOpen, worldRemove, worldRename, worldRun, worldSetLevels, worldTakeResult, writeWorlds, type MakerWorld } from '../maker/worlds';
 
@@ -42,7 +43,8 @@ const CSS = `
 .mk-chip.ok{background:#b8f0a0}.mk-chip.no{background:#ffd08a}.mk-chip.dl{background:#c8d8ff}
 .mk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .mk-empty{color:#fff7dc;text-shadow:0 2px 0 #10223a;font-size:20px;margin:30px;text-align:center}
-.mk-modal{position:fixed;inset:0;z-index:9001;background:rgba(8,16,30,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+.mk-modal{position:fixed;inset:0;z-index:9001;background:rgba(8,16,30,.7);display:flex;align-items:center;justify-content:center;padding:16px;font:16px/1.35 'Matcha Style',system-ui,sans-serif}
+.mk-modal,.mk-modal *{box-sizing:border-box}
 .mk-modal>div{background:#fff7dc;border:5px solid #10223a;border-radius:22px;box-shadow:0 6px 0 #10223a;padding:18px;width:min(640px,100%);max-height:92vh;overflow:auto;color:#10223a}
 .mk-modal h2{margin:0 0 10px;font:400 30px/1.1 'Anak Manja PT',system-ui,sans-serif}
 .mk-modal input,.mk-modal textarea{width:100%;font:16px 'Matcha Style',system-ui,sans-serif;border:3px solid #10223a;border-radius:12px;padding:9px 11px;background:#fff;color:#10223a}
@@ -215,7 +217,10 @@ export class MakerScene extends Phaser.Scene {
     if (this.tab === 'code') {
       const eb = document.createElement('div');
       eb.className = 'mk-bar';
-      this.btn(eb, `∞ ${tr('DESAFIO SEM FIM')}`, () => this.endlessDialog(), 'go').dataset.k = 'endless';
+      // Abaixo do mínimo, o botão já diz quanto falta: "(2/3)".
+      const n = endlessPoolInfo(all, this.codeList()).pool.length;
+      const label = `∞ ${tr('DESAFIO SEM FIM')}${n < ENDLESS_MIN ? ` (${n}/${ENDLESS_MIN})` : ''}`;
+      this.btn(eb, label, () => this.endlessDialog(), 'go').dataset.k = 'endless';
       r.appendChild(eb);
     }
     if (!mine.length) {
@@ -337,7 +342,8 @@ export class MakerScene extends Phaser.Scene {
   }
 
   private endlessDialog(): void {
-    const pool = endlessPool(this.codeList());
+    const info = endlessPoolInfo(makerLevels(), this.codeList());
+    const { pool } = info;
     const b = this.modal(`∞ ${tr('DESAFIO SEM FIM')}`);
     const p = document.createElement('p');
     p.textContent = trf('Fases baixadas em sequência, sorteadas. Você tem {0} vidas: morrer, perder o desafio da fase ou pular custa uma. Vida extra a cada {1} fases.', ENDLESS_LIVES, ENDLESS_BONUS_EVERY);
@@ -346,18 +352,39 @@ export class MakerScene extends Phaser.Scene {
     best.textContent = (endlessBest() === 1 ? tr('Recorde: 1 fase') : trf('Recorde: {0} fases', endlessBest()));
     const cnt = document.createElement('div');
     cnt.className = 'mk-note';
-    cnt.textContent = (pool.length === 1 ? tr('1 fase no sorteio') : trf('{0} fases no sorteio', pool.length));
+    // MOJ2-03/MOP2-06: de onde vem o número do sorteio ("3 baixadas · 1 ⚠ sem prova não entra · 2 no sorteio").
+    const parts = [info.total === 1 ? tr('1 baixada') : trf('{0} baixadas', info.total)];
+    if (info.semProva) parts.push(info.semProva === 1 ? tr('1 ⚠ sem prova não entra') : trf('{0} ⚠ sem prova não entram', info.semProva));
+    if (info.filtradas) parts.push(info.filtradas === 1 ? tr('1 fora do filtro') : trf('{0} fora do filtro', info.filtradas));
+    parts.push(pool.length === 1 ? tr('1 fase no sorteio') : trf('{0} fases no sorteio', pool.length));
+    cnt.textContent = parts.join(' · ');
     b.append(p, best, cnt);
-    const few = pool.length < ENDLESS_MIN;
+    const few = info.falta > 0;
+    const row = document.createElement('div');
+    row.className = 'mk-row';
     if (few) {
       const w = document.createElement('div');
       w.className = 'mk-note';
       w.style.fontWeight = '700';
-      w.textContent = trf('Baixe pelo menos {0} fases para jogar o desafio sem fim.', ENDLESS_MIN);
+      // O filtro tirou fases que bastariam: o conserto é tirar o filtro, não baixar mais.
+      const unfilter = info.filtradas >= info.falta;
+      w.textContent = unfilter ? tr('Tire o filtro para jogar com todas as baixadas.') : info.falta === 1 ? tr('Falta 1 fase com prova.') : trf('Faltam {0} fases com prova.', info.falta);
       b.appendChild(w);
+      if (!unfilter && info.semProva) {
+        const h = document.createElement('div');
+        h.className = 'mk-note';
+        h.textContent = tr('Vença aqui uma fase "Sem prova" e ela entra no sorteio.');
+        b.appendChild(h);
+      }
+      if (info.filtradas) {
+        this.btn(row, tr('Usar todas as baixadas'), () => {
+          this.tag = null;
+          this.favOnly = false;
+          this.render();
+          this.endlessDialog();
+        }, 'blue sm');
+      }
     }
-    const row = document.createElement('div');
-    row.className = 'mk-row';
     const cancel = this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
     const go = this.btn(row, `▶ ${tr('COMEÇAR')}`, () => {
       if (!endlessBegin(pool)) return;
@@ -765,7 +792,10 @@ export class MakerScene extends Phaser.Scene {
     h.textContent = title;
     box.appendChild(h);
     m.appendChild(box);
-    m.addEventListener('pointerdown', (e) => e.target === m && m.remove());
+    // MOJ2-04: um toque fora do diálogo não apaga o que foi digitado ou colado (Esc e Cancelar fecham).
+    let typed = false;
+    box.addEventListener('input', () => (typed = true));
+    m.addEventListener('pointerdown', (e) => e.target === m && !typed && m.remove());
     document.body.appendChild(m);
     return box;
   }
@@ -902,6 +932,19 @@ export class MakerScene extends Phaser.Scene {
     b.append(note, ta);
     const row = document.createElement('div');
     row.className = 'mk-row';
+    // Colar com um toque (o celular esconde o "colar" da caixa): só pede a área de transferência no clique.
+    if (typeof navigator.clipboard?.readText === 'function') {
+      this.btn(row, `📋 ${tr('COLAR')}`, () => {
+        navigator.clipboard.readText().then((t) => {
+          ta.value = t;
+          ta.dispatchEvent(new Event('input', { bubbles: true }));
+          ta.focus();
+        }).catch(() => {
+          ta.focus();
+          note.textContent = tr('Não deu para colar por aqui. Clique no campo e aperte Ctrl+V.');
+        });
+      }, 'blue sm');
+    }
     this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
     this.btn(row, `▶ ${tr('GUARDAR E JOGAR')}`, async () => {
       if (looksShort(ta.value)) {
@@ -920,6 +963,11 @@ export class MakerScene extends Phaser.Scene {
       const got = await decodeLevelWhy(ta.value);
       if (!got.ok) {
         note.textContent = codeWhy(got.why);
+        return;
+      }
+      // OR2-08: fase do coop (código feito no editor) não é uma fase de um jogador.
+      if ((COOP_LEVEL_IDS as string[]).includes(got.id)) {
+        note.textContent = tr('Este é um código de fase do coop: abra pelo editor.');
         return;
       }
       const chk = importCheck(got.ed);
@@ -960,7 +1008,7 @@ export class MakerScene extends Phaser.Scene {
     if (!clean) return;
     const ed = officeStyle(clean);
     const now = Date.now();
-    const name = String(ed.props?.name ?? tr('Fase compartilhada')).slice(0, 40);
+    const name = makerName(ed.props?.name, tr('Fase compartilhada'));
     this.play({ uid: `tmp${now.toString(36)}`, name, ed, style: 'campo', from: 'code', cleared: codeProven(id, ed), plays: 0, clears: 0, created: now, updated: now });
   }
 
@@ -1039,6 +1087,13 @@ export class MakerScene extends Phaser.Scene {
     ta.value = code;
     ta.readOnly = true;
     b.append(p, ta);
+    // MOJ2-09: a baixada sem prova continua sem prova para quem receber.
+    if (lv.from === 'code' && !lv.cleared) {
+      const w = document.createElement('div');
+      w.className = 'mk-warn';
+      w.textContent = `⚠ ${tr('Esta fase está sem prova: quem receber também vai ver "Sem prova", e ela fica fora do desafio sem fim.')}`;
+      b.appendChild(w);
+    }
     const sc = shortFor(lv.uid, code);
     if (sc) {
       const shown = formatShort(sc);
@@ -1071,9 +1126,18 @@ export class MakerScene extends Phaser.Scene {
     const row = document.createElement('div');
     row.className = 'mk-row';
     this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'sm');
-    const cp = this.btn(row, `⎘ ${tr('COPIAR')}`, () => {
+    // MOJ2-02: COPIAR leva uma frase que diz ao amigo o que fazer; "só o código" fica ao lado.
+    const only = this.btn(row, tr('Copiar só o código'), () => {
       ta.select();
-      void navigator.clipboard?.writeText(code).then(() => (cp.textContent = `✓ ${tr('COPIADO')}`)).catch(() => document.execCommand('copy'));
+      void navigator.clipboard?.writeText(code).then(() => (only.textContent = `✓ ${tr('COPIADO')}`)).catch(() => document.execCommand('copy'));
+    }, 'sm');
+    const msg = trf(SHARE_TEXT, lv.name, code);
+    const cp = this.btn(row, `⎘ ${tr('COPIAR')}`, () => {
+      void navigator.clipboard?.writeText(msg).then(() => (cp.textContent = `✓ ${tr('COPIADO')}`)).catch(() => {
+        ta.value = msg;
+        ta.select();
+        document.execCommand('copy');
+      });
     }, 'go sm');
     b.appendChild(row);
     ta.select();
@@ -1161,6 +1225,8 @@ function codeWhy(why: DecodeWhy): string {
       return tr('Código de uma versão mais nova do jogo. Atualize o jogo para abrir esta fase.');
     case 'big':
       return tr('Esta fase é grande demais para a Oficina.');
+    case 'typo':
+      return tr('Uma letra do código mudou no caminho. Peça para copiar de novo.');
     default:
       return tr('Não é um código de fase.');
   }

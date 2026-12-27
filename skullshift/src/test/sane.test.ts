@@ -8,8 +8,12 @@ import './setup-node';
 vi.mock('phaser', async () => await import('./phaser-stub'));
 
 const { LEVELS } = await import('../game/level');
+// As 4 fases do coop entram em LEVELS pelo coopslot (MPOA2-11): sem isso a varredura não as vê.
+await import('../game/coopslot');
 const model = await import('../editor/model');
 const { saneEditable } = await import('../editor/sane');
+const { cleanLine } = await import('../editor/goals');
+const { saneMaker } = await import('../maker/store');
 const { checkLevel } = await import('../editor/check');
 const { SeededRng } = await import('../net/rng');
 
@@ -18,7 +22,9 @@ const defs = (LEVELS as unknown as AnyDef[]).filter((d) => !d.dungeon);
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 describe('saneEditable', () => {
-  it('as edições de todas as fases do jogo passam sem mudar nada', () => {
+  it('as edições de todas as fases do jogo (130, com as 4 do coop) passam sem mudar nada', () => {
+    expect(defs.length).toBe(130);
+    expect(defs.filter((d) => String(d.id).startsWith('coop_'))).toHaveLength(4);
     const changed: string[] = [];
     for (const d of defs) {
       const ed = clone(model.editableOf(d));
@@ -184,6 +190,28 @@ describe('saneamento com limites (O2)', () => {
     expect((s.props!.intro as string).endsWith('💀')).toBe(true);
   });
 
+  it('textos numa linha só, sem controle nem bidi (MPOA2-06)', () => {
+    expect(cleanLine('\u202eabc\n\nx', 40)).toBe('abc x');
+    expect(cleanLine('  a\u0007b\t\u2066c\u2069  ', 40)).toBe('a b c');
+    // Emoji na letra 40: não fica partido (sem metade de par substituto nem emenda solta no fim).
+    const half = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/;
+    const n1 = cleanLine(`${'a'.repeat(39)}💀x`, 40);
+    expect(n1.endsWith('💀')).toBe(true);
+    expect(half.test(n1)).toBe(false);
+    expect(cleanLine(`${'a'.repeat(38)}👨\u200d👩`, 40)).toBe(`${'a'.repeat(38)}👨`);
+    // Placa do cenário guarda as quebras (as do jogo têm até 3 linhas), sem linhas vazias.
+    const s = saneEditable({ screens: [{ segments: [], sign: [3, 'um\n\n dois \u202e\ntrês\nquatro\ncinco'] }], props: { name: 'a\n\n\nb', intro: '\u202eoi\r\nvocê', winText: '\u0000' } })!;
+    expect((s.screens[0] as { sign: [number, string] }).sign[1]).toBe('um\ndois\ntrês\nquatro cinco');
+    expect(s.props).toEqual({ name: 'a b', intro: 'oi você', winText: '' });
+    // Gatilho de placa: mesma limpeza; vazio depois dela sai.
+    const t = saneEditable({ screens: [{ segments: [] }], triggers: [{ screen: 0, tile: 1, a: 'sign', t: '\u202eolá' }, { screen: 0, tile: 1, a: 'sign', t: '\u202e\u2066' }] })!.triggers;
+    expect(t?.map((x) => x.t)).toEqual(['olá']);
+    // Nome guardado na Oficina (era `slice(0, 40)` em UTF-16, partia o emoji).
+    const lv = saneMaker({ uid: 'mk1', name: `${'a'.repeat(39)}💀💀`, ed: { screens: [{ segments: [] }] } })!;
+    expect(lv.name).toBe(`${'a'.repeat(39)}💀`);
+    expect(saneMaker({ uid: 'mk1', name: '\u202e\n', ed: { screens: [{ segments: [] }] } })!.name).toBe('Fase sem nome');
+  });
+
   it('começos e vento: fora do cenário voltam ao padrão ou saem', () => {
     const s = saneEditable({ screens: [{ segments: [] }, { segments: [] }], storyStart: [1, 1e9], versusStart: [-5e8, 3], winds: [[0, 5, 3], [9, 5, 3], [0, 1e9, 3], [1, 2, 1e9]] })!;
     expect(s.storyStart).toEqual([0, 2]);
@@ -193,8 +221,8 @@ describe('saneamento com limites (O2)', () => {
 
   it('quebra-cabeça e casarão: posições fora da fase saem (chave fora recusa)', () => {
     const base = { screens: [{ segments: [] }] };
-    const ok = { key: [0, 1, 0], door: [0, 5, 0], gifts: [[0, 1, 0], [0, 2, 0], [0, 3, 0]], blocks: [[0, 4, 0], [0, 1e9, 0], [7, 1, 0]] };
-    expect((saneEditable({ ...base, puzzle: ok })!.puzzle as { blocks: unknown[] }).blocks).toEqual([[0, 4, 0]]);
+    const ok = { key: [0, 1, 0], door: [0, 5, 0], gifts: [[0, 1, 0], [0, 2, 0], [0, 3, 0]], blocks: [[0, 4, 0, 'red'], [0, 1e9, 0, 'red'], [7, 1, 0, 'red'], [0, 4, 0]] };
+    expect((saneEditable({ ...base, puzzle: ok })!.puzzle as { blocks: unknown[] }).blocks).toEqual([[0, 4, 0, 'red']]);
     expect(saneEditable({ ...base, puzzle: { ...ok, key: [0, 1, 1e9] } })).toBeNull();
     const h = saneEditable({ ...base, haunt: { crumbles: [{ screen: 0, tile: 3, n: 4 }, { screen: 0, tile: 3, n: 1e9 }] } })!.haunt as { crumbles: unknown[] };
     expect(h.crumbles).toHaveLength(1);

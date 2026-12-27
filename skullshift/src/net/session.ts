@@ -39,6 +39,42 @@ export function waitStage(ms: number): WaitStage {
 /** A cada quantos quadros os dois comparam o resumo do estado. */
 const SUM_EVERY = 30;
 
+/** Onde fica o rastro da última divergência (V7): `{ build, mode, level, seed, frame, detail: { mine, peer } }`. */
+export const DESYNC_KEY = 'skullshift.desync';
+/** Maior detalhe guardado/mandado (o resumo legível do estado, em JSON). */
+export const DESYNC_DETAIL_MAX = 1800;
+
+/** De que partida é a divergência. */
+export interface DesyncMeta {
+  build: string;
+  mode: string;
+  level: number | string;
+}
+/** Por onde o detalhe vai ao outro e chega dele (o canal de controle da OnlineMatch). */
+export interface DesyncRelay {
+  send(f: number, d: string): void;
+  onPeer(cb: (f: number, d: string) => void): void;
+}
+type KV = Pick<Storage, 'getItem' | 'setItem'>;
+
+function localKV(): KV | undefined {
+  try {
+    return typeof localStorage !== 'undefined' ? localStorage : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Coop online, o amigo saiu (V4): 'map' = esta cena já venceu (salvou; segue para o mapa); 'finish' = o outro
+ * terminou no quadro `peerDone` e os comandos dele até lá já chegaram (a fase termina aqui sozinha e salva);
+ * 'left' = saiu no meio da fase (aviso "O AMIGO SAIU").
+ */
+export function coopPeerGone(won: boolean, peerDone: number | undefined, remoteThrough: number): 'map' | 'finish' | 'left' {
+  if (won) return 'map';
+  return peerDone !== undefined && remoteThrough >= peerDone - 1 ? 'finish' : 'left';
+}
+
 /**
  * Uma partida online em andamento. A cena do jogo não roda mais no ritmo da tela: cada passo de
  * 1/60 s só acontece quando os comandos dos dois jogadores daquele quadro chegaram, e a cena recebe
@@ -101,6 +137,46 @@ export class NetSession {
   onClose(cb: () => void): void {
     this.closeCbs.push(cb);
   }
+
+  /** Último quadro do outro já recebido (ver Lockstep.remoteThrough). */
+  get remoteThrough(): number {
+    return this.lock.remoteThrough;
+  }
+
+  /**
+   * Rastro da divergência (V7): na primeira, guarda `{build, mode, level, seed, frame, detail}` em
+   * `localStorage['skullshift.desync']` e manda o próprio detalhe ao outro uma vez; o do outro entra no mesmo
+   * registro. Nada por quadro: só roda quando diverge.
+   */
+  traceDesyncs(meta: DesyncMeta, relay?: DesyncRelay, kv: KV | undefined = localKV()): void {
+    // O coop recomeça a fase com a mesma sessão (a cena chama de novo): um rastro por sessão.
+    if (this.traced) return;
+    this.traced = true;
+    const seed = this.match.seed;
+    const put = (frame: number, side: 'mine' | 'peer', d: string) => {
+      if (!kv) return;
+      try {
+        const old = JSON.parse(kv.getItem(DESYNC_KEY) ?? 'null') as { seed?: number; frame?: number; detail?: Record<string, string> } | null;
+        const same = !!old && old.seed === seed && old.frame === frame && !!old.detail;
+        const rec = same ? old! : { ...meta, seed, frame, detail: {} as Record<string, string> };
+        rec.detail![side] = d;
+        kv.setItem(DESYNC_KEY, JSON.stringify(rec));
+      } catch {
+        /* sem espaço ou sem acesso: o rastro é só para depurar */
+      }
+    };
+    let mine = false;
+    this.onDesync((f) => {
+      if (mine) return;
+      mine = true;
+      const d = (JSON.stringify(this.detail[f] ?? null) ?? 'null').slice(0, DESYNC_DETAIL_MAX);
+      put(f, 'mine', d);
+      relay?.send(f, d);
+    });
+    relay?.onPeer((f, d) => put(f, 'peer', d.slice(0, DESYNC_DETAIL_MAX)));
+  }
+
+  private traced = false;
 
   /** Os dois computadores chegaram a estados diferentes (não deveria acontecer). */
   onDesync(cb: (frame: number) => void): void {

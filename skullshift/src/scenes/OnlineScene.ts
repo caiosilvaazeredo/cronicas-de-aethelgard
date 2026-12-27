@@ -7,12 +7,12 @@ import { COOP_CHAPTERS, COOP_LEVEL_IDS, type CoopLevelId } from '../data/coop';
 import { LIVES, type CoopDifficulty } from '../game/coop';
 import { coopUnlocked, loadCoop, setCoopDiff } from '../game/coopsave';
 // Põe as fases do coop em LEVELS (o índice que vai no 'start' é o da fase coop nessa lista).
-import { coopIndex } from '../game/coopslot';
+import '../game/coopslot';
 import { COOP_DIFF_NAME, COOP_DIFFS } from './CoopScene';
 import { backdrop } from '../ui/backdrop';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
-import { delayFor, OnlineMatch, type MatchMode, type RoomChoice, type StartMode } from '../net/match';
+import { delayFor, LEVEL_MISMATCH, OnlineMatch, type MatchMode, type RoomChoice, type StartMode } from '../net/match';
 import { bindOnline, currentOnline, unbindOnline } from '../net/online';
 import { CODE_ALPHABET, createRoom, joinRoom, RoomError, type HostRoom, type Room } from '../net/room';
 import type { SignalStore } from '../net/store';
@@ -488,8 +488,15 @@ export class OnlineScene extends Phaser.Scene {
       if (this.scene.isActive() && this.match === match) {
         this.match = undefined;
         unbindOnline(match);
-        this.fail(new Error('left'));
+        // Um dos dois pediu uma fase que o outro não tem: o aviso de versão, não "o amigo saiu".
+        this.fail(new Error(match.leftReason === 'version' ? 'version' : 'left'));
       }
+    });
+    // A fase escolhida está diferente nos dois (V6): a sala continua; escolham outra.
+    match.onMismatch((on) => {
+      if (!this.scene.isActive() || this.match !== match) return;
+      if (on) this.say(tr(LEVEL_MISMATCH), '#ffb3a8');
+      else this.say('');
     });
     bindOnline(this.game, match);
   }
@@ -499,7 +506,8 @@ export class OnlineScene extends Phaser.Scene {
     if (this.mode === 'coop') {
       // A dificuldade escolhida na sala fica no save do coop de quem criou (como no CoopScene).
       setCoopDiff(this.diff);
-      this.match.start(coopIndex(this.coopLevel), this.delay, { mode: 'coop', coop: { level: this.coopLevel, diff: this.diff } });
+      // No coop vale o id da fase (o índice desta carga não vai: -1).
+      this.match.start(-1, this.delay, { mode: 'coop', coop: { level: this.coopLevel, diff: this.diff } });
     } else this.match.start(this.level, this.delay);
   }
 

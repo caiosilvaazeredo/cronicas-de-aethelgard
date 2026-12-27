@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import '../test/setup-node';
+vi.mock('phaser', async () => await import('../test/phaser-stub'));
 import { editableOf, listElements, writeElements, applyEditable } from './model';
-import { clearScreen, columns, copyEls, decodeLevel, deleteScreen, encodeLevel, inRect, insertScreen, moveMany, paintGround, paletteToggleFav, paletteTop, paletteUse, pasteEls, removeMany, sanePalette, swapScreens } from './tools';
+import { clearScreen, columns, copyEls, decodeLevel, decodeLevelWhy, deleteScreen, encodeLevel, inRect, insertScreen, moveMany, paintGround, paletteToggleFav, paletteTop, paletteUse, pasteEls, removeMany, sanePalette, swapScreens } from './tools';
 import { canJump, checkLevel } from './check';
 
 const def = () => ({
@@ -143,6 +145,66 @@ describe('código de compartilhamento', () => {
     expect(await decodeLevel('SKS1-')).toBeNull();
     const z = new Uint8Array(await new Response(new Blob([new TextEncoder().encode('[1,2]')]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
     expect(await decodeLevel('SKS1-' + btoa(String.fromCharCode(...z)))).toBeNull();
+  });
+});
+
+describe('selo do código (OR2-01)', () => {
+  const B36 = '0123456789abcdefghijklmnopqrstuvwxyz';
+  const B64 = `ABCDEFGHIJKLMNOPQRSTUVWXYZ${B36.slice(10)}${B36.slice(0, 10)}-_`;
+
+  it('600 trocas de uma letra no código de caravan: nenhuma abre uma fase diferente', async () => {
+    const { LEVELS } = await import('../game/level');
+    const d = (LEVELS as unknown as Array<Record<string, unknown>>).find((x) => x.id === 'caravan')!;
+    const ed = editableOf(d);
+    const want = JSON.stringify(ed);
+    const code = await encodeLevel('caravan', ed);
+    expect(code).toMatch(/^SKS1-[A-Za-z0-9_-]+\.[0-9a-z]{1,7}$/);
+    // Gerador fixo (as trocas são as mesmas a cada execução).
+    let r = 12345;
+    const next = () => ((r = (Math.imul(r, 1103515245) + 12345) >>> 0) / 2 ** 32);
+    const dot = code.lastIndexOf('.');
+    let wrong = 0;
+    let typo = 0;
+    for (let i = 0; i < 600; i++) {
+      const at = 5 + Math.floor(next() * (code.length - 5));
+      const was = code[at];
+      if (at === dot) continue;
+      // No corpo, outra letra do base64; no selo, outra letra de base 36.
+      const abc = at > dot ? B36 : B64;
+      let c = was;
+      while (c === was) c = abc[Math.floor(next() * abc.length)];
+      const got = await decodeLevelWhy(code.slice(0, at) + c + code.slice(at + 1));
+      if (got.ok && JSON.stringify(got.ed) !== want) wrong++;
+      if (!got.ok && got.why === 'typo') typo++;
+    }
+    expect(wrong).toBe(0);
+    expect(typo).toBeGreaterThan(500);
+  });
+
+  it('código antigo (sem selo) continua abrindo; o jogo antigo lê o código novo', async () => {
+    const ed = editableOf(def());
+    const code = await encodeLevel('t', ed);
+    const body = code.slice(0, code.lastIndexOf('.'));
+    expect(await decodeLevelWhy(body)).toMatchObject({ ok: true, id: 't', sealed: false });
+    expect(await decodeLevelWhy(`olha: ${code} valeu`)).toMatchObject({ ok: true, sealed: true });
+    // Selo cortado no meio ainda confere; selo trocado é "typo".
+    expect(await decodeLevelWhy(code.slice(0, -2))).toMatchObject({ ok: true });
+    expect(await decodeLevelWhy(`${body}.zzzzzzz`)).toEqual({ ok: false, why: 'typo' });
+    // A leitura da versão anterior (`/^[A-Za-z0-9_-]*/` depois do prefixo) para no ponto: sobra só o corpo.
+    expect('SKS1-' + /^[A-Za-z0-9_-]*/.exec(code.slice(5))![0]).toBe(body);
+  });
+
+  it('orçamento de tamanho (OR2-05a): toda fase do jogo, com o coop, cabe em 1 200 letras', async () => {
+    const { LEVELS } = await import('../game/level');
+    await import('../game/coopslot');
+    const defs = (LEVELS as unknown as Array<Record<string, unknown>>).filter((x) => !x.dungeon);
+    expect(defs.length).toBe(130);
+    const big: string[] = [];
+    for (const x of defs) {
+      const n = (await encodeLevel(String(x.id), editableOf(x))).length;
+      if (n > 1200) big.push(`${x.id}: ${n}`);
+    }
+    expect(big).toEqual([]);
   });
 });
 

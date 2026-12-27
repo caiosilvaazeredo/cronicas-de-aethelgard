@@ -39,7 +39,7 @@ export const BOLOTA_PALETTE: Record<number, number> = {
 const PAL: Record<CoopBase, Record<number, number>> = { pico: PICO_PALETTE, bolota: BOLOTA_PALETTE };
 
 /** Tons (luz, base, sombra) das cores dos jogadores (PLAYER_TINT = 0x2f86e0 / 0xe5463a). */
-const PLAYER_TONES: ReadonlyArray<readonly [number, number, number]> = [
+export const PLAYER_TONES: ReadonlyArray<readonly [number, number, number]> = [
   [0x6fb4ff, 0x2f86e0, 0x1f4f99],
   [0xff8a6e, 0xe5463a, 0x8f2430],
 ];
@@ -442,8 +442,111 @@ function makeCocoonBolota(scene: Phaser.Scene): void {
   p.toTexture(scene, 'coop_cocoon_bolota', 2);
 }
 
+// ------------------------------------------------------------------
+// Troll do Vau (chefe do coop): meia-lua na cor do alvo e avisos no chão
+// ------------------------------------------------------------------
+
+/**
+ * Meia-lua da frente do troll já colorida (sem tint/alpha): `guard_arc_p1/p2`, `Px(24,66)` em 3× = 72×198,
+ * na altura do `TROLL.hurtH` e na largura do `guard_arc`. Mesmo traço da `makeGuardArc` (BootScene): faixa de
+ * 4 pixels (1 luz por fora, 2 base, 1 sombra por dentro), contorno de 1 pixel e brilho nas pontas.
+ * Virada para a direita (a cena vira com `flipX`).
+ */
+function makeTrollArcs(scene: Phaser.Scene): void {
+  for (const n of [1, 2] as const) {
+    const key = `guard_arc_p${n}`;
+    if (scene.textures.exists(key)) continue;
+    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const p = new Px(24, 66);
+    const cx = -19;
+    const cy = 33;
+    const lim = 0.87;
+    for (let y = 0; y < 66; y++)
+      for (let x = 0; x < 24; x++) {
+        const dx = x + 0.5 - cx;
+        const dy = y + 0.5 - cy;
+        if (Math.abs(Math.atan2(dy, dx)) > lim) continue;
+        const d = Math.hypot(dx, dy);
+        if (d >= 39.5 && d < 40.5) p.set(x, y, lt);
+        else if (d >= 37.5 && d < 39.5) p.set(x, y, base);
+        else if (d >= 36.5 && d < 37.5) p.set(x, y, dk);
+      }
+    p.outline(INK);
+    for (const sy of [1, -1]) {
+      const a = sy * (lim - 0.03);
+      p.set(cx + Math.cos(a) * 38.5 - 0.5, cy + Math.sin(a) * 38.5 - 0.5, 0xffffff);
+    }
+    p.toTexture(scene, key, 3);
+  }
+}
+
+/**
+ * Avisos do troll, todos em pixel 3×:
+ * - `troll_warn`: faixa de chão ladrilhável `Px(16,6)` (48×18), listras diagonais `0xff4a3a/0x8f2430` com
+ *   contorno em cima; 3 quadros (rala, média, cheia) para a pancada que vai chegando.
+ * - `troll_arrow`: seta dupla `»` (30×27), 2 quadros (acesa `0xffb03a`/sombra `0xb06a1e`, apagada) para a investida.
+ * - `troll_shadow`: sombra da pedra em elipse de degraus, 3 quadros que crescem (84×24; tingir nada, preto puro).
+ */
+function makeTrollWarn(scene: Phaser.Scene): void {
+  if (!scene.textures.exists('troll_warn')) {
+    const RED = 0xff4a3a;
+    const RED_D = 0x8f2430;
+    const frames: Px[] = [];
+    for (let f = 0; f < 3; f++) {
+      const p = new Px(16, 6);
+      p.rect(0, 0, 16, 1, INK);
+      for (let y = 1; y < 6; y++)
+        for (let x = 0; x < 16; x++) {
+          const d = (x + y) % 8;
+          if (f === 2) p.set(x, y, d % 4 < 2 ? RED : RED_D);
+          else if (d < 2) p.set(x, y, RED);
+          else if (f === 1 && d < 4) p.set(x, y, RED_D);
+        }
+      frames.push(p);
+    }
+    sheetTexture(scene, 'troll_warn', frames, 3);
+  }
+  if (!scene.textures.exists('troll_arrow')) {
+    const frames: Px[] = [];
+    for (const [c, d] of [[0xffb03a, 0xb06a1e], [0xb06a1e, 0x6a3a14]] as const) {
+      const p = new Px(10, 9);
+      for (let y = 0; y < 7; y++) {
+        const x0 = 3 - Math.abs(y - 3);
+        p.rect(1 + x0, 1 + y, 2, 1, c);
+        p.rect(4 + x0, 1 + y, 2, 1, c);
+      }
+      // Sombra embaixo de cada traço (luz de cima).
+      for (let y = 8; y >= 0; y--) for (let x = 0; x < 10; x++) if (p.get(x, y) === c && p.get(x, y + 1) === -1) p.set(x, y, d);
+      p.outline(INK);
+      frames.push(p);
+    }
+    sheetTexture(scene, 'troll_arrow', frames, 3);
+  }
+  if (!scene.textures.exists('troll_shadow')) {
+    const frames: Px[] = [];
+    for (const [rx, ry] of [[7, 2], [10, 3], [13, 3.6]] as const) {
+      const p = new Px(28, 8);
+      for (let y = 0; y < 8; y++)
+        for (let x = 0; x < 28; x++) {
+          const dx = (x + 0.5 - 14) / rx;
+          const dy = (y + 0.5 - 4) / ry;
+          if (dx * dx + dy * dy <= 1) p.set(x, y, 0x000000);
+        }
+      frames.push(p);
+    }
+    sheetTexture(scene, 'troll_shadow', frames, 3);
+  }
+}
+
+/** Arte do Troll do Vau (meia-lua por jogador e avisos). Também entra em `makeCoopArt`. */
+export function makeTrollArt(scene: Phaser.Scene): void {
+  makeTrollArcs(scene);
+  makeTrollWarn(scene);
+}
+
 /** Gera toda a arte do coop (uma vez). Chamar ao entrar no coop (GameScene/CoopScene `create`). */
 export function makeCoopArt(scene: Phaser.Scene): void {
+  makeTrollArt(scene);
   makeMarkers(scene);
   makeBalloons(scene);
   makeLink(scene);
@@ -476,4 +579,9 @@ export const COOP_TEXTURES = [
   'bolota_idle',
   'bolota_run',
   'bolota_attack',
+  'guard_arc_p1',
+  'guard_arc_p2',
+  'troll_warn',
+  'troll_arrow',
+  'troll_shadow',
 ] as const;

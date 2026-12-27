@@ -32,6 +32,8 @@ export interface LockstepOptions {
 
 /** No máximo esta quantidade de comandos por pacote (o resto vai no seguinte). */
 const MAX_INPUTS = 64;
+/** Resumos mais velhos que isto (em quadros) saem da memória: numa partida longa os mapas não crescem. */
+export const SUM_KEEP = 600;
 
 export class Lockstep {
   /** Próximo quadro a simular. */
@@ -51,6 +53,8 @@ export class Lockstep {
   private peerSums = new Map<number, number>();
   private recentSums: Array<[number, number]> = [];
   private reported = new Set<number>();
+  /** Resumos de quadros abaixo disto já saíram da memória (e os que chegarem atrasados são ignorados). */
+  private sumFloor = 0;
   /** Último quadro do outro de que tenho notícia (-1: nenhuma ainda). */
   peerFrame = -1;
   private peerAdv = 0;
@@ -101,6 +105,11 @@ export class Lockstep {
     this.compare(frame);
   }
 
+  /** Último quadro do outro recebido sem buracos (dá para simular até ele mesmo que o outro já tenha saído). */
+  get remoteThrough(): number {
+    return this.myAck;
+  }
+
   /** Quantos quadros estou à frente do último quadro que o outro me contou. */
   get advantage(): number {
     return this.peerFrame < 0 ? 0 : this.frame - this.peerFrame;
@@ -148,7 +157,7 @@ export class Lockstep {
       this.peerAck = p.ack;
     }
     for (const [f, h] of p.sums) {
-      if (this.reported.has(f)) continue;
+      if (f < this.sumFloor || this.reported.has(f)) continue;
       this.peerSums.set(f, h >>> 0);
       this.compare(f);
     }
@@ -177,5 +186,20 @@ export class Lockstep {
     this.peerSums.delete(f);
     this.reported.add(f);
     if (a !== b) this.onDesync?.(f);
+    this.prune(f - SUM_KEEP);
+  }
+
+  /** Esquece o que estiver abaixo de `floor` (roda a cada resumo comparado, ~21 entradas). */
+  private prune(floor: number): void {
+    if (floor <= this.sumFloor) return;
+    this.sumFloor = floor;
+    for (const k of this.reported) if (k < floor) this.reported.delete(k);
+    for (const k of this.mySums.keys()) if (k < floor) this.mySums.delete(k);
+    for (const k of this.peerSums.keys()) if (k < floor) this.peerSums.delete(k);
+  }
+
+  /** Quantos resumos estão guardados (para o teste de memória). */
+  get sumSizes(): { reported: number; mine: number; peer: number } {
+    return { reported: this.reported.size, mine: this.mySums.size, peer: this.peerSums.size };
   }
 }

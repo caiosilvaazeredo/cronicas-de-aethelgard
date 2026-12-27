@@ -48,6 +48,28 @@ export function endlessPool(list: MakerLevel[]): string[] {
   return list.filter((l) => l.from === 'code' && l.cleared).map((l) => l.uid);
 }
 
+/** O sorteio explicado (MOJ2-03, MOP2-06): `total` = semProva + filtradas + pool.length. */
+export interface EndlessPoolInfo {
+  /** Uids que entram no sorteio. */
+  pool: string[];
+  /** Baixadas guardadas. */
+  total: number;
+  /** Baixadas sem prova de conclusão (não entram). */
+  semProva: number;
+  /** Baixadas com prova que o filtro da aba (etiqueta, favoritas) deixou de fora. */
+  filtradas: number;
+  /** Quantas fases com prova faltam para começar (0 = dá para começar). */
+  falta: number;
+}
+
+/** `all` = todas as fases guardadas; `shown` = as que os filtros da aba deixam ver (padrão: todas). */
+export function endlessPoolInfo(all: MakerLevel[], shown: MakerLevel[] = all): EndlessPoolInfo {
+  const code = all.filter((l) => l.from === 'code');
+  const pool = endlessPool(shown);
+  const proven = code.filter((l) => l.cleared).length;
+  return { pool, total: code.length, semProva: code.length - proven, filtradas: Math.max(0, proven - pool.length), falta: Math.max(0, ENDLESS_MIN - pool.length) };
+}
+
 function shuffle(pool: string[], rnd: () => number, avoidFirst?: string): string[] {
   const a = [...pool];
   for (let i = a.length - 1; i > 0; i--) {

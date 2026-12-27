@@ -7,7 +7,7 @@
  * (cenários, chave, porta e presentes do quebra-cabeça) com formato errado recusa a edição inteira.
  */
 import type { Editable, LevelProps } from './model';
-import { saneDesc, saneGoal, saneShare, saneTags } from './goals';
+import { cleanLine, saneDesc, saneGoal, saneShare, saneTags } from './goals';
 import { saneLight, saneMusic } from './mood';
 import { saneTriggers } from './triggers';
 import { saneChests, saneFoe } from './combos';
@@ -22,16 +22,21 @@ const int = (v: unknown, lo: number, hi: number): boolean => Number.isInteger(v)
 const TILE_MAX = 19;
 const H_MIN = -2;
 const H_MAX = 9;
+/**
+ * Altura (OR2-03): finita, múltipla de 0,25, de -2 a 9. As fases do coop usam meias alturas e
+ * quartos (`[0,5,4.5]`, `[2,12,5.75]`); tile, comprimento e altura do portão continuam inteiros.
+ */
+const hgt = (v: unknown): boolean => num(v) && Number.isInteger(v * 4) && v >= H_MIN && v <= H_MAX;
+const optH = (v: unknown): boolean => v === undefined || v === null || hgt(v);
 /** Ids de inimigo, enfeite e item (mesma regra de `combos.ts`). */
 const ID_RE = /^[a-z][a-z0-9_]{1,23}$/;
-/** Texto cortado por letra (não corta emoji ao meio). */
-const cut = (s: string, n: number): string => {
-  const a = Array.from(s);
-  return a.length > n ? a.slice(0, n).join('') : s;
-};
+/** Nome curto (porta, grupo de alavanca): 1 a 24 letras, sem controle nem formatação invisível. */
+const label = (v: unknown): v is string => typeof v === 'string' && v.length >= 1 && v.length <= 24 && !/[\p{Cc}\p{Cf}]/u.test(v);
 
 /** Tetos de texto (MPOA-03): nome, abertura, vitória e placa. */
 export const TEXT_MAX = { name: 40, intro: 120, winText: 80, sign: 80 } as const;
+/** Linhas da placa do cenário (as do jogo usam até 3). */
+export const SIGN_LINES = 4;
 /** Tetos de peças por cenário (MPOA-02), acima do maior cenário do jogo. */
 export const SCREEN_CAPS = { segments: 30, floats: 30, deco: 40, enemies: 24, storyItems: 24, versusItems: 24, hangers: 12 } as const;
 /** Tamanho máximo de uma edição já limpa (as fases do jogo têm poucos KB). */
@@ -42,33 +47,89 @@ const tup = (v: unknown, n: number): v is any[] => Array.isArray(v) && v.length 
 /** Tupla [número, texto, altura?] (inimigo, enfeite, item, placa). */
 const named = (v: unknown): v is any[] => Array.isArray(v) && v.length >= 2 && num(v[0]) && typeof v[1] === 'string' && (v[2] === undefined || v[2] === null || num(v[2])) && v.every(prim);
 /** Peça de cenário: tile inteiro de 0 a 19, id válido e altura (se houver) de -2 a 9. */
-const piece = (v: unknown): v is any[] => named(v) && int(v[0], 0, TILE_MAX) && ID_RE.test(v[1]) && (v[2] === undefined || v[2] === null || int(v[2], H_MIN, H_MAX));
+const piece = (v: unknown): v is any[] => named(v) && int(v[0], 0, TILE_MAX) && ID_RE.test(v[1]) && optH(v[2]);
+/** Números depois do 3º (MPOA2-01): inteiros de -2 a 40, no máximo 3 deles. */
+const TAIL_MAX = 6;
 /** Lugar [cenário, tile, altura, ...] dentro de uma fase de `n` cenários. */
-const spot = (v: unknown, n: number): v is any[] => tup(v, 3) && int(v[0], 0, n - 1) && int(v[1], 0, TILE_MAX) && int(v[2], H_MIN, H_MAX);
-/** Objeto com cenário e tile numéricos (portas, alavancas, velas...) dentro da fase. */
-const at = (v: unknown, n: number): v is Record<string, any> =>
-  isObj(v) &&
-  int(v.screen, 0, n - 1) &&
-  int(v.tile, 0, TILE_MAX) &&
-  (v.h === undefined || int(v.h, H_MIN, H_MAX)) &&
-  (v.n === undefined || int(v.n, 1, 40)) &&
-  (v.ms === undefined || num(v.ms)) &&
-  Object.values(v).every((x) => prim(x) || (Array.isArray(x) && x.every(prim)));
+const spot = (v: unknown, n: number): v is any[] =>
+  Array.isArray(v) && v.length >= 3 && v.length <= TAIL_MAX && int(v[0], 0, n - 1) && int(v[1], 0, TILE_MAX) && hgt(v[2]) && v.slice(3).every((x) => int(x, -2, 40));
+/** Lugar [cenário, tile, altura, x] com o 4º campo conferido por `ok` (esquema por lista do quebra-cabeça). */
+const spot4 = (ok: (x: unknown) => boolean) => (v: unknown, n: number): boolean => Array.isArray(v) && v.length === 4 && spot(v.slice(0, 3), n) && ok(v[3]);
+/** Tempo de alavanca/vela (MPOA2-07): inteiro de 500 a 30 000 ms (o mesmo do editor). */
+const msOk = (v: unknown): boolean => int(v, 500, 30000);
 
 function list(v: unknown, ok: (x: unknown) => boolean, max = Infinity): unknown[] | undefined {
   return Array.isArray(v) ? v.filter(ok).slice(0, max) : undefined;
 }
 
-/** Trecho de chão ou plataforma: [tile, comprimento, altura?], inteiros (0–19, 1–40, -2–9). */
+/** Trecho de chão ou plataforma: [tile, comprimento, altura?] (tile 0–19 e comprimento 1–40 inteiros; altura -2–9 em quartos). */
 const seg = (x: unknown): boolean => {
   if (!tup(x, 2) || (x as any[]).length > 3) return false;
   const [t, n, h] = x as any[];
-  return int(t, 0, TILE_MAX) && int(n, 1, 40) && (h === undefined || int(h, H_MIN, H_MAX));
+  return int(t, 0, TILE_MAX) && int(n, 1, 40) && (h === undefined || hgt(h));
 };
 
-/** Listas do quebra-cabeça e da casa assombrada (o que não é lista nelas é descartado). */
-const PUZZLE_LISTS = new Set(['ladders', 'springs', 'switches', 'blocks', 'stones', 'trees', 'sheep', 'plates', 'gates', 'crabs']);
-const HAUNT_LISTS = new Set(['doors', 'levers', 'ghostFloors', 'crumbles', 'candles']);
+/**
+ * Esquema de cada lista do quebra-cabeça (MPOA2-01): o 4º/5º campo vira laço, escala ou textura em
+ * `puzzle.ts`, então tem teto. O item fora do esquema sai. Árvore e caranguejo seguem os limites do
+ * editor (1–10) com folga.
+ */
+const PUZZLE_LISTS: Record<string, (v: unknown, n: number) => boolean> = {
+  gates: (v, n) => Array.isArray(v) && v.length === 5 && spot(v.slice(0, 3), n) && int(v[3], 1, 9) && typeof v[4] === 'string' && ID_RE.test(v[4]),
+  ladders: spot4(hgt),
+  trees: spot4((x) => int(x, 1, 10)),
+  crabs: spot4((x) => int(x, 1, 20)),
+  blocks: spot4((x) => x === 'red' || x === 'blue'),
+  plates: spot4((x) => typeof x === 'string' && ID_RE.test(x)),
+  springs: spot,
+  switches: spot,
+  stones: spot,
+  sheep: spot,
+};
+/** Chaves simples conhecidas (o resto sai, MPOA2-07). */
+const PUZZLE_FLAGS = new Set(['keyOnCrab']);
+const HAUNT_FLAGS = new Set(['dark', 'torches']);
+
+/** Campos de cada objeto da casa assombrada e o que cada um aceita (campo estranho sai; campo conhecido com valor errado tira o objeto). */
+const DOOR_SYMBOLS = new Set(['moon', 'redmoon', 'sun', 'star', 'skull']);
+const isBool = (v: unknown) => typeof v === 'boolean';
+const HAUNT_FIELDS: Record<string, Record<string, (v: unknown) => boolean>> = {
+  doors: { id: label, to: label, symbol: (v) => typeof v === 'string' && DOOR_SYMBOLS.has(v), trick: isBool, exit: isBool },
+  levers: { group: label, ms: msOk },
+  ghostFloors: { n: (v) => int(v, 1, 40), group: label },
+  crumbles: { n: (v) => int(v, 1, 40) },
+  candles: { big: isBool },
+};
+const HAUNT_REQUIRED: Record<string, string[]> = { doors: ['id'] };
+
+/** Objeto da casa assombrada limpo (cenário/tile/altura dentro da fase e campos do esquema) ou null. */
+function hauntObj(kind: string, v: unknown, n: number): Record<string, unknown> | null {
+  if (!isObj(v) || !int(v.screen, 0, n - 1) || !int(v.tile, 0, TILE_MAX) || !(v.h === undefined || hgt(v.h))) return null;
+  const fields = HAUNT_FIELDS[kind];
+  const out: Record<string, unknown> = {};
+  for (const [k, x] of Object.entries(v)) {
+    if (k === 'screen' || k === 'tile' || k === 'h') out[k] = x;
+    else if (fields[k]) {
+      if (x === undefined) continue;
+      if (!fields[k](x)) return null;
+      out[k] = x;
+    }
+  }
+  for (const k of HAUNT_REQUIRED[kind] ?? []) if (out[k] === undefined) return null;
+  return out;
+}
+
+/** Fundo (MPOA2-07): limites largos para o que o editor faz (colina usa `s` como largura em px). */
+const BD_KINDS = ['cloud', 'hill', 'house', 'tree', 'dead_tree', 'sail', 'brace', 'web'];
+const inR = (v: unknown, lo: number, hi: number) => num(v) && v >= lo && v <= hi;
+const bdItem = (it: unknown): it is Record<string, unknown> =>
+  isObj(it) &&
+  BD_KINDS.includes(it.k as string) &&
+  inR(it.x, -2000, 51200 + 2000) &&
+  inR(it.y, -2000, 2000) &&
+  inR(it.f, 0.05, 1) &&
+  (it.s === undefined || (it.k === 'hill' ? inR(it.s, 20, 1600) : inR(it.s, 0.05, 4))) &&
+  (it.v === undefined || inR(it.v, -400, 400));
 
 function screen(v: unknown): Record<string, unknown> | null {
   if (!isObj(v)) return null;
@@ -82,7 +143,10 @@ function screen(v: unknown): Record<string, unknown> | null {
   }
   const hangers = list(v.hangers, (x) => int(x, 0, TILE_MAX), SCREEN_CAPS.hangers);
   if (hangers) out.hangers = hangers;
-  if (named(v.sign) && int(v.sign[0], 0, TILE_MAX)) out.sign = [v.sign[0], cut(v.sign[1], TEXT_MAX.sign)];
+  if (named(v.sign) && int(v.sign[0], 0, TILE_MAX)) {
+    const t = cleanLine(v.sign[1], TEXT_MAX.sign, SIGN_LINES);
+    if (t) out.sign = [v.sign[0], t];
+  }
   return out;
 }
 
@@ -109,9 +173,10 @@ function puzzle(v: unknown, n: number): Record<string, unknown> | null {
     } else if (k === 'gifts') {
       if (!Array.isArray(x) || x.length !== 3 || !x.every((g) => spot(g, n))) return null;
       out[k] = x;
-    } else if (PUZZLE_LISTS.has(k)) {
-      if (Array.isArray(x)) out[k] = x.filter((t) => spot(t, n)).slice(0, 60);
-    } else if (prim(x)) out[k] = x;
+    } else if (PUZZLE_LISTS[k]) {
+      const ok = PUZZLE_LISTS[k];
+      if (Array.isArray(x)) out[k] = x.filter((t) => ok(t, n)).slice(0, 60);
+    } else if (PUZZLE_FLAGS.has(k) && isBool(x)) out[k] = x;
   }
   return out;
 }
@@ -123,11 +188,9 @@ function haunt(v: unknown, n: number): Record<string, unknown> | null {
   for (const [k, x] of Object.entries(v)) {
     if (k === 'key') {
       if (spot(x, n)) out.key = x;
-    } else if (k === 'doors') {
-      if (Array.isArray(x)) out.doors = x.filter((d) => at(d, n) && typeof d.id === 'string' && d.id.length <= 24).slice(0, 60);
-    } else if (HAUNT_LISTS.has(k)) {
-      if (Array.isArray(x)) out[k] = x.filter((o) => at(o, n)).slice(0, 60);
-    } else if (prim(x)) out[k] = x;
+    } else if (HAUNT_FIELDS[k]) {
+      if (Array.isArray(x)) out[k] = x.map((o) => hauntObj(k, o, n)).filter((o) => o !== null).slice(0, 60);
+    } else if (HAUNT_FLAGS.has(k) && isBool(x)) out[k] = x;
   }
   return out;
 }
@@ -169,7 +232,11 @@ export function saneEditable(ed: unknown): Editable | null {
     out.haunt = h;
   }
   // Oficina: gatilhos de área (o que está malformado sai; lista vazia fica vazia).
-  const triggers = saneTriggers(ed.triggers, n);
+  // Placa de gatilho: a mesma limpeza de texto das outras placas (MPOA2-06).
+  const triggers = saneTriggers(ed.triggers, n)?.filter((t) => {
+    if (t.a === 'sign') t.t = cleanLine(t.t ?? '', TEXT_MAX.sign);
+    return t.a !== 'sign' || t.t !== '';
+  });
   if (triggers) out.triggers = triggers;
   // Oficina: baús com inimigo (item 12).
   const chests = saneChests(ed.chests, n);
@@ -179,19 +246,16 @@ export function saneEditable(ed: unknown): Editable | null {
     if (a) out.arena = a;
   }
   if (Array.isArray(ed.backdrop) && ed.backdrop.length <= 400) {
-    // Fundo: só tipos conhecidos e números finitos (fator de parallax entre 0,05 e 1).
-    const KINDS = ['cloud', 'hill', 'house', 'tree', 'dead_tree', 'sail', 'brace', 'web'];
-    const num = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
-    const bd = ed.backdrop
-      .filter((it): it is Record<string, unknown> => isObj(it) && KINDS.includes(it.k as string) && num(it.x) && num(it.y) && num(it.f) && (it.f as number) >= 0.05 && (it.f as number) <= 1)
-      .map((it) => ({ k: it.k, x: it.x, y: it.y, f: it.f, ...(num(it.s) ? { s: it.s } : {}), ...(num(it.v) ? { v: it.v } : {}) }));
+    // Fundo: só tipos conhecidos e números dentro dos limites (fator de parallax entre 0,05 e 1).
+    const bd = ed.backdrop.filter(bdItem).map((it) => ({ k: it.k, x: it.x, y: it.y, f: it.f, ...(num(it.s) ? { s: it.s } : {}), ...(num(it.v) ? { v: it.v } : {}) }));
     out.backdrop = bd;
   }
   if (isObj(ed.props)) {
     const props: Record<string, unknown> = {};
     for (const [k, t] of Object.entries(PROP_TYPES)) if (typeof ed.props[k] === t) props[k] = ed.props[k];
     // Textos com teto (um banner de 100 mil letras passa do limite de textura) e ids de cenário curtos.
-    for (const k of ['name', 'intro', 'winText'] as const) if (typeof props[k] === 'string') props[k] = cut(props[k] as string, TEXT_MAX[k]);
+    // Uma linha só, sem controle nem bidi (MPOA2-06).
+    for (const k of ['name', 'intro', 'winText'] as const) if (typeof props[k] === 'string') props[k] = cleanLine(props[k] as string, TEXT_MAX[k]);
     for (const k of ['theme', 'tiles'] as const) if (typeof props[k] === 'string' && !ID_RE.test(props[k] as string)) delete props[k];
     // Oficina: condição de vitória, descrição e etiquetas (malformado vira ausente).
     const goal = saneGoal(ed.props.goal);

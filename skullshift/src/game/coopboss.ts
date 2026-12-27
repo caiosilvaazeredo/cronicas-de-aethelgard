@@ -11,13 +11,16 @@
  *   (`stepBossCoop`, `bossImpact`, `bossExpose`, `bossHit`), com o estado do troll em `CoopState.boss`
  *   (entra no hashCoop). O resto do estado do troll entra em `values()`.
  * - `CoopBoss` é a casca de Phaser: sprite do `troll_swamp` (arte do Tiny Swords já no jogo), meia-lua
- *   `guard_arc` na frente com a cor do jogador-alvo, aviso da pancada, sombras das pedras, barra de vida.
+ *   `guard_arc_p1/p2` na frente com a cor do jogador-alvo, avisos no chão (`troll_warn`, `troll_arrow`),
+ *   sombras das pedras (`troll_shadow`), balão `coop_target` sobre o alvo e barra de vida. A arte é de
+ *   `makeTrollArt` (coopart.ts, chamada por `makeCoopArt`); sem ela cai nos desenhos antigos.
  *   Sem cena (testes) roda só a simulação.
  *
  * O `CoopDirector` (coopscene.ts) é quem chama, uma vez por passo: `collect()` (golpes dos jogadores) →
  * `coopStep` (atenção/viradas) → `step()` (padrões). A GameScene só repassa os tiros (`tryProjectile`).
  */
 import type Phaser from 'phaser';
+import { DEPTH } from '../config';
 import { SeededRng } from '../net/rng';
 import { hashValues } from '../net/hash';
 import type { BossBar } from './boss';
@@ -145,6 +148,14 @@ export class TrollSim {
   /** Tiros que acertaram desde o último passo (aplicados no próximo collect, na ordem). */
   pending: Array<{ p: Pi; x: number; y: number; vy: number }> = [];
   readonly rng: SeededRng;
+  /**
+   * Só para o desenho (balão `coop_target` sobre o alvo): onde cada jogador estava no último passo.
+   * Fora de `values()`/hash e nunca lido pela simulação.
+   */
+  readonly seen: [{ x: number; top: number; alive: boolean }, { x: number; top: number; alive: boolean }] = [
+    { x: 0, top: 0, alive: false },
+    { x: 0, top: 0, alive: false },
+  ];
 
   constructor(readonly o: TrollOpts) {
     this.x = o.x;
@@ -245,6 +256,12 @@ export class TrollSim {
 
   /** Padrões e movimento de um passo (depois de coopStep, que cuida de facing/atordoado/virada). */
   step(b: BossCoopState, pl: readonly [BossPlayer, BossPlayer], diff: CoopDifficulty, ev: CoopEvent[], acts: BossAct[]): void {
+    for (const p of [0, 1] as Pi[]) {
+      const v = this.seen[p];
+      v.x = pl[p].x;
+      v.top = pl[p].feet - pl[p].bodyH;
+      v.alive = pl[p].alive;
+    }
     if (this.phase === 'dead') return;
     if (this.phase === 'enter') {
       if (--this.t <= 0) this.toIdle();
@@ -430,8 +447,18 @@ export class CoopBoss {
   readonly sim: TrollSim;
   private sprite?: Phaser.GameObjects.Sprite;
   private arc?: Phaser.GameObjects.Image;
+  /** Meia-lua já colorida por jogador (sem tint); se não houver, `guard_arc` tingida em escala 1. */
+  private arcPx = false;
+  /** Aviso da pancada: faixa de pixel no chão (3 quadros de força). */
+  private warnTile?: Phaser.GameObjects.TileSprite;
+  /** Aviso da investida: 3 setas `»` no chão, acendendo em sequência. */
+  private arrows: Phaser.GameObjects.Image[] = [];
+  /** Balão "!" sobre a cabeça do jogador-alvo. */
+  private target?: Phaser.GameObjects.Image;
+  /** Desenho antigo dos avisos (só se a arte de pixel não existir). */
   private warn?: Phaser.GameObjects.Graphics;
-  private shadows: Phaser.GameObjects.GameObject[] = [];
+  private shadows: Phaser.GameObjects.Image[] = [];
+  private oldShadows: Phaser.GameObjects.GameObject[] = [];
   private flashF = 0;
   private shown = false;
 
@@ -451,8 +478,18 @@ export class CoopBoss {
     if (s.anims.exists(key)) this.sprite.play(key);
     // Nasce escondida e já na cor do alvo: só aparece quando update() a põe na frente do troll (S4-2: ficava
     // branca e parada no chão da entrada quando o update não rodava).
-    this.arc = s.add.image(o.x, o.floor - TROLL.hurtH * 0.5, 'guard_arc').setDepth(11).setScale(1.6, 1.4).setAlpha(0.75).setTint(TINT[0]).setVisible(false);
-    this.warn = s.add.graphics().setDepth(14);
+    // Na frente do troll (9,5) e atrás dos jogadores, para não tapar quem ela indica.
+    this.arcPx = s.textures.exists('guard_arc_p1') && s.textures.exists('guard_arc_p2');
+    this.arc = s.add.image(o.x, o.floor - TROLL.hurtH * 0.5, this.arcPx ? 'guard_arc_p1' : 'guard_arc').setDepth(DEPTH.fighters - 0.5).setVisible(false);
+    if (!this.arcPx) this.arc.setTint(TINT[0]);
+    if (s.textures.exists('troll_warn')) {
+      this.warnTile = s.add.tileSprite(o.x, o.floor, TROLL.slamReach, 18, 'troll_warn', 0).setOrigin(0.5, 1).setDepth(DEPTH.fighters - 0.6).setVisible(false);
+    }
+    if (s.textures.exists('troll_arrow')) {
+      for (let i = 0; i < 3; i++) this.arrows.push(s.add.image(o.x, o.floor, 'troll_arrow', 1).setOrigin(0.5, 1).setDepth(DEPTH.fighters - 0.6).setVisible(false));
+    }
+    if (s.textures.exists('coop_target')) this.target = s.add.image(o.x, o.floor, 'coop_target').setOrigin(0.5, 1).setDepth(DEPTH.fx).setVisible(false);
+    if (!this.warnTile || !this.arrows.length) this.warn = s.add.graphics().setDepth(14);
   }
 
   get x(): number {
@@ -488,7 +525,12 @@ export class CoopBoss {
   /** Visual a cada quadro de update (não muda a simulação). */
   update(b: BossCoopState | undefined): void {
     const s = this.host.scene;
-    if (!b) this.arc?.setVisible(false);
+    if (!b) {
+      this.arc?.setVisible(false);
+      this.warnTile?.setVisible(false);
+      for (const a of this.arrows) a.setVisible(false);
+      this.target?.setVisible(false);
+    }
     if (!s || !this.sprite || !b) return;
     const sim = this.sim;
     this.sprite.setPosition(sim.x, sim.feet).setFlipX(b.facing < 0);
@@ -501,20 +543,62 @@ export class CoopBoss {
     else this.sprite.clearTint();
     // Meia-lua da frente na cor do alvo (some atordoado, virando, exposto e na derrota).
     const open = !this.shown || sim.phase === 'enter' || b.stun > 0 || b.turning > 0 || b.exposed > 0 || sim.phase === 'dead';
-    this.arc
-      ?.setVisible(!open)
-      .setPosition(sim.x + b.facing * (TROLL.hurtW / 2 + 8), sim.feet - TROLL.hurtH * 0.5)
-      .setFlipX(b.facing < 0)
-      .setTint(TINT[b.target]);
-    // Aviso da pancada: retângulo da área, cada vez mais forte.
-    const g = this.warn!;
+    // Posições inteiras: o pixel 3× não "treme" entre colunas da tela.
+    const arc = this.arc;
+    if (arc) {
+      arc.setVisible(!open).setPosition(Math.round(sim.x + b.facing * (TROLL.hurtW / 2 + 12)), Math.round(sim.feet - TROLL.hurtH * 0.5)).setFlipX(b.facing < 0);
+      if (this.arcPx) {
+        const key = `guard_arc_p${b.target + 1}`;
+        if (arc.texture.key !== key) arc.setTexture(key);
+      } else arc.setTint(TINT[b.target]);
+    }
+    // Balão "!" sobre o alvo (acima da etiqueta P1/P2), enquanto a luta corre.
+    const tv = sim.seen[b.target];
+    const aim = this.shown && sim.phase !== 'enter' && sim.phase !== 'dead' && tv.alive;
+    this.target?.setVisible(aim).setPosition(Math.round(tv.x), Math.round(tv.top - 40));
+
+    // Pancada: faixa de listras no chão da área, mais cheia a cada terço da espera (troca de quadro, sem alpha).
+    const slam = sim.phase === 'slamWarn';
+    const charge = sim.phase === 'chargeWarn';
+    if (this.warnTile) {
+      this.warnTile.setVisible(slam);
+      if (slam) {
+        const k = 1 - sim.t / TROLL.slamWarn;
+        const f = Math.min(2, Math.floor(k * 3));
+        if (String(this.warnTile.frame.name) !== String(f)) this.warnTile.setFrame(f);
+        this.warnTile.setPosition(Math.round(sim.x + b.facing * (TROLL.slamReach / 2)), Math.round(sim.feet + 6));
+      }
+    }
+    // Investida: 3 setas no chão à frente, acendendo uma de cada vez (a "onda" anda para onde ele vai).
+    const lit = Math.floor((TROLL.chargeWarn - sim.t) / 6) % 3;
+    this.arrows.forEach((a, i) => {
+      a.setVisible(charge);
+      if (!charge) return;
+      a.setPosition(Math.round(sim.x + sim.dir * (TROLL.hurtW / 2 + 40 + i * 48)), Math.round(sim.feet + 6)).setFlipX(sim.dir < 0);
+      const f = i === lit ? 0 : 1;
+      if (String(a.frame.name) !== String(f)) a.setFrame(f);
+    });
+    // Sombra das pedras: cresce em 3 degraus até a queda.
+    if (this.shadows.length) {
+      const k = sim.phase === 'stompWarn' ? 1 - sim.t / TROLL.stompWarn : 1;
+      const f = Math.min(2, Math.floor(k * 3));
+      // Pares (borda, miolo): o miolo é o degrau de baixo, e só aparece do 2º degrau em diante.
+      this.shadows.forEach((e, i) => {
+        const g = i % 2 === 0 ? f : f - 1;
+        e.setVisible(g >= 0);
+        if (g >= 0 && String(e.frame.name) !== String(g)) e.setFrame(g);
+      });
+    }
+    // Desenho antigo (só sem a arte de pixel).
+    const g = this.warn;
+    if (!g) return;
     g.clear();
-    if (sim.phase === 'slamWarn') {
+    if (slam && !this.warnTile) {
       const k = 1 - sim.t / TROLL.slamWarn;
       const a = sim.x;
       const z = sim.x + b.facing * TROLL.slamReach;
       g.fillStyle(0xff4a3a, 0.12 + 0.25 * k).fillRect(Math.min(a, z), sim.feet - TROLL.slamH, TROLL.slamReach, TROLL.slamH);
-    } else if (sim.phase === 'chargeWarn') {
+    } else if (charge && !this.arrows.length) {
       g.fillStyle(0xffb03a, 0.2).fillRect(sim.x + (sim.dir > 0 ? 0 : -900), sim.feet - 40, 900, 40);
     }
   }
@@ -547,15 +631,19 @@ export class CoopBoss {
           this.host.sfx?.('boss');
           break;
         case 'shadow':
-          if (s) {
-            const e = s.add.ellipse(a.x, this.sim.feet - 2, TROLL.rockW, 18, 0x000000, 0.35).setDepth(9);
-            this.shadows.push(e);
+          if (s && s.textures.exists('troll_shadow')) {
+            // Duas camadas a 0,35 (borda clara, miolo mais escuro), em degraus de pixel.
+            const x = Math.round(a.x);
+            const y = Math.round(this.sim.feet + 4);
+            this.shadows.push(s.add.image(x, y, 'troll_shadow', 0).setOrigin(0.5, 1).setAlpha(0.35).setDepth(9));
+            this.shadows.push(s.add.image(x, y, 'troll_shadow', 0).setOrigin(0.5, 1).setAlpha(0.35).setDepth(9).setVisible(false));
+          } else if (s) {
+            this.oldShadows.push(s.add.ellipse(a.x, this.sim.feet - 2, TROLL.rockW, 18, 0x000000, 0.35).setDepth(9));
           }
           break;
         case 'rock':
           this.host.shake?.(160, 0.008);
-          for (const o of this.shadows) o.destroy();
-          this.shadows = [];
+          this.clearShadows();
           break;
         case 'defeated':
           this.host.shake?.(600, 0.014);
@@ -578,8 +666,20 @@ export class CoopBoss {
     this.arc = undefined;
     this.warn?.destroy();
     this.warn = undefined;
+    this.warnTile?.destroy();
+    this.warnTile = undefined;
+    for (const a of this.arrows) a.destroy();
+    this.arrows = [];
+    this.target?.destroy();
+    this.target = undefined;
+    this.clearShadows();
+  }
+
+  private clearShadows(): void {
     for (const o of this.shadows) o.destroy();
+    for (const o of this.oldShadows) o.destroy();
     this.shadows = [];
+    this.oldShadows = [];
   }
 }
 

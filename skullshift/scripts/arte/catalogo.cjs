@@ -26,7 +26,16 @@ const FAMILIAS = [
   ['personagens', /(_idle|_run|_attack|_hit|_death|_walk|_jump|_avatar|_swim|_fly|_dash|^ally_|^king|^boss|minion|^shaman|^merchant|^thief|helm|crown|hat_|acc_|^combo_wing|_elite|_tint)/i],
   ['cenario', /./],
 ];
-const familia = (k) => FAMILIAS.find(([, re]) => re.test(k))[0];
+// Exceções que o nome engana (vêm antes das regras gerais): peças do coop por família, peças de fase
+// com nome de interface/mundo, rótulos UUID e símbolos.
+const EXCECOES = [
+  ['efeitos', /^coop_(balloon|formbone|trail|link|target)/],
+  ['interface', /^(coop_mark_|coop_lives|coop_bones|sym_)|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i],
+  ['personagens', /^(pico|bolota)_/],
+  ['mundos', /^(coop_vision|haunt_bg)$/],
+  ['cenario', /^(coop_cocoon_bolota|lock_gate|lock_item|key_item|cloud_plank|ladder_|chest_|gate)/],
+];
+const familia = (k) => (EXCECOES.find(([, re]) => re.test(k)) || FAMILIAS.find(([, re]) => re.test(k)))[0];
 
 (async () => {
   const b = await chromium.launch();
@@ -52,6 +61,27 @@ const familia = (k) => FAMILIAS.find(([, re]) => re.test(k))[0];
     await p.waitForTimeout(1200);
   }
   await ir('game', { mode: 'versus', devices: ['kb-left', 'kb-right'], loadouts: [[], []] }, 2500);
+
+  // Arte gerada sob demanda que nenhuma visita acima garante: peças do coop, escadas de cada mundo,
+  // fundos preguiçosos (lazytex) e o baú/asa do combo. Feito logo antes de listar, porque a troca de
+  // fase libera o que a fase nova não usa.
+  const faltou = await p.evaluate(async () => {
+    const g = window.__skullshift; const sc = g.scene.getScene('game') || g.scene.getScenes(true)[0];
+    const falhas = [];
+    const tenta = async (nome, fn) => { try { await fn(); } catch (e) { falhas.push(`${nome}: ${e.message}`); } };
+    await tenta('coopart', async () => { const m = await import('/src/game/coopart.ts'); m.makeCoopArt(sc); });
+    await tenta('escadas', async () => {
+      const { ladderPalette } = await import('/src/game/secrets.ts'); const { makeLadder } = await import('/src/ui/pixelart.ts');
+      for (const t of ['tilemap', 'tiles_forest', 'tiles_cave', 'tiles_mine', 'tiles_prairie', 'tiles_sand', 'tiles_ship', 'tiles_sky', 'tiles_swamp', 'tiles_volcano']) makeLadder(sc, ladderPalette(t));
+    });
+    await tenta('combo', async () => { const m = await import('/src/game/propart.ts'); m.makeComboArt(sc); });
+    await tenta('lazytex', async () => { const m = await import('/src/game/lazytex.ts'); for (const k of ['volcano_bg', 'cave_bg', 'sky_high', 'haunt_bg', 'sky']) m.makeLazy(k); });
+    const { COOP_TEXTURES } = await import('/src/game/coopart.ts').catch(() => ({ COOP_TEXTURES: [] }));
+    const quer = [...COOP_TEXTURES, 'volcano_bg', 'cave_bg', 'sky_high', 'haunt_bg', 'combo_wing', 'chest_base', 'chest_lid', 'gate', 'gate_top'];
+    for (const k of quer) if (!g.textures.exists(k)) falhas.push(`textura ausente: ${k}`);
+    return falhas;
+  }).catch((e) => [`sob demanda: ${e.message}`]);
+  erros.push(...faltou);
 
   // Exporta as texturas geradas (canvas) e as que não vieram de um arquivo de imagem.
   const lista = await p.evaluate(() => {

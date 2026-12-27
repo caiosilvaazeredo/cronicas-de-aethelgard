@@ -8,7 +8,9 @@ import Phaser from 'phaser';
 import { playFx } from '../game/fx';
 import { duckMusic, jingle, playMusic, setMusicIntensity, type Track } from '../game/music';
 import { between, chance, pickOne, randState } from '../net/random';
-import type { NetSession } from '../net/session';
+import { coopPeerGone, type NetSession } from '../net/session';
+import { coopMapData, LEVEL_MISMATCH, nextCoopLevel, type OnlineMatch } from '../net/match';
+import { GAME_BUILD } from '../net/version';
 import type { NetIntent } from '../net/input';
 import { hashValues } from '../net/hash';
 import { currentOnline, leaveOnline } from '../net/online';
@@ -456,6 +458,8 @@ export class GameScene extends Phaser.Scene {
     // Na luta final as mortes continuam contando de um mundo para o outro.
     this.deaths = data.deaths ?? 0;
     this.ended = false;
+    this.coopWon = false;
+    this.coopEndRefresh = undefined;
     this.transitioning = false;
     this.winner = undefined;
     this.victoryInfo = undefined;
@@ -860,7 +864,8 @@ export class GameScene extends Phaser.Scene {
   private setupCoop(def: LevelDef): void {
     const args = this.coopArgs!;
     this.screen = def.storyStart[0];
-    this.coop = new CoopDirector(this.coopHost(), { ...args, save: args.save ?? (!this.net || this.net.seat === 0) });
+    // Online: os dois assentos guardam a fase vencida no próprio save do coop (V3).
+    this.coop = new CoopDirector(this.coopHost(), { ...args, save: args.save ?? true });
     this.coop.spawnPlayers();
     // As habilidades da dupla não dependem do save da história (e são iguais nos dois aparelhos, no online).
     // Sem picareta (escala qualquer paredão/portão) nem cambalhota (salto 1,34×): as réguas de altura do coop
@@ -986,21 +991,100 @@ export class GameScene extends Phaser.Scene {
   private coopWin(text: string, timeS: number): void {
     if (this.ended) return;
     this.ended = true;
+    this.coopWon = true;
     this.fighters.forEach((f) => (f.intent = emptyIntent()));
     jingle('win');
     this.ui?.banner('PASSARAM OS DOIS!', 2200, `${text}  ·  ${timeS.toFixed(1)} s`);
     const args = this.coopArgs!;
     const net = this.net;
-    if (net) {
-      // Coop online (ARQUITETURA §6): a partida acaba de forma limpa e cada um vai para o mapa do coop do
-      // seu aparelho. Só o assento 0 salvou (e ganha o "recém-vencida"); o assento 1 só volta ao mapa dele.
-      // Relógio real: quem sair primeiro para de mandar comandos e o relógio da cena do outro pararia.
-      const data = { stage: 'map', diff: args.diff, ...(net.seat === 0 ? { justDone: args.level } : {}) };
-      window.setTimeout(() => this.sys.isActive() && this.net === net && leaveOnline(this, { key: 'coop', data }), 2600);
-      return;
-    }
+    const match = net ? currentOnline() : null;
+    if (net && match) return this.coopNetEnd(net, match, args);
     const to = { key: 'coop', data: { stage: 'map', justDone: args.level, devices: this.devices, diff: args.diff } };
     this.time.delayedCall(2600, () => this.scene.start(to.key, to.data));
+  }
+
+  /** Esta cena venceu a fase do coop (o diretor já salvou): a saída do amigo não é mais "O AMIGO SAIU". */
+  private coopWon = false;
+  /** Coop online: redesenha o fim (o amigo saiu, a fase seguinte não bate); vazio fora do fim. */
+  private coopEndRefresh?: () => void;
+
+  /**
+   * Coop online, fim da fase (V4/V5). Cada um avisa o outro pelo canal de controle em que quadro terminou e só
+   * segue quando o outro também terminar (ou depois de 15 s): ninguém sai antes e congela o relógio do outro.
+   * Depois, no próprio GameScene: PRÓXIMA FASE (os dois pedem; quem criou a sala mede de novo e começa a fase
+   * seguinte na MESMA sala) ou MAPA. Depois do chefe não há próxima: os dois vão ao mapa e ao final.
+   */
+  private coopNetEnd(net: NetSession, match: OnlineMatch, args: CoopArgs): void {
+    const mine = () => this.sys.isActive() && this.net === net;
+    const toMap = () => mine() && leaveOnline(this, { key: 'coop', data: coopMapData(net.seat, args.level, args.diff) });
+    const next = nextCoopLevel(args.level);
+    const peer = this.nameOf(1 - net.seat);
+    const K = VIEW.portrait ? 1.6 : 1;
+    const cam = this.cameras.main;
+    const line = (dy: number, size: number, color: string) =>
+      this.add
+        .text(cam.width / 2, cam.height / 2 + dy * K, '', { fontFamily: FONT, fontSize: `${size * K}px`, color, stroke: '#1d1a2b', strokeThickness: 8 * K, align: 'center', wordWrap: { width: cam.width - 120 } })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(DEPTH.fx + 50);
+    const main = line(90, 34, '#ffe066');
+    const sub = line(150, 26, '#fff7dc');
+    let stage: 'wait' | 'menu' | 'asked' = 'wait';
+    main.setText(trf('esperando {0}…', peer));
+    const draw = () => {
+      if (!main.active) return;
+      const alone = match.peerLeft;
+      const bad = match.mismatch;
+      if (stage === 'asked' && !alone && !bad) {
+        main.setText(trf('esperando {0}…', peer));
+        sub.setText(tr('MAPA (B/Esc)'));
+        return;
+      }
+      main.setText(bad ? tr(LEVEL_MISMATCH) : alone ? trf('{0} saiu da partida coop', peer) : tr('PRÓXIMA FASE ▶ (A/Enter/toque)'));
+      main.setColor(bad || alone ? '#ffb3a8' : '#ffe066').setFontSize(`${(bad ? 24 : 34) * K}px`);
+      sub.setText(tr('MAPA (B/Esc)'));
+    };
+    const goNext = () => {
+      if (stage !== 'menu' || !mine() || match.peerLeft || match.mismatch || !next) return;
+      stage = 'asked';
+      match.rematch(next);
+      draw();
+    };
+    const goMap = () => stage !== 'wait' && toMap();
+    const decide = () => {
+      if (stage !== 'wait' || !mine()) return;
+      window.clearTimeout(timer);
+      // Depois do chefe não há próxima fase: os dois vão ao mapa (o final vem com justDone: 'coop_boss').
+      if (!next) return void toMap();
+      stage = 'menu';
+      draw();
+    };
+    match.done(net.lock.frame);
+    const timer = window.setTimeout(decide, 15000);
+    match.onPeerDone(decide);
+    // O amigo já tinha saído (a fase terminou aqui com os comandos que já tinham chegado).
+    if (match.peerLeft) decide();
+    match.onMismatch(() => mine() && draw());
+    // O amigo saiu: ninguém mais a esperar (só sobra o MAPA).
+    this.coopEndRefresh = () => (stage === 'wait' ? decide() : draw());
+    main.setInteractive({ useHandCursor: true }).on('pointerdown', goNext);
+    sub.setInteractive({ useHandCursor: true }).on('pointerdown', goMap);
+    this.events.on('coop-next', goNext);
+    this.events.on('coop-map', goMap);
+    const kb = this.input.keyboard;
+    kb?.on('keydown-ENTER', goNext);
+    kb?.on('keydown-ESC', goMap);
+    const pad = (_p: unknown, b: { index: number }) => (b.index === 0 ? goNext() : b.index === 1 ? goMap() : undefined);
+    this.input.gamepad?.on('down', pad);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      window.clearTimeout(timer);
+      this.coopEndRefresh = undefined;
+      this.events.off('coop-next', goNext);
+      this.events.off('coop-map', goMap);
+      kb?.off('keydown-ENTER', goNext);
+      kb?.off('keydown-ESC', goMap);
+      this.input.gamepad?.off('down', pad);
+    });
   }
 
   /** Alvo dos inimigos: o jogador (história) ou o vivo mais perto (coop). */
@@ -3732,7 +3816,8 @@ export class GameScene extends Phaser.Scene {
     makeComboArt(this);
     if (wings && !e.wing) {
       const d = DEPTH.fighters - 0.1;
-      e.wing = { base: floor, phase: Math.random() * 2, l: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setDepth(d), r: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setFlipX(true).setDepth(d) };
+      // A fase do voo é regra (entra na velocidade): pelo índice do inimigo, nada de sorteio.
+      e.wing = { base: floor, phase: (Math.max(0, this.enemies.indexOf(e)) * 0.73) % 2, l: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setDepth(d), r: this.add.image(f.x, f.feet, 'combo_wing').setOrigin(1, 0.7).setFlipX(true).setDepth(d) };
       e.wing.r.setOrigin(0, 0.7);
       f.armor += 1;
       f.body.setAllowGravity(false);
@@ -4162,8 +4247,16 @@ export class GameScene extends Phaser.Scene {
     };
     net.onClose(() => {
       if (!mineNow()) return;
+      if (this.coop) {
+        // Coop (V4): já venceu aqui → só sobra o MAPA; o outro terminou e os comandos dele até o fim já
+        // chegaram → a fase termina aqui sozinha (e salva); senão, saiu no meio.
+        const v = coopPeerGone(this.coopWon, currentOnline()?.peerDoneFrame, net.remoteThrough);
+        if (v === 'map') return void this.coopEndRefresh?.();
+        if (v === 'finish') return;
+      }
+      // Um dos dois pediu uma fase que o outro não tem (V6): versões diferentes.
+      if (currentOnline()?.leftReason === 'version') return void end(tr('VERSÕES DIFERENTES'), tr('Vocês estão com versões diferentes do jogo. Atualizem os dois.'));
       // Saiu depois do fim: o resultado fica na tela; só a revanche some (ver UIScene).
-      // (Coop: depois da vitória cada um já vai sozinho para o mapa do coop.)
       if (this.ended) {
         if (!over && !this.coop) this.ui?.banner('O AMIGO SAIU', 2200, 'sem revanche desta vez');
         over = true;
@@ -4175,6 +4268,8 @@ export class GameScene extends Phaser.Scene {
       else if (currentOnline()?.leftReason === 'bye') end('VITÓRIA POR W.O.!', trf('{0} desistiu da partida', peer));
       else end('O AMIGO CAIU', 'a conexão caiu · partida sem resultado');
     });
+    // Rastro da divergência (V7): guarda os dois detalhes no aparelho (o do outro chega pelo canal de controle).
+    net.traceDesyncs({ build: GAME_BUILD, mode: this.mode, level: this.coopArgs?.level ?? this.levelIndex }, currentOnline()?.desyncRelay());
     // Divergiu: ninguém vence. Depois do fim, o resultado já mostrado continua valendo.
     net.onDesync(() => !this.ended && end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence'));
   }
@@ -4219,7 +4314,8 @@ export class GameScene extends Phaser.Scene {
     const enemies = this.enemies.map((e) => fighter(e.f));
     const items = this.items.filter((it) => it.active).map((it) => [it.kind, r(it.sprite.x), r(it.floor)]);
     const c = this.chaos;
-    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now), ...(this.coop ? [this.coop.hash()] : [])];
+    // Coop: o diretor, e o quebra-cabeça e o mar quando a fase tem (V2; o Versus não tem nenhum dos três).
+    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now), ...(this.coop ? [this.coop.hash()] : []), ...(this.puzzle?.netValues() ?? []), ...(this.sea?.netValues() ?? [])];
     const flat = [...players.flat(), '|', ...enemies.flat(), '|', ...items.flat(), '|', ...misc] as Array<number | string | boolean>;
     return { hash: hashValues(flat), detail: { players, enemies: enemies.length, items, misc } };
   }

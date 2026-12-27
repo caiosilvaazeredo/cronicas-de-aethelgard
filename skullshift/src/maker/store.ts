@@ -1,7 +1,7 @@
 import type { Editable } from '../editor/model';
 import type { LevelGoal } from '../editor/goals';
 import { saneEditable } from '../editor/sane';
-import { SHARE_REV_MAX, saneDesc, saneTags } from '../editor/goals';
+import { SHARE_REV_MAX, cleanLine, saneDesc, saneTags } from '../editor/goals';
 import { saneGhost } from './ghost';
 
 /**
@@ -36,6 +36,13 @@ export interface MakerLevel {
   rev?: number;
   /** Minhas fases (item 15): assinatura do que foi compartilhado (muda → a versão sobe). */
   sharedSig?: string;
+  /**
+   * Baixadas (OR2-09): assinatura (`sig(canon(ed))`) da fase como chegou no código, intacta. Ao
+   * repassar, a identidade `share` só vai junto se a fase guardada ainda reproduz esta assinatura.
+   */
+  sealSig?: string;
+  /** Baixadas (OR2-09): o saneamento tirou algo do código (a cópia não é a do autor; repassa sem `share`). */
+  pruned?: true;
   created: number;
   updated: number;
 }
@@ -43,6 +50,14 @@ export interface MakerLevel {
 export const MAKER_KEY = 'skullshift.maker.v1';
 /** Limite de fases guardadas (o armazenamento do navegador é pequeno). */
 export const MAKER_MAX = 60;
+/**
+ * Frase que COPIAR leva junto com o código (MOJ2-02): chave PT-BR para `trf(SHARE_TEXT, nome, código)`.
+ * O código vem no fim; `decodeLevelWhy` acha o "SKS1-" mesmo com o prefixo no nome da fase.
+ */
+export const SHARE_TEXT = 'Joga minha fase "{0}" no Skullshift! Abra a Oficina › Jogar código e cole: {1}';
+/** Nome de fase limpo (MPOA2-06): uma linha, sem controle nem bidi, até 40 letras (não parte emoji). */
+const NAME_MAX = 40;
+export const makerName = (v: unknown, fallback: string): string => (typeof v === 'string' && cleanLine(v, NAME_MAX)) || fallback;
 
 /** Estilos de fase para começar (chão, tema do céu/água e regras). */
 export const MAKER_STYLES: Array<{ id: string; name: string; tiles: string; theme: string; swamp?: boolean; ember?: boolean; sky: string; ground: string }> = [
@@ -166,7 +181,7 @@ export function saneMaker(v: unknown): MakerLevel | null {
   const num = (x: unknown, d = 0) => (typeof x === 'number' && Number.isFinite(x) ? x : d);
   return {
     uid: o.uid.slice(0, 40),
-    name: (typeof o.name === 'string' && o.name.trim() ? o.name : 'Fase sem nome').slice(0, 40),
+    name: makerName(o.name, 'Fase sem nome'),
     ed,
     style: typeof o.style === 'string' ? o.style : 'campo',
     from: o.from === 'code' ? 'code' : 'me',
@@ -180,6 +195,8 @@ export function saneMaker(v: unknown): MakerLevel | null {
     ...saneStars(o.stars),
     ...(typeof o.rev === 'number' && Number.isInteger(o.rev) && o.rev >= 1 ? { rev: Math.min(SHARE_REV_MAX, o.rev) } : {}),
     ...(typeof o.sharedSig === 'string' && /^[0-9a-z]{1,16}$/.test(o.sharedSig) ? { sharedSig: o.sharedSig } : {}),
+    ...(typeof o.sealSig === 'string' && /^[0-9a-z]{1,16}$/.test(o.sealSig) ? { sealSig: o.sealSig } : {}),
+    ...(o.pruned === true ? { pruned: true as const } : {}),
     created: num(o.created, Date.now()),
     updated: num(o.updated, Date.now()),
   };
@@ -266,7 +283,7 @@ export function editMaker(uid: string, ed: Editable): MakerLevel | undefined {
   const d = saneDeaths(lv.deathsBy, ed.screens.length).deathsBy;
   if (d) lv.deathsBy = d;
   else delete lv.deathsBy;
-  if (ed.props?.name) lv.name = String(ed.props.name).slice(0, 40);
+  if (ed.props?.name) lv.name = makerName(ed.props.name, lv.name);
   if (!same) {
     lv.cleared = false;
     lv.updated = Date.now();
@@ -386,6 +403,28 @@ function sameCode(list: MakerLevel[], ed: Editable): MakerLevel | undefined {
   return list.find((l) => l.from === 'code' && sig(JSON.stringify(l.ed)) === s && JSON.stringify(l.ed) === key);
 }
 
+/** JSON com as chaves em ordem (a fase recebida e a guardada se comparam sem depender da ordem). */
+export function canon(v: unknown): string {
+  if (Array.isArray(v)) return `[${v.map(canon).join(',')}]`;
+  if (v && typeof v === 'object') {
+    const o = v as Record<string, unknown>;
+    return `{${Object.keys(o).filter((k) => o[k] !== undefined).sort().map((k) => `${JSON.stringify(k)}:${canon(o[k])}`).join(',')}}`;
+  }
+  return JSON.stringify(v) ?? 'null';
+}
+
+/** Selo da baixada (OR2-09): a fase guardada é exatamente a que veio (`sealSig`) ou foi podada (`pruned`). */
+function sealOf(raw: unknown, sane: Editable): { sealSig: string } | { pruned: true } {
+  const c = canon(sane);
+  return c === canon(raw) ? { sealSig: sig(c) } : { pruned: true };
+}
+
+/** A baixada ainda é a cópia do autor (repassa com a mesma identidade)? Baixadas de antes do selo: sim. */
+export function shareKept(lv: MakerLevel): boolean {
+  if (lv.from !== 'code' || lv.pruned) return false;
+  return lv.sealSig === undefined || lv.sealSig === sig(canon(lv.ed));
+}
+
 /** Resultado de guardar um código: a fase (ou a que já estava aqui) ou o motivo de não dar. */
 export type ImportResult = { lv: MakerLevel; existed?: true } | { err: 'invalid' | 'full' | 'storage' };
 
@@ -402,10 +441,10 @@ export function importMakerWhy(ed: Editable, id?: string): ImportResult {
   const dup = sameCode(list, sane);
   if (dup) return { lv: dup, existed: true };
   if (list.length + held.length >= MAKER_MAX) return { err: 'full' };
-  const name = String(sane.props?.name ?? 'Fase compartilhada').slice(0, 40);
+  const name = makerName(sane.props?.name, 'Fase compartilhada');
   const now = Date.now();
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? 'campo';
-  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: codeProven(id, sane), plays: 0, clears: 0, created: now, updated: now };
+  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: codeProven(id, sane), plays: 0, clears: 0, created: now, updated: now, ...sealOf(ed, sane) };
   return putMaker(lv) ? { lv } : { err: 'storage' };
 }
 
@@ -456,8 +495,8 @@ export function filterFav(list: MakerLevel[], only: boolean): MakerLevel[] {
 
 // ---------- item 15: atualizar fase compartilhada mantendo a identidade ----------
 
-/** Assinatura curta (FNV-1a 32 bits, base 36) de um texto. */
-function sig(text: string): string {
+/** Assinatura curta (FNV-1a 32 bits, base 36) de um texto. Também é o selo do código SKS1 (OR2-01, `tools.ts`). */
+export function sig(text: string): string {
   let h = 0x811c9dc5;
   for (let i = 0; i < text.length; i++) {
     h ^= text.charCodeAt(i);
@@ -470,13 +509,19 @@ function sig(text: string): string {
  * O que vai no código ao compartilhar (hub e editor chamam isto antes de `encodeLevel`).
  * Minhas fases: precisa da prova de conclusão; põe o nome e `props.share = { o: uid, r: versão }`;
  * a versão sobe (e é gravada) só quando a fase mudou desde o último compartilhamento (nome,
- * descrição e etiquetas contam). Baixadas: passam adiante como vieram (mesma identidade).
+ * descrição e etiquetas contam). Baixadas: passam adiante como vieram (mesma identidade), menos as podadas
+ * ou mudadas desde que chegaram (`shareKept`, OR2-09), que vão sem `share`.
  * Null se a fase não existe ou ainda não tem prova.
  */
 export function shareEd(uid: string): Editable | null {
   const lv = getMaker(uid);
   if (!lv) return null;
-  if (lv.from === 'code') return { ...lv.ed, props: { ...(lv.ed.props ?? {}), name: lv.name } };
+  if (lv.from === 'code') {
+    // OR2-09: cópia podada ou mudada desde que chegou vai sem a identidade (entra como fase nova).
+    const props = { ...(lv.ed.props ?? {}), name: lv.name };
+    if (!shareKept(lv)) delete props.share;
+    return { ...lv.ed, props };
+  }
   if (!lv.cleared) return null;
   const props = { ...(lv.ed.props ?? {}), name: lv.name };
   delete props.share;
@@ -527,7 +572,7 @@ export function replaceMaker(uid: string, ed: Editable, id?: string): MakerLevel
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? old.style;
   const lv: MakerLevel = {
     uid: old.uid,
-    name: String(sane.props?.name ?? old.name).slice(0, 40),
+    name: makerName(sane.props?.name, old.name),
     ed: sane,
     style: st,
     from: 'code',
@@ -538,6 +583,7 @@ export function replaceMaker(uid: string, ed: Editable, id?: string): MakerLevel
     ...(old.stars ? { stars: old.stars } : {}),
     created: old.created,
     updated: Date.now(),
+    ...sealOf(ed, sane),
   };
   return putMaker(lv) ? lv : null;
 }

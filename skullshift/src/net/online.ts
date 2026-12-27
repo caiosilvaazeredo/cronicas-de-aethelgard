@@ -1,10 +1,11 @@
 import type Phaser from 'phaser';
 import type { DeviceId } from '../game/controls';
-import { versusLevels } from '../game/level';
+import { LEVELS, versusLevels } from '../game/level';
 import { coopIndex } from '../game/coopslot';
 import { COOP_LEVEL_IDS } from '../data/coop';
 import { inputMode } from '../ui/hotkey';
-import type { OnlineMatch } from './match';
+import { hashValues } from './hash';
+import { coopSeatArgs, type LevelSig, type OnlineMatch } from './match';
 import { seatNames } from './invite';
 import { NetSession } from './session';
 
@@ -39,8 +40,19 @@ function watchAway(match: OnlineMatch): void {
   match.onPeerLeft(() => stopAway?.());
 }
 
+/**
+ * Assinatura da fase (V6): a fase inteira em JSON, resumida. Os dois conferem antes de começar; uma fase mexida
+ * no editor (ou um jogo desatualizado) daria partidas diferentes e um desync no meio. No coop vale o id.
+ */
+export const levelSig: LevelSig = (s) => {
+  const i = s.mode === 'coop' ? (s.coop && COOP_LEVEL_IDS.includes(s.coop.level) ? coopIndex(s.coop.level) : -1) : s.level;
+  const def = LEVELS[i];
+  return def ? hashValues([JSON.stringify(def)]) : undefined;
+};
+
 export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
   active = match;
+  match.sigOf = levelSig;
   watchAway(match);
   match.onStart((m) => {
     if (active !== match) return;
@@ -55,9 +67,9 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
     const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;
     const devices: DeviceId[] = m.seat === 0 ? [mine, other] : [other, mine];
     const names = seatNames(m.seat, match.name, match.peerName);
-    // Coop: Pico é o assento 0 (quem criou a sala), Bolota o 1; semente da sala no diretor; só o assento 0 salva.
+    // Coop: Pico é o assento 0 (quem criou a sala), Bolota o 1; semente da sala no diretor; os dois salvam (V3).
     const data = coop
-      ? { mode: 'coop', devices, level, net, names, coop: { level: coop.level, diff: coop.diff, seed: m.seed, save: m.seat === 0 } }
+      ? { mode: 'coop', devices, level, net, names, coop: coopSeatArgs(m.seat, coop, m.seed) }
       : { mode: 'versus', devices, level, loadouts: m.loadouts, net, names };
     topScene(game).scene.start('loading', { next: 'game', data });
   });

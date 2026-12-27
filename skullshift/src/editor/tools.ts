@@ -7,6 +7,7 @@
  * - código de compartilhamento de uma fase (Mario Maker: código do nível).
  */
 import { SCREEN_TILES, groundAtEl, hasHeight, moveElement, screenCount, type El, type Editable } from './model';
+import { sig } from '../maker/store';
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 type AnyDef = Record<string, any>;
@@ -223,38 +224,78 @@ async function pipe(bytes: Uint8Array, t: CompressionStream | DecompressionStrea
   return out;
 }
 
-/** Código curto (texto) com uma fase editada: "SKS1-..." (comprimido). */
+/**
+ * Código curto (texto) com uma fase editada: "SKS1-<corpo>.<selo>" (corpo comprimido; selo =
+ * FNV-1a 32 do corpo em base 36, OR2-01). O `deflate-raw` não tem soma de verificação: sem o selo,
+ * 1 em 12 trocas de uma letra abria outra fase calada. O jogo antigo lê o corpo e para no ".".
+ */
 export async function encodeLevel(id: string, ed: Editable): Promise<string> {
   const raw = new TextEncoder().encode(JSON.stringify({ id, ed }));
-  return PREFIX + toB64(await pipe(raw, new CompressionStream('deflate-raw')));
+  const body = toB64(await pipe(raw, new CompressionStream('deflate-raw')));
+  return `${PREFIX}${body}.${sig(body)}`;
 }
 
-/** Por que um texto colado não abriu como fase (o hub mostra uma mensagem para cada caso). */
-export type DecodeWhy = 'prefix' | 'cut' | 'newer' | 'big' | 'format';
-export type Decoded = { ok: true; id: string; ed: Editable } | { ok: false; why: DecodeWhy };
+/** Por que um texto colado não abriu como fase (o hub mostra uma mensagem para cada caso). `typo`: o selo não bate (uma letra mudou). */
+export type DecodeWhy = 'prefix' | 'cut' | 'newer' | 'big' | 'format' | 'typo';
+/** `sealed`: o código trazia selo e ele bate (sem selo, código de versão antiga: aceito como antes). */
+export type Decoded = { ok: true; id: string; ed: Editable; sealed: boolean } | { ok: false; why: DecodeWhy };
+
+/**
+ * Confere o selo depois do corpo (`after` = o texto logo depois dele). `none`: sem selo (código
+ * antigo); `ok`: bate (ou foi cortado no meio do selo, que ainda confere); `bad`: uma letra mudou.
+ */
+function sealCheck(body: string, after: string): 'none' | 'ok' | 'bad' {
+  const m = /^\.([0-9a-z\s\u00a0\u200b-\u200d\u2060\ufeff]*)/.exec(after);
+  if (!m) return 'none';
+  const got = m[1].replace(GAPS, '');
+  const want = sig(body);
+  return got.startsWith(want) || want.startsWith(got) ? 'ok' : 'bad';
+}
 
 /** Espaços, quebras e invisíveis que mensageiros inserem no meio do código (NBSP, largura zero, BOM). */
 const GAPS = /[\s\u00a0\u200b-\u200d\u2060\ufeff]+/g;
 
+/** Quantos "SKS1-" de um mesmo texto são tentados (a frase de compartilhar pode ter o prefixo no nome da fase). */
+const PREFIX_TRIES = 8;
+
 /**
  * Lê um código de fase achado em qualquer ponto do texto ("Joga minha fase! SKS1-…"), sem os
- * espaços que o mensageiro pôs no meio, e diz o motivo quando não dá.
+ * espaços que o mensageiro pôs no meio, e diz o motivo quando não dá. Com mais de um "SKS1-" no
+ * texto, vale o primeiro que abre; se nenhum abre, o motivo do último (o código vem no fim da frase).
  */
 export async function decodeLevelWhy(text: string): Promise<Decoded> {
   const t = String(text ?? '');
-  const at = t.indexOf(PREFIX);
+  let at = t.indexOf(PREFIX);
   if (at < 0) {
     // "SKS2-…": código de uma versão mais nova do jogo.
     const v = /SKS(\d+)-/.exec(t);
     return { ok: false, why: v && Number(v[1]) > 1 ? 'newer' : 'prefix' };
   }
-  const tail = t.slice(at + PREFIX.length);
+  let last: Decoded = { ok: false, why: 'cut' };
+  for (let i = 0; at >= 0 && i < PREFIX_TRIES; i++, at = t.indexOf(PREFIX, at + PREFIX.length)) {
+    last = await decodeTail(t.slice(at + PREFIX.length));
+    if (last.ok) return last;
+  }
+  return last;
+}
+
+/** O texto logo depois de um "SKS1-". */
+async function decodeTail(tail: string): Promise<Decoded> {
   // Primeiro só até o primeiro espaço (texto depois do código); se não abrir, juntando os pedaços
   // que o mensageiro quebrou em linhas.
   const strict = /^[A-Za-z0-9_-]*/.exec(tail)![0];
-  const loose = /^[A-Za-z0-9_\-\s\u00a0\u200b-\u200d\u2060\ufeff]*/.exec(tail)![0].replace(GAPS, '');
-  const first = await decodeBody(strict);
-  return first.ok || loose === strict ? first : decodeBody(loose);
+  const looseRaw = /^[A-Za-z0-9_\-\s\u00a0\u200b-\u200d\u2060\ufeff]*/.exec(tail)![0];
+  const loose = looseRaw.replace(GAPS, '');
+  const first = await sealed(strict, tail.slice(strict.length));
+  return first.ok || loose === strict ? first : sealed(loose, tail.slice(looseRaw.length));
+}
+
+/** Corpo com o selo conferido: selo que não bate é `typo`, mesmo se o corpo abrisse (abriria outra fase). */
+async function sealed(body: string, after: string): Promise<Decoded> {
+  const seal = sealCheck(body, after);
+  if (seal === 'bad') return { ok: false, why: 'typo' };
+  const r = await decodeBody(body);
+  return r.ok ? { ...r, sealed: seal === 'ok' } : r;
 }
 
 async function decodeBody(body: string): Promise<Decoded> {
@@ -272,7 +313,7 @@ async function decodeBody(body: string): Promise<Decoded> {
     // Texto que descomprime pela metade: faltou o fim do código.
     return { ok: false, why: 'cut' };
   }
-  return typeof v?.id === 'string' && Array.isArray(v?.ed?.screens) ? { ok: true, id: v.id, ed: v.ed as Editable } : { ok: false, why: 'format' };
+  return typeof v?.id === 'string' && Array.isArray(v?.ed?.screens) ? { ok: true, id: v.id, ed: v.ed as Editable, sealed: false } : { ok: false, why: 'format' };
 }
 
 /** Lê um código de fase (ou null se não for um código válido). */

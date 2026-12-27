@@ -56,6 +56,8 @@ const PALETTES: Record<string, LadderPalette> = {
   forest: { id: 'forest', wood: [0xb98a5a, 0x8c5f3a, 0x5f3d26, 0x40281a], rope: [0xd9c48e, 0x9c8758], vine: [0x6fbf4a, 0x3f8a32, 0x22561f], flower: 0xf2e46a },
   cave: { id: 'cave', wood: [0xa8b4c4, 0x7c889c, 0x566173, 0x3a4152], rope: [0xcfd6dc, 0x8f9aa6], vine: [0x6fd6c0, 0x3ba08f, 0x1f6660] },
   prairie: { id: 'prairie', wood: [0xf2d08a, 0xd4a55a, 0xa57839, 0x7a5426], rope: [0xfff0bf, 0xc9b27a], vine: [0xb8e070, 0x86b847, 0x55802c], flower: 0xffffff },
+  // Mina: a madeira das vigas (`mine_brace`) e sem cipó; o enrolado usa a cor da corda.
+  mine: { id: 'mine', wood: [0xa8743f, 0x8a5a35, 0x5a3a22, 0x3a2416], rope: [0xd9c48e, 0x9c8758], vine: [0xd9c48e, 0xbba673, 0x9c8758] },
   sand: { id: 'sand', wood: [0xf0e2c4, 0xcdb896, 0x9e8a6a, 0x6e5f49], rope: [0xfff4d8, 0xc8b48a], vine: [0x7fd0a0, 0x3f9c74, 0x23664c] },
   ship: { id: 'ship', wood: [0xc08458, 0x8e5636, 0x633620, 0x452212], rope: [0xf2e2b0, 0xb79f6c], vine: [0x88c070, 0x557f45, 0x34522b] },
   sky: { id: 'sky', wood: [0xfbf6ec, 0xe2d6c2, 0xb8a990, 0x8a7a64], rope: [0xffe3a8, 0xc9a46a], vine: [0xa6e88a, 0x6cc25e, 0x3f8a42], flower: 0xff9fd0 },
@@ -67,7 +69,7 @@ const BY_TILES: Record<string, string> = {
   tilemap: 'grass',
   tiles_forest: 'forest',
   tiles_cave: 'cave',
-  tiles_mine: 'cave',
+  tiles_mine: 'mine',
   tiles_prairie: 'prairie',
   tiles_sand: 'sand',
   tiles_ship: 'ship',

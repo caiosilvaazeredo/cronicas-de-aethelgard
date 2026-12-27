@@ -4,8 +4,9 @@ import { recolorSheet } from './sheets';
 
 /** Rei Tubarão-Arpão: azul-real e ouro (espinhos dourados, olhos vermelhos). */
 const KING_SHARK_PALETTE: Record<number, number> = {
-  0x289092: 0x1e3a8a,
-  0x195d6b: 0x10204a,
+  // Azul-real em 3 tons; o mais escuro bem acima do contorno (R2-06).
+  0x289092: 0x2a50b0,
+  0x195d6b: 0x1e3a7a,
   0x40ac92: 0x3a6ad8,
   0xbfc3bf: 0xf4e4b0,
   0xe0dbcf: 0xfff1c8,

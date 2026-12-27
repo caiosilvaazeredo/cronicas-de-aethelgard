@@ -62,11 +62,33 @@ export function saneGoal(v: unknown): LevelGoal | undefined {
   return { k, n: Math.min(g.max, Math.max(g.min, n)) };
 }
 
+/** Caracteres de direção do texto (bidi): invertem ou embaralham o que vem depois (MPOA2-06). */
+const BIDI_RE = /[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g;
+/** Emenda de emoji (ZWJ) ou seletor de variação que sobrou solto no fim depois do corte. */
+const DANGLING_RE = /[\u200d\ufe0e\ufe0f]+$/;
+
+/**
+ * Texto limpo (MPOA2-06): sem caracteres de controle, sem marcas bidi, espaços juntados, sem espaço
+ * nas pontas e cortado por letra (`n` letras; não parte emoji ao meio). Com `lines` = 1 (nome,
+ * abertura, vitória, gatilho de placa, descrição) as quebras viram espaço; a placa do cenário guarda
+ * até `lines` linhas (as do jogo usam até 3) e linhas vazias saem.
+ */
+export function cleanLine(s: string, n: number, lines = 1): string {
+  const parts = s
+    .replace(BIDI_RE, '')
+    .split(/\r\n|[\n\r\u2028\u2029]/)
+    .map((l) => l.replace(/\p{Cc}/gu, ' ').replace(/\s+/g, ' ').trim())
+    .filter(Boolean);
+  const keep = Math.max(1, lines) - 1;
+  const t = [...parts.slice(0, keep), parts.slice(keep).join(' ')].filter(Boolean).join('\n');
+  const a = Array.from(t);
+  return a.length > n ? a.slice(0, n).join('').replace(DANGLING_RE, '').trim() : t;
+}
+
 /** Descrição limpa (sem quebras, sem espaços nas pontas, até 140 letras) ou undefined se vazia. */
 export function saneDesc(v: unknown): string | undefined {
   if (typeof v !== 'string') return undefined;
-  const s = Array.from(v.replace(/\s+/g, ' ').trim()).slice(0, DESC_MAX).join('').trim();
-  return s || undefined;
+  return cleanLine(v, DESC_MAX) || undefined;
 }
 
 /** Etiquetas limpas (só as conhecidas, sem repetir, até 2) ou undefined se nenhuma. */

@@ -1304,60 +1304,146 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
   };
   sheetTexture(scene, 'spring', [spring(false), spring(true)], 3);
 
-  // Blocos vermelho e azul (ligados: cheios; desligados: só o contorno tracejado).
-  for (const [name, c, light, dark] of [
-    ['red', 0xe04848, 0xff8a7a, 0x8a2034],
-    ['blue', 0x2f86e0, 0x8fd9ff, 0x1c4f8a],
+  // Pedra do tilemap em 3 tons (luz em cima à esquerda) e multiplicador de tom para as peças desligadas.
+  const STONE = [0x9aa6b0, 0x6e7a88, 0x4a5260] as const;
+  const dim = (c: number, f: number) =>
+    (Math.round(((c >> 16) & 255) * f) << 16) | (Math.round(((c >> 8) & 255) * f) << 8) | Math.round((c & 255) * f);
+
+  // Blocos vermelho e azul: bloco de pedra com gema no centro. Desligado: a mesma pedra
+  // inteira em tons × 0,6 e a gema apagada (o "fantasma" vem do alpha no uso, não do desenho).
+  const block = (gem: readonly [number, number, number], on: boolean) => {
+    const [L, M, D] = on ? STONE : (STONE.map((c) => dim(c, 0.6)) as unknown as typeof STONE);
+    const p = new Px(32, 32);
+    p.rect(1, 1, 30, 30, M);
+    p.rect(1, 1, 30, 2, L);
+    p.rect(1, 1, 2, 30, L);
+    p.rect(1, 29, 30, 2, D);
+    p.rect(29, 1, 2, 30, D);
+    p.set(1, 30, M), p.set(2, 29, M), p.set(30, 1, M), p.set(29, 2, M);
+    // Lascas e veios da pedra.
+    for (const [x, y] of [[6, 7], [7, 7], [24, 6], [6, 23], [7, 24], [23, 25], [24, 25], [25, 24]]) p.set(x, y, D);
+    for (const [x, y] of [[5, 6], [23, 5], [5, 22], [22, 24]]) p.set(x, y, L);
+    // Engaste da gema (losango escuro) e a gema em 3 tons.
+    const cx = 15.5, cy = 15.5;
+    for (let y = 0; y < 32; y++)
+      for (let x = 0; x < 32; x++) {
+        const d = Math.abs(x - cx) + Math.abs(y - cy);
+        if (d <= 8) p.set(x, y, D);
+        if (d <= 6) {
+          if (!on) p.set(x, y, 0x3a3a48);
+          else p.set(x, y, x + y < 29 ? gem[0] : x + y > 33 ? gem[2] : gem[1]);
+        }
+      }
+    if (on) p.set(13, 12, 0xffffff), p.set(12, 13, gem[0]);
+    else p.set(13, 13, 0x4a4a5a);
+    p.outline(INK);
+    return p;
+  };
+  for (const [name, gem] of [
+    ['red', [0xff8a7a, 0xe04848, 0x8a2034]],
+    ['blue', [0x8fd9ff, 0x2f86e0, 0x1c4f8a]],
   ] as const) {
-    const on = new Px(32, 32);
-    on.rect(1, 1, 30, 30, c);
-    on.rect(1, 1, 30, 3, light);
-    on.rect(1, 1, 3, 30, light);
-    on.rect(1, 28, 30, 3, dark);
-    on.rect(28, 1, 3, 30, dark);
-    on.rect(12, 12, 8, 8, light);
-    on.rect(14, 14, 4, 4, c);
-    on.outline(INK);
-    on.toTexture(scene, `block_${name}`, 2);
-    const off = new Px(32, 32);
-    for (let i = 1; i < 31; i++) if (i % 4 < 2) off.set(i, 1, c), off.set(i, 30, c), off.set(1, i, c), off.set(30, i, c);
-    off.toTexture(scene, `block_${name}_off`, 2);
+    block(gem, true).toTexture(scene, `block_${name}`, 2);
+    block(gem, false).toTexture(scene, `block_${name}_off`, 2);
   }
 
-  // Alavanca de cor (vermelha / azul) — usa o desenho da alavanca da casa assombrada.
-  for (const [name, c] of [
-    ['red', 0xe04848],
-    ['blue', 0x2f86e0],
+  // Alavanca de cor (vermelha / azul): base de pedra, haste de ferro e pomo na cor da gema.
+  for (const [name, gem] of [
+    ['red', [0xff8a7a, 0xe04848, 0x8a2034]],
+    ['blue', [0x8fd9ff, 0x2f86e0, 0x1c4f8a]],
   ] as const) {
     const p = new Px(16, 16);
-    p.rect(2, 12, 12, 4, 0x5c5276);
-    p.rect(2, 12, 12, 1, 0x6e6488);
+    p.rect(2, 12, 12, 4, STONE[1]);
+    p.rect(2, 12, 12, 1, STONE[0]);
+    p.rect(2, 12, 1, 4, STONE[0]);
+    p.rect(2, 15, 12, 1, STONE[2]);
+    p.rect(13, 13, 1, 3, STONE[2]);
+    p.rect(6, 11, 4, 1, STONE[2]);
     const dir = name === 'red' ? -1 : 1;
-    for (let k = 0; k < 9; k++) p.set(8 + dir * Math.floor(k / 2), 11 - k, 0x8a95a3);
-    p.disc(8 + dir * 4, 2, 2, c);
-    p.set(8 + dir * 4 - 1, 1, 0xffffff);
+    for (let k = 0; k < 9; k++) {
+      const x = 8 + dir * Math.floor(k / 2);
+      p.set(x, 11 - k, 0x8a95a3);
+      p.set(x + 1, 11 - k, 0x5c6474);
+    }
+    const kx = 8 + dir * 4;
+    p.disc(kx, 2, 2, gem[1]);
+    p.set(kx + 1, 3, gem[2]), p.set(kx + 2, 2, gem[2]), p.set(kx, 4, gem[2]);
+    p.set(kx - 1, 1, gem[0]), p.set(kx, 1, gem[0]), p.set(kx - 1, 2, gem[0]);
+    p.set(kx - 1, 1, 0xffffff);
     p.outline(INK);
     p.toTexture(scene, `switch_${name}`, 3);
   }
 
-  // Placa de pressão (solta / apertada).
-  for (const [key, h] of [
-    ['plate_up', 4],
-    ['plate_down', 2],
+  // Placa de pressão (solta / apertada): moldura de pedra com botão de latão e losango gravado.
+  const BRASS = [0xffe066, 0xd8a530, 0x8a6a1a] as const;
+  for (const [key, down] of [
+    ['plate_up', false],
+    ['plate_down', true],
   ] as const) {
     const p = new Px(28, 8);
-    p.rect(1, 8 - h, 26, h, 0xd8a530);
-    p.rect(1, 8 - h, 26, 1, 0xffe066);
+    // Laje e bordas da moldura.
+    p.rect(1, 5, 26, 1, STONE[1]);
+    p.rect(1, 6, 26, 1, STONE[2]);
+    for (const x0 of [1, 23]) {
+      p.rect(x0, 3, 4, 3, STONE[1]);
+      p.rect(x0, 3, 4, 1, STONE[0]);
+      p.rect(x0, 3, 1, 3, STONE[0]);
+      p.rect(x0 + 3, 4, 1, 2, STONE[2]);
+    }
+    if (!down) {
+      p.rect(5, 1, 18, 4, BRASS[1]);
+      p.rect(5, 1, 18, 1, BRASS[0]);
+      p.rect(5, 1, 1, 3, BRASS[0]);
+      p.rect(5, 4, 18, 1, BRASS[2]);
+      p.rect(22, 2, 1, 3, BRASS[2]);
+      p.set(13, 1, BRASS[2]), p.set(14, 1, BRASS[2]);
+      p.rect(12, 2, 4, 1, BRASS[2]);
+      p.set(13, 3, BRASS[2]), p.set(14, 3, BRASS[2]);
+      p.set(13, 2, BRASS[0]);
+    } else {
+      // Afundado 2 px, no meio-tom (sem brilho em cima).
+      p.rect(5, 3, 18, 2, BRASS[1]);
+      p.rect(5, 4, 18, 1, BRASS[2]);
+      p.rect(12, 3, 4, 1, BRASS[2]);
+      p.set(13, 4, 0x6a5010), p.set(14, 4, 0x6a5010);
+    }
     p.outline(INK);
     p.toTexture(scene, key, 2);
   }
 
-  // Portão de ferro (tile 64x64).
+  // Portão de ferro. `gate` é o corpo (tile 64x64 que se empilha): barras em 3 tons e uma só
+  // travessa no meio. `gate_top` é a peça de cima: pontas de lança e a travessa do topo.
+  const IRON = [0x9aa3b5, 0x6c7385, 0x4c5262] as const;
+  const BARS = [3, 11, 19, 27];
+  const bar = (p: Px, cx: number, y0: number) => {
+    for (let y = y0; y < 32; y++) p.set(cx - 1, y, IRON[0]), p.set(cx, y, IRON[1]), p.set(cx + 1, y, IRON[2]);
+  };
+  const crossbar = (p: Px, y: number) => {
+    p.rect(0, y, 32, 1, IRON[0]);
+    p.rect(0, y + 1, 32, 1, IRON[1]);
+    p.rect(0, y + 2, 32, 1, IRON[2]);
+    for (const cx of BARS) p.set(cx, y + 1, IRON[0]), p.set(cx + 1, y + 2, 0x3a3f4c);
+  };
   const gate = new Px(32, 32);
-  for (let x = 3; x < 32; x += 7) for (let y = 0; y < 32; y++) gate.set(x, y, 0x6c7385), gate.set(x + 1, y, 0x4c5262);
-  for (const y of [4, 27]) gate.rect(0, y, 32, 3, 0x4c5262), gate.rect(0, y, 32, 1, 0x9aa3b5);
+  for (const cx of BARS) bar(gate, cx, 0);
+  crossbar(gate, 15);
   gate.outline(INK);
   gate.toTexture(scene, 'gate', 2);
+
+  const gateTop = new Px(32, 32);
+  for (const cx of BARS) {
+    bar(gateTop, cx, 9);
+    // Ponta de lança em losango.
+    gateTop.set(cx, 3, IRON[0]);
+    gateTop.set(cx - 1, 4, IRON[0]), gateTop.set(cx, 4, IRON[0]), gateTop.set(cx + 1, 4, IRON[1]);
+    gateTop.set(cx - 2, 5, IRON[0]), gateTop.set(cx - 1, 5, IRON[1]), gateTop.set(cx, 5, IRON[1]), gateTop.set(cx + 1, 5, IRON[2]), gateTop.set(cx + 2, 5, IRON[2]);
+    gateTop.set(cx - 1, 6, IRON[1]), gateTop.set(cx, 6, IRON[1]), gateTop.set(cx + 1, 6, IRON[2]);
+    gateTop.set(cx, 7, IRON[2]);
+    gateTop.set(cx - 1, 8, IRON[0]), gateTop.set(cx, 8, IRON[1]), gateTop.set(cx + 1, 8, IRON[2]);
+  }
+  crossbar(gateTop, 11);
+  gateTop.outline(INK);
+  gateTop.toTexture(scene, 'gate_top', 2);
 
   // Rolo de filme (item secreto que abre a fase em preto e branco).
   const reel = new Px(18, 18);

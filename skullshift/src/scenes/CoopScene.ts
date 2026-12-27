@@ -27,6 +27,7 @@ import { noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
 import { PLAYER_HEX, PLAYER_TINT, pillButton, playerBadge } from '../ui/devices';
 import { hotkey, inputMode, PAD, type InputMode } from '../ui/hotkey';
+import { Px } from '../ui/pixelart';
 
 /**
  * Modo coop "O Elo Partido" (docs/coop/GDD-COOP.md §7.4, ARQUITETURA.md §7): tudo o que fica fora
@@ -155,6 +156,8 @@ export class CoopScene extends Phaser.Scene {
   private dlgDone = false;
   // Mapa
   private mapInfoTitle?: Phaser.GameObjects.Text;
+  /** Visto de pixel ao lado do título da fase já vencida. */
+  private mapInfoCheck?: Phaser.GameObjects.Image;
   private mapInfo?: Phaser.GameObjects.Text;
   private walkers: Phaser.GameObjects.Sprite[] = [];
   private nodeXY: Array<[number, number]> = [];
@@ -196,6 +199,7 @@ export class CoopScene extends Phaser.Scene {
     finishBeasts(LAZY_CHARS);
     makeLazy('troll_idle');
     makeCoopArt(this);
+    makeMapIcons(this);
     playMusic(this.stage === 'ending' ? 'story' : 'world');
     if (this.stage === 'intro') {
       // Primeira vez: depois da abertura vem a dupla. Revendo pelo mapa: volta ao mapa.
@@ -346,10 +350,9 @@ export class CoopScene extends Phaser.Scene {
           .text(cx, top + (P ? 46 : 38), HERO[i].name, { fontFamily: FONT, fontSize: P ? '60px' : '40px', color: PLAYER_HEX[i], stroke: '#10223a', strokeThickness: 9 })
           .setOrigin(0.5),
       );
-      // O bicho em pixel art, ampliado em múltiplo inteiro.
+      // O bicho em pixel art, os dois na MESMA escala inteira (pixel do mesmo tamanho nos dois cartões).
       const d = CHARS[BASE_CHAR[i]];
-      const target = P ? colH * 0.42 : 170;
-      const sc = Math.max(1, Math.round(target / (d.head + 30)));
+      const sc = 2;
       const feet = top + (P ? colH * 0.62 : 262);
       const sp = this.keep(
         this.add
@@ -429,7 +432,7 @@ export class CoopScene extends Phaser.Scene {
       const s = this.add
         .sprite(0, 0, idleKey(this, c))
         .setOrigin(0.5, d.feetY / d.frame)
-        .setScale(P ? 0.9 : 0.6)
+        .setScale(P ? 2 : 1)
         .setFlipX(i === 1)
         .setDepth(5);
       if (this.anims.exists(idleKey(this, c))) s.play(idleKey(this, c));
@@ -445,6 +448,7 @@ export class CoopScene extends Phaser.Scene {
     g.fillStyle(0x10223a, 0.92).fillRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
     g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
     this.mapInfoTitle = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 30 : 16), '', { fontFamily: FONT, fontSize: P ? '44px' : '28px', color: '#ffe066' });
+    this.mapInfoCheck = this.add.image(0, 0, 'icon_check').setOrigin(0, 0.5).setScale(P ? 2 : 1).setVisible(false);
     this.mapInfo = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 100 : 56), '', {
       fontFamily: BODY_FONT,
       fontSize: P ? '30px' : '18px',
@@ -485,11 +489,16 @@ export class CoopScene extends Phaser.Scene {
     g.fillStyle(open ? LEVEL_TINT[id] : 0x3a4a5a, 1).fillCircle(0, 0, r);
     g.lineStyle(5, won ? 0xffe066 : open ? 0xfff7dc : 0x5a6878, 1).strokeCircle(0, 0, r);
     const label = this.add
-      .text(0, 0, boss ? '☠' : String(i + 1), { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: open ? CREAM : '#6a7888', stroke: '#10223a', strokeThickness: 6 })
+      .text(0, 0, String(i + 1), { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: open ? CREAM : '#6a7888', stroke: '#10223a', strokeThickness: 6 })
       .setOrigin(0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [g, label];
-    if (!open) parts.push(this.add.text(r * 0.55, r * 0.55, '🔒', { fontSize: `${Math.round(r * 0.6)}px` }).setOrigin(0.5));
-    if (won) parts.push(this.add.text(r * 0.62, -r * 0.62, '✔', { fontFamily: FONT, fontSize: `${Math.round(r * 0.6)}px`, color: '#9be37a', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5));
+    // Ícones em pixel (nada de emoji/glifo de fonte): caveira no chefe, cadeado e visto.
+    const isc = P ? 2 : 1;
+    const skull = boss && this.textures.exists('sym_skull');
+    const parts: Phaser.GameObjects.GameObject[] = [g, skull ? this.add.image(0, 0, 'sym_skull').setScale(isc).setTint(open ? 0xffffff : 0x8a98a8) : label];
+    if (!skull) label.setText(boss ? '☠' : String(i + 1));
+    else label.destroy();
+    if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'icon_lock').setScale(isc));
+    if (won) parts.push(this.add.image(Math.round(r * 0.62), Math.round(-r * 0.62), 'icon_check').setScale(isc));
     const name = this.add
       .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: P ? '28px' : '18px', color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: P ? 260 : 220 } })
       .setOrigin(0.5, 0);
@@ -532,7 +541,8 @@ export class CoopScene extends Phaser.Scene {
     const ch = COOP_CHAPTERS[id];
     const open = unlocked(id, this.done);
     const tag = id === 'coop_boss' ? tr('CHEFE') : trf('FASE {0}', this.sel + 1);
-    this.mapInfoTitle?.setText(`${tag}  ·  ${tr(ch.title)}${this.done.includes(id) ? '  ✔' : ''}`);
+    const t = this.mapInfoTitle?.setText(`${tag}  ·  ${tr(ch.title)}`);
+    if (t && this.mapInfoCheck) this.mapInfoCheck.setPosition(Math.round(t.x + t.width + 16), Math.round(t.y + t.height / 2)).setVisible(this.done.includes(id));
     this.mapInfo?.setText(open ? ch.blurb : id === 'coop_boss' ? 'Trancada: vençam A Mata das Teias para chegar ao Vau Fundo.' : 'Trancada: vençam a fase anterior juntos.');
   }
 
@@ -589,12 +599,14 @@ export class CoopScene extends Phaser.Scene {
     this.tweens.add({ targets: this.dlgArrow, y: this.dlgArrow.y + 8, duration: 420, yoyo: true, repeat: -1 });
     // Retratos: Pico à esquerda, Bolota (ou o troll) à direita; 'dupla' destaca os dois.
     const feet = boxTop + 26;
+    // Uma escala inteira só, pelo maior `head` da dupla (o troll fica um degrau abaixo): Pico e Bolota
+    // com o pixel do mesmo tamanho.
+    const target = P ? 520 : 300;
+    const sc = Math.max(1, Math.round(target / (Math.max(...BASE_CHAR.map((c) => CHARS[c].head)) + 40)));
     const place = (who: CoopSpeaker, side: 'left' | 'right') => {
       const id = speakerChar(who);
       if (!id) return;
       const d = CHARS[id];
-      const target = P ? 520 : 300;
-      const sc = Math.max(1, Math.round(target / (d.head + 40)));
       const x = side === 'left' ? W * (P ? 0.28 : 0.22) : W * (P ? 0.72 : 0.78);
       const sp = this.add
         .sprite(x, feet, idleKey(this, id))
@@ -720,7 +732,7 @@ export class CoopScene extends Phaser.Scene {
       const s = this.add
         .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 120 : 80), HH * 0.36 + (P ? 420 : 250), idleKey(this, c))
         .setOrigin(0.5, d.feetY / d.frame)
-        .setScale(P ? 2 : 1.2)
+        .setScale(P ? 2 : 1)
         .setFlipX(i === 1);
       if (this.anims.exists(idleKey(this, c))) s.play(idleKey(this, c));
     });
@@ -752,5 +764,39 @@ export class CoopScene extends Phaser.Scene {
         this.cycleDevice(mine >= 0 ? mine : k, dir);
       } else if (this.stage === 'map') this.moveSel(dir);
     });
+  }
+}
+
+/** Ícones de pixel do mapa (no lugar de 🔒 e ✔): `icon_lock` 9×10 e `icon_check` 9×8, em 3×. Gerados uma vez. */
+function makeMapIcons(scene: Phaser.Scene): void {
+  const INK_PX = 0x1d1a2b;
+  if (!scene.textures.exists('icon_lock')) {
+    const p = new Px(9, 10);
+    // Arco de ferro (luz à esquerda, sombra à direita).
+    p.rect(3, 1, 3, 1, 0x8a95a3);
+    p.rect(2, 2, 1, 2, 0x8a95a3);
+    p.rect(6, 2, 1, 2, 0x5f6872);
+    // Corpo de latão: luz em cima, sombra embaixo e à direita, furo da chave.
+    p.rect(1, 4, 7, 5, 0xd8a530);
+    p.rect(1, 4, 7, 1, 0xffe066);
+    p.rect(1, 8, 7, 1, 0xa8781a);
+    p.rect(7, 5, 1, 3, 0xa8781a);
+    p.rect(4, 5, 1, 2, INK_PX);
+    p.outline(INK_PX);
+    p.toTexture(scene, 'icon_lock', 3);
+  }
+  if (!scene.textures.exists('icon_check')) {
+    const p = new Px(9, 8);
+    const rows: Array<[number, number[]]> = [
+      [1, [6, 7]],
+      [2, [5, 6, 7]],
+      [3, [1, 2, 4, 5, 6]],
+      [4, [1, 2, 3, 4, 5]],
+      [5, [2, 3, 4]],
+      [6, [3]],
+    ];
+    for (const [y, xs] of rows) for (const x of xs) p.set(x, y, y >= 5 || x === Math.max(...xs) ? 0x58b947 : 0x9be37a);
+    p.outline(INK_PX);
+    p.toTexture(scene, 'icon_check', 3);
   }
 }

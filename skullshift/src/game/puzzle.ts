@@ -8,9 +8,37 @@ import { openDoor, type HouseDoor } from './houses';
 import { makeCrabArt } from './crabart';
 import { Climb } from './climb';
 import { ladderPalette } from './secrets';
-import { makeLadder } from '../ui/pixelart';
+import { makeLadder, Px } from '../ui/pixelart';
+import { dsin } from '../net/detmath';
 
 type At = [screen: number, tile: number, h: number];
+
+/**
+ * Cadeado da porta trancada em pixel, na família e no tamanho de pixel (3×) da `key_item`:
+ * alça de aço, corpo de latão em 3 tons (luz em cima à esquerda), fechadura e contorno escuros.
+ * Gera `lock_item` (30×33) uma vez só.
+ */
+function makeLockArt(scene: Phaser.Scene): void {
+  if (scene.textures.exists('lock_item')) return;
+  const INKC = 0x1d1a2b;
+  const p = new Px(10, 11);
+  // Alça em U (luz à esquerda, sombra à direita).
+  p.rect(3, 1, 4, 1, 0xc4beca);
+  p.rect(2, 2, 1, 3, 0xc4beca);
+  p.rect(7, 2, 1, 3, 0x8a8494);
+  p.set(6, 1, 0x8a8494);
+  // Corpo de latão.
+  p.rect(1, 5, 8, 5, 0xd8a530);
+  p.rect(1, 5, 8, 1, 0xffe066);
+  p.rect(1, 6, 1, 3, 0xffe066);
+  p.rect(1, 9, 8, 1, 0x8a6a1a);
+  p.rect(8, 6, 1, 3, 0x8a6a1a);
+  // Fechadura.
+  p.rect(4, 6, 2, 2, INKC);
+  p.set(4, 8, INKC);
+  p.outline(INKC);
+  p.toTexture(scene, 'lock_item', 3);
+}
 
 /** Fase de chave e porta: leve a chave dourada até a porta trancada. 3 presentes opcionais. */
 export interface PuzzleDef {
@@ -100,7 +128,7 @@ export class PuzzleSystem {
   /** Quem está carregando `held` (na história, sempre o jogador). */
   private holder?: Fighter;
   private house: HouseDoor;
-  private lock?: Phaser.GameObjects.Graphics;
+  private lock?: Phaser.GameObjects.Image;
   private doorX: number;
   private doorFloor: number;
   private prompt: Phaser.GameObjects.Text;
@@ -154,14 +182,8 @@ export class PuzzleSystem {
     this.house = lvl.drawExitHouse(this.doorX, this.doorFloor);
     // Cadeado na porta (antes era uma chave translúcida, que parecia uma segunda chave por cima
     // da verdadeira quando a caveira chegava com ela). Abre e cai quando a porta destranca.
-    const lock = s.add.graphics().setDepth(DEPTH.deco + 0.6);
-    const INKC = 0x1d1a2b;
-    lock.lineStyle(9, INKC, 1).beginPath().arc(0, -6, 11, Math.PI, 0).strokePath();
-    lock.lineStyle(5, 0xc4beca, 1).beginPath().arc(0, -6, 11, Math.PI, 0).strokePath();
-    lock.fillStyle(INKC, 1).fillRoundedRect(-17, -9, 34, 28, 6);
-    lock.fillStyle(0xd8a530, 1).fillRoundedRect(-14, -6, 28, 22, 5);
-    lock.fillStyle(0xffe066, 1).fillRect(-12, -4, 24, 4);
-    lock.fillStyle(INKC, 1).fillCircle(0, 3, 3.5).fillRect(-1.5, 3, 3, 8);
+    makeLockArt(s);
+    const lock = s.add.image(0, 0, 'lock_item').setDepth(DEPTH.deco + 0.6);
     lock.setPosition(this.doorX, (this.house.top + this.house.bottom) / 2);
     s.tweens.add({ targets: lock, angle: { from: -6, to: 6 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
     this.lock = lock;
@@ -184,7 +206,7 @@ export class PuzzleSystem {
       const b = this.solid(x, top, TILE, height * TILE, 'gate');
       b.img.destroy();
       const imgs = s.add.container(0, 0);
-      for (let k = 0; k < height; k++) imgs.add(s.add.image(x, top + k * TILE + TILE / 2, 'gate'));
+      for (let k = 0; k < height; k++) imgs.add(s.add.image(x, top + k * TILE + TILE / 2, k === 0 && s.textures.exists('gate_top') ? 'gate_top' : 'gate'));
       imgs.setDepth(DEPTH.terrain + 0.6);
       this.gates.push({ ...b, img: imgs as unknown as Phaser.GameObjects.Image, id, open: false, height });
     }
@@ -287,6 +309,32 @@ export class PuzzleSystem {
     }
   }
 
+  /**
+   * Resumo do quebra-cabeça para o online (só inteiros; entra no `hash` a cada 30 quadros): portões abertos,
+   * cor ativa das alavancas, pedras quebradas e árvores caídas (bits), chave e ovelhas (posição arredondada),
+   * quem carrega o quê, caranguejos (carregando, virados, posição), presentes e vitória.
+   */
+  netValues(): number[] {
+    const bits = <T>(list: T[], on: (x: T) => boolean) => list.reduce((b, x, i) => (on(x) ? b | (1 << (i % 30)) : b), 0);
+    const ps = this.all();
+    const heldIdx = !this.held ? -1 : this.held === this.key ? 0 : 1 + this.sheep.indexOf(this.held);
+    const out = [
+      bits(this.gates, (g) => g.open),
+      this.active === 'red' ? 0 : 1,
+      bits(this.stones, (st) => !!st.broken),
+      bits(this.trees, (t) => t.down),
+      Math.round(this.key.x),
+      Math.round(this.key.y),
+      heldIdx,
+      this.holder ? ps.indexOf(this.holder) : -1,
+      this.got,
+      this.won ? 1 : 0,
+    ];
+    for (const o of this.sheep) out.push(Math.round(o.x), Math.round(o.y));
+    for (const c of this.crabs) out.push(c.carrying ? 1 : 0, Math.round(c.stunUntil), Math.round(c.sprite.x));
+    return out;
+  }
+
   /** Quem joga: os dois no coop, só o jogador na história. */
   private all(): Fighter[] {
     return this.host.players?.() ?? [this.host.player()];
@@ -356,7 +404,8 @@ export class PuzzleSystem {
     if (this.held) {
       if (this.holder && this.holder !== p) return;
       const o = this.held;
-      o.setPosition(p.x, p.feet - p.labelHeight - 16 + Math.sin(this.host.scene.time.now / 120) * 2);
+      // Regra: ao arremessar, o objeto parte desta altura (seno determinístico, igual em todo motor).
+      o.setPosition(p.x, p.feet - p.labelHeight - 16 + dsin(this.host.scene.time.now / 120) * 2);
       o.setFlipX(p.facing < 0 && o !== this.key);
       if (p.intent.pick) this.dropHeld(true);
       else if (attackEdge) this.throwHeld(p);
@@ -663,10 +712,10 @@ export class PuzzleSystem {
       const stunned = time < c.stunUntil;
       if (stunned) {
         // De barriga para cima: perninhas sacudindo e estrelas girando.
-        sp.setScale(1 + Math.sin(time / 40) * 0.06, 1);
+        sp.setScale(1 + Math.sin(time / 40) * 0.06, 1); // só visual (perninhas)
         c.stars?.forEach((st, i) => {
           const a = time / 170 + (i * Math.PI * 2) / 3;
-          st.setPosition(sp.x + Math.cos(a) * 26, c.floor - 40 + Math.sin(a) * 7).setAngle(time / 3);
+          st.setPosition(sp.x + Math.cos(a) * 26, c.floor - 40 + Math.sin(a) * 7).setAngle(time / 3); // só visual (estrelas)
         });
         // Perto de acabar: dá um pulo e se desvira.
         if (c.stunUntil - time < 260 && sp.flipY && !this.host.scene.tweens.isTweening(sp)) this.crabRecover(c);
@@ -685,7 +734,7 @@ export class PuzzleSystem {
           if (sp.x < c.x0) c.dir = 1;
         }
       }
-      // Leva a chave nas costas.
+      // Leva a chave nas costas (só visual: o corpo da chave está desligado e volta com `reset` ao cair).
       if (c.carrying) this.key.setPosition(sp.x, c.floor - 52 + Math.sin(time / 90) * 2).setAngle(Math.sin(time / 200) * 8);
       // Um golpe vira o caranguejo de barriga para cima: a chave cai.
       const box = { x1: sp.x - 34, x2: sp.x + 34, y1: c.floor - 44, y2: c.floor };

@@ -418,5 +418,47 @@ describe('oficina social, rodada 1 (O1, O3, O4, O5)', () => {
     const notLevel = await encodeLevel('maker', { foo: 1 } as never);
     expect(await decodeLevelWhy(notLevel)).toEqual({ ok: false, why: 'format' });
   });
+
+  it('MOJ2-02: a frase que COPIAR leva abre como código (mesmo com "SKS1-" no nome)', async () => {
+    const { encodeLevel, decodeLevelWhy } = await import('../editor/tools');
+    const { SHARE_TEXT } = await import('./store');
+    const ed = blankLevel('campo', 'Colada').ed;
+    const code = await encodeLevel('maker', ed);
+    const fill = (name: string) => SHARE_TEXT.replace('{0}', name).replace('{1}', code);
+    expect(fill('x')).toContain('Jogar código');
+    for (const name of ['Minha fase', 'SKS1-abc', 'SKS1-']) expect(await decodeLevelWhy(fill(name))).toMatchObject({ ok: true, id: 'maker', sealed: true, ed });
+  });
+
+  it('OR2-09: baixada intacta repassa com a identidade; podada ou mudada repassa sem', () => {
+    const mine = blankLevel('campo', 'Do autor');
+    putMaker(mine);
+    clearMaker(mine.uid, 1000);
+    const shared = shareEd(mine.uid)!;
+    mem.clear();
+    const lv = importMaker(clone(shared), 'maker')!;
+    expect(lv.sealSig).toMatch(/^[0-9a-z]+$/);
+    expect(shareEd(lv.uid)!.props?.share).toEqual(shared.props?.share);
+    // Código com um inimigo estranho: o saneamento tira, a cópia não é mais a do autor.
+    mem.clear();
+    const bad = clone(shared);
+    (bad.screens[0] as { enemies?: unknown[] }).enemies = [[3, 'X!']];
+    const pruned = importMaker(bad, 'maker')!;
+    expect(pruned.pruned).toBe(true);
+    expect(shareEd(pruned.uid)!.props?.share).toBeUndefined();
+    // Mudada no editor depois de baixada: também sem identidade.
+    mem.clear();
+    const ok = importMaker(clone(shared), 'maker')!;
+    editMaker(ok.uid, { ...ok.ed, screens: [...ok.ed.screens, { segments: [[0, 20, 0]] }] });
+    expect(shareEd(ok.uid)!.props?.share).toBeUndefined();
+    // Baixada guardada antes do selo (sem sealSig nem pruned): repassa como antes.
+    mem.clear();
+    const old = importMaker(clone(shared), 'maker')!;
+    const raw = JSON.parse(mem.get(MAKER_KEY)!);
+    delete raw[0].sealSig;
+    mem.set(MAKER_KEY, JSON.stringify(raw));
+    expect(shareEd(old.uid)!.props?.share).toEqual(shared.props?.share);
+  });
 });
+
+const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 

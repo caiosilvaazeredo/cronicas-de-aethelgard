@@ -123,12 +123,15 @@ export type CoopSpeakerAt = Pi | 'both' | 'caption';
 
 /** Desenhos do coop (osso em voo, balão, puxão). Opcional: sem ele o diretor roda só a regra. */
 export interface CoopFx {
-  passStart?(form: string, x: number, y: number): void;
+  /** `by`: quem lançou (o rastro sai na cor dele). */
+  passStart?(form: string, x: number, y: number, by?: Pi): void;
   pass?(x: number, y: number): void;
   passEnd?(): void;
   balloon?(owner: Pi, x: number, y: number, frac: number, revive: number): void;
   balloonEnd?(owner: Pi, how: 'revive' | 'pop' | 'wipe'): void;
   puff?(x: number, y: number): void;
+  /** Reanimou: o elo brilha entre os dois jogadores. */
+  link?(x: number, y: number): void;
 }
 
 /** O que a GameScene entrega ao diretor (ARQUITETURA §8.2, ampliado para o diretor não importar Phaser). */
@@ -183,7 +186,7 @@ export interface CoopArgs {
   diff: CoopDifficulty;
   /** Semente da partida (a da sala no online). Padrão: do id da fase. */
   seed?: number;
-  /** Só quem criou a sala salva (online). Padrão: true. */
+  /** Os dois aparelhos salvam no online (cada um no proprio save). Padrão: true. */
   save?: boolean;
 }
 
@@ -247,6 +250,9 @@ export class CoopDirector {
   private winF = 0;
   private won = false;
   private readonly save: boolean;
+  /** Pele de Pico/Bolota (só visual, fora da regra e do hash): desliga no `dispose`. */
+  private skinOff: Array<() => void> = [];
+  private disposed = false;
   /** Fim de jogo pendente / vitória pendente: a regra para de rodar. */
   get ended(): boolean {
     return this.overF > 0 || this.won;
@@ -286,7 +292,26 @@ export class CoopDirector {
       out.push(f);
     }
     this.host.setCheckpointX?.(Math.min(out[0].x, out[1].x));
+    this.dressPlayers();
     return out;
+  }
+
+  /**
+   * Arte do coop e pele de Pico (túnica azul) / Bolota (gorro vermelho) sobre o goblin/gnomo. Só visual:
+   * import dinâmico (este arquivo não puxa Phaser em tempo de execução; sem cena, como no teste, nada).
+   * `makeCoopArt` é idempotente e cobre a entrada pelo online, que não passa pela CoopScene.
+   */
+  private dressPlayers(): void {
+    const scene = this.host.scene;
+    if (!scene) return;
+    void import('./coopart')
+      .then(({ makeCoopArt, attachCoopSkin }) => {
+        if (this.disposed || !scene.sys) return;
+        makeCoopArt(scene);
+        for (const pi of [0, 1] as Pi[])
+          this.skinOff.push(attachCoopSkin(scene, () => this.host.players()[pi]?.sprite as Phaser.GameObjects.Sprite | undefined, COOP_BASES[pi]));
+      })
+      .catch(() => undefined);
   }
 
   private get fs(): CoopFighter[] {
@@ -618,6 +643,8 @@ export class CoopDirector {
    * (testes v1, S2-3: a barra ficava sobre o cenário 0 depois do fim de jogo).
    */
   dispose(): void {
+    this.disposed = true;
+    for (const off of this.skinOff.splice(0)) off();
     this.boss?.destroy();
     this.boss = undefined;
   }
@@ -673,7 +700,7 @@ export class CoopDirector {
           f.protect(THROW_INVULN * STEP_MS);
           this.host.sfx?.('throw');
           const o = this.state.pass;
-          if (o) this.host.fx?.passStart?.(e.form, o.x, o.y);
+          if (o) this.host.fx?.passStart?.(e.form, o.x, o.y, e.from);
           break;
         }
         case 'passDenied':
@@ -714,6 +741,8 @@ export class CoopDirector {
           this.host.fx?.balloonEnd?.(e.owner, 'revive');
           const f = fs[e.owner];
           this.respawnAt(e.owner, e.x);
+          const m = fs[e.by];
+          if (m) this.host.fx?.link?.((f.x + m.x) / 2, (f.feet - f.def.head / 2 + m.feet - m.def.head / 2) / 2);
           f.protect(REVIVE_INVULN * STEP_MS);
           this.host.sfx?.('revive');
           this.quip(e.by, this.pick(COOP_REVIVE[COOP_BASES[e.by]]));
@@ -823,53 +852,81 @@ export class CoopDirector {
 
 const TINT = [0x2f86e0, 0xe5463a] as const;
 
-/** Osso em voo e osso-balão com fio, com as texturas do coopart.ts se existirem (senão a caveira). */
+/**
+ * Osso em voo (`coop_formbone`, giro em passos de 90° e rastro `coop_trail_p*` na cor de quem lançou),
+ * osso-balão (`coop_balloon_p*`, com fio e laço na textura; o cronômetro fica só no HUD), estouro
+ * (`coop_balloon_pop`), elo na reanimação (`coop_link`) e poeira. Tudo em escala 1 (pixel da arte = pixel
+ * do sprite). Sem as texturas do coopart.ts, cai no osso/caveira de sempre. Só visual: nada aqui volta à regra.
+ */
 export function makeCoopFx(scene: Phaser.Scene): CoopFx {
-  const tex = (want: string, fallback: string) => (scene.textures.exists(want) ? want : fallback);
-  let bone: Phaser.GameObjects.Image | undefined;
-  const balloons: Array<{ img: Phaser.GameObjects.Image; line: Phaser.GameObjects.Graphics; ring: Phaser.GameObjects.Graphics } | undefined> = [undefined, undefined];
-  const drop = (p: Pi) => {
-    const b = balloons[p];
-    if (!b) return;
-    b.img.destroy();
-    b.line.destroy();
-    b.ring.destroy();
-    balloons[p] = undefined;
+  const has = (k: string) => scene.textures.exists(k);
+  /** Sprite que toca a animação `key` (criada aqui se faltar) e some no fim. */
+  const once = (x: number, y: number, key: string, depth: number, fps: number, ms = 400) => {
+    if (!has(key)) return;
+    const s = scene.add.sprite(x, y, key, 0).setDepth(depth);
+    if (!scene.anims.exists(key) && scene.textures.get(key).frameTotal > 2)
+      scene.anims.create({ key, frames: scene.anims.generateFrameNumbers(key, {}), frameRate: fps, repeat: 0 });
+    const a = scene.anims.get(key);
+    if (a && !a.repeat) s.play(key).once('animationcomplete', () => s.destroy());
+    else scene.time.delayedCall(ms, () => s.destroy());
+    return s;
   };
+  let bone: Phaser.GameObjects.Image | undefined;
+  let boneBy: Pi = 0;
+  let boneF = 0;
+  let boneAt = { x: 0, y: 0 };
+  const balloons: Array<Phaser.GameObjects.Image | undefined> = [undefined, undefined];
   return {
-    passStart(form, x, y) {
+    passStart(form, x, y, by = 0) {
       bone?.destroy();
       const item = CHAR_TO_ITEM[form];
-      bone = scene.add.image(x, y, tex('coop_pass_bone', item && scene.textures.exists(item) ? item : 'bone')).setDepth(14);
+      const key = has('coop_formbone') ? 'coop_formbone' : item && has(item) ? item : 'bone';
+      bone = scene.add.image(x, y, key).setDepth(14);
+      boneBy = by;
+      boneF = 0;
+      boneAt = { x, y };
     },
     pass(x, y) {
-      bone?.setPosition(x, y).setAngle((bone.angle + 18) % 360);
+      if (!bone) return;
+      // A cada 3 quadros: gira 90° (sem rotação livre, que serrilha o pixel) e solta um losango na posição anterior.
+      if (++boneF % 3 === 0) {
+        bone.setAngle((Math.round(bone.angle / 90) * 90 + 90) % 360);
+        once(boneAt.x, boneAt.y, `coop_trail_p${boneBy + 1}`, 13.9, 20);
+        boneAt = { x, y };
+      }
+      bone.setPosition(x, y);
     },
     passEnd() {
       bone?.destroy();
       bone = undefined;
     },
-    balloon(owner, x, y, frac, revive) {
+    balloon(owner, x, y) {
       let b = balloons[owner];
       if (!b) {
-        const img = scene.add.image(x, y, tex(`coop_balloon_${owner}`, tex('coop_balloon', 'skull_idle'))).setDepth(13).setScale(0.5);
-        if (!scene.textures.exists('coop_balloon') && !scene.textures.exists(`coop_balloon_${owner}`)) img.setTint(TINT[owner]).setAlpha(0.85);
-        b = { img, line: scene.add.graphics().setDepth(12.9), ring: scene.add.graphics().setDepth(13.1) };
-        balloons[owner] = b;
+        const key = `coop_balloon_p${owner + 1}`;
+        if (has(key)) b = scene.add.image(x, y, key).setOrigin(0.5, 0.3);
+        else b = scene.add.image(x, y, 'skull_idle').setScale(0.5).setTint(TINT[owner]);
+        balloons[owner] = b.setDepth(13);
       }
-      b.img.setPosition(x, y);
-      b.line.clear().lineStyle(2, 0xfff7dc, 0.8).lineBetween(x, y + 24, x, y + 70);
-      b.ring.clear();
-      b.ring.lineStyle(4, 0x10223a, 0.6).strokeCircle(x, y, 30);
-      b.ring.lineStyle(4, frac < 0.3 ? 0xff5a4a : 0xfff7dc, 0.9).beginPath().arc(x, y, 30, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2).strokePath();
-      if (revive > 0) b.ring.lineStyle(6, TINT[owner === 0 ? 1 : 0], 1).beginPath().arc(x, y, 38, -Math.PI / 2, -Math.PI / 2 + Math.min(1, revive) * Math.PI * 2).strokePath();
+      b.setPosition(x, y);
     },
-    balloonEnd(owner) {
-      drop(owner);
+    balloonEnd(owner, how) {
+      const b = balloons[owner];
+      if (!b) return;
+      if (how !== 'revive') once(b.x, b.y, 'coop_balloon_pop', 14, 14);
+      b.destroy();
+      balloons[owner] = undefined;
+    },
+    link(x, y) {
+      if (!has('coop_link')) return;
+      const s = scene.add.sprite(x, y, 'coop_link', 0).setDepth(14);
+      // `coop_link` repete (brilho de tempos em tempos): aqui um brilho só e some.
+      scene.time.delayedCall(260, () => s.active && s.setFrame(1));
+      scene.time.delayedCall(560, () => s.destroy());
     },
     puff(x, y) {
-      if (!scene.textures.exists('dust')) return;
-      const s = scene.add.sprite(x, y, 'dust').setDepth(14).setScale(1.2);
+      if (!has('dust')) return;
+      const s = scene.add.sprite(x, y, 'dust').setDepth(14).setScale(1);
       if (scene.anims.exists('dust')) s.play('dust').once('animationcomplete', () => s.destroy());
       else scene.time.delayedCall(300, () => s.destroy());
     },

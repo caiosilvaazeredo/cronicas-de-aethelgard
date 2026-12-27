@@ -10,7 +10,7 @@ const KEYS = [
 
 async function open(opts = {}) {
   const b = await chromium.launch();
-  const ctxOpts = opts.mobile ? { ...devices['iPhone 13'], locale: 'pt-BR', ...(opts.landscape ? { viewport: { width: 844, height: 390 } } : {}) } : { viewport: { width: 1280, height: 720 }, locale: 'pt-BR' };
+  const ctxOpts = opts.mobile ? { ...devices['iPhone 13'], locale: 'pt-BR', ...(opts.landscape ? { viewport: { width: 844, height: 390 } } : {}) } : { viewport: process.env.SMALL ? { width: 640, height: 360 } : { width: 1280, height: 720 }, locale: 'pt-BR' };
   const ctx = await b.newContext(ctxOpts);
   const p = await ctx.newPage();
   const errs = [];

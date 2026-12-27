@@ -6,11 +6,14 @@ import type { HitBox } from '../game/Fighter';
 import { CoopDirector, type CoopFighter, type CoopHost } from '../game/coopscene';
 import type { CoopDifficulty } from '../game/coop';
 import type { CoopLevelId } from '../data/coop';
-import { saneMode } from './match';
-import { NetSession, type Transport } from './session';
+import { coopMapData, coopSeatArgs, saneMode } from './match';
+import { coopPeerGone, NetSession, type Transport } from './session';
 import { STEP_MS } from './stepper';
 
 vi.mock('../game/health', () => ({ storageFailed: () => undefined }));
+/** Cada aparelho tem o seu save: a gravação do coop é registrada com o nome do aparelho que está simulando. */
+const rec = vi.hoisted(() => ({ who: '', saved: [] as Array<[string, string]> }));
+vi.mock('../game/coopsave', async (orig) => ({ ...(await orig<object>()), markCoopDone: (id: string) => void rec.saved.push([rec.who, id]) }));
 
 /**
  * Coop online (docs/coop/ARQUITETURA.md §6): dois aparelhos simulados, cada um com a sua NetSession (assento
@@ -61,7 +64,7 @@ class FakeF implements CoopFighter {
 }
 
 /** Um aparelho: o diretor do coop com um "corpo" simples que anda com o comando (a física fica de fora). */
-function device(level: CoopLevelId, diff: CoopDifficulty, seed: number) {
+function device(level: CoopLevelId, diff: CoopDifficulty, seed: number, o: { save?: boolean; name?: string; onWin?: () => void } = {}) {
   const ps: FakeF[] = [];
   let screen = 0;
   let checkpoint = 100;
@@ -95,12 +98,13 @@ function device(level: CoopLevelId, diff: CoopDifficulty, seed: number) {
     banner: () => undefined,
     speak: () => undefined,
     restart: () => restarts++,
-    win: () => undefined,
+    win: () => o.onWin?.(),
   };
-  dir = new CoopDirector(host, { level, diff, seed, save: false });
+  dir = new CoopDirector(host, { level, diff, seed, save: o.save ?? false });
   dir.spawnPlayers();
   /** Um quadro da "cena": os dois comandos do lockstep → corpos e regra da dupla. */
   const frame = (inputs: Intent[]) => {
+    rec.who = o.name ?? '';
     inputs.forEach((it, i) => {
       dir.noteInput(i, it);
       const p = ps[i];
@@ -116,8 +120,11 @@ function device(level: CoopLevelId, diff: CoopDifficulty, seed: number) {
 function wire(lag: number) {
   const q: Array<Array<{ at: number; d: string }>> = [[], []];
   const subs: Array<Array<(d: string) => void>> = [[], []];
+  const closers: Array<Array<() => void>> = [[], []];
   let now = 0;
-  const side = (me: 0 | 1): Transport => ({ send: (d) => q[1 - me].push({ at: now + lag, d }), onMessage: (cb) => subs[me].push(cb) });
+  const side = (me: 0 | 1): Transport => ({ send: (d) => q[1 - me].push({ at: now + lag, d }), onMessage: (cb) => subs[me].push(cb), onClose: (cb) => closers[me].push(cb) });
+  /** O lado `me` saiu: o outro recebe o aviso de conexão fechada (o que já estava a caminho ainda chega). */
+  const close = (me: 0 | 1) => closers[1 - me].forEach((c) => c());
   const pump = () => {
     now++;
     for (const me of [0, 1] as const) {
@@ -126,7 +133,7 @@ function wire(lag: number) {
       due.forEach((m) => subs[me].forEach((s) => s(m.d)));
     }
   };
-  return { side, pump };
+  return { side, pump, close };
 }
 
 /** Cena falsa só com o que `NetSession.attach` usa (passo do sistema, relógio, tweens e o 'shutdown'). */
@@ -191,9 +198,9 @@ function pair(seed: number, lag: number, delay = 3, restartAt = -1) {
 }
 
 describe('coop online: determinismo pelo lockstep', () => {
-  it('saneMode: o start do coop passa; fase desconhecida vira Versus', () => {
+  it('saneMode: o start do coop passa; fase desconhecida é "unknown" (versões diferentes), não Versus', () => {
     expect(saneMode({ mode: 'coop', coop: START })).toEqual({ mode: 'coop', coop: START });
-    expect(saneMode({ mode: 'coop', coop: { level: 'coop_99', diff: 'normal' } })).toEqual({});
+    expect(saneMode({ mode: 'coop', coop: { level: 'coop_99', diff: 'normal' } })).toEqual({ mode: 'unknown' });
   });
 
   it('dois aparelhos, mesmas fitas, ritmos de tela diferentes → mesmo resumo em todos os 600 quadros', () => {
@@ -231,5 +238,78 @@ describe('coop online: determinismo pelo lockstep', () => {
     expect(a.ses.desyncs).toEqual([]);
     expect(b.ses.desyncs).toEqual([]);
     for (let f = 0; f < 500; f++) expect(b.hashes[f], `quadro ${f}`).toBe(a.hashes[f]);
+  });
+});
+
+describe('coop online: fim de fase dos dois (V3/V4)', () => {
+  /** Os dois aparelhos com os argumentos do online (coopSeatArgs), a fase vence no mesmo quadro nos dois. */
+  function finishPair(winAt: number) {
+    const seed = 4242;
+    const net = wire(1);
+    const mk = (seat: 0 | 1) => {
+      const ses = new NetSession({ seat, seed, level: 0, loadouts: [[], []], delay: 3 }, net.side(seat));
+      const args = coopSeatArgs(seat, START, seed);
+      const me = { ses, won: false, doneFrame: undefined as number | undefined, peerDone: undefined as number | undefined, verdict: '' as string, frames: 0 };
+      const dev = device(args.level, args.diff, args.seed, { save: args.save, name: `assento ${seat}`, onWin: () => ((me.won = true), (me.doneFrame = ses.lock.frame)) });
+      const sc = fakeScene(() => {
+        dev.frame(ses.inputs as Intent[]);
+        if (++me.frames === winAt) dev.dir.win();
+      });
+      let f = 0;
+      ses.attach(sc.scene, () => tape(seat, f++), () => ({ hash: dev.hash() }));
+      // Como a GameScene.startNet: o amigo saiu → decide pelo coopPeerGone.
+      ses.onClose(() => (me.verdict = coopPeerGone(me.won, me.peerDone, ses.remoteThrough)));
+      return { me, step: (ms: number) => sc.step(ms) };
+    };
+    return { a: mk(0), b: mk(1), net };
+  }
+
+  it('os dois aparelhos guardam a fase no próprio save, e os dois ganham o "recém-vencida"', () => {
+    rec.saved.length = 0;
+    const { a, b, net } = finishPair(240);
+    for (let i = 0; !(a.me.won && b.me.won); i++) {
+      a.step(STEP_MS);
+      b.step(STEP_MS);
+      net.pump();
+      if (i > 5000) throw new Error('travou');
+    }
+    expect(rec.saved).toEqual(expect.arrayContaining([['assento 0', 'coop_1'], ['assento 1', 'coop_1']]));
+    expect(rec.saved).toHaveLength(2);
+    // Os dois terminam no mesmo quadro (regra determinística).
+    expect(a.me.doneFrame).toBe(b.me.doneFrame);
+    for (const seat of [0, 1] as const) expect(coopMapData(seat, 'coop_1', 'normal')).toEqual({ stage: 'map', diff: 'normal', justDone: 'coop_1' });
+    expect(coopSeatArgs(1, START, 9)).toEqual({ ...START, seed: 9, save: true });
+  });
+
+  it('um lado 3 s atrasado: o outro venceu e saiu, e este ainda termina a fase e salva (sem "O AMIGO SAIU")', () => {
+    rec.saved.length = 0;
+    const { a, b, net } = finishPair(240);
+    // b fica 3 s (180 passos) para trás: a tela dele parou (aba de fundo, celular lento).
+    for (let i = 0; !a.me.won; i++) {
+      a.step(STEP_MS);
+      if (i > 180) b.step(STEP_MS);
+      net.pump();
+      if (i > 5000) throw new Error('travou');
+    }
+    expect(b.me.won).toBe(false);
+    // O 'done' de a chega a b pelo canal de controle; a sai (depois dos 15 s, ou apertou MAPA).
+    b.me.peerDone = a.me.doneFrame;
+    for (let k = 0; k < 4; k++) net.pump();
+    net.close(0);
+    expect(b.me.verdict).toBe('finish');
+    // Sem mais nada de a, b simula o que falta com os comandos que já chegaram e vence sozinho.
+    for (let i = 0; !b.me.won; i++) {
+      b.step(STEP_MS);
+      if (i > 2000) throw new Error('b não terminou');
+    }
+    expect(b.me.doneFrame).toBe(a.me.doneFrame);
+    expect(rec.saved).toEqual(expect.arrayContaining([['assento 0', 'coop_1'], ['assento 1', 'coop_1']]));
+  });
+
+  it('saiu no meio da fase (sem o done do outro): é "O AMIGO SAIU"; depois de vencer, é só o mapa', () => {
+    expect(coopPeerGone(false, undefined, 500)).toBe('left');
+    expect(coopPeerGone(false, 900, 500)).toBe('left');
+    expect(coopPeerGone(false, 900, 899)).toBe('finish');
+    expect(coopPeerGone(true, undefined, 0)).toBe('map');
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { delayFor, MAX_DELAY, OnlineMatch, rttStats, saneMode, saneStart, sanePeerName, type StartedMatch } from './match';
+import { delayFor, MAX_DELAY, OnlineMatch, rttStats, saneMode, saneRoom, saneStart, type RoomChoice, sanePeerName, type StartedMatch } from './match';
 import type { Link } from './peer';
 
 /**
@@ -353,5 +353,46 @@ describe('start do coop (campos opcionais)', () => {
     expect(saneMode({ mode: 'coop' })).toEqual({});
     expect(saneMode({ mode: 'versus', coop: { level: 'coop_1', diff: 'easy' } })).toEqual({});
     expect(saneMode({ mode: 'coop', coop: { level: 'coop_boss', diff: 'hard' } })).toEqual({ mode: 'coop', coop: { level: 'coop_boss', diff: 'hard' } });
+  });
+});
+
+describe('escolha da sala antes do start (sendRoom/onRoom)', () => {
+  it('anfitrião escolhe antes de o convidado entrar: chega quando ele se apresenta; mudanças seguem', async () => {
+    const [a, b] = linkPair(5, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    host.sendRoom({ mode: 'coop', coop: { level: 'coop_1', diff: 'hard' }, level: 3 });
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    const got: RoomChoice[] = [];
+    guest.onRoom((c) => got.push(c));
+    await wait(40);
+    expect(got.at(-1)).toEqual({ mode: 'coop', coop: { level: 'coop_1', diff: 'hard' }, level: 3 });
+    host.sendRoom({ level: 2 });
+    await wait(30);
+    expect(got.at(-1)).toEqual({ mode: 'versus', level: 2 });
+    // Quem registra depois recebe a última na hora.
+    let late: RoomChoice | undefined;
+    guest.onRoom((c) => (late = c));
+    expect(late).toEqual({ mode: 'versus', level: 2 });
+  });
+
+  it('só o anfitrião escolhe; depois do start a sala não muda mais', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    expect(() => guest.sendRoom({})).toThrow();
+    const got: RoomChoice[] = [];
+    guest.onRoom((c) => got.push(c));
+    await wait(10);
+    host.start(0, 4);
+    await wait(10);
+    host.sendRoom({ level: 1 });
+    await wait(10);
+    expect(got).toEqual([]);
+  });
+
+  it('saneRoom: coop estragado vira Versus; fase só inteira ≥ 0', () => {
+    expect(saneRoom({ mode: 'coop', coop: { level: 'x', diff: 'easy' }, level: 1.5 })).toEqual({ mode: 'versus' });
+    expect(saneRoom({ mode: 'coop', coop: { level: 'coop_boss', diff: 'easy' } })).toEqual({ mode: 'coop', coop: { level: 'coop_boss', diff: 'easy' } });
+    expect(saneRoom({ level: -1 })).toEqual({ mode: 'versus' });
   });
 });

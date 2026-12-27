@@ -1,4 +1,4 @@
-# Modo Coop — "O Elo Partido": história (v1)
+# Modo Coop — "O Elo Partido": história (v1.1)
 
 Documento do `coop-roteirista`. Segue `GDD-COOP.md` (seção 3, regras de cânone). Texto jogável em
 `src/data/coop.ts` (falas por fase no formato de `beats.ts`, capítulos, chefe, final, balões de dupla).
@@ -19,7 +19,7 @@ Ninguém explica nada. O jogador do modo história reconhece: é um pedaço das 
 
 | | **Pico** (P1, azul) | **Bolota** (P2, vermelho) |
 |---|---|---|
-| Quem é | Goblin batedor de lança, sentinela da mina. Recolor de `goblin`. | Gnomo de funda, sentinela da vila. Recolor/variação de `gnome`. |
+| Quem é | Goblin batedor de lança, sentinela da mina. Recolor de `goblin`. | Gnoma de funda, sentinela da vila. Recolor/variação de `gnome`. |
 | Voz | Fala de "tu", rápido, exagerado, se gaba e se arrepende na mesma frase. | Fala de "você", precisa, desconfiada, **conta tudo** (dívidas, passos, quantas vezes). |
 | O que quer (no começo) | Levar o elo ao Rei Goblin e ganhar "uma tocha só minha". | Levar o elo ao Rei Gnomo e ganhar "uma cadeira na mesa das contas". |
 | O que precisa | Aprender que voltar por alguém não é fraqueza ("goblin não volta" → "goblin volta"). | Aprender a deixar uma conta em aberto: amizade não fecha no zero. |
@@ -39,7 +39,8 @@ segura o portão e o outro passa; o passe sob a maré vira orgulho ("somos bons 
 Os planos secretos aparecem: os dois reis querem o elo. Antes da mata, confissão mútua e um combinado: ninguém leva
 escondido, porque o elo "não fica leve na mão de rei nenhum, só na nossa". Na mata, a aranha troca de lado várias
 vezes; Bolota fica presa num casulo e manda Pico ir na frente — **ele volta** ("regra nova da mina: goblin volta").
-No alto da mata, a única aparição do Xamã: **de longe**, uma figura roxa na colina com uma caveira pequena ao lado.
+No alto da mata, a única aparição do Xamã: **de longe**, do outro lado da ilha, uma figura roxa com uma caveira
+pequena ao lado.
 Bolota vê; Pico prefere não ter visto. Ninguém fala com eles.
 
 **Ato 3 — Só passa um (`coop_boss` O Troll do Vau).** A ponte do Vau Fundo caiu; o troll cobra pedágio: "uma
@@ -75,6 +76,17 @@ O troll, vencido: "Dois que não largam um do outro. Troll nunca viu. Passa."
   só citados como desejos dos personagens; não aparecem nem mudam de destino.
 - **Xamã Hex**: aparece uma vez, de longe, sem falar (cena `'v'` em `coop_3`, cenário 3). **Ossian** é a "caveira
   pequena" ao lado dele, sem fala.
+- **Geografia da visão (decisão da v1.1, ressalva R1)**: a fronteira goblin/gnomo fica a leste no mapa do mundo
+  (Minas, Bosque), e Ossian, nos mundos 1 e 2, anda a oeste (Maré, Pradaria). Por isso a legenda diz
+  **"do outro lado da ilha"**: do alto da mata, a dupla enxerga a ilha de ponta a ponta, e a figura roxa e a
+  caveira são dois pontinhos lá no oeste. Não usamos "no meio da ilha": o meio é o Santuário, aonde Ossian só chega
+  no fim, e o elo já "aponta para o meio" (misturar os dois daria a entender que Ossian está onde o elo quer ir).
+  Não apostamos na leitura "é outro Ossian": o `lore.ts` só fala de Ossians que vieram **antes**, e mostrar outro
+  ao lado do Xamã ao mesmo tempo inventaria cânone. Ainda assim o coop nunca diz o nome da caveira (Bolota vê "um
+  esqueleto andando", Pico "não viu nada"), então quem conhece os nomes riscados na caverna pode desconfiar à
+  vontade; a leitura oficial é Ossian.
+- **Gênero**: Pico é goblin (masculino); Bolota é **gnoma** (feminino), como na tela da dupla ("Gnoma de funda") e
+  nas falas ("sozinha", "presa", "tonta"). "Gnomo volta" e "gnomo tapa" são falas sobre o povo, não sobre ela.
 - **O que nunca se diz**: que os reis são selos; o que o elo é; por que o elo dá formas (no jogo principal o dom é
   "emprestado" pelo Xamã — o coop deixa no ar que a mágica vazou junto com o elo, coerente com o segredo, sem
   confirmá-lo). Nada de memórias de Ossian, Vila da Ponte, Feira das Lanternas, ponte das memórias ou finais.
@@ -98,6 +110,7 @@ em direção ao Santuário, sempre por outro caminho que o de Ossian, e termina 
 | `COOP_BOSS` | Falas do troll e da dupla: `intro`, `phase2`, `phase3` (partes da barra), `defeat`. |
 | `COOP_ENDING` | Cena final + gancho. |
 | `COOP_REVIVE`, `COOP_PASS`, `COOP_WIPE`, `COOP_WAIT` | Balões curtos de dupla (reanimar, receber forma, cair juntos, aviso de puxar). Escolha pelo `rng` do jogo. |
+| `COOP_ONLINE_LINES` | Opcional, coop online: `start` (fala da dupla no começo), `drop[quem ficou]` (o amigo caiu da conexão), `back[quem ficou]` (o amigo voltou). O elo "pesa" quando o outro some: mesma regra do um x dois, sem mecânica nova. |
 | `COOP_SPEAKER_NAME`, `COOP_BEAT_SPEAKER`, `COOP_LEVEL_IDS` | Nomes e mapeamentos. |
 
 Falas com ~90 letras no máximo, PT-BR, passam por `tr()` na hora de mostrar (tradução no fechamento).

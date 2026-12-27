@@ -144,7 +144,9 @@ import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goa
 import { goalKey } from '../editor/goals';
 import { CoopDirector, coopKit, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
 import { coopIdAt, coopIndex } from '../game/coopslot';
-import { COOP_CHAPTERS, COOP_SPEAKER_NAME } from '../data/coop';
+import { COOP_CHAPTERS, COOP_ONLINE_LINES, COOP_SPEAKER_NAME } from '../data/coop';
+/** Coop online: sem comandos do amigo há este tempo (ms reais), o personagem daqui comenta que ele sumiu. */
+const COOP_PEER_GONE_MS = 2500;
 import type { Pi } from '../game/coop';
 
 type Mode = 'story' | 'versus' | 'coop';
@@ -988,8 +990,17 @@ export class GameScene extends Phaser.Scene {
     jingle('win');
     this.ui?.banner('PASSARAM OS DOIS!', 2200, `${text}  ·  ${timeS.toFixed(1)} s`);
     const args = this.coopArgs!;
+    const net = this.net;
+    if (net) {
+      // Coop online (ARQUITETURA §6): a partida acaba de forma limpa e cada um vai para o mapa do coop do
+      // seu aparelho. Só o assento 0 salvou (e ganha o "recém-vencida"); o assento 1 só volta ao mapa dele.
+      // Relógio real: quem sair primeiro para de mandar comandos e o relógio da cena do outro pararia.
+      const data = { stage: 'map', diff: args.diff, ...(net.seat === 0 ? { justDone: args.level } : {}) };
+      window.setTimeout(() => this.sys.isActive() && this.net === net && leaveOnline(this, { key: 'coop', data }), 2600);
+      return;
+    }
     const to = { key: 'coop', data: { stage: 'map', justDone: args.level, devices: this.devices, diff: args.diff } };
-    this.time.delayedCall(2600, () => (this.net ? leaveOnline(this, to) : this.scene.start(to.key, to.data)));
+    this.time.delayedCall(2600, () => this.scene.start(to.key, to.data));
   }
 
   /** Alvo dos inimigos: o jogador (história) ou o vivo mais perto (coop). */
@@ -1079,8 +1090,13 @@ export class GameScene extends Phaser.Scene {
   }
 
   restartMatch(): void {
+    // Coop online (a dupla caiu): recomeça a fase nos dois aparelhos com a MESMA sessão. A regra pede no
+    // mesmo quadro nos dois; `hold` para o passo fixo aqui, e a cena nova volta a simular do quadro seguinte.
+    const net = this.coop && this.net ? this.net : undefined;
+    net?.hold();
+    const online = net ? { net, names: this.names, netLocal: this.netLocal } : {};
     // Na luta final, recomeça no mundo em que estava (não volta ao primeiro).
-    this.scene.restart({ mode: this.mode, devices: this.devices, level: this.levelIndex, loadouts: this.loadouts, finalePhase: this.finalePhase, ...(this.coopArgs ? { coop: this.coopArgs } : {}) });
+    this.scene.restart({ mode: this.mode, devices: this.devices, level: this.levelIndex, loadouts: this.loadouts, finalePhase: this.finalePhase, ...(this.coopArgs ? { coop: this.coopArgs } : {}), ...online });
   }
 
   update(time: number, delta: number): void {
@@ -4129,31 +4145,70 @@ export class GameScene extends Phaser.Scene {
     const quiet = () => !!this.ui?.paused || this.scene.isActive('settings');
     const readLocal = this.netLocal ?? (() => (quiet() ? emptyIntent() : mine.read()));
     net.attach(this, readLocal, () => this.netState());
+    // Coop online: a cena recomeça com a mesma sessão (restartMatch); só os avisos desta carga valem.
+    const gen = ++this.netGen;
+    const mineNow = () => this.sys.isActive() && this.net === net && this.netGen === gen;
+    if (this.coop) this.coopNetLines(net, mineNow);
     // O amigo saiu ou caiu, ou os dois jogos ficaram diferentes: avisa e volta ao menu.
     // 'this.net' continua: sem ele, R e ENTER virariam "jogar de novo" do Versus local.
     let over = false;
     const end = (title: string, sub: string) => {
-      if (over || !this.sys.isActive() || this.net !== net) return;
+      if (over || !mineNow()) return;
       over = true;
       // Ninguém ganha depois do aviso (a partida já não vale).
       this.ended = true;
       this.ui?.banner(title, 2600, sub);
-      window.setTimeout(() => this.sys.isActive() && this.net === net && leaveOnline(this), 2800);
+      window.setTimeout(() => mineNow() && leaveOnline(this), 2800);
     };
     net.onClose(() => {
-      if (!this.sys.isActive() || this.net !== net) return;
+      if (!mineNow()) return;
       // Saiu depois do fim: o resultado fica na tela; só a revanche some (ver UIScene).
+      // (Coop: depois da vitória cada um já vai sozinho para o mapa do coop.)
       if (this.ended) {
-        if (!over) this.ui?.banner('O AMIGO SAIU', 2200, 'sem revanche desta vez');
+        if (!over && !this.coop) this.ui?.banner('O AMIGO SAIU', 2200, 'sem revanche desta vez');
         over = true;
         return;
       }
       const peer = this.nameOf(1 - net.seat);
-      if (currentOnline()?.leftReason === 'bye') end('VITÓRIA POR W.O.!', trf('{0} desistiu da partida', peer));
+      // Coop: não há vencedor; a dupla se desfaz e os dois voltam ao menu (mesma política do Versus).
+      if (this.coop) end('O AMIGO SAIU', currentOnline()?.leftReason === 'bye' ? trf('{0} saiu da partida coop', peer) : 'a conexão caiu · a dupla se desfez');
+      else if (currentOnline()?.leftReason === 'bye') end('VITÓRIA POR W.O.!', trf('{0} desistiu da partida', peer));
       else end('O AMIGO CAIU', 'a conexão caiu · partida sem resultado');
     });
     // Divergiu: ninguém vence. Depois do fim, o resultado já mostrado continua valendo.
-    net.onDesync(() => !this.ended && end('PARTIDA ANULADA', 'os dois jogos ficaram diferentes · ninguém vence'));
+    net.onDesync(() => !this.ended && end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence'));
+  }
+
+  /** Carga da cena online (sobe a cada startNet): os avisos de uma carga anterior não valem mais. */
+  private netGen = 0;
+
+  /**
+   * Coop online: falas da dupla (COOP_ONLINE_LINES) no começo e quando o amigo some e volta. Só efeito
+   * visual, cada aparelho no seu relógio real (fora da regra e do resumo): a fala de "sumiu" é do
+   * personagem DESTE aparelho, sobre o parceiro. A queda passageira não encerra nada; a definitiva
+   * (30 s, ou a conexão fechou) segue o caminho do Versus (onClose → aviso e menu).
+   */
+  private coopNetLines(net: NetSession, mineNow: () => boolean): void {
+    this.time.delayedCall(1900, () => this.coopSpeak('both', COOP_ONLINE_LINES.start, 3200));
+    const me: Pi = net.seat;
+    const who = me === 0 ? 'pico' : 'bolota';
+    let bubble: SpeechBubble | undefined;
+    const poll = window.setInterval(() => {
+      if (!mineNow() || net.closed) return window.clearInterval(poll);
+      if (this.ended) return;
+      const gone = net.waitingMs > COOP_PEER_GONE_MS;
+      if (gone && !bubble) {
+        const p = this.players[me];
+        bubble = new SpeechBubble(this, () => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: this.cameras.main.worldView.centerX, y: 200 }), COOP_ONLINE_LINES.drop[who], COOP_SPEAKER_NAME[who], PLAYER_TINT[me]);
+        // A cena está parada (sem comandos do amigo, o passo fixo não anda): a animação de entrada também.
+        bubble.box.setAlpha(1).setScale(1);
+      } else if (!gone && bubble && net.waitingMs < 200) {
+        bubble.close();
+        bubble = undefined;
+        this.coopSpeak(me, COOP_ONLINE_LINES.back[who], 2600);
+      }
+    }, 250);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => window.clearInterval(poll));
   }
 
   /** Resumo de tudo que importa na partida (os dois computadores têm que dar o mesmo). */

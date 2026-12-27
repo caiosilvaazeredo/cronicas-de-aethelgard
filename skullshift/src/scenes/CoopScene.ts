@@ -80,9 +80,11 @@ function unlocked(id: CoopLevelId, done: CoopLevelId[]): boolean {
 
 const INK = 0x1d1a2b;
 const CREAM = '#fff7dc';
-const DIFFS: CoopDifficulty[] = ['easy', 'normal', 'hard'];
-const DIFF_NAME: Record<CoopDifficulty, string> = { easy: 'FÁCIL', normal: 'PADRÃO', hard: 'DIFÍCIL' };
-/** Sem gestos: eles usam a tela inteira e não dividem com o parceiro. */
+/** Dificuldades do coop, na ordem do botão DIFICULDADE (a sala do online coop usa a mesma lista). */
+export const COOP_DIFFS: readonly CoopDifficulty[] = ['easy', 'normal', 'hard'];
+const DIFFS = COOP_DIFFS;
+export const COOP_DIFF_NAME: Record<CoopDifficulty, string> = { easy: 'FÁCIL', normal: 'PADRÃO', hard: 'DIFÍCIL' };
+const DIFF_NAME = COOP_DIFF_NAME;
 /** Ajuda da tela da dupla por jeito de jogar (no toque, os botões ◀ ▶ e ⇄ já são tocáveis). */
 const TEAM_HINT: Record<InputMode, string> = {
   kb: 'P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade',
@@ -90,6 +92,11 @@ const TEAM_HINT: Record<InputMode, string> = {
   touch: 'Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem',
 };
 
+/**
+ * Controles que a dupla pode escolher, na ordem do ◀ ▶. Sem os gestos (eles usam a tela inteira e não
+ * dividem com o parceiro) e sem o teclado inteiro (cada um fica com a sua metade); o toque pode estar nos
+ * dois lados (a tela se divide) e a CPU num só (options()).
+ */
 const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'cpu'];
 /** Forma-base de cada lado (v1 sem CharId novo: ARQUITETURA §3.2). */
 const BASE_CHAR: [CharId, CharId] = ['goblin', 'gnome'];
@@ -454,7 +461,10 @@ export class CoopScene extends Phaser.Scene {
 
     const by = P ? HH - 150 : 668;
     hotkey(this, pillButton(this, P ? W / 2 - 300 : 170, by, '◀ DUPLA', () => this.back(), 220).setScale(P ? 1.3 : 0.85), 'ESC', PAD.B, () => this.back());
-    hotkey(this, pillButton(this, P ? W / 2 : 500, P ? HH - 330 : 668, 'HISTÓRIA', () => this.go('intro'), 220, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'H', PAD.Y, () => this.go('intro'));
+    hotkey(this, pillButton(this, P ? W / 2 - 270 : 470, P ? HH - 330 : 668, 'HISTÓRIA', () => this.go('intro'), 220, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'H', PAD.Y, () => this.go('intro'));
+    // Atalho para jogar o coop pela internet: a sala já abre com COOP escolhido.
+    const online = () => (sfx('pick'), this.scene.start('online', { mode: 'coop' }));
+    hotkey(this, pillButton(this, P ? W / 2 + 270 : 760, P ? HH - 330 : 668, 'JOGAR ONLINE', online, 270, 0x9fe8ff).setScale(P ? 1.3 : 0.8), 'O', PAD.X, online);
     hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(P ? 1.5 : 0.95), 'ENTER', PAD.A, () => this.enter());
     const kb = this.input.keyboard!;
     for (const k of ['LEFT', 'A']) kb.on(`keydown-${k}`, () => this.moveSel(-1));

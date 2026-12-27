@@ -2,7 +2,7 @@
  * Texto do modo coop "O Elo Partido" (ver docs/coop/HISTORIA.md e docs/coop/GDD-COOP.md).
  *
  * História paralela: na noite em que a caveira acorda, Pico (goblin batedor de lança) e Bolota
- * (gnomo de funda) acham um elo de corrente caído do céu na fronteira entre os dois reinos.
+ * (gnoma de funda) acham um elo de corrente caído do céu na fronteira entre os dois reinos.
  * O elo pesa como pedra na mão de um só e fica leve na mão dos dois. Ninguém diz o que ele é.
  *
  * Regras do cânone (não quebrar): nunca dizer que os reis são selos; o Xamã não fala com a dupla e
@@ -82,7 +82,7 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [1, 'b', 'Passou, voltou, passou. Três vezes. Eu já estou tonta de ter oito pernas.'],
     [2, 'b', 'Pico! Fiquei presa no casulo! Vai na frente, eu...'],
     [2, 'p', 'Cala a boca que eu tô voltando. Regra nova da mina: goblin volta.'],
-    [3, 'v', 'Longe, no alto da colina: uma figura roxa. E uma caveira pequena ao lado.'],
+    [3, 'v', 'Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.'],
     [3, 'b', 'Você viu? Lá longe. Alguém de roxo. E um... esqueleto andando?'],
     [3, 'p', 'Não vi nada. Ninguém viu nada. Anda, que o troll fica pra lá.'],
   ],
@@ -248,4 +248,27 @@ export const COOP_WIPE: string[] = [
 export const COOP_WAIT: Record<'pico' | 'bolota', string> = {
   pico: 'Bora, Bolota! Vou te puxar!',
   bolota: 'Pico! Estou te esperando aqui na frente.',
+};
+
+/**
+ * Coop online (mesmo código de sala do Versus): balões curtos para o programador usar se quiser.
+ * Quem fala é o jogador que ficou na partida (ou 'dupla' no início). Nada aqui é obrigatório.
+ *   start:      começo da partida online (os dois já conectados), fala da dupla
+ *   drop:       o amigo caiu da conexão (fala quem ficou)
+ *   back:       o amigo voltou (fala quem ficou)
+ */
+export const COOP_ONLINE_LINES: {
+  start: string;
+  drop: Record<'pico' | 'bolota', string>;
+  back: Record<'pico' | 'bolota', string>;
+} = {
+  start: 'Cada um da sua toca, o elo no meio. Leve igual.',
+  drop: {
+    pico: 'Bolota? Sumiu! O elo tá virando pedra... Eu espero. Mas volta logo!',
+    bolota: 'Pico sumiu. O elo pesou. Vou esperar aqui e contar os segundos.',
+  },
+  back: {
+    pico: 'Voltou! Eu sabia. Não, eu não tava com medo.',
+    bolota: 'Voltou. Contei tudo. Não vou dizer quanto. Ficou leve de novo.',
+  },
 };

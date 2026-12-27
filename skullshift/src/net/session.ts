@@ -121,6 +121,17 @@ export class NetSession {
     return st === 'ok' && ms > WAIT_SHOW_MS ? 'slow' : st;
   }
 
+  /**
+   * Para de simular quadros até o próximo `attach` (aditivo, coop online): a cena pediu para recomeçar
+   * no meio da partida (a dupla caiu). Sem isso, o laço do passo fixo ainda rodaria 0, 1 ou 2 quadros
+   * na cena velha antes de o Phaser trocá-la, e a cena nova começaria em quadros diferentes nos dois.
+   * Como os dois pedem no mesmo quadro (regra determinística), a cena nova começa no mesmo quadro.
+   */
+  hold(): void {
+    this.held = true;
+  }
+  private held = false;
+
   /** O jogador quis esperar mais: some a pergunta e o prazo recomeça. */
   keepWaiting(): void {
     this.waitedAt = performance.now();
@@ -138,6 +149,7 @@ export class NetSession {
     const pacer = new Pacer();
     let simT = 0;
     scene.time.now = 0;
+    this.held = false;
     this.lastStepAt = performance.now();
     // As animações por tempo (tweens) do Phaser medem o próprio tempo com Date.now(), não com o passo
     // da cena: no online elas também andam exatamente 1/60 s por passo.
@@ -147,6 +159,7 @@ export class NetSession {
     sys.step = (_time: number, delta: number) => {
       stepper.advance(delta, () => {
         // Adiantado em relação ao amigo: espera um passo (de leve) em vez de travar depois.
+        if (this.held) return false;
         if (this.pacing && pacer.shouldWait(this.lock.drift)) return (this.stats.paced++, false);
         if (this.lock.canPush()) this.lock.pushLocal(packIntent(readLocal()));
         if (!this.lock.canAdvance()) return (this.stats.stalls++, false);

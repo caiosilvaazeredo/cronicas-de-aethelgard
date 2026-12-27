@@ -2481,7 +2481,7 @@
 "O AMIGO SAIU": "DEIN FREUND IST WEG",
 "a partida terminou": "das Match ist vorbei",
 "CONEXÃO PERDIDA": "VERBINDUNG VERLOREN",
-"os dois jogos ficaram diferentes": "die beiden Spiele laufen auseinander",
+"os dois jogos ficaram diferentes": "die beiden Spiele sind auseinandergelaufen",
 "SAIR DA PARTIDA": "MATCH VERLASSEN",
 "REVANCHE": "REVANCHE",
 "ESPERANDO O AMIGO…": "WARTE AUF DEINEN FREUND…",
@@ -3006,5 +3006,18 @@
 "PASSARAM OS DOIS!": "BEIDE SIND DURCH!",
 "Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade": "Controller: ◀/▶ wechselt die Steuerung auf deiner Seite  ·  Y: Rollen tauschen  ·  X: Schwierigkeit",
 "Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem": "Tippe auf ◀ ▶, um die Steuerung jedes Spielers zu wechseln  ·  ⇄ TAUSCHEN: Rollen tauschen",
-"queda da dupla": "Sturz des Duos"
+"queda da dupla": "Sturz des Duos",
+"Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.": "In der Ferne, auf der anderen Seite der Insel: eine violette Gestalt. Und ein kleiner Schädel daneben.",
+"Cada um da sua toca, o elo no meio. Leve igual.": "Jeder aus seinem Bau, das Band in der Mitte. Gleich verteilt tragen.",
+"Bolota? Sumiu! O elo tá virando pedra... Eu espero. Mas volta logo!": "Bolota? Weg! Das Band wird zu Stein... Ich warte. Aber komm schnell zurück!",
+"Pico sumiu. O elo pesou. Vou esperar aqui e contar os segundos.": "Pico ist weg. Das Band wird schwer. Ich warte hier und zähle die Sekunden.",
+"Voltou! Eu sabia. Não, eu não tava com medo.": "Zurück! Wusste ich doch. Nein, ich hatte keine Angst.",
+"Voltou. Contei tudo. Não vou dizer quanto. Ficou leve de novo.": "Zurück. Ich hab alles gezählt. Sag nicht, wie lange. Es ist wieder leicht.",
+"Jogue com um amigo pela internet: Versus ou Coop.": "Spiel mit einem Freund über das Internet: Versus oder Koop.",
+"VERSUS": "VERSUS",
+"COOP": "KOOP",
+"quem criou a sala escolhe o modo e a fase…": "wer den Raum erstellt hat, wählt Modus und Level…",
+"JOGAR ONLINE": "ONLINE SPIELEN",
+"{0} saiu da partida coop": "{0} hat das Koop-Spiel verlassen",
+"a conexão caiu · a dupla se desfez": "Verbindung verloren · das Duo ist getrennt"
 }

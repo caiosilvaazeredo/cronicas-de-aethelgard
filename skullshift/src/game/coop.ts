@@ -179,8 +179,6 @@ export interface CoopState {
   respawn: [number, number];
   respawnAt: [RespawnAt, RespawnAt];
   stepLock: [number, number];
-  /** Sobra do degrau aéreo (tirado na volta 2, S2-4): fica no estado/hash, nunca vira true. */
-  airStepUsed: [boolean, boolean];
   cam: { left: number; waitFor?: Pi; pull: number; graceUsed: boolean };
   boss?: BossCoopState;
   stats: CoopStats;
@@ -287,7 +285,6 @@ export function createCoopState(diff: CoopDifficulty, opts: { boss?: boolean; le
     respawn: [0, 0],
     respawnAt: ['none', 'none'],
     stepLock: [0, 0],
-    airStepUsed: [false, false],
     cam: { left: opts.left ?? 0, waitFor: undefined, pull: 0, graceUsed: false },
     boss: opts.boss ? createBossCoop(diff) : undefined,
     stats: {
@@ -334,7 +331,6 @@ export function cloneCoop(s: CoopState): CoopState {
     respawn: [...s.respawn],
     respawnAt: [...s.respawnAt],
     stepLock: [...s.stepLock],
-    airStepUsed: [...s.airStepUsed],
     cam: { ...s.cam },
     boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo] } : undefined,
     stats: {
@@ -368,7 +364,6 @@ export function coopValues(s: CoopState): Val[] {
     ...s.respawn,
     ...s.respawnAt,
     ...s.stepLock,
-    ...s.airStepUsed,
     s.cam.left,
     s.cam.waitFor ?? -1,
     s.cam.pull,
@@ -626,7 +621,6 @@ function stepStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], ev: CoopEve
     // pushVy fica no evento (sempre 0 agora: só havia empurrão no degrau aéreo).
     ev.push({ k: 'step', top: t, base: other(t), vy, pushVy: 0 });
   }
-  for (const p of [0, 1] as Pi[]) if (v[p].grounded) s.airStepUsed[p] = false;
 }
 
 // ---------------------------------------------------------------------------------------------

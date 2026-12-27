@@ -2481,7 +2481,7 @@
 "O AMIGO SAIU": "L'AMICO È USCITO",
 "a partida terminou": "la partita è finita",
 "CONEXÃO PERDIDA": "CONNESSIONE PERSA",
-"os dois jogos ficaram diferentes": "le due partite sono diventate diverse",
+"os dois jogos ficaram diferentes": "le due partite non sono più sincronizzate",
 "SAIR DA PARTIDA": "ESCI DALLA PARTITA",
 "REVANCHE": "RIVINCITA",
 "ESPERANDO O AMIGO…": "IN ATTESA DELL'AMICO…",
@@ -3006,5 +3006,18 @@
 "PASSARAM OS DOIS!": "SIETE PASSATI TUTTI E DUE!",
 "Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade": "Controller: ◀/▶ cambia il controllo dal tuo lato  ·  Y: scambia chi è chi  ·  X: difficoltà",
 "Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem": "Tocca ◀ ▶ per cambiare il controllo di ciascuno  ·  ⇄ SCAMBIA: scambia chi è chi",
-"queda da dupla": "caduta del duo"
+"queda da dupla": "caduta del duo",
+"Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.": "Lontano, dall'altra parte dell'isola: una figura viola. E un piccolo teschio accanto.",
+"Cada um da sua toca, o elo no meio. Leve igual.": "Ognuno dalla sua tana, il legame nel mezzo. Portiamolo alla pari.",
+"Bolota? Sumiu! O elo tá virando pedra... Eu espero. Mas volta logo!": "Bolota? Sparita! Il legame sta diventando pietra... Aspetto. Ma torna presto!",
+"Pico sumiu. O elo pesou. Vou esperar aqui e contar os segundos.": "Pico è sparito. Il legame pesa. Aspetto qui contando i secondi.",
+"Voltou! Eu sabia. Não, eu não tava com medo.": "Sei tornata! Lo sapevo. No, non avevo paura.",
+"Voltou. Contei tudo. Não vou dizer quanto. Ficou leve de novo.": "Sei tornato. Ho contato tutto. Non dirò quanto. È di nuovo leggero.",
+"Jogue com um amigo pela internet: Versus ou Coop.": "Gioca con un amico su internet: Versus o Coop.",
+"VERSUS": "VERSUS",
+"COOP": "COOP",
+"quem criou a sala escolhe o modo e a fase…": "chi ha creato la stanza sceglie modalità e livello…",
+"JOGAR ONLINE": "GIOCA ONLINE",
+"{0} saiu da partida coop": "{0} ha lasciato la partita coop",
+"a conexão caiu · a dupla se desfez": "connessione persa · il duo si è separato"
 }

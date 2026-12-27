@@ -249,6 +249,45 @@ O que falta (dono: `coop-programador-jogo`, arquivos `src/net/*` **só aditivos*
 Se algum desses itens não fechar a tempo, o online coop fica para a v1.1 e o menu esconde a opção — o código já
 nasce determinístico, então ligar depois é só a sala.
 
+### 6.1 v1.1: coop online ligado (dono desta seção: `coop-programador-jogo`)
+
+**Contrato da sala** (`OnlineScene`, dono `coop-programador-ui`):
+
+- Antes de começar, o anfitrião mostra a escolha ao convidado: `match.sendRoom(choice: StartMode & { level?: number })`
+  (canal de controle, reenviada sozinha quando o convidado se apresenta; só o assento 0). O convidado ouve com
+  `match.onRoom(cb: (c: RoomChoice) => void)`, `RoomChoice = { mode: 'versus' | 'coop'; coop?: { level: CoopLevelId; diff }; level?: number }`,
+  já validada (`saneRoom`: coop estragado vira Versus). Só vale na sala (`phase === 'lobby'`); quem registra depois
+  recebe a última na hora. É só aviso: quem decide é o `start`.
+- Começar o coop: `match.start(coopIndex(id), delay, { mode: 'coop', coop: { level: id, diff } })`. O `level`
+  numérico é só para o `saneStart` (inteiro ≥ 0) e para a revanche; o jogo **ignora** ele no coop e usa
+  `coopIndex(coop.level)` desta carga (`bindOnline`). Versus continua `match.start(level, delay)`.
+
+**`bindOnline`** (`src/net/online.ts`): `m.mode === 'coop'` → fase validada em `COOP_LEVEL_IDS` (desconhecida →
+`leaveOnline`), GameScene com `{ mode: 'coop', level: coopIndex(id), coop: { level, diff, seed: m.seed, save: seat === 0 }, net, devices, names }`.
+Pico é o assento 0 (quem criou a sala), Bolota o 1.
+
+**GameScene no coop online**: os dois `Fighter` leem `net.inputs` (como no Versus); `netState()` soma
+`coop.hash()` (estado da dupla, troll, `rng` do diretor, quadro); o diretor usa a semente da sala. Sem pausa (o menu
+só tem SAIR DA PARTIDA, como no Versus). Só o assento 0 salva.
+
+**Recomeço da fase ("A dupla caiu")**: no online a cena recomeça com a **mesma** `NetSession`. `restartMatch` chama
+`net.hold()` (aditivo em `session.ts`): o passo fixo para no quadro em que a regra pediu o recomeço (o mesmo nos dois,
+é regra), e a cena nova volta a simular do quadro seguinte depois do `attach`. Sem o `hold`, o laço do passo fixo
+rodaria 0–2 quadros a mais na cena velha, diferente em cada aparelho (teste em `src/net/coopnet.test.ts`).
+
+**Fim da fase (decisão)**: os dois vão para o **mapa do coop do próprio aparelho**, com o online encerrado de forma
+limpa (`leaveOnline(scene, { key: 'coop', data: { stage: 'map', diff, justDone? } })`), 2,6 s depois da faixa, em
+relógio real (quem sai primeiro para de mandar comandos; o relógio da cena do outro pararia). O assento 0 leva
+`justDone` (é o save dele que marcou a fase; depois do troll vê o final); o assento 1 volta ao mapa dele sem
+`justDone` (o progresso do convidado não muda). Não volta à sala: revanche/nova fase é abrir a sala de novo (mais
+simples e sem estado de sala preso a uma partida acabada).
+
+**Queda do amigo**: mesma política do Versus. Passageira (sem comandos por pouco tempo, conexão instável) não encerra:
+a faixa de espera da UIScene e, depois de 2,5 s, o personagem deste aparelho comenta (`COOP_ONLINE_LINES.drop`) e,
+quando o amigo volta, `COOP_ONLINE_LINES.back` (só efeito visual, fora da regra e do resumo). Definitiva (30 s,
+ENCERRAR, ou a conexão fechou) → faixa "O AMIGO SAIU" e volta ao menu, sem vencedor. Divergência → "PARTIDA
+ANULADA". No começo da fase online a dupla fala `COOP_ONLINE_LINES.start`.
+
 ---
 
 ## 7. Menu, telas e HUD

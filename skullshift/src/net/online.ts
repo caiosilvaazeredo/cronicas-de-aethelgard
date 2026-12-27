@@ -1,6 +1,8 @@
 import type Phaser from 'phaser';
 import type { DeviceId } from '../game/controls';
 import { versusLevels } from '../game/level';
+import { coopIndex } from '../game/coopslot';
+import { COOP_LEVEL_IDS } from '../data/coop';
 import { inputMode } from '../ui/hotkey';
 import type { OnlineMatch } from './match';
 import { seatNames } from './invite';
@@ -42,14 +44,22 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
   watchAway(match);
   match.onStart((m) => {
     if (active !== match) return;
+    const coop = m.mode === 'coop' ? m.coop : undefined;
     // Fase que este jogo não tem (versões diferentes): sai da sala em vez de travar a cena do jogo.
-    if (!versusLevels().includes(m.level)) return leaveOnline(topScene(game));
-    const net = new NetSession(m, match.transport());
+    // Coop: vale o id (o índice que veio no 'start' é só desta carga e é ignorado; ver ARQUITETURA §6).
+    if (m.mode === 'coop' ? !coop || !COOP_LEVEL_IDS.includes(coop.level) : !versusLevels().includes(m.level)) return leaveOnline(topScene(game));
+    const level = coop ? coopIndex(coop.level) : m.level;
+    const net = new NetSession({ ...m, level }, match.transport());
     const mine = localDevice();
     // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.
     const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;
     const devices: DeviceId[] = m.seat === 0 ? [mine, other] : [other, mine];
-    topScene(game).scene.start('loading', { next: 'game', data: { mode: 'versus', devices, level: m.level, loadouts: m.loadouts, net, names: seatNames(m.seat, match.name, match.peerName) } });
+    const names = seatNames(m.seat, match.name, match.peerName);
+    // Coop: Pico é o assento 0 (quem criou a sala), Bolota o 1; semente da sala no diretor; só o assento 0 salva.
+    const data = coop
+      ? { mode: 'coop', devices, level, net, names, coop: { level: coop.level, diff: coop.diff, seed: m.seed, save: m.seat === 0 } }
+      : { mode: 'versus', devices, level, loadouts: m.loadouts, net, names };
+    topScene(game).scene.start('loading', { next: 'game', data });
   });
 }
 

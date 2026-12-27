@@ -6,7 +6,7 @@ história não muda de comportamento.
 
 ## 1. Conceito em uma frase
 
-Dois lacaios de reinos rivais — **Pico**, um goblin batedor de lança, e **Bolota**, um gnomo de funda — acham, na
+Dois lacaios de reinos rivais — **Pico**, um goblin batedor de lança, e **Bolota**, uma gnoma de funda — acham, na
 mesma noite em que a caveira acorda, um **elo de corrente que caiu do céu**, e precisam atravessar juntos as terras
 entre os dois reinos para devolvê-lo, passando um para o outro as formas dos bichos que derrotam.
 

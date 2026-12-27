@@ -17,6 +17,7 @@ type Ctrl =
   | { t: 'ping'; id: number }
   | { t: 'pong'; id: number }
   | ({ t: 'start'; level: number; seed: number; delay: number } & StartMode)
+  | ({ t: 'room'; level?: number } & StartMode)
   | { t: 'again' }
   | { t: 'away' }
   | { t: 'back' }
@@ -46,6 +47,24 @@ export function saneMode(m: { mode?: unknown; coop?: unknown }): StartMode {
   if (!c || typeof c !== 'object') return {};
   if (!COOP_LEVEL_IDS.includes(c.level as CoopLevelId) || !DIFFS.includes(c.diff as CoopDifficulty)) return {};
   return { mode: 'coop', coop: { level: c.level as CoopLevelId, diff: c.diff as CoopDifficulty } };
+}
+
+/**
+ * Escolha da sala antes do 'start' (o anfitrião mostra ao convidado o que vai jogar): modo, fase do Versus
+ * (`level`, índice de versusLevels) e, no coop, fase e dificuldade. Só aviso: quem manda é o 'start'.
+ */
+export interface RoomChoice {
+  mode: MatchMode;
+  coop?: CoopStart;
+  level?: number;
+}
+
+/** Escolha da sala recebida: coop só válido (saneMode); o resto é Versus; `level` só inteiro ≥ 0. */
+export function saneRoom(m: { mode?: unknown; coop?: unknown; level?: unknown }): RoomChoice {
+  const sm = saneMode(m);
+  const out: RoomChoice = sm.mode === 'coop' && sm.coop ? { mode: 'coop', coop: sm.coop } : { mode: 'versus' };
+  if (typeof m.level === 'number' && Number.isInteger(m.level) && m.level >= 0) out.level = m.level;
+  return out;
 }
 
 /** Por que o amigo saiu: 'bye' = de propósito (botão SAIR, fechou a sala); 'drop' = a conexão caiu. */
@@ -117,6 +136,9 @@ export class OnlineMatch {
   private lastDelay = 4;
   private lastMode: StartMode = {};
   private startCbs: Array<(m: StartedMatch) => void> = [];
+  private roomCbs: Array<(c: RoomChoice) => void> = [];
+  /** Anfitrião: a última escolha mandada (reenviada quando o convidado se apresenta). Convidado: a última recebida. */
+  private room: RoomChoice | null = null;
   private leftCbs: Array<() => void> = [];
   private helloCbs: Array<() => void> = [];
   private gameSubs: Array<(d: string) => void> = [];
@@ -161,6 +183,8 @@ export class OnlineMatch {
         this.gotHello = true;
         this.peerName = sanePeerName(m.name);
         this.helloCbs.forEach((c) => c());
+        // O convidado acabou de entrar: recebe a escolha atual da sala.
+        if (this.seat === 0 && this.room && this.phase === 'lobby') this.sendRoomMsg(this.room);
         break;
       case 'ping': {
         const now = performance.now();
@@ -188,6 +212,12 @@ export class OnlineMatch {
         if (s) this.begin({ seat: this.seat, ...s, loadouts: [[], []], ...saneMode(m) });
         break;
       }
+      case 'room':
+        // Só o anfitrião escolhe, e só vale na sala (depois do 'start' a partida já está combinada).
+        if (this.seat !== 1 || this.phase !== 'lobby') break;
+        this.room = saneRoom(m);
+        this.roomCbs.forEach((c) => c(this.room!));
+        break;
       case 'again':
         this.peerWantsRematch = true;
         this.maybeRematch();
@@ -243,6 +273,26 @@ export class OnlineMatch {
     const seed = (Math.floor(Math.random() * 4294967296) ^ Date.now()) >>> 0;
     this.send({ t: 'start', level, seed, delay, ...extra });
     this.begin({ seat: 0, seed, level, delay, loadouts: [[], []], ...extra });
+  }
+
+  /**
+   * Anfitrião: avisa o convidado do que está escolhido na sala (modo, fase, dificuldade). Pode chamar a cada
+   * mudança; é reenviado sozinho quando o convidado se apresenta. Canal de controle (confiável).
+   */
+  sendRoom(choice: StartMode & { level?: number }): void {
+    if (this.seat !== 0) throw new Error('só quem criou a sala escolhe');
+    this.room = saneRoom(choice);
+    if (this.gotHello && !this.gone) this.sendRoomMsg(this.room);
+  }
+
+  private sendRoomMsg(c: RoomChoice): void {
+    this.send({ t: 'room', mode: c.mode, ...(c.coop ? { coop: c.coop } : {}), ...(c.level !== undefined ? { level: c.level } : {}) });
+  }
+
+  /** Convidado: a escolha da sala mudou (já validada). Se uma já chegou, `cb` recebe essa na hora. */
+  onRoom(cb: (c: RoomChoice) => void): void {
+    this.roomCbs.push(cb);
+    if (this.seat === 1 && this.room) cb(this.room);
   }
 
   onStart(cb: (m: StartedMatch) => void): void {

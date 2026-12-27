@@ -273,7 +273,7 @@ function spendLife(s, ev) {
 | Efeito | `top.vy = -JUMP_V * 1,10` (= -638 px/s, pulo ~136 px vs. ~112 px do pulo normal). Repõe o pulo duplo de `top` (`jumps = 1`, ele ainda tem o 2º pulo). |
 | Segurar PULAR | Não precisa: o degrau é automático ao cair na cabeça. Se `top` estiver com PULAR segurado no contato, vale o mesmo valor (sem pulo variável para baixo: o corte `JUMP_CUT_V` só aplica se soltar depois). |
 | Base agachada | Se `base` está agachado (`down` + no chão): degrau **baixo** ×0,85 (pular por cima dele, não dele) — evita degrau acidental quando o parceiro só queria passar por baixo. |
-| Base no ar | **Não vale** (testes v1, volta 2, S2-4). O degrau aéreo (base no meio do pulo + degrau + pulo duplo de `top`) passava de 400 px e subia o paredão h5 sem a forma. Só vale com `base.grounded` (chão, caixote, plataforma); o degrau normal segue chegando a h3,5. `pushVy` fica no evento, sempre 0. |
+| Base no ar | **Não vale** (testes v1, volta 2, S2-4). (v1.1: o campo `airStepUsed`, que sobrou no estado e no hash, foi tirado; R5.) O degrau aéreo (base no meio do pulo + degrau + pulo duplo de `top`) passava de 400 px e subia o paredão h5 sem a forma. Só vale com `base.grounded` (chão, caixote, plataforma); o degrau normal segue chegando a h3,5. `pushVy` fica no evento, sempre 0. |
 | Trava | `stepLock[top] = 20` f (0,33 s): não repete o degrau logo em seguida (sem quicar parado na cabeça). |
 | Dano | Degrau **nunca** fere o parceiro (não há fogo amigo no coop em geral: golpes e bolotas atravessam o parceiro). |
 | Ficar em pé em cima | Sem velocidade ou PULAR, `top` pousa e fica de pé na cabeça (plataforma de 1 tile móvel que segue `base`) — é a "plataforma viva", só 1 por vez. `base` anda com 85% da velocidade enquanto carrega. |
@@ -468,6 +468,12 @@ mais). Aprende da 1ª para a 4ª tentativa.
 Os robôs simples (P1 parado na frente batendo, P2 atrás) continuam perdendo: não pulam a investida nem saem da
 pancada. Isso é "robô fraco", não chefe difícil; o testador precisa de um robô que pule no aviso laranja.
 `coopbalance.test.ts` segura a faixa (Fácil 1,7–3,2; Padrão 3–5,2): mexeu no troll, rode e atualize esta tabela.
+
+**Corpo da dupla na simulação (revisão v1, R4).** `coopbalance.ts` usa corpo **40×60** para Pico e Bolota; no jogo o
+corpo é **30×50** (`Fighter.ts`). É de propósito e conservador: o corpo maior é acertado mais vezes pela pancada, pela
+investida e pelas pedras, então a luta no jogo fica um pouco **mais fácil** que a tabela acima. Não recalibre o troll
+"corrigindo" esse número sem rodar de novo `coopbalance.test.ts` e atualizar a tabela; se for trocar para 30×50,
+troque a faixa do teste junto.
 
 ## 7. Outras regras alteradas em relação ao modo história
 

@@ -2478,7 +2478,7 @@
 "O AMIGO SAIU": "TU AMIGO SALIÓ",
 "a partida terminou": "la partida terminó",
 "CONEXÃO PERDIDA": "CONEXIÓN PERDIDA",
-"os dois jogos ficaram diferentes": "los dos juegos quedaron distintos",
+"os dois jogos ficaram diferentes": "los dos juegos se desincronizaron",
 "SAIR DA PARTIDA": "SALIR DE LA PARTIDA",
 "REVANCHE": "REVANCHA",
 "ESPERANDO O AMIGO…": "ESPERANDO A TU AMIGO…",
@@ -3006,5 +3006,18 @@
 "PASSARAM OS DOIS!": "¡PASARON LOS DOS!",
 "Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade": "Mando: ◀/▶ cambia el control de tu lado  ·  Y: cambia quién es quién  ·  X: dificultad",
 "Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem": "Toca ◀ ▶ para cambiar el control de cada uno  ·  ⇄ CAMBIAR: cambia quién es quién",
-"queda da dupla": "caída del dúo"
+"queda da dupla": "caída del dúo",
+"Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.": "A lo lejos, al otro lado de la isla: una figura morada. Y una calavera pequeña al lado.",
+"Cada um da sua toca, o elo no meio. Leve igual.": "Cada uno desde su madriguera, el vínculo en medio. Llévalo parejo.",
+"Bolota? Sumiu! O elo tá virando pedra... Eu espero. Mas volta logo!": "¿Bolota? ¡Se fue! El vínculo se está volviendo piedra... Espero. ¡Pero vuelve pronto!",
+"Pico sumiu. O elo pesou. Vou esperar aqui e contar os segundos.": "Pico desapareció. El vínculo pesa. Esperaré aquí contando los segundos.",
+"Voltou! Eu sabia. Não, eu não tava com medo.": "¡Volviste! Lo sabía. No, no tenía miedo.",
+"Voltou. Contei tudo. Não vou dizer quanto. Ficou leve de novo.": "Volviste. Lo conté todo. No diré cuánto. Ya pesa poco otra vez.",
+"Jogue com um amigo pela internet: Versus ou Coop.": "Juega con un amigo por internet: Versus o Coop.",
+"VERSUS": "VERSUS",
+"COOP": "COOP",
+"quem criou a sala escolhe o modo e a fase…": "quien creó la sala elige el modo y la fase…",
+"JOGAR ONLINE": "JUGAR EN LÍNEA",
+"{0} saiu da partida coop": "{0} salió de la partida coop",
+"a conexão caiu · a dupla se desfez": "se cayó la conexión · el dúo se separó"
 }

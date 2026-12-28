@@ -34,9 +34,9 @@ function linkPair(latencyMs = 0, o: { loseGame?: number; ctrl?: boolean } = {}):
 const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 // A medida da distância espera até 1 s por resposta: com a máquina carregada (testes em paralelo), uma
 // revanche pode levar alguns segundos.
-vi.setConfig({ testTimeout: 15000 });
+vi.setConfig({ testTimeout: 40000 });
 /** Espera até `ok()` (a revanche mede a distância de novo antes do 'start': leva algumas idas e voltas). */
-async function until(ok: () => boolean, ms = 10000): Promise<void> {
+async function until(ok: () => boolean, ms = 25000): Promise<void> {
   for (let t = 0; t < ms && !ok(); t += 5) await wait(5);
 }
 

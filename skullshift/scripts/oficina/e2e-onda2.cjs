@@ -369,7 +369,7 @@ async function main() {
   await q.waitForSelector('.mk-modal');
   let et = await q.textContent('.mk-modal');
   let goDis = await q.locator('.mk-modal .mk-b.go').isDisabled();
-  check(5, 'menos de 3 baixadas: aviso e COMEÇAR desligado', /Baixe pelo menos 3 fases/.test(et) && goDis, et.slice(0, 160));
+  check(5, 'menos de 3 baixadas: aviso e COMEÇAR desligado', /Faltam 3 fases com prova|Baixe pelo menos 3 fases/.test(et) && goDis, et.slice(0, 160));
   await shot(q, 5, '00_hub_poucas_baixadas');
   await q.evaluate(() => document.querySelector('.mk-modal')?.remove());
   // baixar a v1 da Praia pelo UI (joga) e voltar

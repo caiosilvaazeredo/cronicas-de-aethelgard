@@ -121,6 +121,7 @@ import { settings, sfx } from '../game/settings';
 import { addStat as addSeriesStat, champion, newSeries, recordWin, type Series, type StatKey } from '../game/series';
 import { CRACKS, FIRST_SHIFT, PROLOGUE_SCENES, REVIVE_LINES, SHIFT_QUIPS, SPEAKER_NAME, type Line } from '../data/lore';
 import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
+import { markerTextures } from '../game/coopart';
 import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
@@ -955,7 +956,7 @@ export class GameScene extends Phaser.Scene {
         // Passe: troca na hora, só um sopro (o giro do Xamã não é da dupla).
         p.applyChar(char);
         this.ui?.hud?.setChar(pi, char);
-        this.fx('dust', p.x, p.feet - 20, 1.1, p.color);
+        this.fx('dust', p.x, p.feet - 20, 1, p.color);
       },
       spawnItem: (x, kind, ttl, floorY) => this.spawnItem(x, kind, false, ttl, undefined, floorY, undefined, true),
       tickItems: () => {
@@ -1142,7 +1143,7 @@ export class GameScene extends Phaser.Scene {
   private addPlayer(f: Fighter, device: DeviceId): void {
     f.sprite.setCollideWorldBounds(true);
     f.onProjectile = (s) => this.spawnProjectile(s);
-    f.onDoubleJump = (ff) => this.fx('dust', ff.x, ff.feet - 4, 1.3, ff.color);
+    f.onDoubleJump = (ff) => this.fx('dust', ff.x, ff.feet - 4, 1, ff.color);
     if (this.goalSt && this.players.length === 0) f.onJump = () => this.makerEvent('jump');
     f.onStep = (ff, kind, power) => this.stepFx(ff, kind, power);
     f.onHurt = (ff) => this.hurtFx(ff);
@@ -2117,7 +2118,7 @@ export class GameScene extends Phaser.Scene {
           h.y = h.land;
         }
       if (h.y >= h.land) {
-        this.fx('dust', h.x, h.land - 16, 1.1);
+        this.fx('dust', h.x, h.land - 16, 1);
         h.img.destroy();
         h.mark.destroy();
         return false;
@@ -2294,7 +2295,7 @@ export class GameScene extends Phaser.Scene {
       if (landY !== null) {
         if (p.effect === 'bomb') this.explode(p.sprite.x, landY, p.owner);
         else if (p.kind) this.spawnItem(p.sprite.x, p.kind, false, 9000, undefined, landY);
-        else this.fx('dust', p.sprite.x, landY - 8, 0.8);
+        else this.fx('dust', p.sprite.x, landY - 8, 1);
         p.life = 0;
         continue;
       }
@@ -2452,7 +2453,7 @@ export class GameScene extends Phaser.Scene {
       // Caiu do céu: some num sopro de nuvem.
       this.smokeBurst(x, SKY_FALL_Y - 20, 0xffffff, 1.2);
     } else {
-      this.fx('dust', x, victim.feet - 20, 1.6);
+      this.fx('dust', x, victim.feet - 20, 2);
       this.sparks(x, victim.feet - 34);
       this.cameras.main.shake(120, 0.006);
     }
@@ -3689,8 +3690,8 @@ export class GameScene extends Phaser.Scene {
   private pound(f: Fighter): void {
     this.cameras.main.shake(220, 0.01);
     sfx('boom');
-    this.fx('dust', f.x - 40, f.feet - 6, 1.4);
-    this.fx('dust', f.x + 40, f.feet - 6, 1.4);
+    this.fx('dust', f.x - 40, f.feet - 6, 1);
+    this.fx('dust', f.x + 40, f.feet - 6, 1);
     this.puzzle?.pound(f);
     for (const e of this.enemies) {
       if (e.f.alive && Math.abs(e.f.x - f.x) < 150 && Math.abs(e.f.feet - f.feet) < 60) e.f.stun(1400);
@@ -4238,7 +4239,7 @@ export class GameScene extends Phaser.Scene {
         const ring = this.add.ellipse(f.x, f.feet - 4, 60, 16).setStrokeStyle(6, w.color).setDepth(DEPTH.fx);
         this.tweens.add({ targets: ring, scaleX: 5, scaleY: 3, alpha: 0, duration: 450, onComplete: () => ring.destroy() });
         this.cameras.main.shake(160, 0.008);
-        this.fx('dust', f.x, f.feet - 16, 1.8);
+        this.fx('dust', f.x, f.feet - 16, 2);
         if (Math.abs(this.boss.x - f.x) < 170) {
           const hb = this.boss.hurtBox;
           this.boss.tryProjectile(new Phaser.Geom.Rectangle(hb.x + 2, hb.y + 2, 4, 4));
@@ -4423,7 +4424,7 @@ export class GameScene extends Phaser.Scene {
           continue;
         }
         const o = accessoryOffset(v.base, a, v.scale ?? 1);
-        img.setPosition(e.f.x + e.f.facing * o.dx, e.f.feet - o.dy).setFlipX(e.f.facing < 0).setVisible(e.f.sprite.visible).setAlpha(e.f.sprite.alpha);
+        img.setPosition(e.f.x + e.f.facing * o.dx, e.f.feet - o.dy).setFlipX(e.f.facing < 0).setVisible(e.f.sprite.visible && !(e.f.sprite.anims.currentAnim?.key ?? '').includes('attack')).setAlpha(e.f.sprite.alpha);
       }
     }
   }
@@ -5007,7 +5008,7 @@ export class GameScene extends Phaser.Scene {
     this.victoryFx.forEach((o) => (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false));
     this.players.forEach((f) => f.setShown(false));
     const ghosts = this.players.map((_, i) => ({
-      ring: this.add.ellipse(0, 0, 58, 16).setStrokeStyle(3, PLAYER_TINT[i], 0.95).setFillStyle(PLAYER_TINT[i], 0.22).setDepth(DEPTH.fighters - 1),
+      ring: this.add.image(0, 0, markerTextures(this, (i + 1) as 1 | 2, PLAYER_TINT[i]).ring).setDepth(DEPTH.fighters - 1),
       spr: this.add.sprite(0, 0, frames[0].p[i]?.tex ?? 'skull_idle').setDepth(DEPTH.fighters),
     }));
     const P = VIEW.portrait;

@@ -2,6 +2,7 @@ import { CHARS } from './characters';
 import { variantTexture } from './variants';
 import Phaser from 'phaser';
 import { DEPTH, FONT, H, PORTRAIT, W } from '../config';
+import { Px } from '../ui/pixelart';
 
 /** bottom: deitado (como o mockup) · top: deitado com botões de toque · portrait: em pé. */
 export type HudStyle = 'bottom' | 'top' | 'portrait' | 'split';
@@ -21,11 +22,11 @@ interface Slot {
 export class Hud {
   private slots: Array<Slot | undefined> = [];
   private goText: Phaser.GameObjects.Text;
-  private dots: Phaser.GameObjects.Arc[] = [];
+  private dots: Array<{ img: Phaser.GameObjects.Image; big: boolean; s: number }> = [];
   private centeredGo = false;
-  private discs: Phaser.GameObjects.Arc[] = [];
+  private discs: Phaser.GameObjects.Image[] = [];
   /** Caixa de reserva de cada jogador (como no Mario): moldura + item guardado. */
-  private boxes: Array<{ box: Phaser.GameObjects.Container; item: Phaser.GameObjects.Image; key: Phaser.GameObjects.Text; size: number; kind?: ItemId } | undefined> = [];
+  private boxes: Array<{ box: Phaser.GameObjects.Container; item: Phaser.GameObjects.Image; key: Phaser.GameObjects.Text; size: number; hole: number; kind?: ItemId } | undefined> = [];
 
   constructor(
     private scene: Phaser.Scene,
@@ -41,6 +42,8 @@ export class Hud {
     reserve?: { labels: string[]; drop: (player: number) => void },
     /** Fase de voo: retrato menor no canto, para não ocupar a área por onde se voa. */
     compact = false,
+    /** Modo coop: na forma-base, o retrato de Pico/Bolota (`pico_avatar`/`bolota_avatar`) quando existir. */
+    private coop = false,
   ) {
     const before = scene.children.list.length;
     const touchLayout = style === 'top';
@@ -60,14 +63,16 @@ export class Hud {
       }
       const right = i === 1 && !sp;
       const ax = sp ? 90 : right ? W - (touchLayout || small ? 58 : portrait ? 104 : 92) : touchLayout || small ? 58 : portrait ? 104 : 92;
-      // Disco na cor do jogador atrás do avatar.
+      // Disco de pixel na cor do jogador atrás do avatar (escala inteira pelo tamanho de antes);
+      // pulsa trocando o quadro para o tom claro, sem alfa.
       const r = sp ? 56 : touchLayout || small ? 46 : portrait ? 86 : 74;
-      const rim = scene.add.circle(ax, y, r + 5, 0x10223a).setScrollFactor(0).setDepth(DEPTH.hud);
-      const disc = scene.add.circle(ax, y, r, p.color).setScrollFactor(0).setDepth(DEPTH.hud);
-      this.discs.push(rim, disc);
-      scene.tweens.add({ targets: disc, alpha: { from: 1, to: 0.7 }, duration: 650, yoyo: true, repeat: -1 });
+      const ds = r >= 80 ? 5 : r >= 70 ? 4 : 3;
+      const disc = scene.add.image(ax, y, discTexture(scene, p.color, ds), 0).setScrollFactor(0).setDepth(DEPTH.hud);
+      this.discs.push(disc);
+      let lit = false;
+      scene.time.addEvent({ delay: 650, loop: true, callback: () => disc.active && disc.setFrame((lit = !lit) ? 1 : 0) });
       const avatar = scene.add
-        .image(ax, y, `${p.char}_avatar`)
+        .image(ax, y, this.avatarKey(i, p.char))
         .setScale(scale)
         .setFlipX(right)
         .setScrollFactor(0)
@@ -89,21 +94,21 @@ export class Hud {
     // Indicador de cenários (o do meio é o central).
     const gap = portrait || sp ? 44 : 30;
     const x0 = sp ? W - 70 - (screens - 1) * gap : W / 2 - ((screens - 1) * gap) / 2;
+    const dotS = portrait || sp ? 4 : 3;
     for (let i = 0; i < screens; i++) {
-      const center = i === Math.floor(screens / 2);
-      this.dots.push(
-        scene.add
-          .circle(x0 + i * gap, sp ? 44 : portrait ? 34 + pad : 26, (center ? 10 : 8) * (portrait || sp ? 1.5 : 1), 0x10223a, 0.85)
-          .setStrokeStyle(3, 0xfff7dc, 0.9)
-          .setScrollFactor(0)
-          .setDepth(DEPTH.hud),
-      );
+      const big = i === Math.floor(screens / 2);
+      const img = scene.add
+        .image(Math.round(x0 + i * gap), sp ? 44 : portrait ? 34 + pad : 26, dotTexture(scene, big, undefined, dotS))
+        .setScrollFactor(0)
+        .setDepth(DEPTH.hud);
+      this.dots.push({ img, big, s: dotS });
     }
 
     // Caixa de reserva: uma moldura de madeira (como as placas do jogo) logo depois do nome de
     // cada jogador, na mesma faixa do avatar — nunca no meio da tela (onde ficam os pontos e o MENU).
     if (reserve && !sp) {
-      const size = portrait ? 92 : touchLayout || small ? 62 : 70;
+      const rs = portrait ? 5 : touchLayout || small ? 3 : 4;
+      const size = 18 * rs;
       players.forEach((p, i) => {
         const slot = this.slots[i];
         if (!slot) return;
@@ -114,17 +119,9 @@ export class Hud {
         // Em pé o nome ocupa a esquerda e o MENU o meio: a caixa vai entre o MENU e as vidas.
         if (portrait) bx = W / 2 + 150 + size / 2 + (right ? size + 30 : 0);
         const by = slot.label.y;
-        const g = scene.add.graphics();
+        // Moldura de madeira em pixel (18×18 de arte), faixa na cor do jogador embaixo.
+        const g = scene.add.image(0, 0, reserveTexture(scene, p.color, rs));
         const h = size / 2;
-        // sombra, contorno escuro, madeira, madeira clara por dentro e um fundo escuro para o item
-        g.fillStyle(0x10223a, 0.35).fillRoundedRect(-h + 3, -h + 5, size, size, 10);
-        g.fillStyle(0x10223a, 1).fillRoundedRect(-h - 3, -h - 3, size + 6, size + 6, 12);
-        g.fillStyle(0x9a6a36, 1).fillRoundedRect(-h, -h, size, size, 10);
-        g.fillStyle(0xc89858, 1).fillRoundedRect(-h + 3, -h + 3, size - 6, size - 8, 8);
-        g.fillStyle(0x3a2412, 0.85).fillRoundedRect(-h + 9, -h + 9, size - 18, size - 18, 6);
-        // pregos nos cantos e a faixa na cor do jogador embaixo
-        for (const [cx, cy] of [[-h + 6, -h + 6], [h - 6, -h + 6], [-h + 6, h - 8], [h - 6, h - 8]]) g.fillStyle(0x5a3a1c, 1).fillRect(cx - 2, cy - 2, 4, 4);
-        g.fillStyle(p.color, 1).fillRect(-h + 12, h - 6, size - 24, 4);
         const item = scene.add.image(0, 0, '__DEFAULT').setVisible(false);
         const tag = scene.add
           .text(0, -h - 4, 'RESERVA', { fontFamily: FONT, fontSize: portrait ? '20px' : '13px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
@@ -135,7 +132,7 @@ export class Hud {
           .setVisible(false);
         const box = scene.add.container(bx, by, [g, item, tag, key]).setScrollFactor(0).setDepth(DEPTH.hud).setSize(size, size);
         box.setInteractive({ useHandCursor: true }).on('pointerdown', () => reserve.drop(i));
-        this.boxes[i] = { box, item, key, size };
+        this.boxes[i] = { box, item, key, size, hole: 10 * rs };
       });
     }
 
@@ -153,6 +150,16 @@ export class Hud {
       .setVisible(false);
     if (sp) this.centeredGo = true;
 
+    // Retrato de Pico/Bolota: a arte do coop pode chegar depois do HUD (carregada sob demanda).
+    if (coop) {
+      const onAdd = (key: string): void => {
+        if (key !== 'pico_avatar' && key !== 'bolota_avatar') return;
+        this.slots.forEach((slot, i) => slot && slot.avatar.active && slot.avatar.setTexture(this.avatarKey(i, slot.current)));
+      };
+      scene.textures.on(Phaser.Textures.Events.ADD, onAdd);
+      scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.textures.off(Phaser.Textures.Events.ADD, onAdd));
+    }
+
     if (split) {
       // Junta tudo numa faixa e posiciona/gira (o P2 vê de ponta-cabeça, do outro lado da mesa).
       const made = scene.children.list.slice(before);
@@ -160,15 +167,24 @@ export class Hud {
     }
   }
 
+  /**
+   * Retrato do jogador: no coop, na forma-base (goblin do P1, gnomo do P2), o de Pico/Bolota se já
+   * existir; variante sem retrato próprio usa o do personagem base recolorido; senão o de sempre.
+   */
+  private avatarKey(player: number, char: CharId): string {
+    const coopBase = this.coop ? COOP_AVATAR[player] : undefined;
+    if (coopBase && char === coopBase[0] && this.scene.textures.exists(coopBase[1])) return coopBase[1];
+    const base = CHARS[char]?.base;
+    const own = this.scene.textures.exists(`${char}_avatar`);
+    return own || !base ? `${char}_avatar` : variantTexture(this.scene, `${base}_avatar`, char, 0);
+  }
+
   /** Troca o avatar com uma animação de "pop". */
   setChar(player: number, char: CharId): void {
     const slot = this.slots[player];
     if (!slot || slot.current === char) return;
     slot.current = char;
-    // Variante: o retrato do personagem base recolorido no tom dela.
-    const base = CHARS[char]?.base;
-    const own = this.scene.textures.exists(`${char}_avatar`);
-    slot.avatar.setTexture(own || !base ? `${char}_avatar` : variantTexture(this.scene, `${base}_avatar`, char, 0));
+    slot.avatar.setTexture(this.avatarKey(player, char));
     this.scene.tweens.add({
       targets: slot.avatar,
       scale: { from: slot.baseScale * 1.4, to: slot.baseScale },
@@ -188,14 +204,14 @@ export class Hud {
       return;
     }
     b.item.setTexture(ITEM_TEXTURE[kind], 0).setVisible(true).setAngle(kind === 'harpoon' ? 45 : 0);
-    const fit = (b.size - 26) / Math.max(b.item.frame.width, b.item.frame.height);
+    const fit = (b.hole - 4) / Math.max(b.item.frame.width, b.item.frame.height);
     b.item.setScale(fit * (kind === 'harpoon' ? 1.25 : 1));
     this.scene.tweens.add({ targets: b.item, scale: { from: fit * 1.6, to: b.item.scale }, duration: 260, ease: 'Back.easeOut' });
     this.scene.tweens.add({ targets: b.box, scale: { from: 1.2, to: 1 }, duration: 260, ease: 'Back.easeOut' });
   }
 
   setScreen(index: number, color = 0xfff7dc): void {
-    this.dots.forEach((d, i) => d.setFillStyle(i === index ? color : 0x10223a, i === index ? 1 : 0.85));
+    this.dots.forEach((d, i) => d.img.setTexture(dotTexture(this.scene, d.big, i === index ? color : undefined, d.s)));
   }
 
   /** Seta "VAI" de quem tem a vez (versus) ou para onde seguir (história). */
@@ -215,9 +231,128 @@ export class Hud {
       s.avatar.setVisible(v);
       s.label.setVisible(v);
     }
-    this.dots.forEach((d) => d.setVisible(v));
+    this.dots.forEach((d) => d.img.setVisible(v));
     this.discs.forEach((d) => d.setVisible(v));
     this.boxes.forEach((b) => b?.box.setVisible(v));
     if (!v) this.goText.setVisible(false);
   }
+}
+
+const INK = 0x1d1a2b;
+
+/** Coop: forma-base de cada jogador e o retrato de Pico/Bolota (texturas de `coopart.ts`). */
+const COOP_AVATAR: ReadonlyArray<readonly [CharId, string]> = [
+  ['goblin', 'pico_avatar'],
+  ['gnome', 'bolota_avatar'],
+];
+
+/** Tons (luz, base, sombra) das cores dos jogadores, iguais a `PLAYER_TONES` (`coopart.ts`). */
+const TONES: Record<number, readonly [number, number, number]> = {
+  0x2f86e0: [0x6fb4ff, 0x2f86e0, 0x1f4f99],
+  0xe5463a: [0xff8a6e, 0xe5463a, 0x8f2430],
+};
+
+function mix(c: number, to: number, k: number): number {
+  const ch = (sh: number) => Math.round(((c >> sh) & 255) * (1 - k) + ((to >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+function tones(color: number): readonly [number, number, number] {
+  return TONES[color] ?? [mix(color, 0xffffff, 0.35), color, mix(color, 0x000000, 0.4)];
+}
+
+function frames(scene: Phaser.Scene, key: string, list: Px[], s: number): void {
+  const w = list[0].w * s;
+  const h = list[0].h * s;
+  const tex = scene.textures.createCanvas(key, w * list.length, h)!;
+  list.forEach((p, i) => {
+    p.draw(tex.getContext(), i * w, 0, s);
+    tex.add(i, 0, i * w, 0, w, h);
+  });
+  tex.refresh();
+}
+
+/**
+ * `hud_disc_p{n}` (38×38 de arte): disco em degraus na cor do jogador, luz em crescente no alto à
+ * esquerda, sombra embaixo à direita, aro escuro e contorno. Quadro 0 normal, 1 aceso (pulso).
+ * Escala 4 (`hud_disc_p{n}`), 3 e 5 com sufixo `_s3`/`_s5` para os outros tamanhos de HUD.
+ */
+function discTexture(scene: Phaser.Scene, color: number, s: number): string {
+  const n = color === 0xe5463a ? 2 : color === 0x2f86e0 ? 1 : color.toString(16);
+  const key = `hud_disc_p${n}${s === 4 ? '' : `_s${s}`}`;
+  if (scene.textures.exists(key)) return key;
+  const [lt, base, dk] = tones(color);
+  const make = (lit: boolean): Px => {
+    const p = new Px(38, 38);
+    const c = 18.5;
+    const d = (x: number, y: number, cx: number, cy: number) => Math.hypot(x + 0.5 - cx, y + 0.5 - cy);
+    for (let y = 0; y < 38; y++)
+      for (let x = 0; x < 38; x++) {
+        const r = d(x, y, c, c);
+        if (r > 18) continue;
+        if (r > 17) p.set(x, y, INK);
+        else if (r > 15.6) p.set(x, y, 0x10223a);
+        else if (d(x, y, c - 2.5, c - 2.5) > 13.6) p.set(x, y, lit ? mix(base, 0x000000, 0.15) : dk);
+        else if (d(x, y, c + 3, c + 3) > 15.4) p.set(x, y, lit ? mix(lt, 0xffffff, 0.45) : lt);
+        else p.set(x, y, lit ? lt : base);
+      }
+    return p;
+  };
+  frames(scene, key, [make(false), make(true)], s);
+  return key;
+}
+
+/**
+ * Ponto do indicador de cenários: `hud_dot` 6×6 (o do meio `hud_dot_big` 8×8) de arte, aro creme
+ * com sombra, miolo escuro; aceso (`_on`, ou `_on_<cor>` no versus) com o miolo na cor e 1 px de luz.
+ */
+function dotTexture(scene: Phaser.Scene, big: boolean, on: number | undefined, s: number): string {
+  const tag = on === undefined ? '' : on === 0xfff7dc ? '_on' : `_on_${on.toString(16)}`;
+  const key = `hud_dot${big ? '_big' : ''}${tag}${s === 3 ? '' : `_s${s}`}`;
+  if (scene.textures.exists(key)) return key;
+  const n = big ? 8 : 6;
+  const k = big ? 2 : 1;
+  const p = new Px(n, n);
+  const inMask = (x: number, y: number) => x >= 0 && y >= 0 && x < n && y < n && Math.min(x, n - 1 - x) + Math.min(y, n - 1 - y) >= k;
+  const outer = (x: number, y: number) => inMask(x, y) && (!inMask(x - 1, y) || !inMask(x + 1, y) || !inMask(x, y - 1) || !inMask(x, y + 1));
+  const ring = (x: number, y: number) => !outer(x, y) && (outer(x - 1, y) || outer(x + 1, y) || outer(x, y - 1) || outer(x, y + 1));
+  const fill = on ?? 0x10223a;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      if (!inMask(x, y)) continue;
+      if (outer(x, y)) p.set(x, y, INK);
+      else if (ring(x, y)) p.set(x, y, x + y < n - 1 ? 0xfff7dc : 0xc8bca4);
+      else p.set(x, y, fill);
+    }
+  if (on !== undefined) p.set(k + 1, k + 1, on === 0xfff7dc ? 0xffffff : mix(on, 0xffffff, 0.45));
+  p.toTexture(scene, key, s);
+  return key;
+}
+
+/**
+ * `hud_reserve_p{n}` (18×18 de arte): moldura de madeira com cantos em degrau, luz em cima à
+ * esquerda, fundo `0x3a2412` sólido, pregos nos cantos e a faixa na cor do jogador embaixo.
+ */
+function reserveTexture(scene: Phaser.Scene, color: number, s: number): string {
+  const n = color === 0xe5463a ? 2 : color === 0x2f86e0 ? 1 : color.toString(16);
+  const key = `hud_reserve_p${n}${s === 4 ? '' : `_s${s}`}`;
+  if (scene.textures.exists(key)) return key;
+  const N = 18;
+  const p = new Px(N, N);
+  for (let y = 0; y < N; y++)
+    for (let x = 0; x < N; x++) {
+      const ex = Math.min(x, N - 1 - x);
+      const ey = Math.min(y, N - 1 - y);
+      if (ex + ey < 2) continue;
+      const d = Math.min(ex, ey, ex + ey - 2);
+      const lit = x + y < N - 1;
+      p.set(x, y, d === 0 ? INK : d === 1 ? (lit ? 0xc89858 : 0x9a6a36) : d === 2 ? (lit ? 0x9a6a36 : 0x5a3a1c) : d === 3 ? 0x5a3a1c : 0x3a2412);
+    }
+  for (const [x, y] of [[3, 1], [14, 1], [1, 3], [16, 3]]) p.set(x, y, 0x5a3a1c);
+  for (const [x, y] of [[3, 16], [14, 16], [1, 14], [16, 14]]) p.set(x, y, 0x3a2412);
+  const [lt, base] = tones(color);
+  p.rect(5, 16, 8, 1, base);
+  p.rect(5, 15, 8, 1, lt);
+  p.toTexture(scene, key, s);
+  return key;
 }

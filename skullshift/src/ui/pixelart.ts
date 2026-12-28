@@ -421,28 +421,39 @@ export function makeMapVolcano(scene: Phaser.Scene, key: string): void {
   sm.toTexture(scene, 'map_smoke', S);
 }
 
-/** Fumaça em pixel art: nuvenzinha de cinza com luz no alto e contorno (3 tamanhos). */
+/**
+ * Fumaça em pixel art (3 tamanhos): nuvenzinha clara, luz no alto à esquerda, sombra só no
+ * degrau de baixo à direita e borda cinza-rosada (nada de contorno quase-preto de pedra).
+ */
 export function makeSmoke(scene: Phaser.Scene): void {
   const variants: Array<[string, number, number, Array<[number, number, number]>]> = [
     ['vsmoke_0', 22, 18, [[7, 10, 5], [13, 8, 6], [16, 12, 4], [10, 13, 4]]],
     ['vsmoke_1', 16, 14, [[6, 8, 4], [10, 6, 4], [11, 9, 3]]],
     ['vsmoke_2', 10, 9, [[4, 5, 3], [6, 4, 2]]],
   ];
+  const BODY = 0xc9c1c4, LIGHT = 0xece6e4, SHADE = 0x9a8e94, EDGE = 0x7e6e74;
   for (const [key, w, h, discs] of variants) {
     const px = new Px(w, h);
-    for (const [x, y, r] of discs) px.disc(x, y, r, 0x8a7880);
-    // Sombra embaixo/direita, brilho em cima/esquerda (em degraus).
+    for (const [x, y, r] of discs) px.disc(x, y, r, BODY);
+    const shape = Int32Array.from(px.data);
+    const inside = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && shape[y * w + x] !== -1;
     for (let y = 0; y < h; y++)
       for (let x = 0; x < w; x++) {
-        if (px.get(x, y) === -1) continue;
-        const below = px.get(x, y + 2) === -1 || px.get(x + 2, y) === -1;
-        const above = px.get(x, y - 2) === -1 || px.get(x - 2, y) === -1;
-        if (below) px.set(x, y, 0x5e4c56);
-        else if (above) px.set(x, y, checker(x, y) ? 0xb4a4a8 : 0xa09096);
+        if (!inside(x, y)) continue;
+        // Sombra: só a borda de baixo-direita (1 degrau). Luz: borda de cima-esquerda.
+        if (!inside(x, y + 1) && !inside(x + 1, y + 1)) px.set(x, y, SHADE);
+        else if (!inside(x + 1, y) && !inside(x, y + 2)) px.set(x, y, SHADE);
+        else if (!inside(x, y - 2) || !inside(x - 2, y - 1)) px.set(x, y, LIGHT);
       }
-    px.outline(0x2e2028);
+    px.outline(EDGE);
     px.toTexture(scene, key, 3);
   }
+  // Cinza que cai (vulcão): lasquinha clara em 2 tons, para receber o tint de cinza no uso.
+  const ash = new Px(4, 3);
+  ash.rect(0, 1, 4, 1, 0xf2eeee);
+  ash.rect(1, 0, 2, 1, 0xffffff);
+  ash.rect(1, 2, 3, 1, 0xc4bcbc);
+  ash.toTexture(scene, 'ash_px', 2);
 }
 
 // ------------------------------------------------------------------
@@ -1287,6 +1298,39 @@ export function makeBeanstalk(scene: Phaser.Scene): void {
   stalk(true).toTexture(scene, 'beanstalk_top', 2);
 }
 
+/**
+ * Mão-francesa dos tablados flutuantes: uma diagonal de madeira em degraus (S=2, luz em cima /
+ * à esquerda, contorno INK) numa caixa de `w`×`h` pixels de arte; o X são duas cópias, uma
+ * espelhada (`flipX`). A altura é arredondada para múltiplos de 4. Devolve a chave
+ * (`fplank_brace_<w>x<h>`), gerada uma vez por tamanho.
+ */
+export function makeFloatBrace(scene: Phaser.Scene, w: number, h: number): string {
+  w = Math.max(6, Math.round(w));
+  h = Math.max(8, Math.round(h / 4) * 4);
+  const key = `fplank_brace_${w}x${h}`;
+  if (scene.textures.exists(key)) return key;
+  const LIGHT = 0xa8743f;
+  const DARK = 0x7a4a26;
+  const p = new Px(w, h);
+  const steep = h > w;
+  const n = Math.max(w, h);
+  for (let i = 0; i <= n; i++) {
+    const x = Math.round(1 + ((w - 4) * i) / n);
+    const y = Math.round(1 + ((h - 4) * i) / n);
+    if (steep) p.set(x, y, LIGHT), p.set(x + 1, y, DARK);
+    else p.set(x, y, LIGHT), p.set(x, y + 1, DARK);
+  }
+  p.outline(0x1d1a2b);
+  p.toTexture(scene, key, 2);
+  return key;
+}
+
+/** Mistura de duas cores RGB (t = 0 → a, t = 1 → b). */
+function mixRgb(a: number, b: number, t: number): number {
+  const ch = (sh: number) => Math.round(((a >> sh) & 255) * (1 - t) + ((b >> sh) & 255) * t);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
 export function makePuzzleArt(scene: Phaser.Scene): void {
   const INK = 0x1d1a2b;
 
@@ -1309,11 +1353,33 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
   const dim = (c: number, f: number) =>
     (Math.round(((c >> 16) & 255) * f) << 16) | (Math.round(((c >> 8) & 255) * f) << 8) | Math.round((c & 255) * f);
 
-  // Blocos vermelho e azul: bloco de pedra com gema no centro. Desligado: a mesma pedra
-  // inteira em tons × 0,6 e a gema apagada (o "fantasma" vem do alpha no uso, não do desenho).
+  // Blocos vermelho e azul: bloco de pedra com gema no centro. Desligado: só o "molde" — moldura
+  // de pedra fina (tons × 0,6) e o engaste do losango na cor escura da gema, miolo transparente.
   const block = (gem: readonly [number, number, number], on: boolean) => {
-    const [L, M, D] = on ? STONE : (STONE.map((c) => dim(c, 0.6)) as unknown as typeof STONE);
     const p = new Px(32, 32);
+    if (!on) {
+      const [L, M, D] = STONE.map((c) => dim(c, 0.6));
+      p.rect(1, 1, 30, 2, M);
+      p.rect(1, 29, 30, 2, M);
+      p.rect(1, 1, 2, 30, M);
+      p.rect(29, 1, 2, 30, M);
+      p.rect(1, 1, 30, 1, L);
+      p.rect(1, 1, 1, 30, L);
+      p.rect(1, 30, 30, 1, D);
+      p.rect(30, 1, 1, 30, D);
+      p.set(1, 30, M), p.set(30, 1, M);
+      // Engaste vazado: anel do losango em 2 tons da gema escura (luz em cima à esquerda).
+      const lift = mixRgb(gem[2], gem[1], 0.3);
+      const cx = 15.5, cy = 15.5;
+      for (let y = 0; y < 32; y++)
+        for (let x = 0; x < 32; x++) {
+          const d = Math.abs(x - cx) + Math.abs(y - cy);
+          if (d <= 8 && d > 6) p.set(x, y, d > 7 && x + y < 31 ? lift : gem[2]);
+        }
+      p.outline(INK);
+      return p;
+    }
+    const [L, M, D] = STONE;
     p.rect(1, 1, 30, 30, M);
     p.rect(1, 1, 30, 2, L);
     p.rect(1, 1, 2, 30, L);
@@ -1329,13 +1395,9 @@ export function makePuzzleArt(scene: Phaser.Scene): void {
       for (let x = 0; x < 32; x++) {
         const d = Math.abs(x - cx) + Math.abs(y - cy);
         if (d <= 8) p.set(x, y, D);
-        if (d <= 6) {
-          if (!on) p.set(x, y, 0x3a3a48);
-          else p.set(x, y, x + y < 29 ? gem[0] : x + y > 33 ? gem[2] : gem[1]);
-        }
+        if (d <= 6) p.set(x, y, x + y < 29 ? gem[0] : x + y > 33 ? gem[2] : gem[1]);
       }
-    if (on) p.set(13, 12, 0xffffff), p.set(12, 13, gem[0]);
-    else p.set(13, 13, 0x4a4a5a);
+    p.set(13, 12, 0xffffff), p.set(12, 13, gem[0]);
     p.outline(INK);
     return p;
   };

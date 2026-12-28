@@ -21,6 +21,97 @@ const INK_C = 0x1d1a2b;
 import { cullArea } from './cull';
 import { frameBottom, seat } from './foot';
 import { widenLadderFloats } from './secrets';
+import { Px, makeFloatBrace } from '../ui/pixelart';
+
+/** Tons do chão de nuvem jogável (luz, corpo, sombra, base). */
+type CloudPal = { light: number; base: number; shade: number; deep: number };
+
+/**
+ * Chão de nuvem em pixel art (S=2), em peças de 1 tile como os `fplank_*`: para cada coluna
+ * (0 ponta esquerda, 1 meio repetível, 2 ponta direita, 3 peça única) há o topo com pufes
+ * (`_t`), o miolo que se repete na vertical (`_m`) e a base recortada em pufes (`_b`).
+ * Topo: 64×32 a partir de `top - 20`; base: 64×32 a partir de `bottom - 18`.
+ */
+function makeCloudFloor(scene: Phaser.Scene, name: string, pal: CloudPal): void {
+  if (scene.textures.exists(`ecloud_${name}_b3`)) return;
+  const draw = (tiles: number, part: 't' | 'm' | 'b'): Px => {
+    const W = tiles * 32;
+    const H = part === 'm' ? 8 : 16;
+    const p = new Px(W, H);
+    const xL = 2;
+    const xR = W - 3;
+    const inBody = (x: number) => x >= xL && x <= xR;
+    if (part === 't') {
+      // Corpo com cantos de cima arredondados em degrau.
+      for (let y = 7; y < H; y++) {
+        const cut = y < 9 ? 2 : y < 10 ? 1 : 0;
+        p.rect(xL + cut, y, xR - xL + 1 - cut * 2, 1, pal.base);
+      }
+      // Pufes do topo, raios alternados (5 e 7) e alturas um pouco diferentes.
+      const puffs: Array<[number, number, number]> = [];
+      for (let k = 0; k < tiles; k++) puffs.push([32 * k + 8, 9, 5], [32 * k + 22, 8, 7]);
+      for (const [cx, cy, r] of puffs) p.disc(cx, cy, r, pal.base);
+      // Luz no quarto de cima à esquerda de cada pufe e na linha de cima do corpo.
+      for (const [cx, cy, r] of puffs)
+        for (let y = cy - r; y <= cy; y++)
+          for (let x = cx - r; x <= cx; x++) {
+            const dx = x - cx, dy = y - cy;
+            if (dx * dx + dy * dy <= (r - 1) * (r - 1) && dx + dy <= -Math.ceil(r * 0.6)) p.paintIf(x, y, pal.light);
+          }
+      for (let x = 0; x < W; x++) if (p.get(x, 7) === pal.base && p.get(x, 6) === -1) p.set(x, 7, pal.light);
+      // Arco de sombra sob cada pufe (no lugar das bolinhas).
+      for (const [cx, cy, r] of puffs) {
+        const yb = Math.min(H - 1, cy + r);
+        for (const dx of [-1, 0, 1]) p.paintIf(cx + dx, yb, pal.shade);
+        p.paintIf(cx - 2, yb - 1, pal.shade);
+        p.paintIf(cx + 2, yb - 1, pal.shade);
+      }
+      p.outline(INK_C);
+    } else if (part === 'm') {
+      p.rect(xL, 0, xR - xL + 1, H, pal.base);
+      p.rect(xL, 0, 1, H, pal.light);
+      p.rect(xR, 0, 1, H, pal.shade);
+      p.rect(xL - 1, 0, 1, H, INK_C);
+      p.rect(xR + 1, 0, 1, H, INK_C);
+    } else {
+      // Corpo que escurece para baixo e termina em pufes irregulares.
+      for (let y = 0; y < 8; y++) {
+        const cut = y > 6 ? 2 : y > 5 ? 1 : 0;
+        p.rect(xL + cut, y, xR - xL + 1 - cut * 2, 1, pal.base);
+      }
+      const puffs: Array<[number, number, number]> = [];
+      for (let k = 0; k < tiles; k++) puffs.push([32 * k + 6, 8, 5], [32 * k + 17, 9, 6], [32 * k + 27, 8, 4]);
+      for (const [cx, cy, r] of puffs)
+        for (let y = cy; y <= cy + r; y++)
+          for (let x = cx - r; x <= cx + r; x++) {
+            const dx = x - cx, dy = y - cy;
+            if (inBody(x) && dx * dx + dy * dy <= r * r + r * 0.6) p.set(x, y, pal.base);
+          }
+      for (let y = 0; y < H; y++)
+        for (let x = 0; x < W; x++) {
+          if (p.get(x, y) === -1) continue;
+          if (p.get(x, y + 1) === -1) p.set(x, y, pal.deep);
+          else if (y >= 2 + ((x >> 2) & 1)) p.set(x, y, pal.shade);
+          else if (x === xL) p.set(x, y, pal.light);
+        }
+      p.outline(INK_C);
+      // A fileira de cima emenda no miolo: o contorno das laterais sobe reto até ali.
+      p.set(xL - 1, 0, INK_C);
+      p.set(xR + 1, 0, INK_C);
+    }
+    return p;
+  };
+  const cut = (src: Px, from: number): Px => {
+    const q = new Px(32, src.h);
+    for (let y = 0; y < src.h; y++) for (let x = 0; x < 32; x++) q.data[y * 32 + x] = src.get(from + x, y);
+    return q;
+  };
+  for (const part of ['t', 'm', 'b'] as const) {
+    const row = draw(3, part);
+    for (let c = 0; c < 3; c++) cut(row, c * 32).toTexture(scene, `ecloud_${name}_${part}${c}`, 2);
+    draw(1, part).toTexture(scene, `ecloud_${name}_${part}3`, 2);
+  }
+}
 
 /** Altura das pontas claras dos pilares de rocha (topo de cada tile de rocha) e do miolo liso. */
 /** Pedra na água com espuma (1 a 4); a 1 é a 'water_rocks' original. */
@@ -3749,12 +3840,11 @@ export class Level {
       const yb0 = y0 + 10;
       const yb1 = Math.min(ya, yb, y0 + 150) - 6;
       if (yb1 - yb0 > 30) {
-        const g = s.add.graphics().setDepth(DEPTH.water - 0.1);
-        for (const [ax, ay, bx, by] of [[xa, yb0, xb, yb1], [xb, yb0, xa, yb1]]) {
-          g.lineStyle(6, INK_C, 1).lineBetween(ax, ay, bx, by);
-          g.lineStyle(3, 0x7a4c24, 1).lineBetween(ax, ay, bx, by);
-        }
-        out.push(g as unknown as Phaser.GameObjects.Image);
+        // X de madeira em pixel: a mesma diagonal duas vezes, uma espelhada, em escala 1.
+        const left = Math.min(xa, xb);
+        const key = makeFloatBrace(s, Math.abs(xb - xa) / 2, (yb1 - yb0) / 2);
+        for (const flip of [false, true])
+          out.push(s.add.image(Math.round(left), Math.round(yb0), key).setOrigin(0).setFlipX(flip).setDepth(DEPTH.water - 0.1));
       }
     }
     return out;
@@ -4108,7 +4198,7 @@ export class Level {
             accelerationX: 3,
             lifespan: i ? 9000 : 6000,
             scale: { start: scale * (i ? 1 : 0.67), end: scale * (i ? 2 : 1.33) },
-            alpha: { start: 0.85, end: 0 },
+            alpha: { start: 0.9, end: 0 },
             frequency: freq * (i ? 1.3 : 1.8),
             x: { min: -8, max: 8 },
           })
@@ -4130,7 +4220,7 @@ export class Level {
       .setScrollFactor(0, 1)
       .setDepth(DEPTH.clouds);
     s.add
-      .particles(0, 0, 'leaf', {
+      .particles(0, 0, 'ash_px', {
         x: { min: -100, max: W },
         y: -10,
         speedY: { min: 30, max: 60 },
@@ -4219,7 +4309,6 @@ export class Level {
           rotate: { start: 0, end: 540 },
           lifespan: 6500,
           gravityY: 8,
-          tint: [0x7ccf4f, 0x9fd65a, 0x5ea845],
           frequency: 700,
           quantity: 1,
         })
@@ -4725,35 +4814,20 @@ export class Level {
     const pal = this.def.ember
       ? { light: 0xfff0e4, base: 0xffc8a8, shade: 0xf0906a, deep: 0xc0503a, spark: [0xffd0a0, 0xff8a4a, 0xfff7dc] }
       : { light: 0xffffff, base: 0xece2ff, shade: 0xc4b2f2, deep: 0x8f78d8, spark: [0xd9b3ff, 0xfff7dc, 0xb27cff] };
-    const INK = 0x1d1a2b;
+    const name = this.def.ember ? 'ember' : 'lilac';
+    makeCloudFloor(s, name, pal);
     const x0 = start * TILE;
     const w = n * TILE;
-    const g = s.add.graphics().setDepth(DEPTH.terrain);
     const hgt = bottom - top;
-    const tops: Array<[number, number]> = [];
-    for (let x = x0 + 14; x <= x0 + w - 14; x += 22) tops.push([x, 12 + ((x / 22) % 3) * 3]);
-    const bots: number[] = [];
-    for (let x = x0 + 18; x <= x0 + w - 18; x += 26) bots.push(x);
-    // Silhueta escura (contorno de 3 px em volta de tudo).
-    g.fillStyle(INK, 1).fillRoundedRect(x0 - 3, top - 9, w + 6, hgt + 12, 16);
-    for (const [x, r] of tops) g.fillCircle(x, top - 4, r + 3);
-    for (const x of bots) g.fillCircle(x, bottom - 2, 13);
-    // Corpo, sombra de baixo e pufes claros em cima.
-    for (const x of bots) g.fillStyle(pal.deep, 1).fillCircle(x, bottom - 2, 10);
-    g.fillStyle(pal.base, 1).fillRoundedRect(x0, top - 6, w, hgt + 6, 14);
-    g.fillStyle(pal.shade, 1).fillRect(x0 + 4, top + hgt * 0.55, w - 8, hgt * 0.45 - 2);
-    g.fillStyle(pal.deep, 1).fillRect(x0 + 8, bottom - 8, w - 16, 4);
-    for (const [x, r] of tops) {
-      g.fillStyle(pal.base, 1).fillCircle(x, top - 4, r);
-      g.fillStyle(pal.light, 1).fillCircle(x - 3, top - 7, r - 5);
+    // Peças de pixel (topo com pufes, miolo repetido, base recortada) por coluna; o meio repete.
+    const mid = Math.max(0, hgt - 30);
+    const cols: Array<[number, number, number]> = n === 1 ? [[3, x0, TILE]] : [[0, x0, TILE], [1, x0 + TILE, (n - 2) * TILE], [2, x0 + w - TILE, TILE]];
+    for (const [c, x, cw] of cols) {
+      if (cw <= 0) continue;
+      s.add.tileSprite(x, top - 20, cw, 32, `ecloud_${name}_t${c}`).setOrigin(0).setDepth(DEPTH.terrain);
+      if (mid > 0) s.add.tileSprite(x, top + 12, cw, mid, `ecloud_${name}_m${c}`).setOrigin(0).setDepth(DEPTH.terrain);
+      s.add.tileSprite(x, top + 12 + mid, cw, 32, `ecloud_${name}_b${c}`).setOrigin(0).setDepth(DEPTH.terrain);
     }
-    // Miolo com alguns tufos de sombra (textura de nuvem, sem desenho geométrico).
-    for (let x = x0 + 30; x <= x0 + w - 30; x += 58) {
-      const y = top + Math.min(hgt * 0.35, 26) + ((x / 58) % 2) * 8;
-      g.fillStyle(pal.shade, 1).fillCircle(x, y, 5).fillCircle(x + 7, y + 2, 4);
-    }
-    // Vira imagem (área ocupada, com folga para os pufes).
-    bakeGfx(g, x0 - 30, top - 40, w + 60, hgt + 80);
     // Faíscas mágicas subindo do topo (pausam fora da tela).
     const sparks = s.add
       .particles(0, 0, 'spark', {

@@ -44,6 +44,11 @@ export const PLAYER_TONES: ReadonlyArray<readonly [number, number, number]> = [
   [0xff8a6e, 0xe5463a, 0x8f2430],
 ];
 
+type Tones = readonly [number, number, number];
+
+/** Tons escolhidos à mão de outras cores de jogador (P2 laranja das cores para daltonismo, settings.ts). */
+const EXTRA_TONES: ReadonlyArray<Tones> = [[0xffd27a, 0xff9f1c, 0xa8580c]];
+
 // Ossos e caveira: tons do `skull` original.
 const BONE_L = 0xfff4cf;
 const BONE = 0xefe1ab;
@@ -98,6 +103,12 @@ export function makeCoopSkins(scene: Phaser.Scene): void {
         frameRate: a.fps,
         repeat: part === 'attack' ? 0 : -1,
       });
+    }
+    // Retrato do HUD (256×256, placa e contorno intactos): `pico_avatar` / `bolota_avatar`.
+    const av = `${base}_avatar`;
+    if (!scene.textures.exists(av) && scene.textures.exists(`${id}_avatar`)) {
+      const img = scene.textures.get(`${id}_avatar`).getSourceImage() as HTMLImageElement;
+      recolorSheet(scene, `${id}_avatar`, av, img.width || 256, img.height || 256, PAL[base]);
     }
   }
 }
@@ -184,10 +195,13 @@ function bone(p: Px, x0: number, x1: number, y: number, c: number): void {
 
 /** Marcador sobre a cabeça: escudinho na cor do jogador com o número em branco e a ponta para baixo. */
 function makeMarkers(scene: Phaser.Scene): void {
-  for (const n of [1, 2] as const) {
-    const key = `coop_mark_p${n}`;
-    if (scene.textures.exists(key)) continue;
-    const [lt, base, dk] = PLAYER_TONES[n - 1];
+  for (const n of [1, 2] as const) drawMark(scene, `coop_mark_p${n}`, n, PLAYER_TONES[n - 1]);
+}
+
+function drawMark(scene: Phaser.Scene, key: string, n: 1 | 2, tones: Tones): void {
+  if (scene.textures.exists(key)) return;
+  {
+    const [lt, base, dk] = tones;
     const p = new Px(26, 30);
     p.rect(4, 3, 18, 15, base);
     for (const [x, y] of [[4, 3], [21, 3], [4, 17], [21, 17]]) p.set(x, y, -1);
@@ -199,6 +213,151 @@ function makeMarkers(scene: Phaser.Scene): void {
     outline2(p);
     p.toTexture(scene, key, 1);
   }
+}
+
+/**
+ * Anel dos pés `ring_p1/p2`: `Px(20,6)` em 3× = 60×18 (no lugar da `ellipse(58,16)` lisa do Fighter).
+ * Elipse em degraus: aro de 1 px na cor do jogador (luz no arco de cima à esquerda), arco de baixo na
+ * sombra, contorno `INK` só por fora e miolo vazio (o chão aparece).
+ */
+function makeRings(scene: Phaser.Scene): void {
+  for (const n of [1, 2] as const) drawRing(scene, `ring_p${n}`, PLAYER_TONES[n - 1]);
+}
+
+function drawRing(scene: Phaser.Scene, key: string, tones: Tones): void {
+  if (scene.textures.exists(key)) return;
+  {
+    const [lt, base, dk] = tones;
+    const p = new Px(20, 6);
+    // Linha a linha: [início, fim, cor] (fim incluso).
+    const rows: Array<Array<[number, number, number]>> = [
+      [[5, 14, INK]],
+      [[2, 4, INK], [5, 9, lt], [10, 14, base], [15, 17, INK]],
+      [[0, 1, INK], [2, 2, lt], [3, 4, base], [15, 17, base], [18, 19, INK]],
+      [[0, 1, INK], [2, 4, base], [15, 16, base], [17, 17, dk], [18, 19, INK]],
+      [[2, 4, INK], [5, 14, dk], [15, 17, INK]],
+      [[5, 14, INK]],
+    ];
+    rows.forEach((spans, y) => {
+      for (const [a, b, c] of spans) p.rect(a, y, b - a + 1, 1, c);
+    });
+    p.toTexture(scene, key, 3);
+  }
+}
+
+/**
+ * Aura atrás do corpo já colorida (`aura_p1/p2`, 110×110, pixel 3×, mesmo desenho da `aura` do Boot):
+ * 4 discos sólidos com alpha em degrau por anel (não por pixel), de fora para dentro sombra → base → base
+ * → luz. Usar sem `setTint` (a `aura` branca tingida continua existindo para o resto do jogo).
+ */
+function makeAuras(scene: Phaser.Scene): void {
+  for (const n of [1, 2] as const) drawAura(scene, `aura_p${n}`, PLAYER_TONES[n - 1]);
+}
+
+function drawAura(scene: Phaser.Scene, key: string, tones: Tones): void {
+  if (scene.textures.exists(key)) return;
+  {
+    const [lt, base, dk] = tones;
+    const rings: Array<[number, number, number]> = [[17, 0.18, dk], [14, 0.36, base], [10, 0.62, base], [6, 0.95, lt]];
+    const tex = scene.textures.createCanvas(key, 110, 110)!;
+    const ctx = tex.getContext();
+    for (const [r, a, c] of rings) {
+      const p = new Px(36, 36);
+      p.disc(18, 18, r, c);
+      ctx.globalAlpha = a;
+      p.draw(ctx, 1, 1, 3);
+    }
+    ctx.globalAlpha = 1;
+    tex.refresh();
+  }
+}
+
+/** Largura (grade) da etiqueta padrão `tag_p<n>`. */
+const TAG_DEFAULT_W = 40;
+/** Altura da placa da etiqueta, em pixels de grade (contorno incluso); o rabicho fica abaixo. */
+const TAG_H = 12;
+/** Escala do pixel da etiqueta. */
+const TAG_S = 2;
+/** Origem vertical da etiqueta para o meio da placa cair no ponto da etiqueta (como a pílula antiga). */
+export const TAG_ORIGIN_Y = TAG_H / 2 / (TAG_H + 3);
+
+function drawTag(scene: Phaser.Scene, key: string, tones: Tones, w: number): void {
+  const [lt, base, dk] = tones;
+  const p = new Px(w, TAG_H + 3);
+  // Placa com cantos chanfrados (1 px), luz na linha de cima e sombra na de baixo.
+  p.rect(1, 1, w - 2, TAG_H - 2, base);
+  for (const [x, y] of [[1, 1], [w - 2, 1], [1, TAG_H - 2], [w - 2, TAG_H - 2]]) p.set(x, y, -1);
+  p.rect(2, 1, w - 4, 1, lt);
+  p.set(2, 2, lt);
+  p.rect(2, TAG_H - 2, w - 4, 1, dk);
+  p.set(w - 3, TAG_H - 3, dk);
+  // Rabicho de 3 px em degraus, centrado (6 → 4 → 2).
+  const c = w / 2;
+  p.rect(c - 3, TAG_H - 1, 6, 1, dk);
+  p.rect(c - 2, TAG_H, 4, 1, dk);
+  p.rect(c - 1, TAG_H + 1, 2, 1, dk);
+  p.outline(INK);
+  p.toTexture(scene, key, TAG_S);
+}
+
+/** Tons (luz, base, sombra) de uma cor qualquer de jogador: os da tabela quando é a cor padrão, senão derivados em degrau. */
+export function tonesFor(color: number): Tones {
+  const known = PLAYER_TONES.find((t) => t[1] === color) ?? EXTRA_TONES.find((t) => t[1] === color);
+  if (known) return known;
+  const mix = (c: number, to: number, k: number): number => {
+    let out = 0;
+    for (const sh of [16, 8, 0]) {
+      const a = (c >> sh) & 255;
+      const b = (to >> sh) & 255;
+      out |= Math.round(a + (b - a) * k) << sh;
+    }
+    return out;
+  };
+  return [mix(color, 0xffffff, 0.38), color, mix(color, INK, 0.45)];
+}
+
+/** Sufixo da chave pela cor: vazio na cor padrão do jogador (mantém `ring_p1` etc.), senão `_<hex>`. */
+function colorSuffix(n: 1 | 2, color: number): string {
+  return color === PLAYER_TONES[n - 1][1] ? '' : `_${color.toString(16).padStart(6, '0')}`;
+}
+
+/**
+ * Texturas dos marcadores do jogador `n` na cor REAL dele (ex. P2 laranja com as cores para daltonismo):
+ * gera uma vez por cor e devolve as chaves. Na cor padrão as chaves são as de sempre (`ring_p1`, `aura_p1`,
+ * `coop_mark_p1`, `tag_p1`); com outra cor, as mesmas com `_<hex>` no fim.
+ */
+export function markerTextures(scene: Phaser.Scene, n: 1 | 2, color: number): { ring: string; aura: string; mark: string } {
+  const sfx = colorSuffix(n, color);
+  const tones = tonesFor(color);
+  const keys = { ring: `ring_p${n}${sfx}`, aura: `aura_p${n}${sfx}`, mark: `coop_mark_p${n}${sfx}` };
+  drawRing(scene, keys.ring, tones);
+  drawAura(scene, keys.aura, tones);
+  drawMark(scene, keys.mark, n, tones);
+  return keys;
+}
+
+/**
+ * Placa da etiqueta de nome (online / nomes longos) do tamanho do texto, na cor real do jogador:
+ * `tag_p<n>[_<hex>]` é a padrão (até ~6 letras em 16 px); mais larga sai com `_w<w>` (uma vez por largura).
+ * Origem sugerida `(0.5, TAG_ORIGIN_Y)`: o meio da placa fica no ponto da etiqueta.
+ */
+export function tagTexture(scene: Phaser.Scene, n: 1 | 2, textWidth: number, color: number = PLAYER_TONES[n - 1][1]): string {
+  const w = Math.max(TAG_DEFAULT_W, 2 * Math.ceil((textWidth + 14) / (2 * TAG_S)) + 2);
+  const key = `tag_p${n}${colorSuffix(n, color)}${w === TAG_DEFAULT_W ? '' : `_w${w}`}`;
+  if (!scene.textures.exists(key)) drawTag(scene, key, tonesFor(color), w);
+  return key;
+}
+
+/**
+ * Marcadores do jogador no coop (idempotente), nas cores padrão: `coop_mark_p*` (escudo "P1/P2"), `ring_p*`
+ * (anel dos pés), `aura_p*` (aura colorida) e `tag_p*` (placa para nomes longos). Também roda dentro de
+ * `makeCoopArt`. Para a cor real do jogador (daltonismo), use `markerTextures`/`tagTexture` com a cor.
+ */
+export function makeMarkerArt(scene: Phaser.Scene): void {
+  makeMarkers(scene);
+  makeRings(scene);
+  makeAuras(scene);
+  for (const n of [1, 2] as const) if (!scene.textures.exists(`tag_p${n}`)) drawTag(scene, `tag_p${n}`, PLAYER_TONES[n - 1], TAG_DEFAULT_W);
 }
 
 /** Osso-balão: caveira inflada (tons do `skull`), laço na cor do jogador e fio. Origem sugerida (0.5, 0.3). */
@@ -557,7 +716,7 @@ export function makeTrollArt(scene: Phaser.Scene): void {
 /** Gera toda a arte do coop (uma vez). Chamar ao entrar no coop (GameScene/CoopScene `create`). */
 export function makeCoopArt(scene: Phaser.Scene): void {
   makeTrollArt(scene);
-  makeMarkers(scene);
+  makeMarkerArt(scene);
   makeBalloons(scene);
   makeLink(scene);
   makePassArt(scene);
@@ -572,6 +731,12 @@ export function makeCoopArt(scene: Phaser.Scene): void {
 export const COOP_TEXTURES = [
   'coop_mark_p1',
   'coop_mark_p2',
+  'ring_p1',
+  'ring_p2',
+  'aura_p1',
+  'aura_p2',
+  'tag_p1',
+  'tag_p2',
   'coop_balloon_p1',
   'coop_balloon_p2',
   'coop_balloon_pop',
@@ -589,6 +754,8 @@ export const COOP_TEXTURES = [
   'bolota_idle',
   'bolota_run',
   'bolota_attack',
+  'pico_avatar',
+  'bolota_avatar',
   'guard_arc_p1',
   'guard_arc_p2',
   'troll_warn',

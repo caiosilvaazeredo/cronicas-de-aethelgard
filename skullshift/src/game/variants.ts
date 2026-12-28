@@ -206,7 +206,7 @@ export function accessoryOffset(base: CharId, a: Accessory, k: number): { dx: nu
   const at: Partial<Record<CharId, Partial<Record<Accessory, [number, number]>>>> = {
     goblin: { eyepatch: [10, 47], captain: [-4, 68] },
     shark: { shellhelm: [2, 70] },
-    gnoll: { buoy: [-2, 32], horns: [8, 62] },
+    gnoll: { buoy: [-2, 32], horns: [-4, 84] },
     torchgob: { minerhelm: [0, 66] },
   };
   const [dx, dy] = at[base]?.[a] ?? [0, CHARS[base].head];

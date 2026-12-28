@@ -30,38 +30,92 @@ function barrel(scene: Phaser.Scene, key: string, tnt: boolean): void {
   p.toTexture(scene, key, 3);
 }
 
-/** Tronco morto: queimado (vulcão, com brasa nas rachaduras) ou de pântano (musgo pendurado). */
+/** Tronco morto: queimado (vulcão, com brasa nas rachaduras) ou de pântano (musgo pendurado).
+ * Grade 45x66 em pixel 2 (mesmos 90x132): tronco que afina e entorta, galhos que afinam de 3 para 2 px,
+ * raízes abertas e casca em 3 tons (luz em cima e à esquerda, sombra embaixo e à direita). */
 function snag(scene: Phaser.Scene, key: string, burnt: boolean): void {
   if (scene.textures.exists(key)) return;
-  const p = new Px(30, 44);
-  const BARK = burnt ? 0x3a2a2a : 0x5e5040;
-  const BARK_L = burnt ? 0x584040 : 0x7e6c52;
-  const BARK_D = burnt ? 0x241818 : 0x40362a;
-  // Tronco afinando para cima, com raízes.
-  for (let y = 10; y < 44; y++) {
-    const w = 4 + Math.round(((y - 10) / 34) * 4) + (y > 40 ? 4 : 0);
-    const x = 15 - Math.floor(w / 2);
-    p.rect(x, y, w, 1, BARK);
-    p.set(x, y, BARK_L);
-    p.set(x + w - 1, y, BARK_D);
+  const p = new Px(45, 66);
+  const BARK = burnt ? 0x5a4040 : 0x6e5e48;
+  const BARK_L = burnt ? 0x7a5a52 : 0x8e7c5e;
+  const BARK_D = burnt ? 0x3a2828 : 0x4a3e30;
+  const MASK = 0x010101;
+  // Tronco: afina para cima com uma curva leve.
+  for (let y = 14; y < 62; y++) {
+    const t = (y - 14) / 47;
+    const w = Math.round(4 + t * 5);
+    const bend = Math.round(Math.sin(t * 3.2) * 1.5);
+    p.rect(21 - Math.floor(w / 2) + bend, y, w, 1, MASK);
   }
-  // Galhos tortos.
-  const branch = (x: number, y: number, dx: number, n: number) => {
-    for (let k = 0; k < n; k++) p.rect(x + dx * k, y - Math.floor(k / 2), 2, 2, BARK);
+  // Traço grosso por uma linha quebrada, afinando de w0 para w1.
+  const line = (pts: Array<[number, number]>, w0: number, w1: number) => {
+    const seg: number[] = [];
+    let tot = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const d = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      seg.push(d);
+      tot += d;
+    }
+    let acc = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, ay] = pts[i - 1];
+      const [bx, by] = pts[i];
+      const n = Math.ceil(seg[i - 1]);
+      for (let k = 0; k <= n; k++) {
+        const f = k / n;
+        const w = Math.round(w0 + (w1 - w0) * ((acc + seg[i - 1] * f) / tot));
+        const x = Math.round(ax + (bx - ax) * f);
+        const y = Math.round(ay + (by - ay) * f);
+        p.rect(x - Math.floor(w / 2), y - Math.floor(w / 2), w, w, MASK);
+      }
+      acc += seg[i - 1];
+    }
   };
-  branch(17, 20, 1, 9);
-  branch(12, 16, -1, 8);
-  branch(16, 12, 1, 5);
-  p.rect(14, 3, 2, 8, BARK);
-  p.rect(13, 1, 2, 3, BARK);
+  // Raízes.
+  line([[18, 56], [13, 60], [8, 63]], 4, 2);
+  line([[25, 56], [30, 60], [36, 63]], 4, 2);
+  line([[21, 58], [22, 63]], 4, 3);
+  p.rect(9, 62, 29, 2, MASK);
+  // Galhos tortos.
+  line([[23, 36], [29, 33], [33, 27], [38, 24]], 3, 2);
+  line([[33, 28], [37, 30], [40, 29]], 2, 2);
+  line([[19, 30], [14, 27], [11, 21], [6, 18]], 3, 2);
+  line([[12, 23], [9, 24], [5, 24]], 2, 2);
+  line([[21, 20], [26, 14], [27, 9], [30, 5]], 3, 2);
+  line([[20, 16], [17, 10], [18, 4]], 2, 2);
+  line([[26, 13], [31, 11]], 2, 2);
+  // Tons pela vizinhança da máscara.
+  const tones: Array<[number, number, number]> = [];
+  for (let y = 0; y < p.h; y++)
+    for (let x = 0; x < p.w; x++) {
+      if (p.get(x, y) !== MASK) continue;
+      const left = p.get(x - 1, y) === -1;
+      const up = p.get(x, y - 1) === -1;
+      const right = p.get(x + 1, y) === -1;
+      const down = p.get(x, y + 1) === -1;
+      const right2 = p.get(x + 2, y) === -1;
+      tones.push([x, y, left || (up && !right) ? BARK_L : right || down || (right2 && y > 40) ? BARK_D : BARK]);
+    }
+  for (const [x, y, c] of tones) p.set(x, y, c);
+  // Veios da casca.
+  for (const [x, y, n] of [[21, 24, 4], [22, 34, 5], [21, 44, 4], [23, 48, 4]] as const) p.rect(x, y, 1, n, BARK_D);
   if (burnt) {
-    for (const [x, y] of [[14, 28], [15, 29], [15, 30], [13, 36], [14, 37], [16, 22]] as const) p.set(x, y, y % 2 ? 0xff8a3a : 0xffd36b);
+    for (const [x, y] of [[22, 36], [23, 49], [19, 26], [30, 32]] as const) p.set(x, y, 0xff8a3a);
+    p.set(22, 35, 0xffd36b);
+    p.set(21, 45, 0xffd36b);
   } else {
-    for (const [x, y, n] of [[22, 16, 6], [26, 13, 5], [8, 12, 7], [5, 9, 4]] as const) p.rect(x, y, 1, n, 0x7a9a5a);
-    p.rect(12, 30, 2, 3, 0x7a9a5a);
+    const MOSS = 0x8a9a7a;
+    const MOSS_D = 0x6a7a5a;
+    for (const [x, y, n] of [[33, 28, 5], [36, 30, 4], [12, 24, 6], [8, 24, 4], [27, 16, 4], [18, 40, 3]] as const) {
+      p.rect(x, y, 1, n, MOSS);
+      p.set(x, y + n, MOSS_D);
+    }
+    p.rect(17, 50, 4, 1, MOSS);
+    p.rect(17, 51, 4, 1, MOSS_D);
+    p.rect(12, 59, 4, 1, MOSS);
   }
   p.outline(INK);
-  p.toTexture(scene, key, 3);
+  p.toTexture(scene, key, 2);
 }
 
 /** Baú de ouro fechado (enfeite de tesouro). */

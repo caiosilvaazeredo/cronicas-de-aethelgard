@@ -432,13 +432,19 @@ export class CoopScene extends Phaser.Scene {
     const span = P ? 1000 : 960;
     this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -40 : 40) * (P ? 1.4 : 1)]);
     // Trilha pontilhada entre as fases (aberta até onde a dupla chegou).
+    // Quadradinhos de pixel com contorno escuro (como a trilha do mapa de fases), em posição par.
     const path = this.add.graphics();
+    const sq = P ? 10 : 8;
     for (let i = 0; i < n - 1; i++) {
       const [x0, y0] = this.nodeXY[i];
       const [x1, y1] = this.nodeXY[i + 1];
       const open = unlocked(COOP_LEVEL_IDS[i + 1], this.done);
       for (let t = 0.12; t < 0.9; t += 0.08) {
-        path.fillStyle(open ? 0xfff7dc : 0x5a6878, open ? 0.95 : 0.7).fillCircle(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, P ? 7 : 5);
+        const x = Math.round((x0 + (x1 - x0) * t) / 2) * 2;
+        const y = Math.round((y0 + (y1 - y0) * t) / 2) * 2;
+        path.fillStyle(INK, 1).fillRect(x - sq / 2 - 2, y - sq / 2 - 2, sq + 4, sq + 4);
+        path.fillStyle(open ? 0xfff7dc : 0x5a6878, 1).fillRect(x - sq / 2, y - sq / 2, sq, sq);
+        if (open) path.fillStyle(0xc8bca4, 1).fillRect(x - sq / 2, y + sq / 2 - 2, sq, 2);
       }
     }
     COOP_LEVEL_IDS.forEach((id, i) => this.drawNode(id, i));
@@ -501,17 +507,15 @@ export class CoopScene extends Phaser.Scene {
     const won = this.done.includes(id);
     const boss = id === 'coop_boss';
     const r = (boss ? 58 : 48) * (P ? 1.35 : 1);
-    const g = this.add.graphics();
-    g.fillStyle(INK, 1).fillCircle(0, 6, r + 6);
-    g.fillStyle(open ? LEVEL_TINT[id] : 0x3a4a5a, 1).fillCircle(0, 0, r);
-    g.lineStyle(5, won ? 0xffe066 : open ? 0xfff7dc : 0x5a6878, 1).strokeCircle(0, 0, r);
+    const g = nodeImage(this, Math.round(r / 2), open ? LEVEL_TINT[id] : 0x3a4a5a, won ? 'won' : open ? 'open' : 'locked');
     const label = this.add
       .text(0, 0, String(i + 1), { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: open ? CREAM : '#6a7888', stroke: '#10223a', strokeThickness: 6 })
       .setOrigin(0.5);
     // Ícones em pixel (nada de emoji/glifo de fonte): caveira no chefe, cadeado e visto.
     const isc = P ? 2 : 1;
     const skull = boss && this.textures.exists('sym_skull');
-    const parts: Phaser.GameObjects.GameObject[] = [g, skull ? this.add.image(0, 0, 'sym_skull').setScale(isc).setTint(open ? 0xffffff : 0x8a98a8) : label];
+    // A caveira do Troll em escala inteira grande: o nó do chefe é o mais forte do mapa.
+    const parts: Phaser.GameObjects.GameObject[] = [g, skull ? this.add.image(0, 0, 'sym_skull').setScale(P ? 3 : 2).setTint(open ? 0xffffff : 0x8a98a8) : label];
     if (!skull) label.setText(boss ? '☠' : String(i + 1));
     else label.destroy();
     if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'icon_lock').setScale(isc));
@@ -816,4 +820,42 @@ function makeMapIcons(scene: Phaser.Scene): void {
     p.outline(INK_PX);
     p.toTexture(scene, 'icon_check', 3);
   }
+}
+
+type NodeState = 'won' | 'open' | 'locked';
+
+/** Mistura `c` com `to` (0..1), para tirar luz e sombra da cor da fase. */
+function mixColor(c: number, to: number, k: number): number {
+  const ch = (sh: number) => Math.round(((c >> sh) & 255) * (1 - k) + ((to >> sh) & 255) * k);
+  return (ch(16) << 16) | (ch(8) << 8) | ch(0);
+}
+
+/**
+ * Nó do mapa da dupla em pixel 2× (no lugar do `fillCircle` liso): sombra escura embaixo, contorno,
+ * anel de 2 px (ouro quando vencida, creme quando aberta, cinza quando trancada) com luz em cima à
+ * esquerda, miolo na cor da fase em 3 tons. `R` é o raio em pixels de arte. Gerado uma vez por chave.
+ */
+function nodeImage(scene: Phaser.Scene, R: number, tint: number, state: NodeState): Phaser.GameObjects.Image {
+  const key = `coop_node_${R}_${tint.toString(16)}_${state}`;
+  const c = R + 2;
+  const size = 2 * c + 1;
+  const hgt = size + 3;
+  if (!scene.textures.exists(key)) {
+    const p = new Px(size, hgt);
+    const inside = (x: number, y: number, cx: number, cy: number, r: number) => (x - cx) ** 2 + (y - cy) ** 2 <= r * r + r * 0.6;
+    const [ringL, ringD] = state === 'won' ? [0xffe066, 0xd8a530] : state === 'open' ? [0xfff7dc, 0xc8bca4] : [0x7a8898, 0x5a6878];
+    const light = mixColor(tint, 0xffffff, 0.3);
+    const shade = mixColor(tint, 0x000000, 0.35);
+    for (let y = 0; y < hgt; y++)
+      for (let x = 0; x < size; x++) {
+        if (inside(x, y, c, c, R + 1)) {
+          if (!inside(x, y, c, c, R - 1)) p.set(x, y, x - c + (y - c) < 0 ? ringL : ringD);
+          else if (!inside(x, y, c, c - 2, R - 1)) p.set(x, y, shade);
+          else if (!inside(x, y, c + 2, c + 2, R - 1) && x <= c && y <= c) p.set(x, y, light);
+          else p.set(x, y, tint);
+        } else if (inside(x, y, c, c, R + 2) || inside(x, y, c, c + 3, R + 2)) p.set(x, y, INK);
+      }
+    p.toTexture(scene, key, 2);
+  }
+  return scene.add.image(0, 0, key).setOrigin(0.5, (c + 0.5) / hgt);
 }

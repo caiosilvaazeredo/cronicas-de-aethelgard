@@ -27,10 +27,11 @@ const FAMILIAS = [
   ['cenario', /./],
 ];
 // Exceções que o nome engana (vêm antes das regras gerais): peças do coop por família, peças de fase
-// com nome de interface/mundo, rótulos UUID e símbolos.
+// com nome de interface/mundo e símbolos. Rótulos UUID (bakes sem chave própria) ficam fora do catálogo.
 const EXCECOES = [
   ['efeitos', /^coop_(balloon|formbone|trail|link|target)/],
-  ['interface', /^(coop_mark_|coop_lives|coop_bones|sym_|icon_)|^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i],
+  ['efeitos', /^(aura|light_px|film_grain|iris_skull|boom|streak|troll_(warn|shadow|dead)|dn_(disc|ring|floor)|gift_ring|vsmoke_|ash_px)/],
+  ['interface', /^(coop_mark_|coop_lives|coop_bones|coop_node_|sym_|icon_|ring_p\d|tag_p\d|life_skull|hud_|heart_)/],
   ['personagens', /^(pico|bolota|king|prince|boss)_/],
   ['mundos', /^(coop_vision|haunt_bg)$/],
   ['cenario', /^(coop_cocoon_bolota|lock_gate|lock_item|key_item|cloud_plank|ladder_|chest_|gate)/],
@@ -82,6 +83,7 @@ const familia = (k) => (EXCECOES.find(([, re]) => re.test(k)) || FAMILIAS.find((
       lz.finishBeasts(ids);
     });
     await tenta('coopart', async () => { const m = await import('/src/game/coopart.ts'); m.makeCoopArt(sc); });
+    await tenta('marcadores', async () => { const m = await import('/src/game/coopart.ts'); if (typeof m.makeMarkerArt === 'function') m.makeMarkerArt(sc); });
     await tenta('coophud', async () => { const m = await import('/src/ui/coophud.ts'); m.makeCoopBones(sc); });
     await tenta('escadas', async () => {
       const { ladderPalette } = await import('/src/game/secrets.ts'); const { makeLadder } = await import('/src/ui/pixelart.ts');
@@ -89,8 +91,10 @@ const familia = (k) => (EXCECOES.find(([, re]) => re.test(k)) || FAMILIAS.find((
     });
     await tenta('combo', async () => { const m = await import('/src/game/propart.ts'); m.makeComboArt(sc); });
     await tenta('lazytex', async () => { const m = await import('/src/game/lazytex.ts'); for (const k of ['volcano_bg', 'cave_bg', 'sky_high', 'haunt_bg', 'sky', ...REIS]) m.makeLazy(k); });
-    const { COOP_TEXTURES } = await import('/src/game/coopart.ts').catch(() => ({ COOP_TEXTURES: [] }));
-    const quer = [...COOP_TEXTURES, 'volcano_bg', 'cave_bg', 'sky_high', 'haunt_bg', 'combo_wing', 'chest_base', 'chest_lid', 'gate', 'gate_top', 'lock_item', 'coop_bones', 'coop_bones_p', 'icon_lock', 'icon_check', ...REIS];
+    const cart = await import('/src/game/coopart.ts').catch(() => ({ COOP_TEXTURES: [] }));
+    const { COOP_TEXTURES } = cart;
+    const marcas = typeof cart.makeMarkerArt === 'function' ? ['ring_p1', 'ring_p2', 'tag_p1', 'tag_p2'] : [];
+    const quer = [...COOP_TEXTURES, ...marcas, 'volcano_bg', 'cave_bg', 'sky_high', 'haunt_bg', 'combo_wing', 'chest_base', 'chest_lid', 'gate', 'gate_top', 'lock_item', 'coop_bones', 'coop_bones_p', 'icon_lock', 'icon_check', ...REIS];
     for (const k of quer) if (!g.textures.exists(k)) falhas.push(`textura ausente: ${k}`);
     return falhas;
   }).catch((e) => [`sob demanda: ${e.message}`]);
@@ -102,6 +106,7 @@ const familia = (k) => (EXCECOES.find(([, re]) => re.test(k)) || FAMILIAS.find((
     for (const key of T.getTextureKeys()) {
       const t = T.get(key); const src = t.source?.[0]; const img = src?.image;
       if (!img) continue;
+      if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(key)) continue;
       // Só o que foi desenhado em código (canvas): recolors, Px, bakes. Imagens carregadas são os originais do Tiny Swords.
       if (!(img instanceof HTMLCanvasElement)) continue;
       out.push({ key, w: src.width, h: src.height, frames: Object.keys(t.frames).length - 1, tipo: img instanceof HTMLCanvasElement ? 'canvas' : (img.constructor?.name || '?') });

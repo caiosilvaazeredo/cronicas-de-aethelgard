@@ -382,20 +382,33 @@ export class BootScene extends Phaser.Scene {
 
   /** Texturas de movimento: rajada de vento, folha, cristas de onda e estrela (tontura). */
   private makeWindAndWaves(): void {
-    const streak = this.textures.createCanvas('streak', 90, 3)!;
-    const sc = streak.getContext();
-    const sg = sc.createLinearGradient(0, 0, 90, 0);
-    sg.addColorStop(0, 'rgba(255,255,255,0)');
-    sg.addColorStop(0.7, 'rgba(255,255,255,0.9)');
-    sg.addColorStop(1, 'rgba(255,255,255,0)');
-    sc.fillStyle = sg;
-    sc.fillRect(0, 0, 90, 3);
-    streak.refresh();
+    // Rajada em pixel 3× (1 fileira): 3 degraus de alpha (0,3 / 0,6 / 0,95) e ponta branca cheia.
+    const streakPx = (key: string, n: number) => {
+      if (this.textures.exists(key)) this.textures.remove(key);
+      const t = this.textures.createCanvas(key, n * 3, 3)!;
+      const c = t.getContext();
+      const a1 = Math.round(n * 0.3), a2 = Math.round(n * 0.55);
+      for (let i = 0; i < n; i++) {
+        const a = i >= n - 2 ? 1 : i < a1 ? 0.3 : i < a2 ? 0.6 : 0.95;
+        c.fillStyle = `rgba(255,255,255,${a})`;
+        c.fillRect(i * 3, 0, 3, 3);
+      }
+      t.refresh();
+    };
+    streakPx('streak', 30);
+    streakPx('streak_sm', 14);
+
+    // Folha em pixel 2× (5×3): 2 verdes e a nervura clara.
+    const lf = new Px(5, 3);
+    lf.rect(1, 0, 3, 1, 0x7ccf4f);
+    lf.rect(0, 1, 5, 1, 0x7ccf4f);
+    lf.rect(1, 2, 3, 1, 0x3f9a46);
+    lf.set(0, 2, 0x3f9a46);
+    lf.rect(1, 1, 3, 1, 0xd8f08a);
+    lf.set(4, 1, 0x3f9a46);
+    lf.toTexture(this, 'leaf', 2);
 
     const g = this.make.graphics({}, false);
-    g.fillStyle(0xffffff).fillEllipse(5, 3, 10, 5);
-    g.generateTexture('leaf', 10, 6);
-    g.clear();
 
     // Água em pixel art (sem arcos): reflexos de luz retos e curtos, de comprimentos variados,
     // às vezes em dupla, com um fio mais escuro embaixo de alguns (dá a sensação de ondulação
@@ -564,11 +577,14 @@ export class BootScene extends Phaser.Scene {
    * 'web_px' para o teto da caverna e 'web_item' para o item.
    */
   private makePixelWebs(): void {
-    const draw = (key: string, w: number, h: number, cx: number, cy: number, radius: number, rings: number[]) => {
+    // Cores: contorno, fio claro (raios), fio escuro (voltas), orvalho, brilho do orvalho.
+    type WebPal = [string, string, string, string, string];
+    const draw = (key: string, w: number, h: number, cx: number, cy: number, radius: number, rings: number[], pal: WebPal) => {
       if (this.textures.exists(key)) this.textures.remove(key);
       const tex = this.textures.createCanvas(key, w, h)!;
       const c = tex.getContext();
       const px = new Set<string>();
+      const spokePx = new Set<string>();
       const line = (x0: number, y0: number, x1: number, y1: number) => {
         x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
         const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0);
@@ -591,6 +607,7 @@ export class BootScene extends Phaser.Scene {
         const [x, y] = pt(i, radius);
         line(cx, cy, x, y);
       }
+      for (const k of px) spokePx.add(k);
       for (const r of rings) {
         for (let i = 0; i < spokes; i++) {
           const [x0, y0] = pt(i, r);
@@ -599,26 +616,30 @@ export class BootScene extends Phaser.Scene {
         }
       }
       // Contorno escuro (vizinhos de cada pixel de seda), depois a seda clara por cima.
-      c.fillStyle = '#1d1a2b';
+      c.fillStyle = pal[0];
       for (const k of px) {
         const [x, y] = k.split(',').map(Number);
         c.fillRect(x - 1, y - 1, 3, 3);
       }
-      c.fillStyle = '#eef6f8';
+      // Raios no tom claro, voltas no tom escuro (2 tons de seda).
       for (const k of px) {
         const [x, y] = k.split(',').map(Number);
+        c.fillStyle = spokePx.has(k) ? pal[1] : pal[2];
         c.fillRect(x, y, 1, 1);
       }
-      // Gotinhas de orvalho.
-      c.fillStyle = '#9fe3ff';
+      // Gotinhas de orvalho (2×2 com 1 px de brilho em cima à esquerda).
       for (let i = 0; i < spokes; i += 2) {
         const [x, y] = pt(i, rings[1] ?? rings[0]);
+        c.fillStyle = pal[3];
         c.fillRect(Math.round(x), Math.round(y), 2, 2);
+        c.fillStyle = pal[4];
+        c.fillRect(Math.round(x), Math.round(y), 1, 1);
       }
       tex.refresh();
     };
-    draw('web_px', 112, 84, 56, 36, 50, [12, 24, 37]);
-    draw('web_item', 64, 64, 32, 32, 27, [8, 16, 24]);
+    // Teto da caverna: família turquesa das teias de fundo, contorno frio (não o mais claro da cena).
+    draw('web_px', 112, 84, 56, 36, 50, [12, 24, 37], ['#2a3a44', '#d6e6ea', '#9fbcc4', '#d6e6ea', '#ffffff']);
+    draw('web_item', 64, 64, 32, 32, 27, [8, 16, 24], ['#1d1a2b', '#eef6f8', '#eef6f8', '#9fe3ff', '#9fe3ff']);
   }
 
   /**

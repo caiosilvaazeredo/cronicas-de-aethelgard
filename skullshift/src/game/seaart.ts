@@ -71,16 +71,63 @@ export function makeSeaArt(scene: Phaser.Scene): void {
   sheet.forEach((f, i) => f.draw(ctx, i * 18 * 3, 0, 3));
   scene.textures.addSpriteSheet('jelly', cv as unknown as HTMLImageElement, { frameWidth: 54, frameHeight: 66 });
   scene.anims.create({ key: 'jelly', frames: scene.anims.generateFrameNumbers('jelly', { start: 0, end: 1 }), frameRate: 3, repeat: -1 });
-  // Coral de fogo: galhos laranja com pontas brancas.
-  const coral = new Px(20, 16);
-  const branch = (x: number, top: number) => {
-    for (let y = top; y < 16; y++) coral.set(x + (y % 3 === 0 ? 1 : 0), y, 0xff6a3a);
-    coral.set(x, top, 0xfff7dc);
+  // Coral de fogo: 3 colônias de galhos de 2 px (luz à esquerda, sombra à direita), pontas claras e
+  // base de rocha em 3 tons. Grade 30x24 em pixel 2 (mesmos 60x48); contorno só por fora do conjunto.
+  const coral = new Px(30, 24);
+  const CO_L = 0xff9a6a;
+  const CO = 0xe05a3a;
+  const CO_D = 0xa03a2a;
+  const TIP = 0xfff7dc;
+  const RK_L = 0x8a7a70;
+  const RK = 0x6a5a54;
+  const RK_D = 0x4a3e3a;
+  const MASK = 0x010101;
+  const stem = (x: number, y0: number, y1: number) => coral.rect(x, y1, 2, y0 - y1 + 1, MASK);
+  const diag = (x: number, y: number, dx: number, n: number) => {
+    for (let k = 0; k < n; k++) coral.rect(x + dx * k, y - k, 2, 2, MASK);
   };
-  [[3, 4], [6, 1], [9, 6], [12, 2], [15, 5], [17, 8]].forEach(([x, t]) => branch(x, t));
-  coral.rect(1, 13, 18, 3, 0xd84a2a);
+  stem(5, 18, 12);
+  diag(5, 12, -1, 3);
+  stem(2, 10, 5);
+  diag(6, 13, 1, 2);
+  stem(7, 12, 8);
+  stem(14, 18, 11);
+  diag(14, 11, -1, 3);
+  stem(11, 9, 2);
+  diag(15, 11, 1, 3);
+  stem(17, 9, 4);
+  coral.rect(9, 6, 2, 2, MASK);
+  coral.rect(19, 7, 2, 2, MASK);
+  stem(23, 18, 10);
+  diag(23, 10, 1, 3);
+  stem(25, 8, 4);
+  diag(22, 14, -1, 2);
+  stem(21, 13, 11);
+  const tones: Array<[number, number, number]> = [];
+  for (let y = 0; y < coral.h; y++)
+    for (let x = 0; x < coral.w; x++) {
+      if (coral.get(x, y) !== MASK) continue;
+      const left = coral.get(x - 1, y) === -1;
+      const right = coral.get(x + 1, y) === -1;
+      tones.push([x, y, left && !right ? CO_L : right && !left && y >= 12 ? CO_D : CO]);
+    }
+  for (const [x, y, c] of tones) coral.set(x, y, c);
+  for (let y = 0; y < coral.h; y++)
+    for (let x = 0; x < coral.w; x++) if (coral.get(x, y) === CO && coral.get(x, y + 1) === -1 && coral.get(x + 1, y) !== -1) coral.set(x, y, CO_D);
+  for (const [x, y] of [[2, 5], [7, 8], [11, 2], [17, 4], [25, 4], [21, 11]]) coral.rect(x, y, 2, 1, TIP);
+  coral.set(9, 6, TIP);
+  coral.rect(3, 19, 23, 1, RK_L);
+  coral.rect(2, 20, 26, 2, RK);
+  coral.rect(1, 21, 2, 1, RK);
+  coral.rect(4, 22, 22, 1, RK_D);
+  coral.rect(26, 20, 2, 2, RK_D);
+  coral.set(2, 21, RK_D);
+  coral.rect(8, 20, 3, 1, RK_L);
+  coral.rect(17, 20, 2, 1, RK_L);
+  coral.set(13, 21, RK_D);
+  coral.set(21, 21, RK_D);
   coral.outline(INK);
-  coral.toTexture(scene, 'coral', 3);
+  coral.toTexture(scene, 'coral', 2);
   // Caixote de madeira: moldura de tábuas em 3 tons, travessa em X e pregos, com 1 px de margem
   // para o contorno fechar nas 4 bordas (mesmo tamanho 63x42).
   const crate = new Px(21, 14);

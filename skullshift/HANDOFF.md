@@ -1121,6 +1121,10 @@ código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scrip
 - Rodada 2 (aprovada, 97b33e9): arte do coop ligada no jogo (peles, balão, passe, elo, meia-lua e avisos
   do troll), HUD do coop em pixel, paletas dos reis, blocos/placa/portão, escada da mina, cadeado, fios da
   teia; catálogo com 288 texturas e 0 erros. Backlog em `docs/arte/rodadas/2/RELATORIO.md`.
+- Rodada 3 (aprovada): anel, aura e etiqueta P1/P2 em pixel na cor real do jogador (`markerTextures` em
+  `coopart.ts`), HUD da história e do coop em pixel (disco, pontos, RESERVA, vidas, corações), mapa do coop,
+  chão de nuvem, bloco desligado vazado, teia, fumaça, tablados, coral, troncos, voo do morcego; catálogo com 330
+  texturas, 0 erros, 0 UUID. Backlog em `docs/arte/rodadas/3/RELATORIO.md`.
 
 ## Multiplayer (rodadas, dezembro de 2026)
 Skill `multiplayer-jogo` (13 agentes). Rodada 1 (aprovada, 8ab6ebf): Versus V1–V7 (canal `ctrl`

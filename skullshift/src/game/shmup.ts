@@ -114,6 +114,49 @@ export function makeFlightArt(scene: Phaser.Scene): void {
   }
 }
 
+/** Aro em pixel (raio lógico `r`): borda dupla clara/escura, brilho em cima à esquerda, contorno, miolo vazio. */
+function ringPx(r: number): Px {
+  const n = 2 * (r + 2) + 1;
+  const p = new Px(n, n);
+  const c = r + 2;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const d = Math.hypot(x - c, y - c);
+      if (d > r + 0.5 || d <= r - 1.5) continue;
+      const outer = d > r - 0.5;
+      // Quarto de cima à esquerda: a borda de fora vira o brilho.
+      const lit = x < c - r * 0.35 && y < c - r * 0.35;
+      p.set(x, y, outer ? (lit ? 0xffffff : 0xbfe9ff) : 0x7fb8ff);
+    }
+  p.outline(0x1d1a2b);
+  return p;
+}
+
+/** Escudo do morcego, gomos do medidor do grito e os 3 quadros do anel do grito (pixel 3×). */
+function makeMountFx(scene: Phaser.Scene): void {
+  if (scene.textures.exists('bat_shield')) return;
+  const ink = 0x1d1a2b;
+  const sh = ringPx(23);
+  // Reflexo curto dentro da bolha, em cima à esquerda.
+  const c = 25;
+  for (const [x, y] of [[-15, -9], [-15, -10], [-14, -11], [-13, -12], [-12, -13], [-11, -14], [-10, -14]]) sh.set(c + x, c + y, 0xbfe9ff);
+  sh.set(c - 13, c - 11, 0xffffff);
+  sh.toTexture(scene, 'bat_shield', 3);
+  const pip = (key: string, base: number, light: number) => {
+    const p = new Px(6, 6);
+    p.rect(1, 1, 4, 4, base);
+    if (light !== base) {
+      p.rect(1, 1, 3, 1, light);
+      p.set(1, 2, light);
+    }
+    p.outline(ink);
+    p.toTexture(scene, key, 3);
+  };
+  pip('scr_pip_on', 0xffe066, 0xfff7dc);
+  pip('scr_pip_off', 0x10223a, 0x10223a);
+  [16, 60, 124].forEach((r, i) => ringPx(r).toTexture(scene, `scr_ring${i}`, 3));
+}
+
 type ShotKind = 'fireball' | 'honey' | 'bloodorb' | 'coldbolt';
 
 /** Qual arte de tiro cada cor de inimigo usa. */
@@ -215,8 +258,9 @@ export class ShmupSystem {
   private prevSpecial = true;
   private shieldUp = false;
   private shieldAt = 0;
-  private shield?: Phaser.GameObjects.Graphics;
-  private meter: Phaser.GameObjects.Graphics;
+  private shield?: Phaser.GameObjects.Image;
+  /** 12 gomos do medidor do grito, em volta do morcego. */
+  private pips: Phaser.GameObjects.Image[] = [];
   /** Último som de tiro inimigo (para não empilhar). */
   private shotSfxAt = 0;
 
@@ -232,13 +276,19 @@ export class ShmupSystem {
     const skull = s.add.sprite(-4, -58, 'skull_idle').setScale(0.62).play('skull_idle');
     const aura = s.add.image(0, -30, 'aura').setTint(host.color).setScale(0.9, 0.8).setAlpha(0.5);
     const parts: Phaser.GameObjects.GameObject[] = [aura, this.bat, skull];
+    makeMountFx(s);
     if (this.mount.shield) {
-      this.shield = s.add.graphics();
+      this.shield = s.add.image(0, -20, 'bat_shield');
       this.shieldUp = true;
       parts.unshift(this.shield);
     }
-    this.meter = s.add.graphics();
-    parts.push(this.meter);
+    if (this.mount.screech) {
+      for (let i = 0; i < 12; i++) {
+        const a = -Math.PI / 2 + (i / 12) * Math.PI * 2;
+        this.pips.push(s.add.image(Math.round(Math.cos(a) * 86), Math.round(-20 + Math.sin(a) * 86), 'scr_pip_off'));
+      }
+      parts.push(...this.pips);
+    }
     this.rider = s.add.container(this.x, this.y, parts).setDepth(DEPTH.fighters + 1);
     // Um respiro no começo: pisca invencível enquanto as primeiras ondas entram na tela.
     this.invulnUntil = s.time.now + 2000;
@@ -600,19 +650,18 @@ export class ShmupSystem {
     s.cameras.main.shake(180, 0.006);
     const R = 380;
     for (let k = 0; k < 3; k++) {
-      const ring = s.add.graphics().setDepth(DEPTH.fx + 1);
-      const st = { r: 30, a: 1 };
+      // 3 quadros pré-desenhados (aro pequeno, médio, grande), em degraus de alpha.
+      const ring = s.add.image(this.x, this.y - 20, 'scr_ring0').setDepth(DEPTH.fx + 1).setVisible(false);
+      const st = { t: 0 };
       s.tweens.add({
         targets: st,
-        r: R,
-        a: 0,
+        t: 1,
         delay: k * 90,
         duration: 520,
-        ease: 'Quad.easeOut',
+        onStart: () => ring.setVisible(true),
         onUpdate: () => {
-          ring.clear();
-          ring.lineStyle(7, 0x1d1a2b, st.a).strokeCircle(this.x, this.y - 20, st.r);
-          ring.lineStyle(3, 0xbfe9ff, st.a).strokeCircle(this.x, this.y - 20, st.r);
+          const f = Math.min(2, Math.floor(st.t * 3));
+          ring.setTexture(`scr_ring${f}`).setAlpha([1, 0.75, 0.45][f]).setPosition(Math.round(this.x), Math.round(this.y - 20));
         },
         onComplete: () => ring.destroy(),
       });
@@ -639,19 +688,14 @@ export class ShmupSystem {
         this.shieldUp = true;
         this.host.popText(this.x, this.y - 110, 'ESCUDO!', '#bfe9ff');
       }
-      this.shield.clear();
-      if (this.shieldUp) {
-        const a = 0.35 + Math.sin(time / 200) * 0.1;
-        this.shield.lineStyle(4, 0xbfe9ff, a + 0.3).strokeCircle(0, -20, 74).fillStyle(0x8fd9ff, a * 0.4).fillCircle(0, -20, 74);
-      }
+      // Bolha de pixel; pulsa em 2 degraus de alpha (sem degradê).
+      this.shield.setVisible(this.shieldUp).setAlpha(Math.sin(time / 200) > 0 ? 0.9 : 0.7);
     }
     if (!this.mount.screech) return;
-    const g = this.meter;
-    g.clear();
     const left = Math.max(0, this.screechReady - time);
     const frac = 1 - left / SCREECH_MS;
-    g.lineStyle(6, 0x10223a, 0.8).beginPath().arc(0, -20, 86, -Math.PI / 2, Math.PI * 1.5).strokePath();
-    g.lineStyle(4, frac >= 1 ? 0xffe066 : 0x6a7ab0, 0.9).beginPath().arc(0, -20, 86, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * frac).strokePath();
+    const lit = frac >= 1 ? 12 : Math.floor(frac * 12);
+    this.pips.forEach((p, i) => p.setTexture(i < lit ? 'scr_pip_on' : 'scr_pip_off'));
     if (frac >= 1 && !this.screechWasReady) {
       this.screechWasReady = true;
       this.host.popText(this.x, this.y - 130, 'GRITO PRONTO!', '#ffe066');

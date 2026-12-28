@@ -4,6 +4,8 @@ import { settings, sfx } from './settings';
 import { DEPTH, FONT, GUARD_WALK_SPEED, INVULN_TIME, JUMP_V } from '../config';
 import { CHARS, type CharDef, type CharId } from './characters';
 import { emptyIntent, type Intent } from './controls';
+import { markerTextures, tagTexture, TAG_ORIGIN_Y } from './coopart';
+import { PLAYER_TINT } from '../ui/devices';
 
 type State = 'idle' | 'run' | 'guard' | 'attack' | 'stun' | 'dead';
 
@@ -570,7 +572,7 @@ export class Fighter {
           this.dashGravityOff = true;
           this.body.setVelocityY(0);
           this.scene.cameras.main.shake(80, 0.003);
-          const puff = this.scene.add.sprite(this.x - this.dashDir * 20, this.feet - 10, 'dust').setScale(1.2).setDepth(DEPTH.fighters - 1).setFlipX(this.dashDir < 0).play('dust');
+          const puff = this.scene.add.sprite(this.x - this.dashDir * 20, this.feet - 10, 'dust').setScale(1).setDepth(DEPTH.fighters - 1).setFlipX(this.dashDir < 0).play('dust');
           puff.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => puff.destroy());
         }
         this.prevSprint = sprinting;
@@ -625,7 +627,7 @@ export class Fighter {
           // Poeira saindo dos pés.
           if (grounded && now - this.lastDust > 130) {
             this.lastDust = now;
-            const dust = this.scene.add.sprite(this.x - this.facing * 18, this.feet - 8, 'dust').setScale(0.8).setDepth(DEPTH.fighters - 1).play('dust');
+            const dust = this.scene.add.sprite(this.x - this.facing * 18, this.feet - 8, 'dust').setScale(1).setDepth(DEPTH.fighters - 1).play('dust');
             dust.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => dust.destroy());
           }
         }
@@ -996,26 +998,27 @@ export class Fighter {
   }
 
   private aura?: Phaser.GameObjects.Image;
-  private ring?: Phaser.GameObjects.Ellipse;
+  private ring?: Phaser.GameObjects.Image;
   private tag?: Phaser.GameObjects.Container;
 
   /** Aura atrás do corpo, anel nos pés e etiqueta "P1/P2" sobre a cabeça. */
   private buildMarkers(color: number, text: string): void {
     const s = this.scene;
-    this.aura = s.add.image(0, 0, 'aura').setTint(color).setDepth(DEPTH.fighters - 1);
-    s.tweens.add({ targets: this.aura, alpha: { from: 0.9, to: 0.55 }, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.ring = s.add.ellipse(0, 0, 58, 16).setStrokeStyle(3, color, 0.95).setFillStyle(color, 0.22).setDepth(DEPTH.fighters - 1);
-
+    const n = (PLAYER_TINT.indexOf(color) === 1 || text === 'P2' ? 2 : 1) as 1 | 2;
+    // Texturas na cor real do jogador (inclui as cores para daltonismo): chave com a cor.
+    const art = markerTextures(s, n, color);
+    this.aura = s.add.image(0, 0, art.aura).setDepth(DEPTH.fighters - 1);
+    s.tweens.add({ targets: this.aura, alpha: { from: 1, to: 0.7 }, duration: 650, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+    this.ring = s.add.image(0, 0, art.ring).setDepth(DEPTH.fighters - 1);
+    if (/^P[12]$/.test(text)) {
+      this.tag = s.add.container(0, 0, [s.add.image(0, 0, art.mark).setOrigin(0.5, 0.35)]).setDepth(DEPTH.fx + 1);
+      return;
+    }
     const label = s.add
-      .text(0, 0, text, { fontFamily: FONT, fontSize: '16px', color: '#ffffff' })
+      .text(0, 0, text, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', stroke: '#10223a', strokeThickness: 4 })
       .setOrigin(0.5);
-    const w = label.width + 14;
-    const g = s.add.graphics();
-    g.fillStyle(0x10223a, 1).fillRoundedRect(-w / 2 - 2, -12, w + 4, 24, 8);
-    g.fillStyle(color, 1).fillRoundedRect(-w / 2, -10, w, 20, 7);
-    g.fillStyle(0x10223a, 1).fillTriangle(-7, 12, 7, 12, 0, 20);
-    g.fillStyle(color, 1).fillTriangle(-5, 10, 5, 10, 0, 16);
-    this.tag = s.add.container(0, 0, [g, label]).setDepth(DEPTH.fx + 1);
+    const plate = s.add.image(0, 0, tagTexture(s, n, label.width, color)).setOrigin(0.5, TAG_ORIGIN_Y);
+    this.tag = s.add.container(0, 0, [plate, label]).setDepth(DEPTH.fx + 1);
   }
 
   /** Topo real do desenho (pixels opacos) de cada folha 'idle', medido uma vez. */

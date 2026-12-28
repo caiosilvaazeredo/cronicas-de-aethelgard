@@ -8,6 +8,7 @@ import { currentOnline, leaveOnline } from '../net/online';
 import { RESERVE_LABEL } from '../game/controls';
 import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W } from '../config';
 import { Hud } from '../game/Hud';
+import { Px } from '../ui/pixelart';
 import { LEVELS } from '../game/level';
 import { TouchPad } from '../game/touch';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
@@ -95,8 +96,9 @@ export class UIScene extends Phaser.Scene {
     }
     this.add.rectangle(0, half - 3, W, 6, 0xfff7dc, 0.6).setOrigin(0).setDepth(DEPTH.hud);
     const players = g.players.map((p, i) => ({ name: p.label, char: p.def.id, color: PLAYER_TINT[i] }));
-    const h1 = new Hud(this, players, g.level.screenCount, 'split', { only: 0, x: 0, y: half, rotation: 0 });
-    const h2 = new Hud(this, players, g.level.screenCount, 'split', { only: 1, x: W, y: half, rotation: Math.PI });
+    const coop = (g.mode as string) === 'coop';
+    const h1 = new Hud(this, players, g.level.screenCount, 'split', { only: 0, x: 0, y: half, rotation: 0 }, undefined, false, coop);
+    const h2 = new Hud(this, players, g.level.screenCount, 'split', { only: 1, x: W, y: half, rotation: Math.PI }, undefined, false, coop);
     this.hud = {
       setChar: (pl, c) => (h1.setChar(pl, c), h2.setChar(pl, c)),
       setScreen: (n, c) => (h1.setScreen(n, c), h2.setScreen(n, c)),
@@ -168,6 +170,7 @@ export class UIScene extends Phaser.Scene {
       undefined,
       g.reserveOn ? { labels: g.devices.map((d) => RESERVE_LABEL[d]), drop: (i) => g.dropReserve(i) } : undefined,
       g.mode === 'story' && !!LEVELS[g.levelIndex]?.shmup,
+      (g.mode as string) === 'coop',
     );
     g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     this.hud.setScreen(g.screen, g.mode === 'versus' && g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
@@ -1089,14 +1092,16 @@ export class UIScene extends Phaser.Scene {
     this.livesBox?.destroy();
     const P = VIEW.portrait;
     const items: Phaser.GameObjects.GameObject[] = [];
-    const s = P ? 0.2 : 0.14;
+    makeLifeArt(this);
+    // Caveiras de pixel 3× (4× em pé), na escala inteira do resto do HUD; vazias em cinza (sem alfa).
+    const s = P ? 4 : 3;
     if (left === null) {
-      items.push(this.add.image(0, 0, 'skull_avatar').setScale(s));
-      items.push(this.add.text(26, 0, 'x ∞', { fontFamily: '"Arial Black", Arial, sans-serif', fontSize: P ? '34px' : '24px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5));
+      items.push(this.add.image(0, 0, 'life_skull').setScale(s / 3));
+      items.push(this.add.text(P ? 30 : 24, 0, 'x ∞', { fontFamily: FONT, fontSize: P ? '34px' : '24px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5));
     } else {
       for (let i = 0; i < max; i++) {
         const on = i < left;
-        items.push(this.add.image(-i * (P ? 46 : 32), 0, 'skull_avatar').setScale(s).setAlpha(on ? 1 : 0.25).setTint(on ? 0xffffff : 0x445566));
+        items.push(this.add.image(-i * (P ? 50 : 38), 0, on ? 'life_skull' : 'life_skull_off').setScale(s / 3));
       }
     }
     const x = left === null ? W - (P ? 130 : 96) : W - (P ? 40 : 30);
@@ -1150,17 +1155,10 @@ export class UIScene extends Phaser.Scene {
     this.livesBox?.destroy();
     const P = VIEW.portrait;
     const k = P ? 1.4 : 1;
-    const r = 8 * k;
-    const heart = (on: boolean, cracked = false): Phaser.GameObjects.Graphics => {
-      const g = this.add.graphics();
-      g.fillStyle(0x10223a, 1).fillCircle(-r * 0.62, -r * 0.2, r + 3).fillCircle(r * 0.62, -r * 0.2, r + 3);
-      g.fillTriangle(-r * 1.75, 0, r * 1.75, 0, 0, r * 2.1);
-      g.fillStyle(on ? 0xe8463a : 0x445566, 1).fillCircle(-r * 0.62, -r * 0.2, r).fillCircle(r * 0.62, -r * 0.2, r);
-      g.fillTriangle(-r * 1.45, 0, r * 1.45, 0, 0, r * 1.75);
-      if (on) g.fillStyle(0xffb0a0, 1).fillCircle(-r * 0.8, -r * 0.5, r * 0.3);
-      if (cracked) g.lineStyle(3, 0x10223a, 1).lineBetween(0, -r * 0.9, -r * 0.3, -r * 0.2).lineBetween(-r * 0.3, -r * 0.2, r * 0.25, r * 0.4).lineBetween(r * 0.25, r * 0.4, 0, r * 1.5);
-      return g;
-    };
+    makeLifeArt(this);
+    // Corações de pixel 3× (4× em pé, mais perto dos 1,4× de antes).
+    const heart = (on: boolean, cracked = false): Phaser.GameObjects.Image =>
+      this.add.image(0, 0, cracked ? 'heart_crack' : on ? 'heart_on' : 'heart_off').setScale(P ? 4 / 3 : 1);
     const step = 34 * k;
     const items: Phaser.GameObjects.GameObject[] = [];
     const prev = this.prevHearts;
@@ -1347,5 +1345,58 @@ export class UIScene extends Phaser.Scene {
     this.tweens.add({ targets: sub, alpha: 1, duration: 400, delay: d(900) });
     if (v.series && champion(v.series) >= 0 && !g.split) this.seriesTable(v.series, ry + (VIEW.portrait ? 200 : 172), d);
 
+  }
+}
+
+const LIFE_INK = 0x1d1a2b;
+
+/**
+ * Peças de pixel das vidas do HUD (3×, contorno escuro, 3 tons, luz em cima à esquerda), geradas
+ * uma vez: `life_skull`/`life_skull_off` (11×10 de arte) e `heart_on`/`heart_off`/`heart_crack` (9×8).
+ */
+function makeLifeArt(scene: Phaser.Scene): void {
+  if (!scene.textures.exists('life_skull')) {
+    // Crânio 9×8 dentro da grade 11×10 (o contorno fica na borda): E olho, N nariz, m vão dos dentes.
+    const rows = ['.ccccccc.', 'ccccccccc', 'cEEcccEEc', 'cEEcccEEc', 'ccccNcccc', '.ccccccc.', '..cmcmc..', '..ccccc..'];
+    for (const off of [false, true]) {
+      const [base, shade] = off ? [0x5f6872, 0x445566] : [0xeee3c8, 0xc8b898];
+      const p = new Px(11, 10);
+      const at = (x: number, y: number) => rows[y]?.[x] ?? '.';
+      rows.forEach((row, y) =>
+        [...row].forEach((ch, x) => {
+          if (ch === '.') return;
+          if (ch === 'E' || ch === 'N') return p.set(x + 1, y + 1, LIFE_INK);
+          if (ch === 'm') return p.set(x + 1, y + 1, off ? 0x2f3a46 : 0x8a7a66);
+          const edge = at(x + 1, y) === '.' || at(x, y + 1) === '.';
+          p.set(x + 1, y + 1, edge || (x >= 6 && y >= 4) ? shade : base);
+        }),
+      );
+      if (!off) p.set(2, 2, 0xffffff);
+      p.outline(LIFE_INK);
+      p.toTexture(scene, off ? 'life_skull_off' : 'life_skull', 3);
+    }
+  }
+  if (!scene.textures.exists('heart_on')) {
+    const rows = ['.rr.rr.', 'rrrrrrr', 'rrrrrrr', '.rrrrr.', '..rrr..', '...r...'];
+    const at = (x: number, y: number) => rows[y]?.[x] ?? '.';
+    const crack: Array<[number, number]> = [[3, 1], [2, 2], [3, 3], [4, 4], [3, 5]];
+    for (const kind of ['heart_on', 'heart_off', 'heart_crack'] as const) {
+      const on = kind !== 'heart_off';
+      const [base, shade, light] = on ? [0xe8463a, 0xa8283a, 0xffb0a0] : [0x5f6872, 0x445566, 0x7a8590];
+      const p = new Px(9, 8);
+      rows.forEach((row, y) =>
+        [...row].forEach((ch, x) => {
+          if (ch === '.') return;
+          const edge = at(x + 1, y) === '.' || at(x, y + 1) === '.';
+          p.set(x + 1, y + 1, edge ? shade : base);
+        }),
+      );
+      p.set(2, 1, light);
+      p.set(1, 2, light);
+      p.set(2, 2, light);
+      if (kind === 'heart_crack') for (const [x, y] of crack) p.set(x + 1, y + 1, LIFE_INK);
+      p.outline(LIFE_INK);
+      p.toTexture(scene, kind, 3);
+    }
   }
 }

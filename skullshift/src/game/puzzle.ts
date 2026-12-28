@@ -511,6 +511,8 @@ export class PuzzleSystem {
       const on = b.color === this.active;
       this.setSolid(b, on);
       b.img.setTexture(on ? `block_${b.color}` : `block_${b.color}_off`);
+      // Só visual: o bloco desligado vira um molde vazado (a regra continua em setSolid).
+      b.img.setAlpha(on ? 1 : 0.45);
     }
   }
 

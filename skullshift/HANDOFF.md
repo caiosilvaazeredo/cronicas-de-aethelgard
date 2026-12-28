@@ -1102,6 +1102,15 @@ Modo no menu ("OFICINA DE FASES"), cena `maker` (`src/scenes/MakerScene.ts`). O 
 14 mudanças S2 (mecânica, estética, dinâmica, roteiro); detalhes e medidas em
 `docs/qualidade/rodadas/2/RELATORIO.md`. Pendências para a rodada 3 no fim do relatório.
 
+### Rodada 3 de qualidade (aprovada 11/12, d990d9c + 1e8eb01)
+16 testadores sobre a coleta de 7212a3c; 12 mudanças (`docs/qualidade/rodadas/3/`). Coop: botão PASSA no
+toque e tecla do passe sob o retrato (`touch.ts`, `buttons.ts actionKey`), forma perdida volta pela fonte
+do cenário após 180 passos (no hash), aparar o troll só com toque isolado (`PARRY_GAP` 18), trilha e sons
+do coop (`COOP_MUSIC`, `COOP_SFX`), avisos sem cobrir barra/balões, HUD legível, visão do Xamã na
+`coop_3`, CPU fora do parceiro (só DEV). Solo: faixas entre a barra do chefe e o balão, Recife c0 no h1,
+fala da revelação. Ferramentas: robôs leem o voo e pulam o coop; cauteloso nas Teias; coletor com menu
+de modos, pausa e coop. R3-11 (cauteloso ≥ 20% em `cave` em todas as corridas) ficou no backlog.
+
 ## Arte (rodadas, dezembro de 2026)
 Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
 código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +
@@ -1109,13 +1118,20 @@ código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scrip
 - Rodada 1 (aprovada, 3d0734b): 15 correções R1-01..R1-15 (`docs/arte/rodadas/1/`). Para a rodada 2:
   paletas dos reis (`sheets.ts`, `kingsart.ts`, `sharkart.ts`), acessório carimbado em cada quadro,
   tint do `mine_brace` e fios da teia (`level.ts:4019`, `sea.ts:126`), escala 3x, `ember_isle`.
+- Rodada 2 (aprovada, 97b33e9): arte do coop ligada no jogo (peles, balão, passe, elo, meia-lua e avisos
+  do troll), HUD do coop em pixel, paletas dos reis, blocos/placa/portão, escada da mina, cadeado, fios da
+  teia; catálogo com 288 texturas e 0 erros. Backlog em `docs/arte/rodadas/2/RELATORIO.md`.
 
 ## Multiplayer (rodadas, dezembro de 2026)
 Skill `multiplayer-jogo` (13 agentes). Rodada 1 (aprovada, 8ab6ebf): Versus V1–V7 (canal `ctrl`
 confiável, ping pela mediana, 8 s de tolerância, W.O./partida anulada, ESPERAR/ENCERRAR, cancelar sala,
 Osso Teimoso e ventania) e Oficina O1–O5 (fase recusada guardada, limites no `sane.ts`, importação
-honesta, `decodeLevelWhy`, prova só da Oficina). Ainda fora: botão COLAR, código de mundo `SKW1-`, coop
-online na `OnlineScene` (a `match.ts` já aceita `mode:'coop'`).
+honesta, `decodeLevelWhy`, prova só da Oficina).
+- Rodada 2 (aprovada, 534e301): determinismo de caixotes/águas-vivas/maré (`src/net/detmath.ts`), resumo
+  com quebra-cabeça e maré, coop online com os dois salvando, `done` dos dois, PRÓXIMA FASE na mesma sala,
+  assinatura da fase; Oficina com saneamento por lista (portão gigante), alturas de 0,25, `cleanLine`, selo
+  no SKS1, COLAR, desafio sem fim explicado. e2e novo `scripts/multiplayer/e2e-coop-online.cjs` (17/17,
+  com e sem rede lenta). Ainda fora: código de mundo `SKW1-`, sinalização do online (`FIREBASE_CONFIG`).
 
 ## Modo coop "O Elo Partido" (v1, dezembro de 2026)
 Skill `modo-coop` (10 agentes). Pico (goblin, P1 azul) e Bolota (gnoma, P2 vermelho), história paralela,
@@ -1125,7 +1141,10 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
   `coopLevels.ts` entram em `LEVELS` por `coopslot.ts`; save próprio `coopsave.ts`
   (`skullshift.coop.v1`); tela `CoopScene.ts`; HUD `src/ui/coophud.ts`; arte `coopart.ts`.
 - Kit fixo da dupla: carregar, martelo, machado (sem picareta e sem cambalhota, para o passe valer).
-- Revisor: APROVADO com ressalvas (R1–R5 em REVISAO-v1.md). Falta a volta 3 do testador (chefe vencido
-  por robô que pula no aviso laranja; `coop_2` com passe de verdade) e o coop online na OnlineScene.
+- v1 aprovada com ressalvas (R1–R5 em REVISAO-v1.md); **v1.1 aprovada** (REVISAO-v1.1.md, 0bfad24):
+  ressalvas fechadas, coop online pela sala (seletor VERSUS/COOP, `sendRoom`/`onRoom`, `bindOnline` em
+  lockstep, `hold` no recomeço), atalho JOGAR ONLINE no mapa, volta 3 dos testes (troll vencido por robôs
+  no Fácil e no Padrão; `coop_2` com passe de verdade; online com 0 divergências). Backlog v1.2 B1–B11 na
+  revisão (B1: folga real do pulo duplo na investida é ±2–3 quadros, não ±6).
 - Servir cópia congelada: copiar `src scripts tests public vendor index.html` antes de subir o Vite
   (pasta criada depois de iniciar não é servida).

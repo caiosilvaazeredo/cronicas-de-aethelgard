@@ -37,8 +37,8 @@ topo do arco = **256–262 px** (2º pulo cedo: 183–235); pulo duplo solo ~199
   o centro anda **364 px** andando (240 px/s) e **582 px** com pique (Bolota 384 px/s; Pico 368 px/s: 558); para
   pousar, o vão pode ter até centro + 30 px. Andando, 6 tiles (384 px) já passam do limite; com pique, 10 tiles
   (640 px, folga 28). Descer 62 px (margem h1 → caixote na maré baixa) soma ~40 px: margem → caixote pede 11 tiles.
-  Degrau + pique + pulo duplo sobre o vão: ~540 px. A **arrancada do Pico** (+180 px por arrancada, até 2 no ar:
-  793 e 955 px) passa de qualquer vão que caiba num cenário: é regra, não fase (§6.10).
+  Degrau + pique + pulo duplo sobre o vão: ~540 px. No coop o Pico **não tem arrancada** (FOR4-02, `noDash`): o
+  pique com pulo duplo é o teto dos dois (§6.10, MECANICAS §7).
 - Passe por cima de parede alta **não funciona** (o arco do `aimPass` sobe pouco em distância curta e bate na
   parede). Por isso todo passe obrigatório é **de cima para baixo** ou **em linha sobre a água**, nunca por cima de
   portão ou paredão.
@@ -189,14 +189,16 @@ Para o `coop-programador-jogo` / `coop-arquiteto` (não alterei nada fora dos me
     não passa mais (582 px de centro contra 610). A **arrancada do Pico** (goblin, `dash`: 900 px/s por 200 ms sem
     gravidade, e zera a queda) leva o pulo a 793 px com uma e 955 px com duas: nenhum vão de um cenário de 20
     tiles segura isso. Sugestão: no coop, Pico sem `dash` (cópia do `goblin` com `dash: false` no `spawnPlayer`),
-    como o FOR3-03 (a) e o FOR3-08 pedem. Dono: **coop-mecanicas / programador-jogo**.
+    como o FOR3-03 (a) e o FOR3-08 pedem. Dono: **coop-mecanicas / programador-jogo**. **Feito** (FOR4-02): no coop os
+    dois nascem sem a arrancada (`noDash`), e o vau de 10 tiles pede o passe para todos.
 11. **Degrau só em metade dos pulos** (SEN3-01) é regra, não fase: o teste do degrau (`coop.ts`, janela
     `[cabeça − 6, cabeça + max(10, vy/60 + 4)]`) olha os pés só no quadro em que o coop amostra, e a amostra
     (`coopscene.ts`, 0–4 passos por quadro) corre num relógio diferente do da física. Com pés a 20–30 px por
     quadro, a faixa de ~16 px é pulada. Nenhuma altura de fase muda isso (os galhos h3,5 e h4,75 já têm folga de
     32–40 px **depois** do degrau acionar). Sugestão: teste varrido com os pés da amostra anterior
     (`feetPrev <= cabeça + 4 && feet >= cabeça − 6 && vy > 0`) e teste unitário de queda a 900 px/s com uma
-    amostra pulada. Dono: **coop-mecanicas / programador-jogo**.
+    amostra pulada. Dono: **coop-mecanicas / programador-jogo**. **Feito** (SEN4-01): teste varrido com `feetPrev`
+    (MECANICAS §4).
 
 ## 7. Checagem rápida (para o testador e o revisor)
 
@@ -219,7 +221,7 @@ Réguas: degrau 256 px (pior medida), solo 199 px, parada de mão 288 px (só se
 | `coop_1` cen. 4, portão h5 | placa + placa | placa segura tile 3 | não passa (galho a 9 tiles); **exceto de aranha** (§6.8) |
 | `coop_2` cen. 0, portão h5 sobre h1 | placa + placa | placa tile 3 | não passa (parada 288 < 320) |
 | `coop_2` cen. 1, paredão h4,75 | degrau no caixote na maré alta (222, folga 34) + alavanca | escada tile 1 + tábuas h5 | só pela escada (do caixote faltam 23 px) |
-| `coop_2` cen. 2, vau | passe do lagarto entre os caixotes | leque boia + fonte no tile 1 | não (vão de 10 tiles: pique + pulo duplo 582 < 610); **exceto Pico com arrancada** (§6.10) |
+| `coop_2` cen. 2, vau | passe do lagarto entre os caixotes | leque boia + fonte no tile 1 | não (vão de 10 tiles: pique + pulo duplo 582 < 610; no coop ninguém tem arrancada, §6.10) |
 | `coop_2` cen. 3, portão h5 sobre h1 | placa do fundo (maré baixa/lagarto) + placa 16 | placa seca tile 1 | não passa (sem galho, sem aranha na fase) |
 | `coop_3` cen. 1, três paredões h5 | passe em série | vales-bacia + teias | não passa |
 | `coop_3` cen. 2, paredão h3,5 | degrau (folga 32) + volta à alavanca | escada tile 1 + galhos h4 | só pela escada |

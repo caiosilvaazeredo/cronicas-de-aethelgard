@@ -335,7 +335,10 @@ export class CoopScene extends Phaser.Scene {
     if (m === 'kb' && !hasKeyboard()) m = 'touch';
     if (m === this.hintMode) return;
     this.hintMode = m;
-    this.teamHint.setText(TEAM_HINT[m]);
+    // Em pé a linha não cabe numa só: quebra no "·" do meio (já traduzida, para a quebra não cair no meio de uma dica).
+    const parts = tr(TEAM_HINT[m]).split('  ·  ');
+    const half = Math.ceil(parts.length / 2);
+    noTr(this.teamHint).setText(VIEW.portrait && parts.length > 2 ? `${parts.slice(0, half).join('  ·  ')}\n${parts.slice(half).join('  ·  ')}` : parts.join('  ·  '));
   }
 
   private clearDyn(): void {
@@ -369,7 +372,8 @@ export class CoopScene extends Phaser.Scene {
       );
       // O bicho em pixel art, os dois na MESMA escala inteira (pixel do mesmo tamanho nos dois cartões).
       const d = CHARS[BASE_CHAR[i]];
-      const sc = 2;
+      // Em pé o cartão é alto: escala 3 (inteira) enche o meio dele.
+      const sc = P ? 3 : 2;
       const feet = top + (P ? colH * 0.62 : 262);
       const sp = this.keep(
         this.add
@@ -386,15 +390,20 @@ export class CoopScene extends Phaser.Scene {
           .setOrigin(0.5, 0),
       );
       // Controle: ◀ nome ▶ (toque nas setas também troca).
-      const dy = top + colH - (P ? 80 : 54);
+      const dy = top + colH - (P ? 100 : 54);
       const dev = DEVICES[this.devices[i]];
+      // Em pé o nome vai em duas linhas ("TECLADO" / "PREDEFINIÇÃO 1") entre as setas, que ficam presas dentro do cartão.
       const name = this.keep(
-        this.add.text(cx, dy, dev.name, { fontFamily: FONT, fontSize: P ? '32px' : '22px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5),
+        this.add
+          .text(cx, dy, '', { fontFamily: FONT, fontSize: P ? '28px' : '22px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center', ...(P ? { wordWrap: { width: colW - 200 } } : {}) })
+          .setOrigin(0.5),
       );
-      this.keep(this.add.text(cx, dy + (P ? 40 : 26), dev.detail, { fontFamily: BODY_FONT, fontSize: P ? '22px' : '14px', color: '#bfd0e0' }).setOrigin(0.5));
+      if (P) noTr(name).setText(tr(dev.name).replace(' · ', '\n'));
+      else name.setText(dev.name);
+      this.keep(this.add.text(cx, dy + (P ? name.height / 2 + 24 : 26), dev.detail, { fontFamily: BODY_FONT, fontSize: P ? '22px' : '14px', color: '#bfd0e0' }).setOrigin(0.5));
       const many = this.options(i).length > 1;
       for (const dir of [-1, 1]) {
-        const ax = cx + dir * Math.max(name.width / 2 + (P ? 50 : 34), colW / 2 - (P ? 50 : 36));
+        const ax = cx + dir * (P ? colW / 2 - 50 : Math.max(name.width / 2 + 34, colW / 2 - 36));
         const a = this.keep(
           this.add
             .text(ax, dy, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: P ? '48px' : '30px', color: many ? CREAM : '#5a6878' })
@@ -429,7 +438,8 @@ export class CoopScene extends Phaser.Scene {
     const HH = this.scale.height;
     const n = COOP_LEVEL_IDS.length;
     const midY = P ? HH * 0.36 : 300;
-    const span = P ? 1000 : 960;
+    // Em pé: 880, para as pontas (bonecos e o nome do chefe) não passarem da borda da tela.
+    const span = P ? 880 : 960;
     this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -40 : 40) * (P ? 1.4 : 1)]);
     // Trilha pontilhada entre as fases (aberta até onde a dupla chegou).
     // Quadradinhos de pixel com contorno escuro (como a trilha do mapa de fases), em posição par.
@@ -521,7 +531,7 @@ export class CoopScene extends Phaser.Scene {
     if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'icon_lock').setScale(isc));
     if (won) parts.push(this.add.image(Math.round(r * 0.62), Math.round(-r * 0.62), 'icon_check').setScale(isc));
     const name = this.add
-      .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: P ? '28px' : '18px', color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: P ? 260 : 220 } })
+      .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: P ? '28px' : '18px', color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: 220 } })
       .setOrigin(0.5, 0);
     parts.push(name);
     const c = this.add.container(x, y, parts).setSize(r * 2, r * 2).setInteractive({ useHandCursor: true });

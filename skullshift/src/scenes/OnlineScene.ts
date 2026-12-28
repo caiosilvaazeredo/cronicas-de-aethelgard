@@ -36,6 +36,18 @@ const cols = () => (VIEW.portrait ? 7 : 11);
 /** Linhas da sala de quem criou: modo, fase e (só no coop) dificuldade. */
 type Row = 'mode' | 'level' | 'diff';
 const DIM = '#6a7888';
+/** Largura da borda em zigue-zague do fundo (`backdrop`: até 54 px de cada lado). */
+const EDGE = 54;
+
+/**
+ * Nome do amigo na sala: o nome padrão ("Player 1", igual nos dois aparelhos) vira "Jogador N" pelo
+ * lugar dele na sala (quem criou é o 1, quem entrou é o 2); nome escolhido fica como veio.
+ */
+function peerLabel(name: string, seat: number, fallback: string): string {
+  const n = name.trim();
+  if (!n) return tr(fallback);
+  return /^Player \d$/.test(n) ? trf('Jogador {0}', seat + 1) : n;
+}
 
 /** Fases do coop que quem criou a sala já liberou no save do coop dele. */
 const coopOpen = (): CoopLevelId[] => {
@@ -60,6 +72,8 @@ export class OnlineScene extends Phaser.Scene {
   private status?: Phaser.GameObjects.Text;
   private code = '';
   private codeText?: Phaser.GameObjects.Text;
+  /** Título da tela de entrar (muda quando o convidado liga). */
+  private title?: Phaser.GameObjects.Text;
   private grid: Phaser.GameObjects.Text[] = [];
   private gridSel = 0;
   private level = versusLevels()[0];
@@ -136,6 +150,7 @@ export class OnlineScene extends Phaser.Scene {
     this.grid = [];
     this.status = undefined;
     this.codeText = undefined;
+    this.title = undefined;
     this.levelText = undefined;
     this.modeTexts = [];
     this.diffText = undefined;
@@ -228,7 +243,7 @@ export class OnlineScene extends Phaser.Scene {
       await new Promise<void>((r) => this.match!.onHello(r));
       if (stale()) return;
       this.delay = delayFor(rtt, this.match!.jitter);
-      this.say(trf('{0} entrou · ping {1} ms', this.match!.peerName || 'Amigo', Math.round(rtt)), '#b6f0a0');
+      this.say(trf('{0} entrou · ping {1} ms', peerLabel(this.match!.peerName, 1, 'Amigo'), Math.round(rtt)), '#b6f0a0');
       // O convite já não serve: o COMEÇAR fica no lugar dele.
       this.invite?.destroy();
       this.invite = undefined;
@@ -252,16 +267,20 @@ export class OnlineScene extends Phaser.Scene {
     // Modo, fase e dificuldade (só quem criou escolhe): ↑/↓ escolhe a linha e ◀ ▶ muda, no teclado e
     // no controle (LB/RB mudam sempre a fase); no toque, as setas de cada linha e as palavras do modo.
     const rowY = (r: Row) => mid + (r === 'mode' ? -20 : r === 'level' ? 30 : 80) * K();
-    const ax = VIEW.portrait ? 560 : 330;
+    // Setas pela largura útil (sem a borda em zigue-zague): todas na mesma coluna, com margem da borda
+    // em pé e deitado; deitado ficam mais perto do meio (330), como antes.
     for (const r of ['mode', 'level', 'diff'] as Row[]) {
-      this.arrows[r] = [-1, 1].map((dir) =>
-        this.text(W / 2 + dir * ax, rowY(r), dir < 0 ? '◀' : '▶', 40, '#ffe066')
+      this.arrows[r] = [-1, 1].map((dir) => {
+        const t = this.text(W / 2, rowY(r), dir < 0 ? '◀' : '▶', 40, '#ffe066');
+        const ax = Math.min(VIEW.portrait ? Infinity : 330, W / 2 - EDGE - 24 * K() - t.displayWidth / 2);
+        return t
+          .setX(W / 2 + dir * ax)
           .setInteractive({ useHandCursor: true })
           .on('pointerdown', () => {
             this.row = r;
             this.shift(dir);
-          }),
-      );
+          });
+      });
     }
     this.modeTexts = (['versus', 'coop'] as MatchMode[]).map((m, i) =>
       this.text(W / 2 + (i === 0 ? -1 : 1) * 110 * K(), rowY('mode'), m === 'versus' ? 'VERSUS' : 'COOP', 28)
@@ -388,7 +407,7 @@ export class OnlineScene extends Phaser.Scene {
     this.clear();
     this.code = '';
     const mid = this.H / 2;
-    this.text(W / 2, mid - 240 * K(), 'Digite o código da sala do amigo', 30);
+    this.title = this.text(W / 2, mid - 240 * K(), 'Digite o código da sala do amigo', 30);
     this.codeText = this.text(W / 2, mid - 160 * K(), '', 84, '#ffe066');
     // Grade de letras (controle e toque); no teclado, é só digitar.
     const cw = VIEW.portrait ? 160 : 92;
@@ -424,6 +443,7 @@ export class OnlineScene extends Phaser.Scene {
     if (this.stage !== 'join') return;
     this.grid.forEach((t) => t.setVisible(false).disableInteractive());
     const mid = this.H / 2;
+    this.title?.setText('Ligado à sala do amigo').setColor('#b6f0a0');
     this.status?.setY(mid - 30 * K());
     this.roomText = this.text(W / 2, mid + 50 * K(), 'quem criou a sala escolhe o modo e a fase…', 24, '#bfe9ff', BODY_FONT);
   }
@@ -467,7 +487,7 @@ export class OnlineScene extends Phaser.Scene {
       const m = this.match!;
       this.joined();
       m.onRoom((c) => !stale() && this.onRoom(c));
-      m.onHello(() => !stale() && this.say(trf('conectado com {0}! esperando começar…', m.peerName || 'o amigo'), '#b6f0a0'));
+      m.onHello(() => !stale() && this.say(trf('conectado com {0}! esperando começar…', peerLabel(m.peerName, 0, 'o amigo')), '#b6f0a0'));
     } catch (e) {
       if (!stale()) this.fail(e);
     } finally {

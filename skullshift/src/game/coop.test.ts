@@ -7,6 +7,7 @@ import {
   LIVES,
   PARRY,
   PARRY_GAP,
+  PARRY_LOCK,
   PASS_COOLDOWN,
   PULL_F,
   RESPAWN_F,
@@ -421,6 +422,46 @@ describe('coop: degrau', () => {
     expect(find(coopStep(s2, [top({ feet: 558, vy: 900 }), base()], lvl()), 'step')).toBeDefined();
   });
 
+  it('SEN4-01: teste varrido — queda a 900 px/s que atravessa a cabeça entre dois passos ainda aciona', () => {
+    const s = createCoopState('normal');
+    // passo 1: pés 20 px acima da cabeça (fora da faixa); passo 2 (um passo pulado na cena): 30 px abaixo
+    expect(find(coopStep(s, [top({ feet: 520, vy: 900 }), base()], lvl()), 'step')).toBeUndefined();
+    expect(find(coopStep(s, [top({ feet: 570, vy: 900 }), base()], lvl()), 'step')).toBeDefined();
+    // sem a amostra anterior (estado novo), 30 px abaixo não vale
+    expect(find(coopStep(createCoopState('normal'), [top({ feet: 570, vy: 900 }), base()], lvl()), 'step')).toBeUndefined();
+    // já abaixo da cabeça no passo anterior: não vale (não "puxa" quem está ao lado do parceiro)
+    const s3 = createCoopState('normal');
+    coopStep(s3, [top({ feet: 560, vy: 900 }), base()], lvl());
+    expect(find(coopStep(s3, [top({ feet: 590, vy: 900 }), base()], lvl()), 'step')).toBeUndefined();
+  });
+
+  it('SEN4-01: 10 pulos com amostras de 0–4 passos por quadro: todos acionam', () => {
+    let hits = 0;
+    for (let k = 0; k < 10; k++) {
+      const s = createCoopState('normal');
+      let feet = 440 + k * 3; // de cima, a 600–900 px/s
+      const vy = 600 + k * 30;
+      for (let f = 0; f < 40; f++) {
+        feet += (vy / 60) * (((f + k) % 3) + 1); // 1–3 passos de física entre duas amostras
+        if (find(coopStep(s, [top({ feet, vy }), base()], lvl()), 'step')) {
+          hits++;
+          break;
+        }
+        if (feet > 600) break;
+      }
+    }
+    expect(hits).toBe(10);
+  });
+
+  it('feetPrev entra na cópia e no resumo', () => {
+    const s = createCoopState('normal');
+    coopStep(s, [top(), base({ x: 900 })], lvl());
+    const c = cloneCoop(s);
+    c.feetPrev[0] = 1;
+    expect(s.feetPrev[0]).toBe(540);
+    expect(hashCoop(c)).not.toBe(hashCoop(s));
+  });
+
   it('trava de 20 f', () => {
     const s = createCoopState('normal');
     expect(find(coopStep(s, [top(), base()], lvl()), 'step')).toBeDefined();
@@ -562,13 +603,51 @@ describe('coop: Troll do Vau', () => {
     }
   });
 
-  it('toque, pausa de 19 passos e toque 5 passos antes do impacto: apara; pausa curta: não', () => {
-    for (const [gap, want] of [[PARRY_GAP + 1, 'parry'], [PARRY_GAP, 'hit'], [6, 'hit']] as const) {
+  it('toque que não aparou trava (C20): o próximo só apara depois de janela + PARRY_LOCK passos; pausa curta: não', () => {
+    const open = PARRY.normal + 1 + PARRY_LOCK; // 35: a janela fecha no passo 11 e a trava recusa 12..35
+    for (const [gap, want] of [[open + 1, 'parry'], [open, 'hit'], [PARRY_GAP + 1, 'hit'], [PARRY_GAP, 'hit'], [6, 'hit']] as const) {
       const b = createBossCoop('normal');
       const v = tapper(new Set([100, 100 + gap]));
       for (let f = 0; f <= 100 + gap + 5; f++) stepBossCoop(b, v(f), bv(), []);
       expect(bossImpact(b, 0, 'normal', [])).toBe(want);
     }
+  });
+
+  it('C20: toque que aparou não trava — toque, aparada, pausa de 19 passos e toque: apara de novo', () => {
+    const b = createBossCoop('normal');
+    const v = tapper(new Set([100, 119]));
+    for (let f = 0; f <= 105; f++) stepBossCoop(b, v(f), bv(), []);
+    expect(bossImpact(b, 0, 'normal', [])).toBe('parry');
+    for (let f = 106; f <= 124; f++) stepBossCoop(b, v(f), bv(), []);
+    expect(bossImpact(b, 0, 'normal', [])).toBe('parry');
+  });
+
+  it('C20: bater a cada 19 passos sem olhar o aviso deixa a janela aberta ≤ 30% do tempo (era 58% no Padrão)', () => {
+    const share: Record<string, number> = {};
+    for (const diff of ['easy', 'normal', 'hard'] as const) {
+      const b = createBossCoop(diff);
+      const taps = new Set<number>();
+      for (let f = 0; f < 1140; f += 19) taps.add(f);
+      const v = tapper(taps);
+      let openF = 0;
+      for (let f = 0; f < 1140; f++) {
+        stepBossCoop(b, v(f), bv(), [], diff);
+        if (b.attackAgo[0] <= PARRY[diff]) openF++;
+      }
+      share[diff] = openF / 1140;
+    }
+    expect(share.normal).toBeLessThanOrEqual(0.3);
+    expect(share.easy).toBeLessThanOrEqual(0.3);
+    expect(share.hard).toBeLessThanOrEqual(0.3);
+  });
+
+  it('parryLock entra na cópia e no resumo; coopStep passa a dificuldade', () => {
+    const s = createCoopState('normal', { boss: true });
+    const h = hashCoop(s);
+    const c = cloneCoop(s);
+    c.boss!.parryLock[0] = 5;
+    expect(s.boss!.parryLock[0]).toBe(0);
+    expect(hashCoop(c)).not.toBe(h);
   });
 
   it('lastEdge entra na cópia e no resumo', () => {

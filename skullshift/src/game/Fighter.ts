@@ -140,6 +140,8 @@ export class Fighter {
   private prevSprint = false;
   private dashGravityOff = false;
   private lastGhost = 0;
+  /** Sem a arrancada mesmo com `dash` na ficha (coop, FOR4-02: o vau do coop_2 pede o passe). */
+  noDash = false;
   /** Cor do rastro do dash (cor do jogador). */
   ghostTint = 0xffffff;
   /** Jogador (toca sons); inimigos ficam em silêncio. */
@@ -564,7 +566,7 @@ export class Fighter {
         }
         const sprinting = it.sprint && !this.crouching && !guarding;
         // Passiva do Goblin Lanceiro: começar a correr = arrancada (dash) com rastro.
-        if (d.dash && sprinting && !this.prevSprint && now >= this.dashReady && it.move !== 0) {
+        if (d.dash && !this.noDash && sprinting && !this.prevSprint && now >= this.dashReady && it.move !== 0) {
           this.dashUntil = now + DASH_MS;
           this.dashReady = now + DASH_COOLDOWN;
           this.dashDir = it.move > 0 ? 1 : -1;

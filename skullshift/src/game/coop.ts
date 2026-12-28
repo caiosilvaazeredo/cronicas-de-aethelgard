@@ -145,6 +145,11 @@ export interface BossCoopState {
   attackAgo: [number, number];
   /** Passos desde o último toque de ATAQUE de cada um (satura em 255): filtra toques repetidos. */
   lastEdge: [number, number];
+  /**
+   * Passos de trava do aparar (C20, rodada 4): um toque cuja janela fechou sem aparar trava novos toques por
+   * PARRY_LOCK passos. Sem isso, bater num ritmo de ~19 passos deixava a janela aberta 58% do tempo no Padrão.
+   */
+  parryLock: [number, number];
   /** Atordoado (aparado): não vira, costas levam ×2. */
   stun: number;
   /** Virando: ao chegar a 0 o facing troca. Dano ×1 de qualquer lado. */
@@ -181,6 +186,11 @@ export interface CoopState {
   respawn: [number, number];
   respawnAt: [RespawnAt, RespawnAt];
   stepLock: [number, number];
+  /**
+   * Pés de cada jogador no passo anterior (SEN4-01): o degrau testa o trecho varrido entre os dois passos, para
+   * a queda rápida (ou um passo pulado na cena) não atravessar a cabeça do parceiro. NaN = sem amostra.
+   */
+  feetPrev: [number, number];
   cam: { left: number; waitFor?: Pi; pull: number; graceUsed: boolean };
   boss?: BossCoopState;
   stats: CoopStats;
@@ -269,6 +279,8 @@ export const NEAR_BOSS = 220;
 export const PARRY: Record<CoopDifficulty, number> = { easy: 14, normal: 10, hard: 8 };
 /** Passos mínimos entre dois toques de ATAQUE para o segundo contar como aparada (18 passos = 300 ms). */
 export const PARRY_GAP = 18;
+/** Passos de trava depois de um toque cuja janela fechou sem aparar (C20: 24 passos = 400 ms). */
+export const PARRY_LOCK = 24;
 export const BOSS_HP: Record<CoopDifficulty, number> = { easy: 28, normal: 36, hard: 44 };
 export const BOSS_HIT_CAP = 3;
 
@@ -289,6 +301,7 @@ export function createCoopState(diff: CoopDifficulty, opts: { boss?: boolean; le
     respawn: [0, 0],
     respawnAt: ['none', 'none'],
     stepLock: [0, 0],
+    feetPrev: [NaN, NaN],
     cam: { left: opts.left ?? 0, waitFor: undefined, pull: 0, graceUsed: false },
     boss: opts.boss ? createBossCoop(diff) : undefined,
     stats: {
@@ -316,6 +329,7 @@ export function createBossCoop(diff: CoopDifficulty): BossCoopState {
     threat: [0, 0],
     attackAgo: [SAT, SAT],
     lastEdge: [SAT, SAT],
+    parryLock: [0, 0],
     stun: 0,
     turning: 0,
     exposed: 0,
@@ -336,8 +350,9 @@ export function cloneCoop(s: CoopState): CoopState {
     respawn: [...s.respawn],
     respawnAt: [...s.respawnAt],
     stepLock: [...s.stepLock],
+    feetPrev: [...s.feetPrev],
     cam: { ...s.cam },
-    boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo], lastEdge: [...s.boss.lastEdge] } : undefined,
+    boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo], lastEdge: [...s.boss.lastEdge], parryLock: [...s.boss.parryLock] } : undefined,
     stats: {
       ...s.stats,
       deaths: [...s.stats.deaths],
@@ -369,11 +384,12 @@ export function coopValues(s: CoopState): Val[] {
     ...s.respawn,
     ...s.respawnAt,
     ...s.stepLock,
+    ...s.feetPrev.map((f) => (Number.isNaN(f) ? -1 : f)),
     s.cam.left,
     s.cam.waitFor ?? -1,
     s.cam.pull,
     s.cam.graceUsed,
-    ...(b ? [1, b.target, b.facing, ...b.threat, ...b.attackAgo, ...b.lastEdge, b.stun, b.turning, b.exposed, b.sinceTurn, b.behindF, b.hp, b.maxHp] : [0]),
+    ...(b ? [1, b.target, b.facing, ...b.threat, ...b.attackAgo, ...b.lastEdge, ...b.parryLock, b.stun, b.turning, b.exposed, b.sinceTurn, b.behindF, b.hp, b.maxHp] : [0]),
     st.passes,
     st.passDrops,
     st.perfectCatches,
@@ -603,7 +619,11 @@ function stepCheck(s: CoopState, v: [CoopPlayerView, CoopPlayerView], t: Pi): bo
   if (!top.alive || !base.alive || top.vy <= 0) return false;
   const headY = base.feet - base.bodyH;
   // Janela vertical: 10 px abaixo da cabeça ou o que a queda anda num quadro (caindo rápido não "pula" a cabeça).
-  if (top.feet < headY - 6 || top.feet > headY + Math.max(10, Math.ceil(top.vy / 60) + 4)) return false;
+  // SEN4-01: além disso, teste varrido com os pés do passo anterior: se o trecho [feetPrev, feet] cruzou a faixa
+  // da cabeça (passo pulado na cena, queda a 900 px/s), vale também.
+  const prev = s.feetPrev[t];
+  const swept = !Number.isNaN(prev) && prev <= headY + 4 && top.feet >= headY - 6;
+  if (top.feet < headY - 6 || (top.feet > headY + Math.max(10, Math.ceil(top.vy / 60) + 4) && !swept)) return false;
   // Janela horizontal (testes v1, S2-2: com −4 px só ~1 em 3–7 pulos acionava): meia largura dos dois + STEP_REACH.
   if (Math.abs(top.x - base.x) > (top.bodyW + base.bodyW) / 2 + STEP_REACH) return false;
   // Testes v1, volta 2 (S2-4): sem degrau aéreo. Com a base no ar (pulo + degrau + pulo duplo) a dupla passava o
@@ -626,6 +646,7 @@ function stepStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], ev: CoopEve
     // pushVy fica no evento (sempre 0 agora: só havia empurrão no degrau aéreo).
     ev.push({ k: 'step', top: t, base: other(t), vy, pushVy: 0 });
   }
+  for (const p of [0, 1] as Pi[]) s.feetPrev[p] = v[p].alive ? v[p].feet : NaN;
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -690,18 +711,30 @@ function sideOf(b: BossCoopState, bv: BossView, x: number): 'front' | 'back' {
   return Math.sign(x - bv.x) === b.facing ? 'front' : 'back';
 }
 
-export function stepBossCoop(b: BossCoopState, v: [CoopPlayerView, CoopPlayerView], bv: BossView, ev: CoopEvent[]): void {
+export function stepBossCoop(
+  b: BossCoopState,
+  v: [CoopPlayerView, CoopPlayerView],
+  bv: BossView,
+  ev: CoopEvent[],
+  diff: CoopDifficulty = 'normal',
+): void {
   for (const p of [0, 1] as Pi[]) {
     b.threat[p] -= b.threat[p] >> 6;
     if (v[p].alive && Math.abs(v[p].x - bv.x) < NEAR_BOSS) b.threat[p] += 1;
     b.threat[p] += 3 * bv.hitsBy[p];
     // Apertar sem parar não apara: o toque só abre a janela se o anterior foi há mais de PARRY_GAP passos
     // (o mesmo filtro de 300 ms do contra da história, Fighter.pressAttack).
+    // C20: e um toque cuja janela fechou sem aparar trava o próximo por PARRY_LOCK passos (bater num ritmo
+    // constante não apara mais por acaso; quem lê o aviso e toca uma vez segue aparando).
     b.lastEdge[p] = Math.min(SAT, b.lastEdge[p] + 1);
     if (edge(v[p].input.attack, v[p].inputPrev.attack)) {
-      b.attackAgo[p] = b.lastEdge[p] > PARRY_GAP ? 0 : SAT;
+      b.attackAgo[p] = b.lastEdge[p] > PARRY_GAP && b.parryLock[p] === 0 ? 0 : SAT;
       b.lastEdge[p] = 0;
-    } else b.attackAgo[p] = Math.min(SAT, b.attackAgo[p] + 1);
+    } else {
+      b.attackAgo[p] = Math.min(SAT, b.attackAgo[p] + 1);
+      if (b.attackAgo[p] === PARRY[diff] + 1) b.parryLock[p] = PARRY_LOCK + 1;
+    }
+    if (b.parryLock[p] > 0) b.parryLock[p]--;
   }
   if (b.exposed > 0) b.exposed--;
   if (b.stun > 0) {
@@ -737,6 +770,8 @@ export function stepBossCoop(b: BossCoopState, v: [CoopPlayerView, CoopPlayerVie
 /** A cena (coopboss.ts) chama no quadro do impacto de uma pancada do troll no jogador `p`. */
 export function bossImpact(b: BossCoopState, p: Pi, diff: CoopDifficulty, ev: CoopEvent[]): 'parry' | 'hit' {
   if (b.attackAgo[p] <= PARRY[diff]) {
+    // O toque foi usado: a janela não "fecha sem aparar" (não trava).
+    b.attackAgo[p] = SAT;
     b.stun = STUN;
     ev.push({ k: 'bossParry', by: p });
     ev.push({ k: 'bossOpen', f: STUN });
@@ -806,7 +841,7 @@ export function coopStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], lvl:
   stepPass(s, v, lvl, ev);
   stepStep(s, v, ev);
   stepCam(s, v, lvl, ev);
-  if (s.boss && lvl.boss) stepBossCoop(s.boss, v, lvl.boss, ev);
+  if (s.boss && lvl.boss) stepBossCoop(s.boss, v, lvl.boss, ev, s.diff);
   stepStats(s, v);
   return ev;
 }

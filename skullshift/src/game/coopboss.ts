@@ -57,7 +57,7 @@ export const TROLL = {
   chargeV: 850 / 60,
   chargeMaxF: 150,
   /** Altura que a investida acerta (cabeça baixa): pulo duplo passa por cima com folga (MECANICAS §6.1). */
-  chargeH: 170,
+  chargeH: 160,
   exposeF: 60,
   stompWarn: 50,
   rockW: 80,

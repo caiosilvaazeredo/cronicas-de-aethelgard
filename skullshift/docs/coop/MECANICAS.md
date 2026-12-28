@@ -103,6 +103,7 @@ solidAt(x, y): boolean; bossView?: BossView }` (a cena preenche; `solidAt` só l
 | Errou | Se `age > T + 40` f, ou o osso toca chão sólido, ou cai abaixo de `DEATH_Y`: vira **item de forma comum** no chão (como no modo história), que **qualquer um** pega encostando. Na água o item boia 300 f (5 s) e some. |
 | Pular do parceiro | Passar para um parceiro que é osso-balão é proibido (o botão faz o "não" do HUD). |
 | Recarga | `passCooldown[p] = 45` f (0,75 s) para quem lançou, contados depois que o osso é pego ou cai. |
+| Fonte de forma (contra trava) | Cada fase marca fontes por forma (`meta.formSources`, cenário e tile). A forma está **viva** se alguém está nela (de pé ou em balão), se há passe dela no ar, item dela no chão ou inimigo vivo que a solta. A fonte só **arma** depois que a forma esteve com a dupla (nunca no começo da fase). Armada, no cenário que tem fonte dela e fora de transição: com `SOURCE_F` = **180 passos (3 s)** seguidos sem a forma viva, o item volta na fonte do cenário atual mais perto da dupla (média de x dos vivos; empate: a primeira da lista), com `!` amarelo, e fica no chão `DROP_TTL` = 9 s. Na prática a forma perdida volta em ~3 s (+ os 9 s de item caído ou 5 s boiando, se ela caiu). Os contadores entram no `hash()` (`coopscene.ts`, `formSources`). |
 | Forma no chão x passe | Item de forma do mapa encostado por quem já está em forma: troca como no modo história (a forma antiga cai como item). Ninguém perde forma sem querer. |
 | Dano | Levar dano em forma devolve à forma-base como no modo história; a forma **não** vai para o parceiro (passar é decisão). |
 
@@ -374,7 +375,7 @@ Base: `troll_swamp` + `Boss` (`boss.ts`). A regra de frente e de atenção fica 
 | Vida | 36 golpes-base no Padrão (Fácil 28, Difícil 44); 3 partes (`stageOf`). Lança de Pico = 1, bolota de Bolota = 1, golpe de forma = o dano normal da forma (cap 3 por golpe). |
 | Frente defendida | Meia-lua de 150° à frente (`guard_arc` já desenhado). Golpe vindo da frente: 0 de dano, faísca, som de pedra, empurra o atacante 160 px/s para trás. Atrás (ou de cima, `vy > 0` caindo em cima): dano ×1. |
 | Atenção | O troll vira para o jogador com mais **ameaça** `T[p]`. `T[p] += 3` por golpe que ele dá (defendido ou não), `+1` por quadro a menos de 220 px; `T[p] *= 0,98` por quadro (inteiro: `T = T - (T >> 6)`, decai ~1,5%/f). Troca de alvo só se `T[outro] > T[alvo] + 20` e passou 90 f (1,5 s) da última virada (`TURN_LOCK`). Virar leva 18 f (0,3 s) de animação em que as costas ficam meio expostas (dano ×1 de qualquer lado). |
-| Contra-golpe (aparar) | O alvo aperta ATAQUE nos 10 f (≈167 ms) antes do impacto de uma pancada do troll → **aparou**: sem dano, troll fica **atordoado** 120 f (2 s), não vira nesse tempo, costas recebem dano ×2. Fora da janela: dano normal. Janela Fácil 14 f, Difícil 8 f. |
+| Contra-golpe (aparar) | O alvo aperta ATAQUE nos 10 f (≈167 ms) antes do impacto de uma pancada do troll → **aparou**: sem dano, troll fica **atordoado** 120 f (2 s), não vira nesse tempo, costas recebem dano ×2. Fora da janela: dano normal. Janela Fácil 14 f, Difícil 8 f. **Toque isolado:** o aperto só abre a janela se o aperto anterior de ATAQUE foi há mais de `PARRY_GAP` = **18 passos** (300 ms, o mesmo filtro do contra da história, `Fighter.pressAttack`); apertar sem parar (botão "metralhado") nunca apara (`coop.ts`, `stepBossCoop`: `lastEdge`/`attackAgo`). |
 | Atenção sem aparar | Mesmo sem aparar, quem está na frente "segura" o troll: ele só bate em quem olha. As bolotas de Bolota à distância contam como ameaça (`+3`), então Bolota pode chamar a atenção de longe. |
 | Ataques do troll (por parte) | P1: pancada frontal (aviso 36 f, impacto área 220×200 à frente). P2: + investida (`vx 850`, aviso 45 f, cabeça baixa: acerta só até 170 px do chão e só quem está à frente do centro), atravessa a arena e se vira no fim (expõe as costas 60 f). P3: + pisão que solta 2 pedras de cima (posições pelo `rng`, aviso de sombra 50 f), uma sobre cada jogador. |
 | Sozinho não dá | Um jogador sozinho só faz dano de costas durante viradas (18 f), fim de investida e quedas em cima: possível mas ~4× mais lento — cumpre C1 sem trava total (o robô "sozinho" do testador não deve fechar no tempo limite de 6 min). |
@@ -433,7 +434,7 @@ maior do pacote). **Arquivos**: `coop.ts` (`stepBossCoop`, `bossImpact`, `bossDa
 `coopbalance.ts` (mesmas regras de `coopStep`/`TrollSim`, dupla em quadros, sem Phaser):
 
 1. **Investida impossível de desviar.** Acertava a caixa inteira do troll (180 px de altura): o pulo duplo chega a
-   ~198 px, então só passava com o 2º pulo no ápice e ~±3 f de folga. Era ~45% das mortes da parte 2.
+   ~190 px (198 na física antiga da simulação), então só passava com o 2º pulo no ápice e ~±3 f de folga. Era ~45% das mortes da parte 2.
 2. **Investida pegava pelas costas.** Quem batia encostado atrás (Pico a 60 px) era acertado no 1º quadro da
    investida, que vai para o outro lado.
 
@@ -442,13 +443,16 @@ Com isso, toda queda da dupla na parte 2 devolvia o troll a 18/28 e a dupla fica
 
 **Dupla média simulada** (`AVERAGE`/`NOVICE` em `coopbalance.ts`): reação 18 ± 6 f (24 ± 8 na 1ª tentativa); o
 alvo fica a ~300 px, mas em 30% dos ciclos (60% na 1ª) chega perto para bater de frente; tenta aparar 30% das
-pancadas com erro de ±6 f; pulo duplo na investida com erro de ±6 f; esquece de sair da sombra do pisão 12%; o caído
+pancadas com erro de ±6 f; pulo duplo na investida com a física do jogo (v1.2, B1: gravidade 1500, pulo 580, 2º ×0,88,
+corte do 1º pulo `cutJumpVy` ao soltar subindo a mais de 230 px/s): erra a hora do 1º aperto em ±6 f (±10 na 1ª) e
+segura o 1º pulo 16 ± 3 f (14 ± 4 na 1ª) antes de soltar e apertar o 2º 3 f depois; quem solta antes de ~12 f tem o
+1º pulo cortado e não passa. Esquece de sair da sombra do pisão 12%; o caído
 guia o balão e o outro reanima fora dos avisos. Sem passe de forma e sem plataformas (a dupla humana tem os dois a
 mais). Aprende da 1ª para a 4ª tentativa.
 
 | Mudança | Antes | Agora | Por quê |
 |---|---|---|---|
-| Altura da investida (`TROLL.chargeH`) | 180 (caixa toda) | **170** | Pulo duplo passa com ~±6 f de folga: dá para aprender em 1–2 investidas. 110–160 deixava fácil demais (Padrão em ~3 tentativas, sem aprender nada); 180 é o problema acima. |
+| Altura da investida (`TROLL.chargeH`) | 180 (caixa toda); 170 (v1) | **160** (v1.2, B1) | A investida só acerta enquanto o jogador está à frente do centro: **6 quadros** (75–80 px a 14,2 px/f), não os ~10,6 da passagem inteira. Folga do pulo duplo (`chargeSlack`, física do jogo) por jeito de apertar, **com 170 → com 160**: segura o 1º até o alto e 2º no alto (pico 190) ±6–7 → **±9 f**; segura 16 f e 2º 3 f depois (pico 187, a dupla média) ±6 → **±8–9 f**; solta assim que vy > −230 e aperta já (robô da volta 3, pico 178) ±3 → **±6–7 f**; segura 12 f ±2 → **±5–6 f**; toque rápido de 10 f **não passava → ±2 f**; menos de ~9 f ainda não passa. A simulação antiga (sem corte) dava ±7 f com 170. **Por que 160:** com 170 o Padrão ficava em 3,8–3,9 tentativas, mas quem dá dois toques rápidos (o jeito mais comum de pulo duplo) nunca passava a investida, e isso é ruim demais num coop; com 160 os toques rápidos passam. O Padrão cai para 3,2–3,4 tentativas, dentro da faixa do teste. 110–150 deixa fácil demais (sem aprender nada); 180 é o problema acima. |
 | Quem a investida acerta | qualquer um que encosta | só quem está **à frente do centro**, no sentido dela | Bater nas costas é o certo; não pode ser punido. |
 | Vida (Fácil/Padrão/Difícil) | 28 / 36 / 44 | **igual** | Com as duas correções a vida já cai na faixa; subir a vida mexia pouco no Fácil (a investida decide). |
 | Dano por forma (`baseDmg`/`formDmg`) | 1 / 2 | **igual** | A simulação nem usa forma; o passe fica como bônus da dupla boa. |
@@ -457,13 +461,17 @@ mais). Aprende da 1ª para a 4ª tentativa.
 | Vidas | 12 / 8 / 4 | **igual** | São da campanha inteira (`LIVES`); a luta fecha sem mexer. |
 | Queda da dupla | volta ao começo da parte | **igual**, agora com aviso `+N` | É o que dá peso à queda; o tester leu como cura porque não havia aviso. |
 
-**Resultado** (`attemptsToWin`, 100 duplas, até 10 tentativas):
+**Resultado** (`attemptsToWin`, 100 duplas, até 10 tentativas, 3 sementes; v1.2 com a física de pulo do jogo e
+`chargeH` 160, B1. Antes (v1, física antiga, 170): Fácil 2,4, Padrão 3,8, Difícil 7,9. Física nova com 170: 2,4–2,6 /
+3,8–3,9 / 7,7):
 
 | Dificuldade | Tentativas até vencer (média) | Vence na 1ª | Luta vencida em |
 |---|---|---|---|
-| Fácil | **2,4** | 17% | ~80 s |
-| Padrão | **3,8** | 3% | ~70 s |
-| Difícil | 7,9 | 0% | ~55 s |
+| Fácil | **1,9** (1,86–1,94) | 26–40% | ~70 s |
+| Padrão | **3,3** (3,22–3,35) | 0–5% | ~88 s |
+| Difícil | 7,0 (6,98–7,17) | 0% | ~72 s |
+
+A investida passou de ~19% para ~9% das mortes no Padrão (dupla média); a pancada continua sendo a maior causa.
 | Robôs dos testes (não desviam nem aparam) | não vencem | — | — |
 
 Os robôs simples (P1 parado na frente batendo, P2 atrás) continuam perdendo: não pulam a investida nem saem da

@@ -15,7 +15,9 @@
  *  - presente de degrau = **1 tile acima do galho** (h4,5 do chão): pega-se com |pés − 40 − y| ≤ 60, então
  *    basta pés a 232 px (degrau direto: folga ≥ 24; do galho: um pulinho; solo: 33 px abaixo);
  *  - h5 acima do chão = nem degrau alcança: só aranha, escada ou mola (o coop não tem picareta);
- *  - portão de altura 5 não se pula nem com degrau; vão de 5 tiles não se pula (o pulo duplo cobre ~3,7);
+ *  - portão de altura 5 não se pula nem com degrau; vão que exige a dupla: ≥ 10 tiles (o centro anda 364 px no
+ *    pulo duplo andando e 582 px com pique; o vão precisa de +30 px do corpo);
+ *    a arrancada do Pico (+180 px por arrancada no ar) passa de qualquer vão: regra, não fase (FASES §6.10);
  *  - nada de galho a menos de 8 tiles de um portão da dupla (do galho, a parada de mão passaria por cima).
  *
  * Toda fase de 1 a 3 é um quebra-cabeça (`puzzle`): termina na porta com a chave e tem os três presentes
@@ -63,7 +65,9 @@ export const COOP_LEVEL_1: LevelDef = {
       floats: [[0, 3, 4], [4, 2, 4]],
       deco: [[11, 'rails'], [19, 'gold']],
       enemies: [[17, 'torchgob_miner']],
-      sign: [3, 'Um sobe na cabeça do outro.\nLá em cima, a alavanca\nacende a escada.'],
+      // A placa fica no alto do paredão (tile 11, longe da alavanca do 15): no tile 3 a escada do tile 1 e o balão
+      // de fala de quem entra tapavam a 1ª palavra (VIS-18). Lá em cima nada a cobre e ela se lê de baixo.
+      sign: [11, 'Um sobe na cabeça do outro.\nLá em cima, a alavanca\nacende a escada.'],
     },
     // 3 · TEN: o poço. Pilares baixos, vãos curtos, aranhas penduradas: cair vira osso-balão e o
     // parceiro levanta. Presente no alto do vão do meio (degrau em cima de um pilar).
@@ -132,7 +136,7 @@ export const COOP_LEVEL_2: LevelDef = {
       [1, 8, 2],
       [1, 11, 2],
       [2, 5, 2],
-      [2, 12, 2],
+      [2, 17, 2],
     ],
   },
   screens: [
@@ -141,7 +145,8 @@ export const COOP_LEVEL_2: LevelDef = {
       segments: [[0, 20, 1]],
       floats: [[15, 2, 4.5]],
       deco: [[1, 'tree'], [7, 'bush'], [18, 'tree']],
-      sign: [6, 'Um segura a placa,\no outro passa. Depois\ntroquem de lado.'],
+      // A placa diz onde está a de pressão (VIS-19: a de latão some na areia); as placas 9 e 13 ficam a 2 tiles do portão.
+      sign: [6, 'A placa do chão abre\no portão: um segura,\no outro passa. Depois\ntroquem.'],
     },
     // 1 · SHŌ: os caixotes. Na maré alta o caixote (topo a 82 px do chão) dá o degrau até o paredão (h4,75:
     // 222 px acima do caixote); na baixa, não. Lá em cima a alavanca acende a escada azul (só serve na maré
@@ -154,13 +159,17 @@ export const COOP_LEVEL_2: LevelDef = {
       sign: [3, 'Maré alta: o caixote\nsobe. Um sobe no outro.'],
     },
     // 2 · SHŌ: o vau fundo. O lagarto nada; quem nada para no 2º caixote e passa a forma para quem
-    // está no 1º. O vão entre os caixotes (5 tiles) não se pula.
+    // está no 1º. v1.2: o vão entre os caixotes é de 10 tiles (640 px): o pique + pulo duplo leva o centro a
+    // 582 px e pede 612 (FOR3-03). Margem esquerda até o tile 4 com o 1º caixote encostado (o lagarto,
+    // no tile 2, fica a 160 px da borda e o golpe o joga no caixote na maré baixa); o 2º caixote encosta na
+    // margem direita (tile 19, segue no cenário 3): a saída do caixote é um pulinho de 62 px, sem vão (B2).
     {
-      segments: [[0, 4, 1], [16, 4, 1]],
-      floats: [[12, 2, 4.75]],
-      deco: [[1, 'rock2'], [18, 'fish_hut']],
+      segments: [[0, 5, 1], [19, 1, 1]],
+      floats: [[17, 2, 4.75]],
+      deco: [[1, 'rock2'], [19, 'fish_hut']],
       enemies: [[2, 'lizard_tide']],
-      sign: [1, 'O LAGARTO nada. Pare no\ncaixote do meio e passe\na forma para o outro.'],
+      // v1.2: não há caixote no meio; o vão de 10 tiles só se vence com o passe (N23).
+      sign: [1, 'Ninguém pula o vão: o\nLAGARTO nada ao caixote\nde lá e PASSA a forma.'],
     },
     // 3 · TEN: a comporta. A placa rápida fica no fundo do vau e a maré cobre; a seca fica longe.
     // O lagarto do cenário 2 segura a placa debaixo d'água (a forma do vau vale aqui).
@@ -168,7 +177,7 @@ export const COOP_LEVEL_2: LevelDef = {
       segments: [[0, 4, 1], [4, 8, 0], [12, 8, 1]],
       deco: [[2, 'stump'], [19, 'house']],
       enemies: [[18, 'goblin_pirate']],
-      sign: [2, 'A maré cobre a placa\nde baixo. A de cima é\nseca, mas fica longe.'],
+      sign: [2, 'A maré cobre a placa\ndo fundo. A seca fica\naqui, longe do portão.'],
     },
     // 4 · KETSU: a outra margem. Calmo: chave, porta e o presente do alto.
     {
@@ -182,7 +191,7 @@ export const COOP_LEVEL_2: LevelDef = {
     door: [4, 18, 1],
     gifts: [
       [0, 15, 5.5],
-      [2, 12, 5.75],
+      [2, 17, 5.75],
       [4, 8, 5.5],
     ],
     ladders: [[1, 1, 1, 5]],
@@ -485,10 +494,10 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
         id: 'c2_vau',
         kind: 'passe',
         screen: 2,
-        fast: 'Quem é lagarto nada até o caixote do tile 12 e passa a forma para o outro no caixote do tile 5; o outro nada.',
-        slow: 'Passe que cai na água boia 5 s; se sumir, o leque reaparece no tile 1 da margem esquerda (quem está no caixote 5 volta, pula 1 tile).',
+        fast: 'Quem é lagarto nada até o caixote do tile 17 e passa a forma para o outro no caixote do tile 5 (vão de 10 tiles: nem o pique pula); o outro nada.',
+        slow: 'Passe que cai na água boia 5 s; se sumir, o leque reaparece no tile 1 da margem esquerda (o caixote 5 encosta na margem: quem está nele só sobe).',
         slowCostS: [8, 15],
-        exitLine: 16,
+        exitLine: 19,
         mandatoryPass: true,
       },
       {

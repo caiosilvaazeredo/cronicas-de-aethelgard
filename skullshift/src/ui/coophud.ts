@@ -6,7 +6,7 @@ import { COOP_SPEAKER_NAME } from '../data/coop';
 import { tr, trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT } from './devices';
 import { Px } from './pixelart';
-import { makeCoopArt } from '../game/coopart';
+import { makeCoopArt, markerTextures } from '../game/coopart';
 import { actionKey } from '../game/buttons';
 
 /**
@@ -37,6 +37,8 @@ export interface CoopHudGame {
   cameras: { main: Phaser.Cameras.Scene2D.Camera };
   devices: DeviceId[];
   players: ReadonlyArray<{ x: number; y: number }>;
+  /** Lista de objetos da cena do jogo (para achar os balões de fala abertos). */
+  children?: { list: Phaser.GameObjects.GameObject[] };
 }
 
 /** Tecla de ATAQUE para o aviso de reanimar (lê a troca de botões; gestos: o nome da ação; CPU: nada). */
@@ -44,11 +46,14 @@ export function attackKey(d: DeviceId | undefined): string {
   return actionKey(d, 'attack') || (d === 'gesture' ? tr('ATAQUE') : '');
 }
 
-/** Selo do passe sob o retrato: "PASSA: R". Toque (o botão já se chama PASSA), gestos e CPU: sem selo. */
+/** Teclas que são só um sinal pequeno (somem no contorno do selo): vão pelo nome (VIS-20). */
+const SIGN_NAME: Record<string, string> = { '.': 'PONTO', ',': 'VÍRGULA', ';': 'PONTO E VÍRGULA', '/': 'BARRA', "'": 'APÓSTROFO', '`': 'CRASE', '-': 'MENOS' };
+
+/** Selo do passe sob o retrato: "PASSA: R" ("PASSA: VÍRGULA" para um sinal). Toque (o botão já se chama PASSA), gestos e CPU: sem selo. */
 export function passSeal(d: DeviceId | undefined): string {
   if (!d || d === 'touch' || d === 'gesture' || d === 'cpu') return '';
   const k = actionKey(d, 'reserve');
-  return k ? trf('PASSA: {0}', k) : '';
+  return k ? trf('PASSA: {0}', SIGN_NAME[k] ? tr(SIGN_NAME[k]) : k) : '';
 }
 
 /** Contraste WCAG entre duas cores 0xRRGGBB (para conferir os textos do HUD sobre o cenário). */
@@ -76,10 +81,19 @@ export const HUD_TEXT = { color: '#fff7dc', stroke: '#10223a', strokeThickness: 
 /** Alfa da plaquinha (o `cc` de HUD_TEXT.backgroundColor). */
 export const HUD_PLATE_A = 0xcc / 255;
 
+/** Retângulo em px da tela (o de um balão de fala aberto). */
+export interface ScreenRect {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+}
+
 /**
  * Onde fica o aviso do balão na tela: o anel (cx, cy) e o texto (tx, ty, origem 0.5 em cima, logo abaixo
  * do anel, longe da etiqueta P1/P2 que fica em cima do lutador). Balão fora da câmera: o anel vai para a
  * borda (`edge` -1 esquerda, 1 direita) e o texto fica dentro da tela. `w`/`h` = tamanho do texto.
+ * `avoid`: balões de fala abertos (px da tela), que o anel não cobre.
  */
 export function balloonSpot(
   x: number,
@@ -88,11 +102,28 @@ export function balloonSpot(
   w: number,
   h: number,
   view: { left: number; right: number; top: number; bottom: number },
+  avoid: ReadonlyArray<ScreenRect> = [],
 ): { cx: number; cy: number; tx: number; ty: number; edge: -1 | 0 | 1 } {
   const edge = x < view.left ? -1 : x > view.right ? 1 : 0;
   const m = r + 16;
-  const cx = edge ? Phaser.Math.Clamp(x, view.left + m + 18, view.right - m - 18) : x;
-  const cy = Phaser.Math.Clamp(y, view.top + r + 6, view.bottom - r - 14 - h - 6);
+  let cx = edge ? Phaser.Math.Clamp(x, view.left + m + 18, view.right - m - 18) : x;
+  const minY = view.top + r + 6;
+  const maxY = view.bottom - r - 14 - h - 6;
+  let cy = Phaser.Math.Clamp(y, minY, maxY);
+  // Balão de fala aberto (B9): o anel (aro de fora r + 8, com a seta da borda) não fica por cima dele.
+  // Desce para baixo do balão; sem lugar embaixo, vai para o lado dele que tem espaço.
+  const ar = r + 8 + (edge ? 26 : 0);
+  const hits = (b: ScreenRect) => cx + ar > b.left && cx - ar < b.right && cy + r + 8 > b.top && cy - r - 8 < b.bottom;
+  for (const b of avoid) {
+    if (!hits(b)) continue;
+    const below = b.bottom + r + 12;
+    if (below <= maxY) cy = Math.max(cy, below);
+    else {
+      const left = b.left - ar - 6;
+      const right = b.right + ar + 6;
+      cx = left >= view.left + ar ? left : right <= view.right - ar ? right : cx;
+    }
+  }
   const tx = Phaser.Math.Clamp(cx, view.left + w / 2 + 12, view.right - w / 2 - 12);
   const ty = Phaser.Math.Clamp(cy + r + 14, view.top, view.bottom - h);
   return { cx, cy, tx, ty, edge };
@@ -291,7 +322,7 @@ export class CoopHud {
   /** Põe o escudinho do jogador `p` à esquerda de um texto de origem x 0.5. */
   private markBeside(m: Phaser.GameObjects.Image, t: Phaser.GameObjects.Text, p: Pi): void {
     const oy = t.originY;
-    m.setTexture(`coop_mark_p${p + 1}`)
+    m.setTexture(markerTextures(this.scene, (p + 1) as 1 | 2, PLAYER_TINT[p]).mark)
       .setPosition(t.x - t.width / 2 - m.displayWidth / 2 - 4, t.y + (0.5 - oy) * t.height)
       .setVisible(t.visible);
   }
@@ -300,6 +331,22 @@ export class CoopHud {
     o.setScrollFactor(0).setDepth(DEPTH.hud + 2);
     this.objs.push(o);
     return o;
+  }
+
+  /**
+   * Balões de fala abertos na cena do jogo, em px da tela (o `SpeechBubble` é o único container na
+   * camada `DEPTH.fx + 3`). A UIScene desenha por cima da cena do jogo, então o anel desvia deles.
+   */
+  private speechRects(): ScreenRect[] {
+    const out: ScreenRect[] = [];
+    for (const o of this.game.children?.list ?? []) {
+      if (!(o instanceof Phaser.GameObjects.Container) || o.depth !== DEPTH.fx + 3 || !o.visible || o.alpha < 0.3) continue;
+      const b = o.getBounds();
+      const [l, t] = this.toScreen(b.left, b.top);
+      const [rr, bb] = this.toScreen(b.right, b.bottom);
+      out.push({ left: l, right: rr, top: t, bottom: bb });
+    }
+    return out;
   }
 
   /** Mundo → tela da UIScene (câmera principal da GameScene, com zoom e viewport). */
@@ -344,6 +391,7 @@ export class CoopHud {
 
   private updateBalloons(s: CoopState): void {
     const [life, need] = BAL[s.diff];
+    const talk = s.balloons[0] || s.balloons[1] ? this.speechRects() : [];
     for (const p of [0, 1] as Pi[]) {
       const b = s.balloons[p];
       const prompt = this.prompts[p];
@@ -360,7 +408,7 @@ export class CoopHud {
       if (show) prompt.setText(b.revive > 0 ? trf('SEGURE {0}...', key) : trf('{0}: SEGURE {1}', tr(NAME[mate]).toUpperCase(), key));
       // Anel e aviso dentro da tela: fora da câmera, o anel vai para a borda com uma seta para o balão.
       const mw = this.promptMarks[p].displayWidth + 4;
-      const spot = balloonSpot(bx, by, r, prompt.width + mw * 2, prompt.height, this.safeView(!!s.boss));
+      const spot = balloonSpot(bx, by, r, prompt.width + mw * 2, prompt.height, this.safeView(!!s.boss), talk);
       const [x, y] = [spot.cx, spot.cy];
       if (spot.edge) this.arrow(x + spot.edge * (r + 18), y, spot.edge, PLAYER_TINT[p]);
       // Aro do tempo (cor do dono) e aro do reanimar (amarelo, de quem salva), em quadradinhos de pixel.

@@ -68,5 +68,5 @@ export const NOITE: Tweak = {
     },
   },
   intro: ['estrelas'],
-  stages: [['noite1', 'noite2'], ['cavalga', 'lua'], ['gloria', 'constelacao'], ['rei', 'aurora', 'duelo', 'aurora']],
+  stages: [['noite1', 'noite2'], ['cavalga', 'lua'], ['gloria', 'constelacao'], ['rei', 'aurora'], ['duelo', 'aurora'], ['aurora', 'duelo', 'aurora']],
 };

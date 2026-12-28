@@ -3,7 +3,7 @@ import { LEVELS, bldKeysForLevel, levelFor, type LevelDef } from './level';
 import { loadBld, setWarmBld } from './bld';
 import { charsIn, finishActions, finishBeasts, lazyKeysIn, lazyPlan, makeLazy, queueActions, queueBeasts, setWarmKeep } from './lazytex';
 import { AREAS, PROLOGUE, levelUnlocked, type AreaDef } from './areas';
-import { isDone } from './progress';
+import { getPact, isDone } from './progress';
 import { CHARS, type CharId } from './characters';
 
 /**
@@ -19,7 +19,10 @@ const THEME_BG: Record<string, string> = { cave: 'cave_bg', volcano: 'volcano_bg
 
 /** Personagens e chaves extras que a fase `def` gera (a mesma conta do GameScene). */
 export function levelArt(def: LevelDef): { ids: Set<string>; extra: string[] } {
-  return { ids: new Set(['skull', ...charsIn(def)]), extra: [...lazyKeysIn(def), THEME_BG[def.theme] ?? 'sky'] };
+  const extra = [...lazyKeysIn(def), THEME_BG[def.theme] ?? 'sky'];
+  // Rei das Abelhas (voo, aliado do morcego): cada pose é uma folha; prontas antes da luta, sem engasgo.
+  if (def.shmup && def.shmupBoss === 'king' && getPact() === 'bat') for (const k of ['idle', 'attack', 'aim', 'dive', 'dizzy', 'hurt']) extra.push(`king_bee_${k}`);
+  return { ids: new Set(['skull', ...charsIn(def)]), extra };
 }
 
 /** Próxima fase da história: a primeira liberada e não vencida (na área dada, ou na ordem do jogo). */

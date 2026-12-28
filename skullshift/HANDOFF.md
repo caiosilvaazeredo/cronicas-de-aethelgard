@@ -100,12 +100,14 @@ originais (extraídas com PIL do PNG).
   no meio com a troca, anel e faíscas no fim). O corpo real fica com `Fighter.shiftHide`.
 - **Água**: textura `waves` = reflexos retos de pixel (nada de arcos); duas camadas correm devagar em sentidos opostos e cintilam em contratempo; texturas `water_top` (espuma ondulada) e `water_grad` (profundidade) em `BootScene`; camadas e
   brilhos em `Level.water`. **Farol**: `SeaSystem.drawLighthouse` empilha duas `bld_red_tower` + fogueira.
-- **Música** (`music.ts`): só FLAUTA, VIOLÃO e HARPA, com amostras reais (soundfont FluidR3_GM recortada em
-  `public/assets/sf/*-mp3.js`, licença em `sf/LICENSE.txt`; essa pasta VAI para o git) tocadas pela lib `smplr`.
-  Famílias de arranjo: 'storm' (valsa em menor, oom-pah-pah — clima de Song of Storms), 'gerudo' (rasgueado
-  flamenco, cadência andaluza — clima de Gerudo Valley) e 'calm' (dedilhado). Cada fase tem a sua música
-  (`variantOf` pelo id). **Troca sem corte**: um relógio só; `playMusic` agenda a música nova para o próximo
-  compasso e o andamento desliza (nunca reinicia). `jingle`/`duckMusic` só abaixam a música, não param.
+- **Música** (`music.ts` + `score.ts` + `themes/`): só OCARINA e VIOLÃO clássico (amostras FluidR3_GM em
+  `public/assets/sf`, essa pasta VAI para o git), mais a batida na caixa do violão (`golpe`, sintetizada).
+  Nada mais é gerado por família de arranjo: cada área/chefe/voo tem uma **partitura escrita** em `src/game/themes/`
+  (guia em `docs/musica/GUIA.md`). `niveis.ts` diz que fases cada tema cobre; `score.test.ts` é o contrato.
+  A do menu (`themes/menu.ts`) é a aprovada pelo dono: um teste compara nota por nota.
+  **Troca sem corte**: `playMusic` agenda a música nova para o próximo compasso; `setMusicStage` muda a etapa
+  no próximo par de compassos (voo: decolagem, ondas, auge, chefe; chefes: partes da barra, `bossMusicHp`).
+  Medir: `scripts/musica/analisar.mjs`; ouvir fora do jogo: `scripts/musica/gravar.py`.
 - **Defesa**: só no botão (o jogador NÃO defende andando para trás; a IA sim). Contra: toque NOVO de ATAQUE
   no tempo certo (`Fighter.parries`, `attackPressAt`, janela `PARRY_MS` + aprimoramento). Recuar ou defender não conta;
   apertar sem parar (toques a menos de 0,3 s) não abre a janela. Nas fases de tiro, `noteAttack` registra o disparo.

@@ -1808,12 +1808,14 @@ export class GameScene extends Phaser.Scene {
     if (!this.beatsLeft.length && !this.beatQueue.length) return;
     // Fases que não mudam de cenário (voo, fuga, mausoléu de uma tela só): as falas vêm com o tempo.
     const last = this.level.screenCount - 1;
-    const auto = !!LEVELS[this.levelIndex].shmup || last <= 0;
+    // (no voo mais juntas: os de 5 telas acabam por volta dos 35 s)
+    const shmup = !!LEVELS[this.levelIndex].shmup;
+    const auto = shmup || last <= 0;
     const elapsed = time - this.beatT0;
     this.beatsLeft = this.beatsLeft.filter((b) => {
       // Fala marcada para um cenário que a fase não tem (fase mais curta, editada) sai no último.
       const at = Math.min(b[0], last);
-      const due = auto ? elapsed > 6000 + b[0] * 13000 : this.screen >= at && (at > 0 || elapsed > 2500);
+      const due = auto ? elapsed > 6000 + b[0] * (shmup ? 8500 : 13000) : this.screen >= at && (at > 0 || elapsed > 2500);
       if (due) this.beatQueue.push(b);
       return !due;
     });

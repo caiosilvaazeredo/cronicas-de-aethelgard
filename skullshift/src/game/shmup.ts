@@ -72,6 +72,9 @@ export class ShmupSystem implements FlightWorld {
   private wantShot = 0;
   private wind = { x: 0, y: 0, until: 0 };
   private sparkAt = 0;
+  private roof = 0;
+  /** Até quando vale o bônus de cadência da abelha. */
+  private rushUntil = 0;
   private alive = true;
   private invulnUntil = 0;
   done = false;
@@ -98,6 +101,11 @@ export class ShmupSystem implements FlightWorld {
     this.invulnUntil = s.time.now + 2000;
     this.scenery = new FlightScenery(this);
     this.squad = new FlightSquad(this, { width: host.width, seed: host.seed, density: host.density });
+    // Esquadrão completo: o morcego recarrega o grito mais cedo; a abelha atira mais rápido por 3 s.
+    this.squad.onSquad = () => {
+      if (this.mount.screech) this.screechReady -= 1500;
+      else this.rushUntil = host.scene.time.now + 3000;
+    };
   }
 
   // ---------- o que ondas e chefe enxergam (FlightWorld) ----------
@@ -188,9 +196,9 @@ export class ShmupSystem implements FlightWorld {
   /** A música cresce com a fase: decolagem, ondas, auge e chefe (ver themes/flight.ts). */
   private musicStage(): void {
     const p = this.progress;
-    // Sem chefe, a última etapa (esquadrão final) precisa de uns 15 s para chegar ao triunfo.
+    // Com o chefe na tela, uma etapa por parte da vida dele. Sem chefe, a última etapa (esquadrão final) precisa de uns 15 s para chegar ao triunfo.
     const [a, b, c] = this.host.boss ? [0.2, 0.55, 2] : [0.18, 0.4, 0.66];
-    setMusicStage(this.boss ? 3 : p >= c ? 3 : p >= b ? 2 : p >= a ? 1 : 0);
+    setMusicStage(this.boss ? 3 + this.boss.stage : p >= c ? 3 : p >= b ? 2 : p >= a ? 1 : 0);
   }
 
   update(time: number, dt: number): void {
@@ -212,14 +220,17 @@ export class ShmupSystem implements FlightWorld {
         this.x += this.wind.x * dt;
         this.y += this.wind.y * dt;
       }
+      // Com chefe, o teto desce aos poucos: ninguém fica atrás da barra de vida.
+      const roof = this.host.top + (this.boss ? 100 : 40);
+      this.roof = Math.min(roof, Math.max(this.roof, this.host.top + 40) + 150 * dt);
       this.x = Phaser.Math.Clamp(this.x, this.left + 60, this.right - 80);
-      this.y = Phaser.Math.Clamp(this.y, this.host.top + 40, this.host.bottom - 20);
+      this.y = Phaser.Math.Clamp(this.y, this.roof, this.host.bottom - 20);
       // Tiro enquanto segura ATACAR; com "Tiro automático" (aba AJUDA) atira sozinho.
       // O voo só existe no modo história: Versus e online nunca passam por aqui.
       if (it.attack) this.wantShot = time + 120;
       if ((time < this.wantShot || it.attackHeld || settings().autoFire) && time >= this.nextShot) {
         this.wantShot = 0;
-        this.nextShot = time + this.mount.rate;
+        this.nextShot = time + (time < this.rushUntil ? Math.min(170, this.mount.rate) : this.mount.rate);
         this.fire();
       }
       // Grito sônico do Príncipe dos Morcegos (PEGAR / DEFENDER / botão GRITO).
@@ -384,7 +395,8 @@ export class ShmupSystem implements FlightWorld {
       this.shieldUp = false;
       this.shieldAt = time + SHIELD_MS;
       this.invulnUntil = time + 1200;
-      sfx('hit');
+      sfx('clack', 0.6);
+      sfx('boom', 1.6);
       this.rider.hurtPose();
       this.host.scene.cameras.main.shake(120, 0.006);
       return true;
@@ -441,8 +453,9 @@ export class ShmupSystem implements FlightWorld {
     const t = noTr(s.add.text(0, 0, lines, { fontFamily: FONT, fontSize: '18px', color: '#fff7dc', align: 'left', lineSpacing: 6, backgroundColor: '#10223acc', padding: { x: 14, y: 10 } }))
       .setOrigin(0, 0)
       .setDepth(DEPTH.hud - 1);
-    // Canto de cima à esquerda: os inimigos entram pela direita e o retrato do HUD fica embaixo.
-    const place = () => t.active && t.setPosition(this.camX - this.host.halfView() + 24, this.host.top + 56);
+    // Canto de cima à esquerda (deitado, bem no alto: não encosta na cabeça do cavaleiro): os inimigos entram pela direita e o retrato do HUD fica embaixo.
+    // Com o chefe na tela, a dica sai: o lugar é da barra de vida.
+    const place = () => t.active && t.setVisible(!this.boss).setPosition(this.camX - this.host.halfView() + 24, this.host.top + (this.host.halfView() > 500 ? -56 : 56));
     place();
     t.setAlpha(0);
     s.tweens.add({ targets: t, alpha: 1, duration: 250 });

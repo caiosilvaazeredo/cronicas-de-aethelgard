@@ -251,8 +251,9 @@ export class MenuScene extends Phaser.Scene {
         this.tweens.add({ targets: logo, scale: sc, duration: 700, ease: 'Back.easeOut' });
         this.tweens.add({ targets: logo, y: logo.y - 8, duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: 700 });
       } else {
+        // Em pé, longe dos botões de volume; deitado, cabe entre o botão do idioma e o Xamã.
         this.add
-          .text(W / 2, P ? 500 : 180, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : '96px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
+          .text(P ? W / 2 : W / 2 - 4, P ? Math.max(500, Math.round(HH * 0.22)) : 180, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : '82px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
           .setOrigin(0.5);
       }
       const play = pillButton(this, W / 2, P ? (gy + 140 + HH) / 2 - 60 : 618, 'JOGAR', () => this.toModes(), 300, 0xffe066).setScale(P ? 2.5 : 1.3);
@@ -312,8 +313,11 @@ export class MenuScene extends Phaser.Scene {
       const credits = () => this.scene.start('credits', { next: 'menu', data: {} });
       hotkey(this, pillButton(this, P ? 190 : 120, P ? 110 + tp : 50, 'CRÉDITOS', credits, 190).setScale(P ? 1.75 : 0.85), 'C', PAD.LB, credits);
       this.tweens.add({ targets: play, scale: play.scale * 1.06, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
+      // Tela quase quadrada: não sobra altura entre JOGAR e o EDITOR (canto de baixo), então a dica vai
+      // para o lado dele.
+      const tight = P && (gy + 140 + HH) / 2 + 130 > HH - 230;
       this.add
-        .text(W / 2, P ? (gy + 140 + HH) / 2 + 130 : 690, 'Enter · Espaço · botão A · toque', {
+        .text(tight ? (380 + W) / 2 : W / 2, tight ? HH - 110 : P ? (gy + 140 + HH) / 2 + 130 : 690, 'Enter · Espaço · botão A · toque', {
           fontFamily: BODY_FONT,
           fontSize: P ? '40px' : '18px',
           color: '#0b2236',

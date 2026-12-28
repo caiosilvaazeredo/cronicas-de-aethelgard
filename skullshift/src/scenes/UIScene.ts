@@ -3,7 +3,7 @@ import { noTr, tr, trf } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
 import Phaser from 'phaser';
-import { setMusicIntensity } from '../game/music';
+import { bossMusicHp, setMusicIntensity } from '../game/music';
 import { currentOnline, leaveOnline, onlinePeerName } from '../net/online';
 import { pingBand } from '../net/match';
 import { RESERVE_LABEL } from '../game/controls';
@@ -980,6 +980,7 @@ export class UIScene extends Phaser.Scene {
     const per = n / this.bossParts;
     const prev = this.bossLastOn;
     this.bossLastOn = on;
+    if (on > 0 && prev > on) bossMusicHp(frac);
     if (prev > on && this.bossBox && Math.ceil(prev / per) > Math.ceil(on / per) && on > 0) {
       const k = Math.ceil(on / per); // primeira parte que sumiu: k (0-based)
       for (let i = k * per; i < (k + 1) * per; i++) {

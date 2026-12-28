@@ -6,7 +6,7 @@ import type { Fighter } from './Fighter';
 import { sfx } from './settings';
 import { FINALE_WORLDS } from './finale';
 import { getDifficulty } from './progress';
-import { makeFlightArt } from './shmup';
+import { makeFlightArt } from './flight/art';
 
 /** Ecos dos reis derrotados que o Xamã chama de volta (variantes e inimigos de cada área). */
 const ECHOES: CharId[] = ['shark_coral', 'goblin_pirate', 'lizard_tide', 'gnoll_wreck', 'spider', 'imp', 'torchgob', 'shark_hammer'] as CharId[];

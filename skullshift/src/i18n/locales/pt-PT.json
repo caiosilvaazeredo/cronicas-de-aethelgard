@@ -43,7 +43,6 @@
 "A chave está no alto do ninho. Para passar a parede, troque a cor dos blocos.": "A chave está no alto do ninho. Para passar a parede, troca a cor dos blocos.",
 "A coroa devolveu o seu corpo. Agora, o Xamã.": "A coroa devolveu o teu corpo. Agora, o Xamã.",
 "A coroa está inteira nas tuas mãos. Falta só subir a Escadaria da Maré até o Portão.": "A coroa está inteira nas tuas mãos. Falta só subir a Escadaria da Maré até ao Portão.",
-"A coroa está inteira, Hex. E agora? Cadê o Portão da Maré?": "A coroa está inteira, Hex. E agora? Onde está o Portão da Maré?",
 "A coroa está inteira. O portão abriu... e do outro lado tem um rio. E lanternas.": "A coroa está inteira. O portão abriu... e do outro lado há um rio. E lanternas.",
 "A câmara dos ovos se abriu!": "A câmara dos ovos abriu-se!",
 "A câmara real se abriu!": "A câmara real abriu-se!",
@@ -383,7 +382,6 @@
 "Fiz a Corrida do Goblin em menos de vinte segundos! Duvido você.": "Fiz a Corrida do Goblin em menos de vinte segundos! Aposto que não consegues.",
 "Fogo azul! E os goblins com ele correm que nem doidos.": "Fogo azul! E os goblins que o levam correm como doidos.",
 "Fogos estourando no céu. Era festa. Uma mão pequena puxando a minha manga.": "Fogos a rebentar no céu. Era festa. Uma mão pequena a puxar-me a manga.",
-"Foi você na ponte. Você me estendeu a mão e me deixou cair.": "Foste tu na ponte. Estendeste-me a mão e deixaste-me cair.",
 "Folha que afunda quando a gente para. O pântano não gosta de indecisos.": "Folha que afunda quando a gente para. O pântano não gosta de indecisos.",
 "Folhas afundam:\nnão pare em cima!": "Folhas afundam:\nnão pares em cima!",
 "Folhas de lírio afundam devagar. Não pare em cima delas.": "As folhas de nenúfar afundam devagar. Não pares em cima delas.",
@@ -1395,7 +1393,6 @@
 "Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade": "Comando: ◀/▶ muda o comando do teu lado  ·  Y: troca quem é quem  ·  X: dificuldade",
 "Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem": "Toca em ◀ ▶ para mudar o comando de cada um  ·  ⇄ TROCAR: troca quem é quem",
 "queda da dupla": "queda da dupla",
-"Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.": "Ao longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.",
 "Cada um da sua toca, o elo no meio. Leve igual.": "Cada um da sua toca, o elo no meio. Leva-o por igual.",
 "Bolota? Sumiu! O elo tá virando pedra... Eu espero. Mas volta logo!": "Bolota? Desapareceu! O elo está a virar pedra... Eu espero. Mas volta depressa!",
 "Pico sumiu. O elo pesou. Vou esperar aqui e contar os segundos.": "O Pico desapareceu. O elo pesou. Vou esperar aqui e contar os segundos.",
@@ -1431,5 +1428,11 @@
 "esperando {0}…": "à espera de {0}…",
 "PRÓXIMA FASE ▶ (A/Enter/toque)": "PRÓXIMO NÍVEL ▶ (A/Enter/toque)",
 "MAPA (B/Esc)": "MAPA (B/Esc)",
-"VERSÕES DIFERENTES": "VERSÕES DIFERENTES"
+"VERSÕES DIFERENTES": "VERSÕES DIFERENTES",
+"Agora eu vejo inteiro. Foi você na ponte. Estendeu a mão... e soltou.": "Agora vejo tudo inteiro. Foste tu na ponte. Estendeste a mão... e largaste.",
+"Longe, do outro lado da ilha: uma nuvem roxa baixa. E uma caveira pequena embaixo dela.": "Ao longe, do outro lado da ilha: uma nuvem roxa baixa. E uma caveira pequena por baixo dela.",
+"PASSA": "PASSA",
+"PASSA: {0}": "PASSA: {0}",
+"Reserva / passe (coop)": "Reserva / passe (coop)",
+"Derrube o bicho, vire ele.\nPASSE joga a forma: tecla\nsob o retrato ou PASSA.": "Derruba o bicho, torna-te ele.\nPASSA atira a forma: tecla\nsob o retrato ou PASSA."
 }

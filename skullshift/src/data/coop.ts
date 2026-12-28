@@ -82,7 +82,7 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [1, 'b', 'Passou, voltou, passou. Três vezes. Eu já estou tonta de ter oito pernas.'],
     [2, 'b', 'Pico! Fiquei presa no casulo! Vai na frente, eu...'],
     [2, 'p', 'Cala a boca que eu tô voltando. Regra nova da mina: goblin volta.'],
-    [3, 'v', 'Longe, do outro lado da ilha: uma figura roxa. E uma caveira pequena ao lado.'],
+    [3, 'v', 'Longe, do outro lado da ilha: uma nuvem roxa baixa. E uma caveira pequena embaixo dela.'],
     [3, 'b', 'Você viu? Lá longe. Alguém de roxo. E um... esqueleto andando?'],
     [3, 'p', 'Não vi nada. Ninguém viu nada. Anda, que o troll fica pra lá.'],
   ],

@@ -555,7 +555,8 @@ export class CoopBoss {
     // Balão "!" sobre o alvo (acima da etiqueta P1/P2), enquanto a luta corre.
     const tv = sim.seen[b.target];
     const aim = this.shown && sim.phase !== 'enter' && sim.phase !== 'dead' && tv.alive;
-    this.target?.setVisible(aim).setPosition(Math.round(tv.x), Math.round(tv.top - 40));
+    // 34 px a mais: o "!" fica acima da plaquinha P1/P2, sem encostar nela (VIS-17).
+    this.target?.setVisible(aim).setPosition(Math.round(tv.x), Math.round(tv.top - 40 - 34));
 
     // Pancada: faixa de listras no chão da área, mais cheia a cada terço da espera (troca de quadro, sem alpha).
     const slam = sim.phase === 'slamWarn';
@@ -615,15 +616,17 @@ export class CoopBoss {
           if (b) this.host.bar?.()?.setBossHp(b.hp / b.maxHp);
           break;
         case 'defended':
-          this.host.sfx?.('guard');
+          this.host.sfx?.('guard', 0.7);
           break;
         case 'warn':
           this.host.sfx?.('boss', a.pattern === 'charge' ? 1.4 : 1.8);
           break;
         case 'slam':
+          this.host.sfx?.('slam', 0.8);
           this.host.shake?.(220, 0.01);
           break;
         case 'wall':
+          this.host.sfx?.('wall', 0.6);
           this.host.shake?.(300, 0.012);
           break;
         case 'stage':
@@ -642,10 +645,12 @@ export class CoopBoss {
           }
           break;
         case 'rock':
+          this.host.sfx?.('rock', 1.3);
           this.host.shake?.(160, 0.008);
           this.clearShadows();
           break;
         case 'defeated':
+          this.host.sfx?.('defeated', 0.5);
           this.host.shake?.(600, 0.014);
           this.host.bar?.()?.setBossHp(0);
           break;

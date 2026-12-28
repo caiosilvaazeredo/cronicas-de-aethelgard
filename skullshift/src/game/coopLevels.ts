@@ -24,6 +24,7 @@
  */
 import type { LevelDef, ScreenDef } from './level';
 import type { ItemId, EnemyId } from './characters';
+import type { Track } from './music';
 
 /** Ids das fases do coop (iguais a `COOP_LEVEL_IDS` de src/data/coop.ts). */
 export type CoopLevelKey = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
@@ -53,7 +54,7 @@ export const COOP_LEVEL_1: LevelDef = {
       segments: [[0, 9, 0], [9, 4, 5], [13, 7, 0]],
       deco: [[2, 'stump'], [16, 'rock2']],
       enemies: [[5, 'spider_jumper']],
-      sign: [2, 'Derrube o bicho, vire ele.\nRESERVA joga a forma\npara o parceiro.'],
+      sign: [2, 'Derrube o bicho, vire ele.\nPASSE joga a forma: tecla\nsob o retrato ou PASSA.'],
     },
     // 2 · SHŌ: o degrau. Um sobe na cabeça do outro; lá em cima a alavanca acende a escada azul
     // para quem ficou. Paredão h3,5 (degrau com folga). Alternativa lenta: escada no fundo + galhos (floats h4).
@@ -571,6 +572,9 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
     maxS: 360,
   },
 };
+
+/** Trilha de cada fase do coop (a GameScene lê no modo coop; a luta do troll troca para 'boss'). */
+export const COOP_MUSIC: Record<CoopLevelKey, Track> = { coop_1: 'minas', coop_2: 'lagoa', coop_3: 'minas', coop_boss: 'mare' };
 
 /** O chefe da v1 (o `coopboss.ts` lê daqui onde entra e para onde olha). */
 export const COOP_BOSS: { level: CoopLevelKey; screen: number; char: EnemyId; tile: number; facing: 1 | -1; playerTiles: [number, number] } = {

@@ -142,3 +142,19 @@ describe('SeaSystem com dois jogadores', () => {
     expect(target()).toBe(0);
   });
 });
+
+describe('sons do coop (R3-05)', () => {
+  it('toda chave passada a host.sfx em coopscene.ts e coopboss.ts existe no mapa do host', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { COOP_SFX, COOP_JINGLES } = await import('./coopscene');
+    const keys = new Set<string>();
+    for (const f of ['coopscene.ts', 'coopboss.ts']) {
+      const src = readFileSync(new URL(`./${f}`, import.meta.url), 'utf8');
+      for (const m of src.matchAll(/sfx\?\.\('(\w+)'/g)) keys.add(m[1]);
+    }
+    // A lista que o teste espera (sons novos do R3-05 inclusive).
+    for (const k of ['catch', 'drop', 'deny', 'guard', 'slam', 'wall', 'rock', 'defeated', 'death', 'lose', 'win']) expect(keys).toContain(k);
+    const known = new Set<string>([...Object.keys(COOP_SFX), ...COOP_JINGLES]);
+    expect([...keys].filter((k) => !known.has(k))).toEqual([]);
+  });
+});

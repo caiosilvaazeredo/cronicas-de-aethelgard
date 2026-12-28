@@ -96,9 +96,10 @@ const TEAM_HINT: Record<InputMode, string> = {
 /**
  * Controles que a dupla pode escolher, na ordem do ◀ ▶. Sem os gestos (eles usam a tela inteira e não
  * dividem com o parceiro) e sem o teclado inteiro (cada um fica com a sua metade); o toque pode estar nos
- * dois lados (a tela se divide) e a CPU num só (options()).
+ * dois lados (a tela se divide) e a CPU num só (options()). A CPU só existe no DEV (os robôs de
+ * scripts/coop/): a de hoje é a adversária do Versus e não sabe jogar em dupla (SOC-17).
  */
-const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'cpu'];
+const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', ...(import.meta.env.DEV ? (['cpu'] as DeviceId[]) : [])];
 /** Forma-base de cada lado (v1 sem CharId novo: ARQUITETURA §3.2). */
 const BASE_CHAR: [CharId, CharId] = ['goblin', 'gnome'];
 const HERO: Array<{ name: string; role: string }> = [
@@ -171,7 +172,7 @@ export class CoopScene extends Phaser.Scene {
     const save = readSave();
     this.done = save.done;
     this.diff = data.diff ?? save.diff;
-    this.devices = data.devices && data.devices.length === 2 && data.devices.every((d) => this.enabled(d)) ? [...data.devices] : this.defaults();
+    this.devices = this.sanitize(data.devices);
     if (data.justDone && !this.done.includes(data.justDone)) this.done = [...this.done, data.justDone];
     // Fase em foco: a pedida, a seguinte à recém-vencida, ou a primeira ainda não vencida e liberada.
     const after = data.justDone ? COOP_LEVEL_IDS[Math.min(COOP_LEVEL_IDS.length - 1, COOP_LEVEL_IDS.indexOf(data.justDone) + 1)] : undefined;
@@ -230,7 +231,23 @@ export class CoopScene extends Phaser.Scene {
   // Dupla: personagens, controles e dificuldade
   // =============================================================================================
 
+  /**
+   * Dupla que veio da fase (ou da revanche): um lado fora da lista (a CPU num build de produção) vai
+   * para o 1º controle livre; se ainda sobrar algum indisponível (controle desconectado), o padrão.
+   */
+  private sanitize(want: DeviceId[] | undefined): DeviceId[] {
+    if (!want || want.length !== 2) return this.defaults();
+    const out = [...want];
+    for (const i of [0, 1]) {
+      if (COOP_DEVICES.includes(out[i])) continue;
+      const free = COOP_DEVICES.find((d) => this.enabled(d) && (d === 'touch' || d !== out[1 - i]));
+      if (free) out[i] = free;
+    }
+    return out.every((d) => this.enabled(d)) ? out : this.defaults();
+  }
+
   private enabled(d: DeviceId): boolean {
+    if (!COOP_DEVICES.includes(d)) return false;
     const ord = padOrdinal(d);
     if (ord !== null) return connectedPads(this).length > ord;
     if (d === 'touch') return wantsTouchControls();

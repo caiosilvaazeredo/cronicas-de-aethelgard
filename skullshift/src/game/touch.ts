@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { settings } from './settings';
 import { DEPTH, FONT, VIEW, W, portraitPanelTop } from '../config';
 
-type ButtonId = 'left' | 'right' | 'crouch' | 'jump' | 'guard' | 'attack' | 'pick' | 'stick' | 'up';
+type ButtonId = 'left' | 'right' | 'crouch' | 'jump' | 'guard' | 'attack' | 'pick' | 'stick' | 'up' | 'pass';
 
 interface Button {
   id: ButtonId;
@@ -23,6 +23,8 @@ export interface TouchState {
   attackPressed: boolean;
   attackHeld: boolean;
   pickPressed: boolean;
+  /** Botão PASSA (só no coop): apertou agora, joga a forma para o parceiro. */
+  passPressed: boolean;
   jumpHeld: boolean;
   /** Manche de voo puxado para cima. */
   up: boolean;
@@ -42,6 +44,7 @@ const LABELS: Record<ButtonId, string> = {
   pick: 'PEGA',
   stick: '',
   up: '▲',
+  pass: 'PASSA',
 };
 
 /** Fases de voo: manche analógico à esquerda e botão de TIRO à direita. */
@@ -85,10 +88,12 @@ const LANDSCAPE_COOP: Spec[] = [
   ['left', 56, 662, 42, ''],
   ['right', 164, 662, 42, ''],
   ['crouch', 110, 592, 28, ''],
-  ['guard', 232, 556, 32, ''],
+  ['guard', 232, 560, 32, ''],
   ['jump', 292, 644, 46, ''],
   ['attack', 402, 664, 48, ''],
   ['pick', 384, 562, 34, ''],
+  // PASSA (joga a forma): um passo para o meio, longe do ATQ e do PEGA para não sair passe sem querer.
+  ['pass', 494, 584, 32, ''],
 ];
 
 /** Em pé: frações da área do painel (x da largura, y da altura; raio da largura). */
@@ -102,6 +107,8 @@ const PORTRAIT_FULL: Spec[] = [
   ['attack', 0.85, 0.66, 0.11, ''],
   ['up', 0.25, 0.14, 0.075, ''],
 ];
+/** Em pé, coop: o PASSA entra na metade de cada jogador, embaixo, entre o ▼ e o ATQ. */
+const PORTRAIT_COOP_PASS: Spec = ['pass', 0.38, 0.86, 0.05, ''];
 /** Em pé, versus: cada jogador usa metade da largura (P2 espelhado). */
 const PORTRAIT_HALF: Spec[] = [
   ['left', 0.09, 0.6, 0.065, ''],
@@ -184,7 +191,7 @@ export function touchLayout(
   special: boolean,
   preset: 'walk' | 'walk-jump' | undefined,
   touchSize: number,
-  /** Modo coop (só muda o layout deitado das metades). */
+  /** Modo coop: layout deitado das metades e o botão PASSA (deitado e em pé). */
   coop = false,
 ): { specs: Array<[ButtonId, number, number, number]>; divider?: { y: number; h: number } } {
   let divider: { y: number; h: number } | undefined;
@@ -206,7 +213,8 @@ export function touchLayout(
   } else if (VIEW.portrait) {
     const top = area?.top ?? portraitPanelTop();
     const h = area?.h ?? VIEW.h - top;
-    for (const [id, u, v, r] of side === 'full' ? PORTRAIT_FULL : PORTRAIT_HALF) {
+    const half = coop ? [...PORTRAIT_HALF, PORTRAIT_COOP_PASS] : PORTRAIT_HALF;
+    for (const [id, u, v, r] of side === 'full' ? PORTRAIT_FULL : half) {
       const x = side === 'right' ? W - u * W : u * W;
       specs.push([id, x, top + v * h, r * W]);
     }
@@ -256,6 +264,7 @@ export class TouchPad {
   private prevJump = false;
   private prevAttack = false;
   private prevPick = false;
+  private prevPass = false;
   visible = true;
 
   /**
@@ -274,7 +283,7 @@ export class TouchPad {
     /** 'walk': só ◀ ▶ PULA e USAR (vila e minijogos); sem 'pick' fica só ◀ ▶ PULA. */
     preset?: 'walk' | 'walk-jump',
   ) {
-    // Coop: a UIScene guarda a GameScene em `g` (ver UIScene.create); só o layout deitado muda.
+    // Coop: a UIScene guarda a GameScene em `g` (ver UIScene.create); muda o layout deitado e entra o PASSA.
     const coop = (scene as unknown as { g?: { mode?: string } }).g?.mode === 'coop';
     const { specs, divider } = touchLayout(side, area, flip, flight, special, preset, settings().touchSize, coop);
     // Divisória entre os dois jogadores.
@@ -406,6 +415,7 @@ export class TouchPad {
     const jump = get('jump');
     const attack = get('attack');
     const pick = get('pick');
+    const pass = get('pass');
     const st: TouchState = {
       left: get('left') || sx < -0.35,
       right: get('right') || sx > 0.35,
@@ -417,11 +427,13 @@ export class TouchPad {
       attackPressed: attack && !this.prevAttack,
       attackHeld: attack,
       pickPressed: pick && !this.prevPick,
+      passPressed: pass && !this.prevPass,
       jumpHeld: jump,
     };
     this.prevJump = jump;
     this.prevAttack = attack;
     this.prevPick = pick;
+    this.prevPass = pass;
     return st;
   }
 }

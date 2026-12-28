@@ -1388,8 +1388,8 @@ export const LEVEL_REEF: LevelDef = {
       [3, 13, 2],
     ],
     corals: [
+      // c0: um coral só no pouso (ensina). O 2º coral tirava o pouso e pedia pique na 1ª tela (DIF3-01).
       [0, 11, 0],
-      [0, 13, 0],
       [1, 7, 0],
       [1, 9, 0],
       [2, 6, 0],

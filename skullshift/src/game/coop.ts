@@ -143,6 +143,8 @@ export interface BossCoopState {
   threat: [number, number];
   /** Quadros desde a última borda de ATAQUE de cada um (satura em 255). */
   attackAgo: [number, number];
+  /** Passos desde o último toque de ATAQUE de cada um (satura em 255): filtra toques repetidos. */
+  lastEdge: [number, number];
   /** Atordoado (aparado): não vira, costas levam ×2. */
   stun: number;
   /** Virando: ao chegar a 0 o facing troca. Dano ×1 de qualquer lado. */
@@ -265,6 +267,8 @@ export const STUN = 120;
 export const REFACE_F = 30;
 export const NEAR_BOSS = 220;
 export const PARRY: Record<CoopDifficulty, number> = { easy: 14, normal: 10, hard: 8 };
+/** Passos mínimos entre dois toques de ATAQUE para o segundo contar como aparada (18 passos = 300 ms). */
+export const PARRY_GAP = 18;
 export const BOSS_HP: Record<CoopDifficulty, number> = { easy: 28, normal: 36, hard: 44 };
 export const BOSS_HIT_CAP = 3;
 
@@ -311,6 +315,7 @@ export function createBossCoop(diff: CoopDifficulty): BossCoopState {
     facing: -1,
     threat: [0, 0],
     attackAgo: [SAT, SAT],
+    lastEdge: [SAT, SAT],
     stun: 0,
     turning: 0,
     exposed: 0,
@@ -332,7 +337,7 @@ export function cloneCoop(s: CoopState): CoopState {
     respawnAt: [...s.respawnAt],
     stepLock: [...s.stepLock],
     cam: { ...s.cam },
-    boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo] } : undefined,
+    boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo], lastEdge: [...s.boss.lastEdge] } : undefined,
     stats: {
       ...s.stats,
       deaths: [...s.stats.deaths],
@@ -368,7 +373,7 @@ export function coopValues(s: CoopState): Val[] {
     s.cam.waitFor ?? -1,
     s.cam.pull,
     s.cam.graceUsed,
-    ...(b ? [1, b.target, b.facing, ...b.threat, ...b.attackAgo, b.stun, b.turning, b.exposed, b.sinceTurn, b.behindF, b.hp, b.maxHp] : [0]),
+    ...(b ? [1, b.target, b.facing, ...b.threat, ...b.attackAgo, ...b.lastEdge, b.stun, b.turning, b.exposed, b.sinceTurn, b.behindF, b.hp, b.maxHp] : [0]),
     st.passes,
     st.passDrops,
     st.perfectCatches,
@@ -690,7 +695,13 @@ export function stepBossCoop(b: BossCoopState, v: [CoopPlayerView, CoopPlayerVie
     b.threat[p] -= b.threat[p] >> 6;
     if (v[p].alive && Math.abs(v[p].x - bv.x) < NEAR_BOSS) b.threat[p] += 1;
     b.threat[p] += 3 * bv.hitsBy[p];
-    b.attackAgo[p] = edge(v[p].input.attack, v[p].inputPrev.attack) ? 0 : Math.min(SAT, b.attackAgo[p] + 1);
+    // Apertar sem parar não apara: o toque só abre a janela se o anterior foi há mais de PARRY_GAP passos
+    // (o mesmo filtro de 300 ms do contra da história, Fighter.pressAttack).
+    b.lastEdge[p] = Math.min(SAT, b.lastEdge[p] + 1);
+    if (edge(v[p].input.attack, v[p].inputPrev.attack)) {
+      b.attackAgo[p] = b.lastEdge[p] > PARRY_GAP ? 0 : SAT;
+      b.lastEdge[p] = 0;
+    } else b.attackAgo[p] = Math.min(SAT, b.attackAgo[p] + 1);
   }
   if (b.exposed > 0) b.exposed--;
   if (b.stun > 0) {

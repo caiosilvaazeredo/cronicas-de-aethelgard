@@ -240,10 +240,15 @@ export class UIScene extends Phaser.Scene {
 
   private bannerFace(text: string, ms: number, sub?: string): void {
     const maxW = VIEW.portrait ? W - 120 : 1000;
+    // Deitado com a barra do chefe no alto (y 88, marcas I/II/III até ~140): a faixa desce para não
+    // cobrir a barra. Em pé a faixa já fica bem abaixo dela; sem chefe, o lugar de sempre.
+    const low = !VIEW.portrait && !!this.bossBox;
+    const titleDy = VIEW.portrait ? 240 : low ? 120 : 230;
+    const subDy = VIEW.portrait ? 175 : low ? 82 : 192;
     if (sub) {
       // Frase de abertura (a narrativa da fase), embaixo do nome.
       const st = noTr(this.add
-        .text(W / 2, this.worldMidY - (VIEW.portrait ? 175 : 192), '', {
+        .text(W / 2, this.worldMidY - subDy, '', {
           fontFamily: BODY_FONT,
           // Em pé a tela é estreita e o texto fica minúsculo: letra maior.
           fontSize: VIEW.portrait ? '40px' : '24px',
@@ -265,7 +270,7 @@ export class UIScene extends Phaser.Scene {
       this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 300, onComplete: () => st.destroy() });
     }
     const t = this.add
-      .text(W / 2, this.worldMidY - (VIEW.portrait ? 240 : 230), text, {
+      .text(W / 2, this.worldMidY - titleDy, text, {
         fontFamily: FONT,
         fontSize: VIEW.portrait ? '70px' : '46px',
         color: '#fff7dc',
@@ -278,7 +283,7 @@ export class UIScene extends Phaser.Scene {
     // Título comprido ("Área 3 — Nome longo"): quebra no travessão em vez de encolher (em inglês,
     // alemão e russo ele passava da largura). A segunda linha cresce para cima, longe da frase.
     if (t.width > W - 160 && text.includes(' — ')) {
-      t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(this.worldMidY - (VIEW.portrait ? 200 : 198));
+      t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(this.worldMidY - titleDy + 32 + (VIEW.portrait ? 8 : 0));
     }
     if (t.width > W - 60) t.setScale((W - 60) / t.width);
     this.bannerTexts = this.bannerTexts.filter((b) => b.active);

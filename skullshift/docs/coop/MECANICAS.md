@@ -200,8 +200,9 @@ Regras:
    centro: de pé ao lado do balão alcança): `revive` sobe 1 por quadro; sair do raio ou soltar ATAQUE faz
    `revive` cair 2 por quadro (não zera de vez: tolera um tropeço). Segurar ATAQUE perto do balão **não ataca**
    (a cena suprime o golpe enquanto `revive > 0`), para o golpe não "vazar".
-4. `revive` chega ao alvo → o caído volta **no ponto do balão**, forma-base, 1 de vida-coração cheia como no
-   respawn normal, 90 f (1,5 s) de invulnerabilidade. Não gasta vida da dupla.
+4. `revive` chega ao alvo → o caído volta **no ponto do balão**, forma-base, 90 f (1,5 s) de invulnerabilidade.
+   Não há corações: um golpe derruba (vira osso-balão); invencibilidade só ao renascer, reanimar e passar a forma
+   (`coop.ts:233-245`). Não gasta vida da dupla.
 5. `left` chega a 0 → o balão estoura: **gasta 1 vida** e o caído reaparece ao lado do parceiro (32 px atrás dele,
    no chão dele) depois de `RESPAWN_DELAY` (72 f). Assim ninguém fica mais de 10 s sem jogar (C3).
 6. **Os dois caídos ao mesmo tempo** (o segundo morre com o balão do primeiro ainda no ar) = **queda da dupla**:
@@ -481,7 +482,7 @@ troque a faixa do teste junto.
 |---|---|---|
 | Fogo amigo | n/a | Nenhum: golpes, bolotas, bombas de forma atravessam o parceiro. Explosões de forma empurram o parceiro 200 px/s (física, sem dano) — vira "canhão" proposital. |
 | Formas-base | Caveira | Pico (lança curta, alcance ~70 px, 7 quadros de ataque a 16 fps) e Bolota (bolota em arco, 1 a cada 30 f). Nenhum dos dois quebra parede/pula alto sozinho: precisa de forma ou de degrau. |
-| Corações por jogador | Do personagem | 3 corações cada (Fácil 4), mesmo `INVULN_TIME`. |
+| Corações por jogador | Do personagem | Nenhum: um golpe derruba (vira osso-balão); invencibilidade só ao renascer, reanimar e passar a forma (`coop.ts:233-245`). |
 | Itens de forma no mapa | Pega quem encosta | Igual; mais o passe. |
 | Caixa de reserva | 1 por jogador | Não existe; RESERVA = passar. |
 | Botões duplos / portas seguradas | n/a | Usam `puzzle.ts` como está: placa de pressão mantida enquanto alguém pisa; portão fecha 90 f depois de sair da placa (se o mecanismo existente já tem tempo próprio, vale o dele). Cada ponto de dupla tem alternativa lenta (C4): por exemplo caixote empurrável que mantém a placa (+20–40 s). |

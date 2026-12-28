@@ -4,7 +4,7 @@ import type { CharId, ItemId } from './characters';
 import type { Intent } from './controls';
 import type { HitBox } from './Fighter';
 import { BAL, BOSS_HP, LIVES, PULL_F, RESPAWN_F, type CoopDifficulty } from './coop';
-import { BOSS_ENTER_F, COOP_KIT_DROP, CoopDirector, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
+import { BOSS_ENTER_F, COOP_KIT_DROP, CoopDirector, DROP_TTL, DROP_TTL_WATER, SOURCE_F, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
 import { TROLL, TrollSim, type BossPlayer } from './coopboss';
 import { createBossCoop } from './coop';
 import type { CoopLevelId } from '../data/coop';
@@ -75,6 +75,9 @@ function setup(level: CoopLevelId = 'coop_1', diff: CoopDifficulty = 'normal', s
   let screen = 0;
   let checkpoint = 100;
   let dir!: CoopDirector;
+  /** Itens no chão (prazo em passos, como o host do coop) e itens que inimigos vivos soltam. */
+  const field: Array<{ x: number; kind: ItemId; steps: number }> = [];
+  const foes = new Set<ItemId>();
   const host: CoopHost = {
     players: () => ps,
     screen: () => screen,
@@ -100,7 +103,15 @@ function setup(level: CoopLevelId = 'coop_1', diff: CoopDifficulty = 'normal', s
       ps[pi].def = { id: char, head: 60 };
       log.transforms.push([pi, char]);
     },
-    spawnItem: (x, kind, ttl) => log.items.push([x, kind, ttl]),
+    spawnItem: (x, kind, ttl) => {
+      log.items.push([x, kind, ttl]);
+      field.push({ x, kind, steps: Math.round(ttl / STEP_MS) });
+    },
+    tickItems: () => {
+      for (const it of field) it.steps--;
+      for (let i = field.length - 1; i >= 0; i--) if (field[i].steps <= 0) field.splice(i, 1);
+    },
+    formOnField: (kind) => foes.has(kind) || field.some((it) => it.kind === kind),
     hitPlayer: (pi) => {
       ps[pi].alive = false;
       dir.died(pi, 'hit');
@@ -114,7 +125,7 @@ function setup(level: CoopLevelId = 'coop_1', diff: CoopDifficulty = 'normal', s
   dir = new CoopDirector(host, { level, diff, save: false });
   dir.spawnPlayers();
   const setScreen = (n: number) => (screen = n);
-  return { dir, ps, log, host, setScreen };
+  return { dir, ps, log, host, setScreen, field, foes };
 }
 
 const I = (o: Partial<Intent> = {}): Intent => ({ move: 0, jump: false, guard: false, attack: false, pick: false, crouch: false, jumpHeld: false, sprint: false, ...o });
@@ -201,6 +212,82 @@ describe('CoopDirector: passe de forma', () => {
     for (let i = 0; i < 120 && !log.items.length; i++) step(dir);
     expect(log.items[0][1]).toBe('web');
     expect(dir.state.stats.passDrops).toBe(1);
+  });
+});
+
+describe('CoopDirector: fonte de forma contra trava (R3-02)', () => {
+  it('coop_2 c2: passe do lagarto cai na água, boia e some; o leque volta em [2,1,1] 180 passos depois', () => {
+    const { dir, ps, log, host, setScreen, field } = setup('coop_2');
+    setScreen(2);
+    host.groundY = (x) => (x > ps[0].x + 100 ? null : FLOOR_Y); // vau: água à frente de Pico
+    ps[0].def = { id: 'lizard', head: 60 };
+    step(dir, { reserve: true });
+    ps[1].x += 600;
+    let i = 0;
+    for (; i < 200 && !log.items.length; i++) step(dir);
+    expect(log.items).toHaveLength(1);
+    expect(log.items[0][1]).toBe('crest');
+    expect(log.items[0][2]).toBe(DROP_TTL_WATER);
+    const src = host.tileX(2, 1);
+    let gone = -1;
+    let back = -1;
+    for (let n = 0; n < 900 && back < 0; n++) {
+      step(dir);
+      if (gone < 0 && !field.length) gone = n;
+      if (log.items.length > 1) back = n;
+      // nunca enquanto o item boia
+      if (gone < 0) expect(log.items).toHaveLength(1);
+    }
+    expect(Math.round(DROP_TTL_WATER / STEP_MS) - 1).toBe(gone);
+    expect(back - gone).toBe(SOURCE_F - 1);
+    expect(log.items[1]).toEqual([src, 'crest', DROP_TTL]);
+  });
+
+  it('coop_1 c1: a aranha some e a teia volta em [1,4,0]', () => {
+    const { dir, ps, log, host, setScreen } = setup('coop_1');
+    setScreen(1);
+    ps[0].def = { id: 'spider', head: 60 };
+    step(dir);
+    ps[0].def = { id: 'goblin', head: 60 }; // perdeu a forma (balão estourou, portão...)
+    for (let n = 0; n < SOURCE_F - 1; n++) step(dir);
+    expect(log.items).toEqual([]);
+    step(dir);
+    expect(log.items).toEqual([[host.tileX(1, 4), 'web', DROP_TTL]]);
+    // o item no chão segura a contagem
+    for (let n = 0; n < SOURCE_F * 2; n++) step(dir);
+    expect(log.items).toHaveLength(1);
+  });
+
+  it('começo da fase (forma nunca esteve com a dupla) ou inimigo vivo que solta o item: nada aparece', () => {
+    const a = setup('coop_1');
+    a.setScreen(1);
+    for (let n = 0; n < 600; n++) step(a.dir);
+    expect(a.log.items).toEqual([]);
+    const b = setup('coop_1');
+    b.setScreen(1);
+    b.ps[0].def = { id: 'spider', head: 60 };
+    step(b.dir);
+    b.ps[0].def = { id: 'goblin', head: 60 };
+    b.foes.add('web'); // outra aranha viva no cenário
+    for (let n = 0; n < 600; n++) step(b.dir);
+    expect(b.log.items).toEqual([]);
+  });
+
+  it('dois diretores com as mesmas entradas: mesmo hash a cada passo (e o contador entra nele)', () => {
+    const run = (lose: number) => {
+      const { dir, ps, setScreen } = setup('coop_1');
+      setScreen(1);
+      ps[0].def = { id: 'spider', head: 60 };
+      const out: number[] = [];
+      for (let n = 0; n < 400; n++) {
+        if (n === lose) ps[0].def = { id: 'goblin', head: 60 };
+        step(dir);
+        out.push(dir.hash());
+      }
+      return out;
+    };
+    expect(run(5)).toEqual(run(5));
+    expect(run(5)).not.toEqual(run(6));
   });
 });
 
@@ -308,7 +395,28 @@ describe('CoopDirector: degrau e câmera', () => {
     expect(log.goScreen).toEqual([1]);
     expect(dir.state.stats.pulls[0]).toBe(1);
     expect(ps[0].x).toBe(ps[1].x - 32);
-    expect(log.banners.length).toBeGreaterThan(0);
+    // R3-06: a espera não usa a faixa grande; um balão só, sobre quem chegou (Bolota).
+    expect(log.banners).toEqual([]);
+    expect(log.speak.filter(([w]) => w === 1)).toHaveLength(1);
+  });
+
+  it('R3-06: espera com outro balão aberto não abre um segundo', () => {
+    const { dir, ps, log } = setup();
+    dir.updateBeats(); // fala da fase aberta
+    const n = log.speak.length;
+    ps[1].x = W - 20;
+    for (let i = 0; i < 30; i++) step(dir);
+    expect(log.speak).toHaveLength(n);
+  });
+
+  it('R3-06: vida perdida na arena não abre faixa; fora dela, abre', () => {
+    for (const [level, want] of [['coop_boss', 0], ['coop_1', 1]] as const) {
+      const { dir, ps, log } = setup(level);
+      ps[0].alive = false;
+      dir.died(0, 'hit');
+      for (let i = 0; i < BAL.normal[0] + 5; i++) step(dir);
+      expect(log.banners.filter((b) => b.startsWith('Vidas da dupla'))).toHaveLength(want);
+    }
   });
 
   it('ponto de dupla: a borda não conta enquanto os dois não passarem da linha de saída', () => {

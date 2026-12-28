@@ -1,7 +1,7 @@
 // Utilitários do testador do coop: navegador, estado do jogo e dois "robôs" de teclado (P1 = WASD+F, P2 = setas+Enter).
 const { chromium, devices } = require('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const BASE = process.env.BASE || 'http://localhost:5176';
+const BASE = process.env.BASE || 'http://localhost:5177';
 const OUT = __dirname + '/../../validacao/coop/v1/' + (process.env.OUTSUB || '');
 const KEYS = [
   { left: 'a', right: 'd', jump: 'w', attack: 'f', pick: 'e', down: 's', reserve: 'r', guard: 'q' },

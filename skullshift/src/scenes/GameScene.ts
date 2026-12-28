@@ -144,8 +144,9 @@ import { carryDropX, chestNear, hoverFeet, hoverVy, WING_SWOOP_DX } from '../gam
 import { makeComboArt } from '../game/propart';
 import { goalEvent, goalFailed, goalLeft, goalMissing, goalOk, goalProgress, goalStart, goalTick, endlessCost, screenOfX, startedAtStart, type GoalState } from '../maker/rules';
 import { goalKey } from '../editor/goals';
-import { CoopDirector, coopKit, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
+import { COOP_SFX, CoopDirector, coopKit, levelSolidAt, makeCoopFx, type CoopArgs, type CoopHost, type CoopSpeakerAt } from '../game/coopscene';
 import { coopIdAt, coopIndex } from '../game/coopslot';
+import { COOP_MUSIC, type CoopLevelKey } from '../game/coopLevels';
 import { COOP_CHAPTERS, COOP_ONLINE_LINES, COOP_SPEAKER_NAME } from '../data/coop';
 /** Coop online: sem comandos do amigo há este tempo (ms reais), o personagem daqui comenta que ele sumiu. */
 const COOP_PEER_GONE_MS = 2500;
@@ -168,6 +169,8 @@ interface Item {
   expireAt: number;
   /** Forma exata (variante: lagarto azul, gnoll caçador...); sem isso, a forma base do item. */
   form?: CharId;
+  /** Coop: prazo em passos do coop (o diretor desconta em `tickItems`), no lugar de `expireAt`. */
+  stepsLeft?: number;
 }
 
 interface Projectile {
@@ -527,6 +530,8 @@ export class GameScene extends Phaser.Scene {
     const moodMusic = levelMood(def as unknown as Record<string, unknown>).music;
     if (this.mode === 'versus') playMusic('versus');
     else if (def.shmup) playMusic('flight', def.id);
+    // Coop: trilha da fase (coopLevels.ts); a luta do troll troca para 'boss' (host.bossMusic).
+    else if (this.mode === 'coop') playMusic(COOP_MUSIC[def.id as CoopLevelKey] ?? 'mare', def.id);
     else if (def.village) playMusic('pradaria' as Track, def.village.kind === 'arena' ? 'dungeon' : 'vila');
     // Oficina (item 8): a trilha que o criador escolheu (fora de voo, vila e dungeon).
     else if (!def.dungeon && moodMusic) playMusic(moodMusic as Track, def.id);
@@ -902,7 +907,6 @@ export class GameScene extends Phaser.Scene {
 
   /** O que o diretor do coop usa da cena (coopscene.ts, CoopHost). */
   private coopHost(): CoopHost {
-    const SFX: Record<string, Parameters<typeof sfx>[0]> = { throw: 'attack', perfect: 'coin', revive: 'select', pop: 'hit', parry: 'clack', boss: 'boss', jump: 'jump' };
     const lv = this.level;
     const solid = { segments: [] as number[][], floats: [] as number[][] };
     lv.def.screens.forEach((sc, si) => {
@@ -953,12 +957,30 @@ export class GameScene extends Phaser.Scene {
         this.ui?.hud?.setChar(pi, char);
         this.fx('dust', p.x, p.feet - 20, 1.1, p.color);
       },
-      spawnItem: (x, kind, ttl, floorY) => this.spawnItem(x, kind, false, ttl, undefined, floorY),
+      spawnItem: (x, kind, ttl, floorY) => this.spawnItem(x, kind, false, ttl, undefined, floorY, undefined, true),
+      tickItems: () => {
+        for (const it of this.items) {
+          if (!it.active || it.stepsLeft === undefined || --it.stepsLeft > 0) continue;
+          it.active = false;
+          it.sprite.setVisible(false);
+          it.glow.setVisible(false);
+          it.prompt.setVisible(false);
+        }
+      },
+      formOnField: (kind) => {
+        // Só o cenário atual: item ou inimigo de outro cenário não destrava a dupla.
+        const a = this.screen * W;
+        const here = (x: number) => x >= a && x < a + W;
+        if (this.items.some((it) => it.active && it.kind === kind && here(it.sprite.x))) return true;
+        const drops = (f: Fighter) => f.alive && f.def.drops === kind && here(f.x);
+        return this.enemies.some((e) => drops(e.f)) || this.hangers.some((h) => drops(h.f));
+      },
       hitPlayer: (pi) => this.players[pi] && this.killFighter(this.players[pi], null, 'hit'),
       popText: (x, y, text, color) => this.popText(x, y, text, color),
       banner: (text, ms, sub) => this.ui?.banner(text, ms, sub),
       speak: (who, text, ms) => this.coopSpeak(who, text, ms),
-      sfx: (key, rate) => (key === 'win' ? jingle('win') : SFX[key] && sfx(SFX[key], rate)),
+      sfx: (key, rate) => (key === 'win' || key === 'lose' ? jingle(key) : COOP_SFX[key] && sfx(COOP_SFX[key], rate)),
+      bossMusic: () => playMusic('boss', 'coop_boss'),
       shake: (ms, k) => this.cameras.main.shake(ms, k),
       setChar: (pi, char) => this.ui?.hud?.setChar(pi, char),
       bar: () => this.ui,
@@ -974,9 +996,13 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const at = (p: Fighter | undefined) => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: cam.worldView.centerX, y: cam.worldView.y + 120 });
     const [a, b] = this.players;
+    // Com o troll na arena, a legenda desce abaixo da barra dele (como a fala do Xamã).
+    const capY = () => cam.worldView.y + (this.coop?.boss ? 130 : 0);
     const b0 =
       who === 'caption'
-        ? new SpeechBubble(this, () => ({ x: cam.worldView.right - 24, y: cam.worldView.y }), text, '', 0xfff7dc, true)
+        ? new SpeechBubble(this, () => ({ x: cam.worldView.right - 24, y: capY() }), text, '', 0xfff7dc, true)
+        : who === 'troll'
+          ? new SpeechBubble(this, () => ({ x: cam.worldView.right - 24, y: capY() }), text, COOP_SPEAKER_NAME.troll, 0x7fae5a, true)
         : who === 'both'
           ? new SpeechBubble(this, () => {
               const pa = at(a);
@@ -993,7 +1019,7 @@ export class GameScene extends Phaser.Scene {
     this.ended = true;
     this.coopWon = true;
     this.fighters.forEach((f) => (f.intent = emptyIntent()));
-    jingle('win');
+    // A vinheta já tocou no win() do diretor (uma só por vitória).
     this.ui?.banner('PASSARAM OS DOIS!', 2200, `${text}  ·  ${timeS.toFixed(1)} s`);
     const args = this.coopArgs!;
     const net = this.net;
@@ -3113,7 +3139,7 @@ export class GameScene extends Phaser.Scene {
 
   // ---------- itens / transformação ----------
 
-  private spawnItem(x: number, kind: ItemId, home: boolean, ttl = 0, h?: number, floorY?: number, form?: CharId): void {
+  private spawnItem(x: number, kind: ItemId, home: boolean, ttl = 0, h?: number, floorY?: number, form?: CharId, stepped = false): void {
     const floor = floorY ?? (h !== undefined ? FLOOR_Y - h * 64 : this.level.groundY(x) ?? FLOOR_Y);
     const y = floor - 24;
     const glow = this.add.ellipse(x, floor - 2, 46, 12, 0xfff7a8, 0.45).setDepth(DEPTH.items);
@@ -3142,7 +3168,9 @@ export class GameScene extends Phaser.Scene {
       sprite.setTexture(variantTexture(this, ITEM_TEXTURE[kind], form, 0));
       glow.setFillStyle(tint, 0.45);
     }
-    this.items.push({ kind, sprite, glow, prompt, floor, home, active: true, respawnAt: 0, expireAt: ttl ? this.time.now + ttl : 0, form });
+    // Coop: o prazo conta passos do coop (lockstep), não o relógio da cena.
+    const steps = stepped && ttl ? Math.max(1, Math.round(ttl / (1000 / 60))) : undefined;
+    this.items.push({ kind, sprite, glow, prompt, floor, home, active: true, respawnAt: 0, expireAt: ttl && !steps ? this.time.now + ttl : 0, form, stepsLeft: steps });
   }
 
   // ---------- casas: bater na porta (o morador expulsa) ou entrar (saída da fase) ----------
@@ -3246,7 +3274,10 @@ export class GameScene extends Phaser.Scene {
         continue;
       }
       // Item de arremesso: pisca no fim e some.
-      if (it.expireAt) {
+      if (it.stepsLeft !== undefined) {
+        // Coop: vence no tickItems (passo do coop); aqui só pisca nos 2 s finais.
+        it.sprite.setAlpha(it.stepsLeft < 120 && Math.floor(time / 120) % 2 === 0 ? 0.3 : 1);
+      } else if (it.expireAt) {
         const left = it.expireAt - time;
         const blink = left < 2000 && Math.floor(time / 120) % 2 === 0;
         it.sprite.setAlpha(blink ? 0.3 : 1);
@@ -4328,6 +4359,8 @@ export class GameScene extends Phaser.Scene {
 
   /** O chefe está lutando agora (não na entrada nem numa fala)? */
   private bossFighting(): boolean {
+    // Coop: o troll vivo na arena também conta (trilha 'tense').
+    if (this.mode === 'coop' && this.coop?.boss && !this.coop.ended) return true;
     return !!this.boss && !(this.boss as unknown as { dying: boolean }).dying && (this.boss as unknown as { fighting: boolean }).fighting;
   }
 

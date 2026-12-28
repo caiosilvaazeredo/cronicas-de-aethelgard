@@ -98,3 +98,74 @@ describe('nome da ação vira o botão do controle', () => {
     }
   });
 });
+
+describe('actionKey: tecla de cada ação, com a troca de botões (R3-01)', () => {
+  it('padrão: passe/reserva em R, R, vírgula, SELECT, SELECT e PASSA; gestos e CPU sem tecla', async () => {
+    await use('pt-BR');
+    const want: Record<string, string> = { 'kb-full': 'R', 'kb-left': 'R', 'kb-right': ',', pad0: 'SELECT', pad1: 'SELECT', touch: 'PASSA', gesture: '', cpu: '' };
+    for (const [d, k] of Object.entries(want)) expect(B.actionKey(d as never, 'reserve'), d).toBe(k);
+    expect(B.actionKey('kb-left', 'attack')).toBe('F');
+    expect(B.actionKey('pad0', 'jump')).toBe('A');
+    expect(B.actionKey(undefined, 'attack')).toBe('');
+  });
+
+  it('ATACAR trocado para G: o aviso de reanimar diz "SEGURE G"; o selo do passe segue a troca', async () => {
+    const KEY = 'skullshift.settings.v1';
+    const before = localStorage.getItem(KEY);
+    localStorage.setItem('skullshift.lang', 'pt-BR');
+    localStorage.setItem(KEY, JSON.stringify({ pad: { reserve: [3] }, keys: { 'kb-left': { attack: [71], reserve: [84] } } }));
+    vi.resetModules();
+    try {
+      await (await import('../i18n')).initI18n();
+      const H = await import('../ui/coophud');
+      expect(H.attackKey('kb-left')).toBe('G');
+      expect(H.attackKey('kb-right')).toBe('ENTER');
+      expect(H.attackKey('cpu')).toBe('');
+      expect(H.passSeal('kb-left')).toBe('PASSA: T');
+      expect(H.passSeal('kb-right')).toBe('PASSA: ,');
+      expect(H.passSeal('pad1')).toBe('PASSA: Y');
+      for (const d of ['cpu', 'touch', 'gesture'] as const) expect(H.passSeal(d), d).toBe('');
+    } finally {
+      if (before === null) localStorage.removeItem(KEY);
+      else localStorage.setItem(KEY, before);
+    }
+  });
+});
+
+describe('HUD do coop dentro da tela e legível (R3-07)', () => {
+  it('aviso do balão: dentro da tela, abaixo do anel; balão fora da câmera vira anel na borda', async () => {
+    const H = await import('../ui/coophud');
+    const view = { left: 0, right: 1280, top: 50, bottom: 545 };
+    // Na tela: o anel fica no balão e o aviso logo abaixo dele.
+    let s = H.balloonSpot(600, 300, 40, 200, 26, view);
+    expect([s.cx, s.cy, s.edge]).toEqual([600, 300, 0]);
+    expect(s.ty).toBe(300 + 40 + 14);
+    // Fora pela esquerda (o caso "…E ENTER" cortado): anel e aviso inteiros na tela.
+    for (const x of [-300, -10, 1290, 1800]) {
+      s = H.balloonSpot(x, 350, 40, 220, 26, view);
+      expect(s.edge).toBe(x < 0 ? -1 : 1);
+      expect(s.cx - 40).toBeGreaterThan(view.left);
+      expect(s.cx + 40).toBeLessThan(view.right);
+      expect(s.tx - 110).toBeGreaterThanOrEqual(view.left + 12);
+      expect(s.tx + 110).toBeLessThanOrEqual(view.right - 12);
+    }
+    // Balão alto (perto da faixa do HUD) ou baixo demais: tudo entre o HUD e os botões.
+    for (const y of [-100, 0, 700, 900]) {
+      s = H.balloonSpot(640, y, 40, 200, 26, view);
+      expect(s.cy - 40).toBeGreaterThanOrEqual(view.top);
+      expect(s.ty).toBeGreaterThan(s.cy + 40);
+      expect(s.ty + 26).toBeLessThanOrEqual(view.bottom);
+    }
+  });
+
+  it('"DE OLHO EM PICO" no céu de coop_boss: contraste ≥ 4,5:1 (antes 1,55:1)', async () => {
+    const H = await import('../ui/coophud');
+    const sky = 0x4bb7b0; // rgb(75,183,176), medido na captura coop_boss-luta-2
+    expect(H.contrast(0x2f86e0, sky)).toBeLessThan(1.7);
+    const plate = H.blend(0x10223a, H.HUD_PLATE_A, sky);
+    expect(H.contrast(0xfff7dc, plate)).toBeGreaterThanOrEqual(4.5);
+    // Também no céu mais claro do jogo (quase branco).
+    expect(H.contrast(0xfff7dc, H.blend(0x10223a, H.HUD_PLATE_A, 0xffffff))).toBeGreaterThanOrEqual(4.5);
+    expect(H.HUD_TEXT.color).toBe('#fff7dc');
+  });
+});

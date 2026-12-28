@@ -30,11 +30,28 @@ let hop;
       const s = window.__skullshift.scene.getScene('game');
       const pl = s?.players?.[0];
       if (!pl || !s.level) return null;
+      // near: o inimigo mais perto À FRENTE (dx positivo). Ignora quem está muito acima ou abaixo
+      // (|Δpés| > 120) e as aranhas ainda penduradas no teto (antes, o robô defendia o ar para sempre).
       let near = 9999;
-      for (const e of s.enemies ?? []) if (e.f.alive && e.f.team !== pl.team) near = Math.min(near, Math.abs(e.f.x - pl.x) * Math.sign(e.f.x - pl.x || 1));
+      const hanging = (f) => (s.hangers ?? []).some((h) => h.f === f && h.state !== 'free');
+      for (const e of s.enemies ?? []) {
+        if (!e.f.alive || e.f.team === pl.team || hanging(e.f)) continue;
+        if (Math.abs((e.f.feet ?? e.f.y) - (pl.feet ?? pl.y)) > 120) continue;
+        const dx = e.f.x - pl.x;
+        if (dx >= 0) near = Math.min(near, dx);
+      }
+      const ground = typeof s.level.isGround === 'function' ? (x) => s.level.isGround(x) : () => true;
       // gap: vão logo à frente (o robô pula andando em vez de pular parado e cair na água).
-      const gap = typeof s.level.isGround === 'function' && !s.level.isGround(pl.x + 70);
-      return { x: pl.x, w: s.level.width, alive: pl.alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, cut: !!s.cutscene, boss: !!s.boss, gap };
+      const gap = !ground(pl.x + 70);
+      // gapIn: distância até o 1º buraco entre x+32 e x+224 (passo 16); 9999 se não houver.
+      // No pique, uma leitura por turno anda 135–200 px: só olhar x+70 chegava tarde.
+      let gapIn = 9999;
+      for (let d = 32; d <= 224; d += 16) if (!ground(pl.x + d)) { gapIn = d; break; }
+      // Voo: a caveira fica escondida e quem anda é a câmera do ShmupSystem (só leitura).
+      const sh = s.shmup;
+      const x = sh ? sh.camX : pl.x;
+      const alive = sh ? !!sh.alive : pl.alive;
+      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, cut: !!s.cutscene, boss: !!s.boss, gap, gapIn, shmup: !!sh };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
@@ -42,13 +59,23 @@ let hop;
     async agressivo(st) {
       await kb.down('d'); await kb.down('Shift');
       // Vão à frente: pula segurando a direita (os 30% ao acaso continuam).
-      if (st?.gap) await hop();
+      if (st && st.gapIn < 150) await hop();
       await kb.press('j'); await sleep(120); await kb.press('j');
       if (Math.random() < 0.3) await hop();
       await sleep(150);
     },
     async cauteloso(st) {
-      if (st && Math.abs(st.near) < 170) {
+      if (st?.shmup) {
+        // Voo: segura o tiro e avança um pouco (no voo não há inimigos em s.enemies).
+        await kb.down('j'); await kb.down('d'); await sleep(260); await kb.up('d');
+        await sleep(80);
+        return;
+      }
+      // Defendendo 6 turnos seguidos sem o inimigo mudar de lugar: dá um passo à frente.
+      const same = st && Math.abs(st.near) < 170 && Math.abs(st.near - guardNear) < 4;
+      guardTurns = same ? guardTurns + 1 : 0;
+      if (st) guardNear = st.near;
+      if (st && Math.abs(st.near) < 170 && guardTurns < 6) {
         // Inimigo perto: defende um pouco e tenta o CONTRA (um toque isolado de ataque na hora do golpe).
         await kb.up('d');
         await kb.down('q'); await sleep(220); await kb.up('q');
@@ -59,6 +86,7 @@ let hop;
         // Vão à frente: pulo segurando a direita, como uma pessoa faria.
         await kb.down('d'); await hop(); await sleep(120); await kb.up('d');
       } else {
+        if (guardTurns >= 6) guardTurns = 0;
         await kb.down('d'); await sleep(260); await kb.up('d');
         if (Math.random() < 0.25) await hop();
       }
@@ -89,11 +117,18 @@ let hop;
     },
   };
   const turn = turns[profile] ?? turns.agressivo;
+  // Estado do cauteloso: turnos seguidos defendendo com o mesmo "near".
+  let guardTurns = 0, guardNear = 9999;
+  // As fases coop_* pedem dupla (passe, degrau): ficam fora da varredura solo e são medidas
+  // pelos robôs de dupla de scripts/coop (o coletor escreve a linha no resumo).
+  const ids = await p.evaluate(async () => (await import('/src/game/level.ts')).LEVELS.map((l) => l.id));
 
   const report = [];
   for (let n = 0; n < (COUNT || total); n++) {
     const lv = (n + OFFSET) % total;
+    if (String(ids[lv]).startsWith('coop_')) continue;
     errs = [];
+    guardTurns = 0; guardNear = 9999;
     await p.evaluate((lv) => (window.__skullshift.scene.getScenes(false).forEach(s => s.scene.key !== 'game' && s.scene.isActive() && s.scene.stop()), window.__skullshift.scene.start('game', { mode: 'story', devices: ['kb-full'], level: lv })), lv);
     await sleep(1300);
     const t0 = Date.now();
@@ -110,14 +145,14 @@ let hop;
       }
       await turn(st);
     }
-    for (const k of ['d', 'a', 'Shift', 'q', 's', 'w']) await kb.up(k).catch(() => {});
+    for (const k of ['d', 'a', 'Shift', 'q', 's', 'w', 'j']) await kb.up(k).catch(() => {});
     const fin = (await state().catch(() => null)) ?? st ?? {};
     const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
     // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
     const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
     report.push({
       lv, id, causas,
-      progresso: fin.w ? Math.round(((maxX - (startX ?? 0)) / fin.w) * 100) : 0,
+      progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
       mortes: fin.deaths ?? 0,
       terminou: !!fin.ended,
       travadoMax: maxStuck, // turnos seguidos sem sair do lugar

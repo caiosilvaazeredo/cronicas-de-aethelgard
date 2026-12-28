@@ -5,6 +5,8 @@ import {
   BALLOON_UP,
   CAM_GRACE,
   LIVES,
+  PARRY,
+  PARRY_GAP,
   PASS_COOLDOWN,
   PULL_F,
   RESPAWN_F,
@@ -528,6 +530,54 @@ describe('coop: Troll do Vau', () => {
     for (let i = 0; i < 11; i++) stepBossCoop(b2, v(true, true), bv(), []);
     expect(bossImpact(b2, 0, 'normal', [])).toBe('hit');
     expect(bossImpact(b2, 0, 'easy', [])).toBe('parry'); // janela maior no Fácil
+  });
+
+  // R3-03: apertar sem parar não apara (filtro de 18 passos, como o contra da história).
+  const tapper = (taps: Set<number>) => (f: number) =>
+    [pico({ x: 560, input: { attack: taps.has(f) }, inputPrev: { attack: taps.has(f - 1), reserve: false, jump: false } }), bolota({ x: 760 })] as [CoopPlayerView, CoopPlayerView];
+
+  it('toques a cada 6 passos durante 600 passos: nenhuma aparada', () => {
+    for (const diff of ['easy', 'normal', 'hard'] as const) {
+      const b = createBossCoop(diff);
+      const taps = new Set<number>();
+      for (let f = 0; f < 600; f += 6) taps.add(f);
+      const v = tapper(taps);
+      let parries = 0;
+      for (let f = 0; f < 600; f++) {
+        stepBossCoop(b, v(f), bv(), []);
+        if (f > 20 && bossImpact(b, 0, diff, []) === 'parry') parries++;
+        b.stun = 0;
+      }
+      expect(parries).toBe(0);
+    }
+  });
+
+  it('toque isolado 5 passos antes do impacto apara nas 3 dificuldades', () => {
+    for (const diff of ['easy', 'normal', 'hard'] as const) {
+      const b = createBossCoop(diff);
+      const v = tapper(new Set([100]));
+      for (let f = 0; f <= 105; f++) stepBossCoop(b, v(f), bv(), []);
+      expect(b.attackAgo[0]).toBeLessThanOrEqual(PARRY[diff]);
+      expect(bossImpact(b, 0, diff, [])).toBe('parry');
+    }
+  });
+
+  it('toque, pausa de 19 passos e toque 5 passos antes do impacto: apara; pausa curta: não', () => {
+    for (const [gap, want] of [[PARRY_GAP + 1, 'parry'], [PARRY_GAP, 'hit'], [6, 'hit']] as const) {
+      const b = createBossCoop('normal');
+      const v = tapper(new Set([100, 100 + gap]));
+      for (let f = 0; f <= 100 + gap + 5; f++) stepBossCoop(b, v(f), bv(), []);
+      expect(bossImpact(b, 0, 'normal', [])).toBe(want);
+    }
+  });
+
+  it('lastEdge entra na cópia e no resumo', () => {
+    const s = createCoopState('normal', { boss: true });
+    const h = hashCoop(s);
+    const c = cloneCoop(s);
+    c.boss!.lastEdge[1] = 3;
+    expect(s.boss!.lastEdge[1]).not.toBe(3);
+    expect(hashCoop(c)).not.toBe(h);
   });
 
   it('troca de alvo por ameaça respeita TURN_LOCK e a virada leva 18 f', () => {

@@ -7,6 +7,7 @@ import { tr, trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT } from './devices';
 import { Px } from './pixelart';
 import { makeCoopArt } from '../game/coopart';
+import { actionKey } from '../game/buttons';
 
 /**
  * HUD da dupla no modo coop (ARQUITETURA §7). Fica por cima do Hud de sempre (que continua com os
@@ -15,7 +16,10 @@ import { makeCoopArt } from '../game/coopart';
  *
  *   - vidas da dupla: dois ossos cruzados + "× 8" no meio (pula e pisca vermelho ao perder uma)
  *   - anel de reanimar sobre cada osso-balão: aro fino = tempo até estourar, aro grosso = quanto
- *     o parceiro já segurou ATAQUE (BAL[diff][1] quadros), e o aviso "SEGURE F" na cor de quem salva
+ *     o parceiro já segurou ATAQUE (BAL[diff][1] quadros), e o aviso "SEGURE F" (a tecla de verdade,
+ *     com a troca de botões) embaixo do anel, com o escudinho de quem salva; balão fora da câmera vira
+ *     anel na borda com seta
+ *   - selo "PASSA: R" sob cada retrato: a tecla que joga a forma para o parceiro
  *   - faixa de espera da câmera: "Esperando Bolota... 3" (s.cam.pull)
  *   - de quem o Troll do Vau está de olho, logo abaixo da barra do chefe (a barra com nome e título é
  *     a da UIScene, que o coopboss abre: aqui não se desenha outra, senão os títulos se sobrepõem)
@@ -35,17 +39,64 @@ export interface CoopHudGame {
   players: ReadonlyArray<{ x: number; y: number }>;
 }
 
-/** Tecla de ATAQUE para o aviso de reanimar. */
-const ATTACK_LABEL: Record<DeviceId, string> = {
-  'kb-full': 'F',
-  'kb-left': 'F',
-  'kb-right': 'ENTER',
-  pad0: 'ATAQUE',
-  pad1: 'ATAQUE',
-  touch: 'ATAQUE',
-  gesture: 'ATAQUE',
-  cpu: '',
-};
+/** Tecla de ATAQUE para o aviso de reanimar (lê a troca de botões; gestos: o nome da ação; CPU: nada). */
+export function attackKey(d: DeviceId | undefined): string {
+  return actionKey(d, 'attack') || (d === 'gesture' ? tr('ATAQUE') : '');
+}
+
+/** Selo do passe sob o retrato: "PASSA: R". Toque (o botão já se chama PASSA), gestos e CPU: sem selo. */
+export function passSeal(d: DeviceId | undefined): string {
+  if (!d || d === 'touch' || d === 'gesture' || d === 'cpu') return '';
+  const k = actionKey(d, 'reserve');
+  return k ? trf('PASSA: {0}', k) : '';
+}
+
+/** Contraste WCAG entre duas cores 0xRRGGBB (para conferir os textos do HUD sobre o cenário). */
+export function contrast(a: number, b: number): number {
+  const lum = (c: number) => {
+    const ch = [(c >> 16) & 255, (c >> 8) & 255, c & 255].map((v) => {
+      const s = v / 255;
+      return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+    });
+    return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2];
+  };
+  const [x, y] = [lum(a), lum(b)].sort((m, n) => n - m);
+  return (x + 0.05) / (y + 0.05);
+}
+
+/** Mistura `top` com alfa `a` sobre `under` (a plaquinha translúcida sobre o céu). */
+export function blend(top: number, a: number, under: number): number {
+  let out = 0;
+  for (const sh of [16, 8, 0]) out |= Math.round(((top >> sh) & 255) * a + ((under >> sh) & 255) * (1 - a)) << sh;
+  return out;
+}
+
+/** Texto do HUD do coop: creme com contorno escuro de 6 px numa plaquinha escura (≥ 4,5:1 em qualquer céu). */
+export const HUD_TEXT = { color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, backgroundColor: '#10223acc' } as const;
+/** Alfa da plaquinha (o `cc` de HUD_TEXT.backgroundColor). */
+export const HUD_PLATE_A = 0xcc / 255;
+
+/**
+ * Onde fica o aviso do balão na tela: o anel (cx, cy) e o texto (tx, ty, origem 0.5 em cima, logo abaixo
+ * do anel, longe da etiqueta P1/P2 que fica em cima do lutador). Balão fora da câmera: o anel vai para a
+ * borda (`edge` -1 esquerda, 1 direita) e o texto fica dentro da tela. `w`/`h` = tamanho do texto.
+ */
+export function balloonSpot(
+  x: number,
+  y: number,
+  r: number,
+  w: number,
+  h: number,
+  view: { left: number; right: number; top: number; bottom: number },
+): { cx: number; cy: number; tx: number; ty: number; edge: -1 | 0 | 1 } {
+  const edge = x < view.left ? -1 : x > view.right ? 1 : 0;
+  const m = r + 16;
+  const cx = edge ? Phaser.Math.Clamp(x, view.left + m + 18, view.right - m - 18) : x;
+  const cy = Phaser.Math.Clamp(y, view.top + r + 6, view.bottom - r - 14 - h - 6);
+  const tx = Phaser.Math.Clamp(cx, view.left + w / 2 + 12, view.right - w / 2 - 12);
+  const ty = Phaser.Math.Clamp(cy + r + 14, view.top, view.bottom - h);
+  return { cx, cy, tx, ty, edge };
+}
 
 const NAME: [string, string] = [COOP_SPEAKER_NAME.pico, COOP_SPEAKER_NAME.bolota];
 const INK = 0x10223a;
@@ -106,6 +157,9 @@ const DENY: Record<'base' | 'cooldown' | 'mateDown' | 'dead', string> = {
   dead: '',
 };
 
+/** O parceiro `mate` está de pé (pode reanimar)? */
+const mateUp = (s: CoopState, mate: Pi): boolean => !s.balloons[mate] && s.respawn[mate] === 0;
+
 export class CoopHud {
   private g: Phaser.GameObjects.Graphics;
   private livesBox: Phaser.GameObjects.Container;
@@ -114,6 +168,10 @@ export class CoopHud {
   private waitText: Phaser.GameObjects.Text;
   private prompts: [Phaser.GameObjects.Text, Phaser.GameObjects.Text];
   private bossEye: Phaser.GameObjects.Text;
+  /** Escudinhos P1/P2 (a cor do jogador fica só neles: o texto é creme sobre plaquinha escura). */
+  private promptMarks: [Phaser.GameObjects.Image, Phaser.GameObjects.Image];
+  private waitMark: Phaser.GameObjects.Image;
+  private eyeMark: Phaser.GameObjects.Image;
   private objs: Phaser.GameObjects.GameObject[] = [];
   private portrait: boolean;
   private style: CoopHudStyle;
@@ -162,10 +220,7 @@ export class CoopHud {
         .text(W / 2, this.waitY, '', {
           fontFamily: FONT,
           fontSize: this.portrait ? '44px' : '30px',
-          color: '#fff7dc',
-          stroke: '#10223a',
-          strokeThickness: 8,
-          backgroundColor: '#10223a99',
+          ...HUD_TEXT,
           padding: { x: 18, y: 6 },
         })
         .setOrigin(0.5)
@@ -174,18 +229,71 @@ export class CoopHud {
     const prompt = () =>
       this.add(
         scene.add
-          .text(0, 0, '', { fontFamily: FONT, fontSize: this.portrait ? '30px' : '20px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center' })
-          .setOrigin(0.5, 1)
+          .text(0, 0, '', { fontFamily: FONT, fontSize: this.portrait ? '30px' : '20px', ...HUD_TEXT, padding: { x: 8, y: 3 }, align: 'center' })
+          .setOrigin(0.5, 0)
           .setVisible(false),
       );
     this.prompts = [prompt(), prompt()];
     this.bossEye = this.add(
       scene.add
-        .text(W / 2, this.bossY, '', { fontFamily: BODY_FONT, fontSize: this.portrait ? '26px' : '16px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
+        .text(W / 2, this.bossY, '', { fontFamily: BODY_FONT, fontSize: this.portrait ? '28px' : '20px', ...HUD_TEXT, padding: { x: 10, y: 3 } })
         .setOrigin(0.5, 0)
         .setVisible(false),
     );
+    // Escudinhos (arte do coopart; a GameScene já gerou, mas a UIScene pode abrir antes).
+    if (!scene.textures.exists('coop_mark_p1')) makeCoopArt(scene);
+    const mark = () => this.add(scene.add.image(0, 0, 'coop_mark_p1').setScale(this.portrait ? 1.5 : 1).setVisible(false));
+    this.promptMarks = [mark(), mark()];
+    this.waitMark = mark();
+    this.eyeMark = mark();
+    this.addSeals(style);
     this.update();
+  }
+
+  /**
+   * Selo "PASSA: R" sob o retrato de cada um (os retratos são do Hud: mesmas contas de Hud.ts). Fixo:
+   * a tecla não muda durante a fase. Sem selo para toque (o botão PASSA já está na tela), gestos e CPU.
+   */
+  private addSeals(style: CoopHudStyle): void {
+    if (style === 'split') return;
+    const pad = this.portrait ? PORTRAIT.topPad : 0;
+    const [ax, ay, r] = style === 'bottom' ? [92, H - 86, 74] : style === 'top' ? [58, 64, 46] : [104, 130 + pad, 86];
+    for (const i of [0, 1] as Pi[]) {
+      const label = passSeal(this.game.devices[i]);
+      if (!label) continue;
+      const t = this.add(
+        this.scene.add.text(0, 0, label, {
+          fontFamily: FONT,
+          fontSize: this.portrait ? '22px' : '14px',
+          ...HUD_TEXT,
+          strokeThickness: 4,
+          padding: { x: 6, y: 2 },
+        }),
+      );
+      const x = i === 0 ? ax : W - ax;
+      // Deitado embaixo não há espaço sob o disco: o selo fica preso na borda de baixo dele.
+      if (style === 'bottom') t.setOrigin(0.5, 1).setPosition(x, H - 4);
+      else t.setOrigin(0.5, 0).setPosition(x, ay + r + 8);
+      t.setX(Phaser.Math.Clamp(t.x, t.width / 2 + 6, W - t.width / 2 - 6));
+    }
+  }
+
+  /** Faixa da tela onde avisos podem ficar: a câmera do mundo, sem as faixas do HUD nem os botões de toque. */
+  private safeView(boss: boolean): { left: number; right: number; top: number; bottom: number } {
+    const cam = this.game.cameras.main;
+    const portrait = this.portrait;
+    let top = portrait ? Math.max(cam.y, PORTRAIT.hudH) + 10 : this.style === 'top' ? 150 : 50;
+    if (boss) top = Math.max(top, this.bossY + (portrait ? 60 : 44));
+    const bottom = portrait ? cam.y + cam.height - 10 : this.style === 'top' ? 510 : H - 175;
+    return { left: Math.max(0, cam.x), right: Math.min(W, cam.x + cam.width), top, bottom };
+  }
+
+  /** Põe o escudinho do jogador `p` à esquerda de um texto de origem x 0.5. */
+  private markBeside(m: Phaser.GameObjects.Image, t: Phaser.GameObjects.Text, p: Pi): void {
+    const oy = t.originY;
+    m.setTexture(`coop_mark_p${p + 1}`)
+      .setPosition(t.x - t.width / 2 - m.displayWidth / 2 - 4, t.y + (0.5 - oy) * t.height)
+      .setVisible(t.visible);
   }
 
   private add<T extends Phaser.GameObjects.GameObject & Phaser.GameObjects.Components.ScrollFactor & Phaser.GameObjects.Components.Depth>(o: T): T {
@@ -209,6 +317,7 @@ export class CoopHud {
       this.waitText.setVisible(false);
       this.prompts.forEach((p) => p.setVisible(false));
       this.bossEye.setVisible(false);
+      [...this.promptMarks, this.waitMark, this.eyeMark].forEach((m) => m.setVisible(false));
       return;
     }
     this.updateLives(s);
@@ -240,12 +349,20 @@ export class CoopHud {
       const prompt = this.prompts[p];
       if (!b) {
         prompt.setVisible(false);
+        this.promptMarks[p].setVisible(false);
         continue;
       }
-      const [x, y, z] = this.toScreen(b.x, b.y);
+      const [bx, by, z] = this.toScreen(b.x, b.y);
       const r = 40 * Math.max(0.8, z);
       const mate = (1 - p) as Pi;
-      const mateUp = !s.balloons[mate] && s.respawn[mate] === 0;
+      const key = attackKey(this.game.devices[mate]);
+      const show = mateUp(s, mate) && !!key && b.revive / need < 1;
+      if (show) prompt.setText(b.revive > 0 ? trf('SEGURE {0}...', key) : trf('{0}: SEGURE {1}', tr(NAME[mate]).toUpperCase(), key));
+      // Anel e aviso dentro da tela: fora da câmera, o anel vai para a borda com uma seta para o balão.
+      const mw = this.promptMarks[p].displayWidth + 4;
+      const spot = balloonSpot(bx, by, r, prompt.width + mw * 2, prompt.height, this.safeView(!!s.boss));
+      const [x, y] = [spot.cx, spot.cy];
+      if (spot.edge) this.arrow(x + spot.edge * (r + 18), y, spot.edge, PLAYER_TINT[p]);
       // Aro do tempo (cor do dono) e aro do reanimar (amarelo, de quem salva), em quadradinhos de pixel.
       const t = Phaser.Math.Clamp(b.left / life, 0, 1);
       const k = Phaser.Math.Clamp(b.revive / need, 0, 1);
@@ -253,16 +370,20 @@ export class CoopHud {
       const blink = b.left < 120 && Math.floor(b.left / 8) % 2 === 0;
       this.ring(x, y, r + 5, 24, 6, t, blink ? RING_OFF : PLAYER_TINT[p], PLAYER_TINT[p], true);
       if (k > 0) this.ring(x, y, r - 8, 16, 8, k, 0xffe066, 0xd8a530, false);
-      const raw = ATTACK_LABEL[this.game.devices[mate] ?? 'cpu'];
-      const key = raw ? tr(raw) : raw;
-      if (mateUp && key && k < 1) {
-        prompt
-          .setText(k > 0 ? trf('SEGURE {0}...', key) : trf('{0}: SEGURE {1}', tr(NAME[mate]).toUpperCase(), key))
-          .setColor(PLAYER_HEX[mate])
-          .setPosition(x, y - r - 12)
-          .setVisible(true);
-      } else prompt.setVisible(false);
+      prompt.setPosition(spot.tx + mw / 2, spot.ty).setVisible(show);
+      this.markBeside(this.promptMarks[p], prompt, mate);
     }
+  }
+
+  /** Seta em degraus (quadradinhos de 4 px) apontando para `dir`, com contorno INK. */
+  private arrow(x: number, y: number, dir: -1 | 1, color: number): void {
+    const cell = 4;
+    for (const [c, pad] of [[INK, 2], [color, 0]] as const)
+      for (let i = 0; i < 5; i++) {
+        const hh = (4 - i) * cell + cell / 2;
+        const cx = Math.round(x + dir * i * cell - cell / 2);
+        this.g.fillStyle(c, 1).fillRect(cx - pad, Math.round(y - hh) - pad, cell + pad * 2, Math.round(hh * 2) + pad * 2);
+      }
   }
 
   /**
@@ -290,14 +411,15 @@ export class CoopHud {
     const late = s.cam.waitFor;
     if (late === undefined || s.cam.pull <= 0) {
       this.waitText.setVisible(false);
+      this.waitMark.setVisible(false);
       return;
     }
     const secs = Math.max(1, Math.ceil(s.cam.pull / 60));
     this.waitText
       .setY(this.waitY + (s.boss ? this.waitBossDy : 0))
       .setText(trf('Esperando {0}... {1}', tr(NAME[late]), secs))
-      .setColor(PLAYER_HEX[late])
       .setVisible(true);
+    this.markBeside(this.waitMark, this.waitText, late);
     // Barrinha embaixo do aviso: quanto falta para puxar.
     const w = Math.max(160, this.waitText.width - 24);
     const y = this.waitText.y + this.waitText.height / 2 + 8;
@@ -311,11 +433,16 @@ export class CoopHud {
     this.bossEye.setVisible(!!b);
     // Deitado com toque (HUD no alto): as vidas saem de baixo da barra do chefe e vão para baixo do "De olho em...".
     if (this.style === 'top') this.livesBox.setY(b ? 204 : this.livesY);
-    if (!b) return;
+    if (!b) {
+      this.eyeMark.setVisible(false);
+      return;
+    }
     const target = b.target;
-    this.bossEye
-      .setText(b.stun > 0 ? tr('ATORDOADO! Batam agora!') : b.turning > 0 ? tr('Virando...') : trf('De olho em {0}', tr(NAME[target])))
-      .setColor(b.stun > 0 ? '#ffe066' : b.turning > 0 ? '#fff7dc' : PLAYER_HEX[target]);
+    const eye = b.stun <= 0 && b.turning <= 0;
+    this.bossEye.setText(b.stun > 0 ? tr('ATORDOADO! Batam agora!') : b.turning > 0 ? tr('Virando...') : trf('De olho em {0}', tr(NAME[target])));
+    // Quem o troll mira: o escudinho P1/P2 ao lado (a cor fica no ícone; o texto, creme, lê em qualquer céu).
+    this.markBeside(this.eyeMark, this.bossEye, target);
+    this.eyeMark.setVisible(eye);
   }
 
   /**

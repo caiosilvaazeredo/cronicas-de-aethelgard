@@ -229,6 +229,8 @@ export class PlayerController implements Controller {
       attackHeld = t.attackHeld;
       up = t.up;
       climb = t.climb;
+      // Botão PASSA (só existe no coop): um toque, um passe.
+      reserve = !!t.passPressed;
     }
     if (this.gesture) {
       const g = this.gesture.read();

@@ -12,7 +12,7 @@ import './setup-node';
 vi.mock('phaser', async () => await import('./phaser-stub'));
 
 const { AREAS, CENTER } = await import('../game/areas');
-const { CHAPTER_BY_ID, MEMORIES } = await import('../data/lore');
+const { CHAPTER_BY_ID, MEMORIES, REVELATION } = await import('../data/lore');
 const { BEATS } = await import('../data/beats');
 
 const ORDINAL = /(primeir|segund|terceir|quart|quint|sext|sétim|oitav|non|últim)[oa]s? fragmento|quase a última|último guardião|falta um só|quase fechad/i;
@@ -56,5 +56,11 @@ describe('lore em ordem livre', () => {
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('a revelação começa sabendo da ponte: Ossian não pergunta pelo Portão (R3-10, E13)', () => {
+    const t = REVELATION.lines.map((l) => l.text);
+    expect(t.filter((x) => /Cadê o Portão/i.test(x))).toEqual([]);
+    expect(t[0]).toMatch(/ponte/);
   });
 });

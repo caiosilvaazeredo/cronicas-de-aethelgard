@@ -308,3 +308,98 @@ describe('toque', () => {
     expect(pc.read()).toMatchObject({ move: 0, jump: false });
   });
 });
+
+describe('botão PASSA do coop (R3-01)', () => {
+  type Spec = [string, number, number, number];
+  const round = (specs: Spec[]) => specs.map(([id, x, y, r]) => [id, Math.round(x), Math.round(y), Math.round(r)]);
+
+  it('história e versus deitados: os mesmos botões, nos mesmos lugares de antes', async () => {
+    const T = await import('../game/touch');
+    const C = await import('../config');
+    const saved = { ...C.VIEW };
+    try {
+      Object.assign(C.VIEW, { portrait: false, h: 720 });
+      expect(round(T.touchLayout('full', undefined, false, false, false, undefined, 1).specs)).toEqual([
+        ['left', 80, 590, 56], ['right', 240, 590, 56], ['crouch', 160, 672, 40], ['guard', 1000, 640, 50],
+        ['jump', 1110, 530, 54], ['attack', 1190, 650, 64], ['pick', 880, 650, 46], ['up', 160, 500, 44],
+      ]);
+      expect(round(T.touchLayout('left', undefined, false, false, false, undefined, 1).specs)).toEqual([
+        ['left', 58, 610, 46], ['right', 178, 610, 46], ['crouch', 118, 682, 32], ['guard', 58, 500, 40],
+        ['jump', 178, 500, 40], ['attack', 294, 600, 54], ['pick', 294, 484, 40],
+      ]);
+      expect(round(T.touchLayout('right', undefined, false, false, false, undefined, 1).specs)).toEqual([
+        ['left', 1102, 610, 46], ['right', 1222, 610, 46], ['crouch', 1162, 682, 32], ['guard', 1222, 500, 40],
+        ['jump', 1102, 500, 40], ['attack', 986, 600, 54], ['pick', 986, 484, 40],
+      ]);
+    } finally {
+      Object.assign(C.VIEW, saved);
+    }
+  });
+
+  it('PASSA só no coop; no coop nenhum botão encosta em outro e, deitado, todos ficam abaixo do chão', async () => {
+    const T = await import('../game/touch');
+    const C = await import('../config');
+    const saved = { ...C.VIEW };
+    try {
+      for (const view of [{ portrait: false, h: 720 }, { portrait: true, h: 2400 }, { portrait: true, h: 2000 }, { portrait: true, h: 2800 }]) {
+        Object.assign(C.VIEW, view);
+        const tag = JSON.stringify(view);
+        for (const side of ['full', 'left', 'right'] as const) {
+          expect(T.touchLayout(side, undefined, false, false, false, undefined, 1).specs.some((s) => s[0] === 'pass'), tag).toBe(false);
+        }
+        for (const size of [0, 1, 2])
+          for (const side of ['left', 'right'] as const) {
+            const specs = T.touchLayout(side, undefined, false, false, false, undefined, size, true).specs;
+            const ids = specs.map((s) => s[0]).sort().join(',');
+            expect(ids, tag).toBe('attack,crouch,guard,jump,left,pass,pick,right');
+            for (let i = 0; i < specs.length; i++)
+              for (let j = i + 1; j < specs.length; j++) {
+                const [a, b] = [specs[i], specs[j]];
+                expect(Math.hypot(a[1] - b[1], a[2] - b[2]), `${tag} ${size} ${side}: ${a[0]} × ${b[0]}`).toBeGreaterThanOrEqual(a[3] + b[3] + 6);
+              }
+            if (!view.portrait) for (const [id, , y, r] of specs) expect(y - r, `${size} ${side}: ${id}`).toBeGreaterThanOrEqual(520);
+          }
+      }
+    } finally {
+      Object.assign(C.VIEW, saved);
+    }
+  });
+
+  it('PASSA no toque vira intent.reserve por um quadro só', async () => {
+    const C = await load();
+    const f = scene();
+    const base = { left: false, right: false, jumpPressed: false, attackPressed: false, guard: false, pickPressed: false, crouch: false, jumpHeld: false, attackHeld: false, up: false, climb: false };
+    let t = { ...base, passPressed: true };
+    const pc = new C.PlayerController(f.s, 'touch', () => ({ read: () => t }) as never);
+    expect(pc.read().reserve).toBe(true);
+    t = { ...base, passPressed: false };
+    expect(pc.read().reserve).toBe(false);
+  });
+});
+
+describe('TouchPad: o botão PASSA dispara uma vez por toque', () => {
+  it('segurar o PASSA não repete o passe', async () => {
+    const T = await import('../game/touch');
+    const specs = T.touchLayout('left', undefined, false, false, false, undefined, 1, true).specs;
+    const [, x, y] = specs.find((s) => s[0] === 'pass')!;
+    const chain = (): Record<string, unknown> => {
+      const p: Record<string, unknown> = new Proxy({}, { get: () => () => p });
+      return p;
+    };
+    const mouse = { isDown: true, wasTouch: false, x, y };
+    const sc = {
+      g: { mode: 'coop' },
+      add: { circle: chain, text: chain, rectangle: chain },
+      scale: { transformX: (v: number) => v, transformY: (v: number) => v },
+      input: { manager: { mousePointer: mouse } },
+      tweens: { add: () => undefined },
+    } as never;
+    const pad = new T.TouchPad(sc, 'left');
+    expect(pad.read().passPressed).toBe(true);
+    expect(pad.read().passPressed).toBe(false);
+    mouse.isDown = false;
+    expect(pad.read().passPressed).toBe(false);
+    mouse.isDown = true;
+    expect(pad.read().passPressed).toBe(true);
+  });
+});

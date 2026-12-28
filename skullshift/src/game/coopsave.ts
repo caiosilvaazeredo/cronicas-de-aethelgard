@@ -11,7 +11,7 @@ import type { CoopDifficulty } from './coop';
  *   enquanto a página estiver aberta, como em progress.ts (reescrito aqui para não depender das funções
  *   privadas de lá). O aviso de save falho é o mesmo (`storageFailed`).
  * - Liberação: `coop_1` sempre; cada fase libera a seguinte (`coop_boss` depois de `coop_3`).
- * - Online: só quem criou a sala chama markCoopDone (a cena decide); este arquivo não sabe de rede.
+ * - Online: os dois aparelhos chamam markCoopDone, cada um no próprio save (a cena decide); este arquivo não sabe de rede.
  */
 
 export interface CoopSave {

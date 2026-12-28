@@ -20,7 +20,8 @@
  * diretor com um host falso, sem navegador.
  */
 import type Phaser from 'phaser';
-import { DEATH_Y, FLOOR_Y, TILE, W } from '../config';
+import type { Sfx } from './settings';
+import { DEATH_Y, DEPTH, FLOOR_Y, TILE, W } from '../config';
 import { CHAR_TO_ITEM, CHARS, type CharId, type ItemId } from './characters';
 import type { Intent } from './controls';
 import type { HitBox } from './Fighter';
@@ -30,6 +31,7 @@ import { hashValues } from '../net/hash';
 import {
   BAL,
   PERFECT_INVULN,
+  PULL_F,
   REVIVE_INVULN,
   REVIVER_INVULN,
   THROW_INVULN,
@@ -70,12 +72,40 @@ export const BEHIND_MATE = 32;
 /** Forma que caiu fica no chão por isto (ms); na água boia 5 s. */
 export const DROP_TTL = 9000;
 export const DROP_TTL_WATER = 5000;
+/** Fonte de forma contra trava (`meta.formSources`): passos seguidos sem a forma até o item voltar. */
+export const SOURCE_F = 180;
 /** Fim de jogo: passos até recomeçar a fase (a faixa "A dupla caiu" aparece antes). */
 export const GAMEOVER_F = 120;
 /** Vitória: passos até chamar host.win (deixa a última fala aparecer). */
 export const WIN_F = 90;
 /** Entrada do troll (parado) e onde a luta começa. */
 export const BOSS_ENTER_F = 90;
+
+/**
+ * Sons do coop: chave que o diretor e o troll passam a `host.sfx` → som do jogo (`settings.sfx`).
+ * 'win' e 'lose' são vinhetas (`jingle`), tratadas à parte pelo host. Só apresentação: nada vai ao resumo.
+ */
+export const COOP_SFX: Record<string, Sfx> = {
+  throw: 'attack',
+  catch: 'pick',
+  perfect: 'coin',
+  drop: 'step',
+  deny: 'click',
+  revive: 'select',
+  pop: 'hit',
+  death: 'death',
+  parry: 'clack',
+  guard: 'clack',
+  hit: 'hit',
+  boss: 'boss',
+  slam: 'boom',
+  wall: 'boom',
+  rock: 'boom',
+  defeated: 'boom',
+  jump: 'jump',
+};
+/** Vinhetas que o host toca com `jingle`. */
+export const COOP_JINGLES = ['win', 'lose'] as const;
 
 /** Formas-base da v1 (sem CharId novo: recolor/acessório do coopart.ts por cima). */
 export const COOP_BASE_CHAR: Record<CoopBase, CharId> = { pico: 'goblin', bolota: 'gnome' };
@@ -118,8 +148,8 @@ export interface CoopFighter {
   setShown?(v: boolean): void;
 }
 
-/** Quem fala: o jogador (balão sobre ele), os dois (balão entre eles) ou legenda no alto. */
-export type CoopSpeakerAt = Pi | 'both' | 'caption';
+/** Quem fala: o jogador (balão sobre ele), os dois (balão entre eles), legenda no alto ou o troll (no alto, com etiqueta). */
+export type CoopSpeakerAt = Pi | 'both' | 'caption' | 'troll';
 
 /** Desenhos do coop (osso em voo, balão, puxão). Opcional: sem ele o diretor roda só a regra. */
 export interface CoopFx {
@@ -163,7 +193,17 @@ export interface CoopHost {
   spawnPlayer(pi: Pi, char: CharId, x: number, feet: number): CoopFighter;
   /** Troca de forma (GameScene.transform). `quick`: sem a fumaça demorada (passe). */
   transform(pi: Pi, char: CharId, quick?: boolean): void;
+  /**
+   * Item no chão. No coop o prazo (`ttl`, ms) conta PASSOS do coop (`tickItems`), não o relógio da cena:
+   * vence no mesmo passo nos dois aparelhos.
+   */
   spawnItem(x: number, kind: ItemId, ttl: number, floorY?: number): void;
+  /** Um passo do coop: desconta o prazo dos itens que o diretor soltou. */
+  tickItems?(): void;
+  /** Há item `kind` no chão do cenário atual, ou inimigo vivo nele que solta esse item (fonte de forma). */
+  formOnField?(kind: ItemId): boolean;
+  /** Começo da luta do troll: trilha do chefe. */
+  bossMusic?(): void;
   /** Golpe do chefe no jogador (killFighter → died). */
   hitPlayer(pi: Pi): void;
   popText(x: number, y: number, text: string, color: string): void;
@@ -201,6 +241,8 @@ export function levelSolidAt(lv: { segments: ReadonlyArray<readonly number[]>; f
 }
 
 const seedOf = (id: string): number => hashValues([id, 'coop']);
+/** Item de uma forma (variante: o da forma base, como o "leque" do lagarto azul). */
+export const itemOf = (c: string): ItemId | undefined => CHAR_TO_ITEM[c] ?? CHAR_TO_ITEM[CHARS[c as CharId]?.base ?? ''];
 const HELD: CoopInput = { reserve: false, attack: false, jump: false, down: false, dirX: 0 };
 
 /** Comando cru do controle → comando do coop. `attack`/`jump` contam segurando (reanimar segura ATAQUE). */
@@ -250,6 +292,10 @@ export class CoopDirector {
   private winF = 0;
   private won = false;
   private readonly save: boolean;
+  /** Fonte de forma: itens distintos de `meta.formSources`, passos sem a forma e se já armou (entram no hash). */
+  private readonly srcItems: ItemId[];
+  private srcIdle: number[];
+  private srcArmed: number[];
   /** Pele de Pico/Bolota (só visual, fora da regra e do hash): desliga no `dispose`. */
   private skinOff: Array<() => void> = [];
   private disposed = false;
@@ -269,6 +315,9 @@ export class CoopDirector {
     this.state = createCoopState(args.diff, { boss: args.level === BOSS_SPOT.level, left: 0 });
     this.rng = new SeededRng(args.seed ?? seedOf(args.level));
     this.beats = [...(COOP_BEATS[args.level] ?? [])];
+    this.srcItems = [...new Set((this.meta?.formSources ?? []).map((q) => q.item))];
+    this.srcIdle = this.srcItems.map(() => 0);
+    this.srcArmed = this.srcItems.map(() => 0);
   }
 
   // ---------- começo ----------
@@ -379,6 +428,7 @@ export class CoopDirector {
       return [];
     }
     this.frame++;
+    this.host.tickItems?.();
     this.gateDrop();
     const views = [this.view(0), this.view(1)] as [CoopPlayerView, CoopPlayerView];
     for (const p of [0, 1] as Pi[]) {
@@ -402,6 +452,7 @@ export class CoopDirector {
     }
     this.apply(ev);
     if (acts.length) this.applyBoss(acts);
+    this.formSources();
     this.updateFx();
     if (this.beatBusy > 0) this.beatBusy--;
     return ev;
@@ -523,11 +574,45 @@ export class CoopDirector {
       const form = f.def.id;
       this.host.transform(p, f.baseChar, true);
       this.host.setChar?.(p, f.baseChar);
-      const kind = CHAR_TO_ITEM[form];
+      const kind = itemOf(form);
       const back = f.facing === 1 ? -1 : 1;
       if (kind) this.host.spawnItem(f.x + back * 48, kind, DROP_TTL);
       this.host.popText(f.x, f.feet - f.def.head - 30, 'PORTÃO!', '#ff8a7a');
     }
+  }
+
+  /**
+   * Fonte de forma contra trava (LD3-01, R3-02): a forma está "viva" se alguém está nela (de pé ou em balão),
+   * se há passe dela no ar, item dela no chão ou inimigo vivo que a solta. Só arma depois que a forma esteve
+   * com a dupla (nunca no começo da fase). Com SOURCE_F passos seguidos sem ela, o item volta na fonte do
+   * cenário atual mais perto da dupla. Conta passos; os contadores entram no `hash()`.
+   */
+  private formSources(): void {
+    if (!this.srcItems.length || this.ended) return;
+    const fs = this.fs;
+    const sc = this.host.screen();
+    const busy = this.host.transitioning();
+    this.srcItems.forEach((item, i) => {
+      const held = ([0, 1] as Pi[]).some((p) => (fs[p].alive || !!this.state.balloons[p]) && fs[p].def.id !== fs[p].baseChar && itemOf(fs[p].def.id) === item);
+      const flying = !!this.state.pass && itemOf(this.state.pass.form) === item;
+      if (held || flying) this.srcArmed[i] = 1;
+      const here = this.meta!.formSources.filter((q) => q.item === item && q.at[0] === sc);
+      if (!this.srcArmed[i] || !here.length || busy || held || flying || this.host.formOnField?.(item)) {
+        this.srcIdle[i] = 0;
+        return;
+      }
+      if (++this.srcIdle[i] < SOURCE_F) return;
+      this.srcIdle[i] = 0;
+      // Mais perto da dupla (média dos vivos; empate: a primeira da lista).
+      const alive = fs.filter((f) => f.alive);
+      const mid = alive.length ? alive.reduce((a, f) => a + f.x, 0) / alive.length : this.host.checkpointX();
+      let best = here[0];
+      for (const q of here) if (Math.abs(this.host.tileX(sc, q.at[1]) - mid) < Math.abs(this.host.tileX(sc, best.at[1]) - mid)) best = q;
+      const x = this.host.tileX(sc, best.at[1]);
+      const floor = FLOOR_Y - (best.at[2] ?? 0) * TILE;
+      this.host.spawnItem(x, item, DROP_TTL, floor);
+      this.host.popText(x, floor - 70, '!', '#ffe066');
+    });
   }
 
   /** Chão firme em x: maciço de `x − FIRM_HALF` a `x + FIRM_HALF`, na mesma altura, e fora da maré. */
@@ -578,7 +663,7 @@ export class CoopDirector {
 
   /** Resumo para o online (somar ao `misc` do netState). */
   hash(): number {
-    return hashValues([hashCoop(this.state), this.boss ? this.boss.sim.hash() : 0, this.rng.state, this.frame, ...this.reach]);
+    return hashValues([hashCoop(this.state), this.boss ? this.boss.sim.hash() : 0, this.rng.state, this.frame, ...this.reach, ...this.srcIdle, ...this.srcArmed]);
   }
 
   // ---------- falas ----------
@@ -591,20 +676,45 @@ export class CoopDirector {
     if (b && b[0] <= sc) {
       this.beats.shift();
       const who: CoopSpeakerAt = b[1] === 'p' ? 0 : b[1] === 'b' ? 1 : b[1] === 'd' ? 'both' : 'caption';
-      this.say(who, b[2]);
+      const ms = this.say(who, b[2]);
+      if (b[1] === 'v') this.showVision(ms);
       return;
     }
     const l = this.bossLines[0];
     if (l) {
       this.bossLines.shift();
-      this.say(l.who === 'pico' ? 0 : l.who === 'bolota' ? 1 : l.who === 'dupla' ? 'both' : 'caption', l.who === 'troll' ? `Troll: ${l.text}` : l.text);
+      // O troll fala com etiqueta própria ("TROLL DO VAU"), sem o "Troll:" colado no texto.
+      this.say(l.who === 'pico' ? 0 : l.who === 'bolota' ? 1 : l.who === 'dupla' ? 'both' : l.who === 'troll' ? 'troll' : 'caption', l.text);
     }
   }
 
-  private say(who: CoopSpeakerAt, text: string, extra = 0): void {
+  private say(who: CoopSpeakerAt, text: string, extra = 0): number {
     const f = 90 + text.length * 3 + extra;
     this.beatBusy = f + 20;
-    this.host.speak(who, text, Math.round(f * STEP_MS));
+    const ms = Math.round(f * STEP_MS);
+    this.host.speak(who, text, ms);
+    return ms;
+  }
+
+  /**
+   * Visão de longe (`meta.vision`, coop_3): a figura `coop_vision` no horizonte, atrás do chão e sem corpo,
+   * enquanto a legenda 'v' está aberta; some em 600 ms quando ela fecha. Só apresentação (fora do resumo) e
+   * só se a textura existir (o coopart.ts entra por import dinâmico).
+   */
+  private showVision(ms: number): void {
+    const scene = this.host.scene;
+    const v = this.meta?.vision;
+    if (!scene || !v || !scene.textures.exists('coop_vision')) return;
+    const img = scene.add
+      .image(this.host.tileX(v[0], v[1]), FLOOR_Y - 3 * TILE, 'coop_vision')
+      .setOrigin(0.5, 1)
+      .setDepth(DEPTH.clouds + 0.5)
+      .setAlpha(0);
+    scene.tweens.add({ targets: img, alpha: 0.85, duration: 400 });
+    scene.time.delayedCall(ms, () => {
+      if (!img.active) return;
+      scene.tweens.add({ targets: img, alpha: 0, duration: 600, onComplete: () => img.destroy() });
+    });
   }
 
   private quip(who: Pi, text: string): void {
@@ -634,6 +744,7 @@ export class CoopDirector {
     );
     this.state.boss.facing = BOSS_SPOT.facing;
     this.boss.show();
+    this.host.bossMusic?.();
     this.host.setCheckpointX?.(a + 160);
     this.bossLines = [...BOSS_LINES.intro];
   }
@@ -704,16 +815,18 @@ export class CoopDirector {
           break;
         }
         case 'passDenied':
+          if (e.why !== 'base') this.host.sfx?.('deny');
           if (e.why !== 'base') this.host.popText(fs[e.p].x, fs[e.p].feet - fs[e.p].def.head - 30, 'NÃO', '#ff8a7a');
           break;
         case 'passCatch': {
           const f = fs[e.to];
           this.host.fx?.passEnd?.();
           if (e.dropPrev) {
-            const kind = CHAR_TO_ITEM[e.dropPrev];
+            const kind = itemOf(e.dropPrev);
             if (kind) this.host.spawnItem(f.x - 40 * f.facing, kind, DROP_TTL);
           }
           this.host.transform(e.to, e.form as CharId, true);
+          this.host.sfx?.('catch');
           if (e.perfect) {
             f.protect(PERFECT_INVULN * STEP_MS);
             this.host.popText(f.x, f.feet - f.def.head - 40, 'PERFEITO!', '#ffe066');
@@ -724,7 +837,8 @@ export class CoopDirector {
         }
         case 'passDrop': {
           this.host.fx?.passEnd?.();
-          const kind = CHAR_TO_ITEM[e.form];
+          this.host.sfx?.('drop');
+          const kind = itemOf(e.form);
           if (!kind) break;
           const wet = e.y > this.host.deathY() - 8 || this.host.groundY(e.x) === null;
           this.host.spawnItem(e.x, kind, wet ? DROP_TTL_WATER : DROP_TTL);
@@ -760,7 +874,8 @@ export class CoopDirector {
           break;
         }
         case 'lifeLost':
-          this.host.banner(`Vidas da dupla: ${e.left}`, 1200);
+          // Na arena a faixa cobriria a barra do troll: lá fica só o ícone de vidas da HUD.
+          if (!this.state.boss) this.host.banner(`Vidas da dupla: ${e.left}`, 1200);
           break;
         case 'wipe':
           this.host.fx?.balloonEnd?.(0, 'wipe');
@@ -774,10 +889,17 @@ export class CoopDirector {
             if (up > 0) { this.host.popText(this.boss.x, this.boss.sim.top - 24, `+${up}`, '#ff9a7a'); this.host.popText(this.boss.x, this.boss.sim.top - 58, 'queda da dupla', '#ff9a7a'); }
           }
           if (this.state.boss) this.host.bar?.()?.setBossHp(this.state.boss.hp / this.state.boss.maxHp);
-          this.say('both', this.pick(COOP_WIPE));
+          this.host.sfx?.('death', 0.7);
+          {
+            // O sorteio é na hora (o rng está no resumo); com outro balão aberto, a fala entra na frente da fila.
+            const line = this.pick(COOP_WIPE);
+            if (this.beatBusy > 0) this.bossLines.unshift({ who: 'dupla', side: 'center', text: line });
+            else this.say('both', line);
+          }
           break;
         case 'gameOver':
           this.overF = GAMEOVER_F;
+          this.host.sfx?.('lose');
           this.host.banner('A dupla caiu', 1800, 'De novo, do começo da fase. Junto.');
           break;
         case 'step': {
@@ -790,9 +912,19 @@ export class CoopDirector {
           break;
         }
         case 'camWait': {
+          // Espera da câmera: um balão só no começo (se não houver outro aberto) e a contagem 3·2·1
+          // pequena sobre quem chegou. A faixa grande fica para os momentos da fase.
           const early: Pi = e.waitFor === 0 ? 1 : 0;
+          const f = fs[early];
+          if (e.f === PULL_F) {
+            if (this.beatBusy === 0) {
+              this.host.speak(early, COOP_WAIT[COOP_BASES[early]], 4000);
+              this.beatBusy = Math.round(4000 / STEP_MS);
+            }
+            break;
+          }
           const n = Math.ceil(e.f / 60);
-          this.host.banner(`${COOP_WAIT[COOP_BASES[early]]}`, 1000, n <= 3 ? String(n) : undefined);
+          if (n <= 3) this.host.popText(f.x, f.feet - f.def.head - 30, String(n), '#fff7dc');
           break;
         }
         case 'camPull':

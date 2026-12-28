@@ -1,5 +1,5 @@
 // Volta 3 (R3): Troll do Vau vencido de verdade por dois robôs, sem mexer na vida do troll.
-// Uso: NODE_PATH=/opt/node-tools/node_modules BASE=http://localhost:5176 node volta3-chefe.cjs easy|normal [perfil] [limite_s]
+// Uso: NODE_PATH=/opt/node-tools/node_modules BASE=http://localhost:5177 node volta3-chefe.cjs easy|normal [perfil] [limite_s]
 //
 // Os robôs são "controles": trocam o `controllers[i]` da GameScene (o mesmo `read()` que o teclado dá, uma
 // leitura por atualização do jogo). Assim reagem no mesmo passo que um jogador no teclado reagiria, sem o

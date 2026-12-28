@@ -369,40 +369,50 @@ function makeLivesIcon(scene: Phaser.Scene): void {
 }
 
 /**
- * Visão de longe (`coop_3`, cena `'v'`): figura roxa encapuzada com cajado ao lado de uma caveira
- * pequena, de costas para a dupla, sem rosto. Peça de horizonte: poucos detalhes, contorno de 1 px.
+ * Visão de longe (`coop_3`, cena `'v'`): Hex, encapuzada e de costas, com o cajado, de pé sobre uma
+ * nuvenzinha roxa baixa (3 linhas de pixel) — ela não anda, flutua. Embaixo da nuvem, a caveira
+ * pequena (Ossian). Peça de horizonte em 2×, como o resto da arte do coop (pixel de 2 px na tela,
+ * contorno de 1 px na grade = 2 px na tela), ~48×52 px: o mesmo tamanho da versão anterior.
  */
 function makeVision(scene: Phaser.Scene): void {
   if (scene.textures.exists('coop_vision')) return;
   const PUR_L = 0x9a5ac0;
   const PUR = 0x6a3a8a;
   const PUR_D = 0x3e2058;
-  const p = new Px(44, 48);
-  // Manto em sino + capuz pontudo.
-  for (let y = 12; y < 46; y++) {
-    const half = Math.round(4 + (y - 12) * 0.28);
-    p.rect(14 - half, y, half * 2, 1, PUR);
+  const CLOUD_L = 0xc9a2e8;
+  const CLOUD = 0x9a6ac8;
+  const CLOUD_D = 0x5e3a8a;
+  const p = new Px(24, 26);
+  // Manto em sino (a barra some dentro da nuvem) + capuz pontudo virado para a direita.
+  for (let y = 7; y < 16; y++) {
+    const half = Math.round(2 + (y - 7) * 0.4);
+    p.rect(10 - half, y, half * 2, 1, PUR);
   }
-  p.disc(14, 11, 5, PUR);
-  for (let j = 0; j < 5; j++) p.rect(15 + j, 4 + j, 2, 2, PUR);
+  p.disc(10, 5, 3, PUR);
+  p.rect(11, 1, 1, 2, PUR);
+  p.rect(12, 2, 1, 2, PUR);
   shade(p, PUR, PUR_L, PUR_D, 1);
   // Rosto escondido no capuz.
-  p.rect(10, 10, 5, 4, PUR_D);
+  p.rect(8, 5, 2, 2, PUR_D);
   // Cajado com brilho na ponta.
-  p.rect(25, 6, 1, 40, 0x6d5e51);
-  p.rect(26, 6, 1, 40, 0x4d4541);
-  p.disc(25, 4, 2, 0xc890ff);
-  p.set(24, 3, 0xffffff);
-  // Caveira pequena (Ossian), um passo à frente.
-  p.disc(36, 39, 4, BONE);
-  p.rect(34, 42, 5, 3, BONE);
-  p.rect(34, 45, 1, 2, BONE);
-  p.rect(38, 45, 1, 2, BONE);
+  p.rect(16, 3, 1, 12, 0x6d5e51);
+  p.set(16, 2, 0xc890ff);
+  p.set(15, 2, 0xffffff);
+  // Nuvem baixa: 3 linhas, com dois "caroços" em cima.
+  p.rect(4, 14, 4, 1, CLOUD);
+  p.rect(13, 14, 5, 1, CLOUD);
+  p.rect(2, 15, 20, 1, CLOUD);
+  p.rect(1, 16, 22, 1, CLOUD);
+  p.rect(3, 17, 18, 1, CLOUD);
+  shade(p, CLOUD, CLOUD_L, CLOUD_D, 1);
+  // Caveira pequena embaixo da nuvem, olhando para cima.
+  p.disc(11, 22, 2, BONE);
+  p.rect(10, 24, 3, 1, BONE);
   shade(p, BONE, BONE_L, BONE_D, 1);
-  p.set(35, 39, SOCKET);
-  p.set(37, 39, SOCKET);
+  p.set(10, 22, SOCKET);
+  p.set(12, 22, SOCKET);
   p.outline(INK);
-  p.toTexture(scene, 'coop_vision', 1);
+  p.toTexture(scene, 'coop_vision', 2);
 }
 
 /** Casulo com Bolota preso (`coop_3`): o `cocoon` do jogo (mesma escala 2×) com gorro vermelho e barba para fora. */

@@ -142,17 +142,23 @@ async function sensacao() {
 // ---------- telas de menus e modos (1280x720 e 1080x1920) ----------
 async function telas() {
   const dir = path.join(OUT, 'capturas', 'telas'); fs.mkdirSync(dir, { recursive: true });
-  const TELAS = [['menu', {}], ['slots', {}], ['world', {}], ['map', { area: 'mare' }], ['shop', { devices: ['kb-full'] }], ['journal', {}], ['settings', {}], ['remap', {}], ['controls', {}], ['howto', { mode: 'versus', devices: ['kb-left', 'kb-right'] }], ['loadout', { devices: ['kb-left', 'kb-right'] }], ['maker', {}], ['village', {}], ['online', {}]];
+  // [nome do arquivo, cena, dados, pausa?]. Pausa: abre uma fase e o menu de pausa por cima.
+  const TELAS = [['menu', 'menu', {}], ['menu_modos', 'menu', { stage: 'modes' }], ['slots', 'slots', {}], ['world', 'world', {}], ['map', 'map', { area: 'mare' }], ['shop', 'shop', { devices: ['kb-full'] }], ['journal', 'journal', {}], ['settings', 'settings', {}], ['remap', 'remap', {}], ['controls', 'controls', {}], ['howto', 'howto', { mode: 'versus', devices: ['kb-left', 'kb-right'] }], ['loadout', 'loadout', { devices: ['kb-left', 'kb-right'] }], ['maker', 'maker', {}], ['village', 'village', {}], ['online', 'online', {}],
+    ['coop_dupla', 'coop', { stage: 'team', devices: ['kb-left', 'kb-right'] }], ['coop_mapa', 'coop', { stage: 'map', devices: ['kb-left', 'kb-right'] }], ['pausa', 'game', { mode: 'story', devices: ['kb-full'], level: 0 }, true]];
   for (const [vw, vh, tag] of [[1280, 720, 'paisagem'], [1080, 1920, 'retrato']]) {
     const { b, p } = await abrir({ width: vw, height: vh });
-    for (const [key, data] of TELAS) {
+    for (const [nome, key, data, pausa] of TELAS) {
       try {
         await p.evaluate(([key, data]) => { const g = window.__skullshift; // Não para a própria cena que vai abrir: parar e iniciar no mesmo quadro deixa a tela vazia (menu preto).
         g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && s.scene.key !== 'fade' && s.scene.key !== key && s.scene.stop()); g.scene.start(key, data); }, [key, data]);
         // O menu demora mais (vila animada, título): espera mais nele.
-        await p.waitForTimeout(key === 'menu' ? 6000 : 2200);
-        await p.screenshot({ path: path.join(dir, `${key}_${tag}.jpg`), type: 'jpeg', quality: 80 });
-      } catch (e) { erros.push(`[tela ${key} ${tag}] ${e.message.split('\n')[0]}`); }
+        await p.waitForTimeout(key === 'menu' ? 6000 : key === 'game' ? 4000 : 2200);
+        if (pausa) {
+          await p.evaluate(() => { window.__skullshift.scene.getScene('ui')?.openPause?.(); });
+          await p.waitForTimeout(800);
+        }
+        await p.screenshot({ path: path.join(dir, `${nome}_${tag}.jpg`), type: 'jpeg', quality: 80 });
+      } catch (e) { erros.push(`[tela ${nome} ${tag}] ${e.message.split('\n')[0]}`); }
     }
     await b.close();
   }
@@ -175,7 +181,8 @@ async function robos() {
   await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', pf], { cwd: dir, env: { ...process.env, BASE } })
     .then((r) => fs.writeFileSync(path.join(dir, `log_${pf}.txt`), r.o))));
   const r = await rodar('python3', [path.join(ROOT, 'scripts/bots/resumo.py')], { cwd: dir });
-  fs.writeFileSync(path.join(dir, 'resumo.txt'), r.o);
+  // As fases coop_* não entram na varredura solo do bot.cjs (pedem dupla).
+  fs.writeFileSync(path.join(dir, 'resumo.txt'), r.o + '\ncoop: medido por scripts/coop (robôs de dupla; ver docs/coop/TESTES-v1.md)\n');
   log(`- robos: ${perfis.join(', ')} (${SECS} s por fase); resumo em robos/resumo.txt`);
 }
 

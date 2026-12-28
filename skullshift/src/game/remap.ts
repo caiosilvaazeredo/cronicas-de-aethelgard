@@ -21,7 +21,7 @@ export const ACT_LABEL: Record<KeyAct, string> = {
   guard: 'Defesa',
   pick: 'Pegar',
   sprint: 'Correr',
-  reserve: 'Soltar reserva',
+  reserve: 'Reserva / passe (coop)',
 };
 
 /** Botões do controle (padrão Xbox): A=0 B=1 X=2 Y=3 LB=4 RB=5 LT=6 RT=7 SELECT=8. */

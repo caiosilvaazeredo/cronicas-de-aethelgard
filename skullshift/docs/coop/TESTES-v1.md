@@ -233,3 +233,134 @@ Com a vida do troll baixada a 1 (ajuda, `chefe-fim.cjs`), a dupla vence em 46 s 
 - **S4 (antes da volta 2):** a fala "ESTOU ESPERANDO. QUATRO… TRÊS…" e o 404 de `leveledits.json` (é o GitHub
   raw, fora do coop) não foram mexidos.
 - Para o orquestrador: o servidor :5176 precisa ser reiniciado para servir o `public/` novo.
+
+---
+
+## Volta 3 (coop v1.1, commit 34ff4c9; repetida no :5177)
+
+Pedido do revisor (REVISAO-v1, R3) e o coop online novo. Primeiro rodei no :5176 (cópia congelada de 34ff4c9); o
+:5176 caiu e repeti tudo no **:5177** (coop v1.1 + arte rodada 2 + multiplayer rodada 2). Os números abaixo são do
+:5177, salvo onde digo. Nenhum arquivo do jogo foi mudado. Capturas e registros: `validacao/coop/v1/volta3/`.
+
+**Scripts novos** (`scripts/coop/`, uso `NODE_PATH=/opt/node-tools/node_modules node <script>`; a porta padrão do
+`lib.cjs` agora é 5177):
+
+- `volta3-bot.cjs` — robôs como **controle**: troca o `read()` do `PlayerController` (o mesmo do teclado), uma leitura
+  por atualização no local e uma por quadro no online, onde cada aba comanda só o seu assento (vai pela rede com o
+  atraso do lockstep). Cérebros `boss`, `passive` e `goals` (alvo, pulos marcados, PEGAR, RESERVA, escada, maré).
+  Antes usei eventos de tecla, mas com o contêiner carregado o jogo rodava a ~11 atualizações/s (4 quadros cada) e o
+  atraso do evento estragava o pulo.
+- `volta3-chefe.cjs <easy|normal> <simples|forte>` — o Troll do Vau até vencer, **sem mexer na vida**.
+- `volta3-coop2.cjs [diff] [desde_cenario]` — a `coop_2` inteira com passe de forma (o 2º argumento é um atalho de
+  teste: pula cenários por teleporte, e isso fica anotado).
+- `volta3-online.cjs <sala|hold|fim> [paisagem|retrato]` — coop online com duas abas.
+
+### 1. Chefe vencido por robôs (R3)
+
+O robô **simples** é o do revisor: o alvo fica a 300 px, o outro bate nas costas, quem está no caminho da investida
+pula no aviso laranja e reanima quem cai. O **forte** faz isso e mais: sai da sombra das pedras, bate quando o troll
+fica aberto (atordoado, exposto ou virando) e apara a pancada. Nenhum dos dois usa passe nem plataformas.
+
+| Dificuldade / robô | Resultado | Tentativas | Tempo de jogo (`best`) | Mortes P1/P2 | Reanimados | Quedas da dupla | Aparadas |
+|---|---|---|---|---|---|---|---|
+| Fácil / simples | **venceu** | 1 | 34 s | 1/4 | 5 | 0 | 1 |
+| Fácil / forte | **venceu** | 1 | 24 s | 1/1 | 2 | 0 | 2 |
+| Padrão / simples | **venceu** | 1 | 77 s | 8/6 | 7 | 3 | 0 |
+| Padrão / forte | **venceu** | 1 | 38 s | 3/1 | 1 | 1 | 2 |
+| (:5176) Fácil simples / forte; Padrão simples / forte | venceram os 4 | 1 cada | 83 / 19 / 45 / 66 s | — | — | 5 / 0 / 1 / 5 | — |
+
+Em todas: vitória → `coop:ending` (COOP_ENDING) → `coop:map`, save com `coop_boss`, 0 erros de página.
+
+- Os robôs vencem na 1ª tentativa, melhor que a "dupla média" do MECANICAS §6.1 (2,4 e 3,8 tentativas). Faz sentido:
+  eles leem o estado e reagem no mesmo quadro.
+- **Pulo da investida, medido no jogo:** o pulo duplo chega a **187–190 px** quando o 2º pulo sai perto do alto. Ele
+  fica acima dos 170 da investida por uns **14–16 quadros**, e o troll leva ~10,6 quadros para passar (150 px a
+  14,2 px/quadro). Sobram ~5 quadros, ou seja **±2–3 quadros**, não os ±6 que o MECANICAS diz. Soltar PULAR com
+  vy < −230 corta o 1º pulo (`cutJumpVy`), e aí não passa. Nas rodadas, a investida foi a maior causa de morte dos
+  robôs (`deathsBy`).
+
+### 2. `coop_2` com passe de forma de verdade (R3)
+
+| Rodada (:5177, Padrão) | Resultado | Ajudas | Passe no c2 |
+|---|---|---|---|
+| desde o c2 (atalho), 1ª | **vencida**, mapa do coop, save `coop_2` | 0 | 1 passe, pego |
+| desde o c2, 2ª | vencida | 1 (margem do c2) | 1 passe |
+| desde o c2, 3ª | travou (fim de jogo) | 3 | não houve: o leque sumiu (ver S2-5) |
+| fase inteira, rodada 1 | travou | 5 | não houve: leque sumiu |
+| fase inteira, rodada 2 | **vencida** (149 s de jogo) | 1 (margem do c2) | 1 passe, pego |
+
+- **c0** (portão): P2 fica na placa t3, P1 passa e segura a t13, P2 passa. Ok sem ajuda.
+- **c1** (paredão): os robôs vão pelo caminho lento (escada t1 e as quatro tábuas h5), parando na beira de cada tábua.
+  Ok, às vezes com nova tentativa depois de cair. O caminho rápido (degrau no caixote) não foi tentado.
+- **c2** (vau fundo): o lagarto da maré leva o 1º golpe, é empurrado para a água, ao lado do 1º caixote, e cospe de
+  lá. O robô pula por cima dele e bate de costas para a água, para o leque cair na margem. P1 pega o leque e vira
+  lagarto, P2 pula no 1º caixote, P1 nada até o 2º caixote e aperta RESERVA. A forma voa ~450 px por cima da água e
+  P2 a pega (`passes 1`). P1 volta à forma-base e pula do caixote para a margem, e P2 nada até lá
+  (`coop2-c2-antes-do-passe.png`, `coop2-c2-passe-no-ar.png`, `coop2-c2-passe-pego.png`).
+- **c3** (comporta): o lagarto pisa na placa no fundo do vau (debaixo d'água na maré alta), o goblin atravessa na
+  maré baixa e passa o portão. Depois ele segura a placa t16 e o lagarto passa. Ok.
+- **c4**: P1 pega a chave e os dois vão à porta → `coop:map`.
+
+### 3. Aviso "+N / queda da dupla"
+
+Capturado em todas as rodadas do chefe com queda da dupla (`chefe-*-aviso-mais-N.png`): "+2", "+5", "+9" e "+11" (a
+vida estava em 1/36, então "+11" a devolve a 12/36, o piso da parte da barra). A barra sobe junto. O texto aparece,
+mas fica coberto (ver S3-8).
+
+### 4. Coop online
+
+**Transporte:** o mesmo de `tests/e2e/online-lobby.cjs`, `?online=local` (`src/net/localstore.ts`) com WebRTC de
+verdade entre as abas, e ele **funciona no contêiner** (ping 93–348 ms). Usei **duas abas do mesmo contexto**, não
+dois contextos: o `localTabStore` troca a sinalização pelo `localStorage` e pelo evento `storage`, que contextos
+diferentes não dividem. Por isso o save do coop é um só para as duas abas, e não dá para conferir o save do
+convidado separado.
+
+| Item | Resultado | Evidência |
+|---|---|---|
+| Anfitrião escolhe COOP, fase e dificuldade | ok. C cria a sala, → troca VERSUS↔COOP, ↓ ◀ ▶ fase (só as liberadas no save), ↓ ◀ ▶ dificuldade | `online-sala-*-1-anfitriao-escolhendo.png` |
+| Convidado vê a escolha antes de começar | ok. "COOP · FASE 2 · O Vau da Maré / PADRÃO · 8 vidas da dupla". Troca depois de ligado: vê DIFÍCIL · 4 vidas e depois VERSUS · FASE 1 | `*-2-convidado-ve-escolha.png`, `*-3-*`, `*-4-*` |
+| A fase roda nos dois | ok. Mesma fase, dificuldade e semente; atraso de 5 quadros; **0 divergências** em todas as rodadas (até 15 mil quadros e ~8 fins de jogo seguidos no :5176) | logs `online-*` |
+| A dupla cai e recomeça (hold) | ok. Difícil com robôs parados: 4 quedas → "A dupla caiu" nas duas abas → fase recomeça nas duas no mesmo quadro da rede (quadro − quadro do coop = 1363 nas duas), vidas 4, cenário 0. Depois, 60 s lutando: 0 divergências, troll 29/44 nas duas | `online-hold-paisagem-7/8/9-*.png` |
+| Fim da fase → mapa do coop | ok. Troll vencido online (Fácil, robô forte, cada aba no seu assento, 58 s de jogo). No :5177 as **duas** abas vão para `coop:ending` (as duas salvam, como diz a mudança da rodada 2) e, passadas as falas, para `coop:map`. No :5176 o convidado ia direto ao mapa | `online-fim-paisagem-9/10-*.png` |
+| Erros de página | 0 | logs |
+
+### 5. Sala online em paisagem e retrato
+
+1280×720 e 720×1280: nenhum botão por cima de outro, e COMEÇAR toma o lugar de CONVIDAR
+(`online-sala-paisagem-*.png`, `online-sala-retrato-*.png`). Ver S4-4 e S4-5.
+
+### Problemas da volta 3
+
+- **S2-5. `coop_2` c2: o leque (crest) pode sumir, e a fase fica sem saída.** O passe é obrigatório
+  (`mandatoryPass`), mas se o lagarto morre na água, ou a forma cai na água, o item boia 5 s e some, e não volta. Os
+  robôs ficaram de goblin e gnomo no c2 até o fim de jogo (2 de 5 rodadas). No :5177 o `formSources` de
+  `src/game/coopLevels.ts:504` só existe no papel. **O HEAD (d990d9c, "Qualidade rodada 3") já tem a "fonte de forma
+  contra trava"** (`src/game/coopscene.ts:590`, `SOURCE_F` = 180), então é conferir na próxima volta. Dono:
+  programador-jogo.
+- **S3-7. `coop_2` c2: lagarto e saída do 2º caixote difíceis.** O 1º golpe empurra o lagarto para a água, ao lado
+  do 1º caixote, e ele cospe de lá, porque fica perto demais da água (`src/game/coopLevels.ts`, cenário 2,
+  `enemies: [[2, 'lizard_tide']]`). E o pulo do 2º caixote para a margem (144 px de vão e 69 px de subida na maré
+  baixa) falhou em 3 de 5 vezes. Numa rodada, P1 caiu 15 vezes ali e voltava sempre no caixote. Sugestão: lagarto um
+  tile mais longe da água e margem direita um tile mais perto. Dono: level-designer.
+- **S3-8. Chefe: na queda da dupla, as falas cobrem o aviso.** No :5177, os dois balões ("PICO" e "PICO E
+  BOLOTA") se sobrepõem e cobrem "QUEDA DA DUPLA +9", e a faixa "VIDAS DA DUPLA: N" fica embaixo da barra e de "DE
+  OLHO EM" (`chefe-normal-simples-aviso-mais-N.png`). No HEAD a faixa já não aparece na arena
+  (`src/game/coopscene.ts:878`) e as falas entram numa fila (`coopscene.ts:893`): conferir. Dono: programador-ui.
+- **S3-9. O doc da investida não bate com o jogo.** O MECANICAS §6.1 diz que o pulo duplo passa com "±6 f de folga";
+  no jogo são ±2–3 f (medido acima). Dono: coop-mecanicas, que confere o `coopbalance.ts`.
+- **S3-10. O doc dos corações não bate com o jogo.** O MECANICAS §7 diz "3 corações cada (Fácil 4)", mas no jogo
+  qualquer golpe derruba e vira balão: `hitPlayer` chama `killFighter` direto (`src/scenes/GameScene.ts:978`). Ou o
+  doc muda, ou entram os corações. Dono: coop-mecanicas e programador-jogo.
+- **S4-4. Sala, convidado:** depois de ligado, continua o título "DIGITE O CÓDIGO DA SALA DO AMIGO"
+  (`src/scenes/OnlineScene.ts:423`, `joined()`). E os nomes aparecem como "Player 1" sem tradução: as duas abas
+  dividem o mesmo save, então os dois se chamam assim. Dono: programador-ui.
+- **S4-5. Sala em retrato:** as setas ◀ ▶ (`ax = 560`, `OnlineScene.ts:255`) encostam na borda em zigue-zague da tela.
+  Dono: programador-ui.
+- **S4-6. Ambiente:** 1 de 6 ligações da sala no :5177 não completou em 60 s (retrato). Na repetição ligou. Ver se o
+  e2e do lobby precisa de um prazo maior ou de nova tentativa. Dono: multiplayer.
+
+### O que fica para a volta 4
+
+Conferir no HEAD o S2-5 (o leque volta ao tile 1 em ~3 s) e o S3-8. Medir o caminho rápido do c1 (degrau no caixote
+na maré alta) com o robô. Rodar o coop online com dois contextos se alguém fizer uma ponte de `localStorage` (hoje
+não há).

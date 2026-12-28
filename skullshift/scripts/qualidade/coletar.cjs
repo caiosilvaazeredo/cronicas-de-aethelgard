@@ -5,7 +5,7 @@
 //
 // Uso (com o jogo rodando, de preferência uma cópia congelada):
 //   node scripts/qualidade/coletar.cjs --base http://localhost:5175 --saida validacao/qualidade/rodada-1
-//   [--so dados,sensacao,telas,fases,robos] [--fases id1,id2] [--segundos 6]
+//   [--so dados,sensacao,telas,fases,robos] [--fases id1,id2] [--segundos 6] [--repeticoes 3]
 // Saída (fora do git): dados.json, sensacao.json, capturas/, robos/, erros.txt, resumo.md
 'use strict';
 const { chromium } = require('playwright');
@@ -175,15 +175,72 @@ async function fases() {
 }
 
 // ---------- robôs jogadores em todas as fases ----------
+// R4-12: a varredura toda é a rodada 0 (semente fase × 7919 + 0). As fases abaixo ganham as rodadas 1 e 2,
+// e o aceite delas vale pela mediana das 3 (robos/mediana.json e mediana.txt).
+const REPETE = [
+  // mundos 1–2 (Maré e Pradaria)
+  'shore', 'crabs', 'hightide', 'wreck', 'deck', 'undersea', 'floodgates', 'masts', 'reef', 'sharkking',
+  'road', 'key1', 'stampede', 'gun1', 'boneyard', 'farm', 'tallgrass', 'caravan', 'windmill', 'gnollking',
+  // citadas nos aceites da rodada 4 (R4-02 a R4-06, R4-11)
+  'woods', 'mineentry', 'swampedge', 'gnomeking', 'goblinking', 'lizardking',
+  'forgegate', 'chase', 'key3', 'lavatide', 'geysers', 'forgegun', 'obsidian', 'anvil', 'magma', 'volcano',
+  'moss', 'cloudcastle',
+];
+const REPS = Number(arg('repeticoes', 3));
+const mediana = (a) => { const o = [...a].sort((x, y) => x - y); const n = o.length; return n ? (n % 2 ? o[(n - 1) / 2] : (o[n / 2 - 1] + o[n / 2]) / 2) : null; };
+/** Junta rel_<perfil>.json (rodada 0) e rel_<perfil>_r<k>.json por fase: mediana, máximo e causas. */
+function juntarRepeticoes(dir, perfis) {
+  const out = {};
+  for (const pf of perfis) {
+    const runs = [];
+    for (let k = 0; k < REPS; k++) {
+      const f = path.join(dir, k ? `rel_${pf}_r${k}.json` : `rel_${pf}.json`);
+      if (fs.existsSync(f)) runs.push(JSON.parse(fs.readFileSync(f, 'utf8')));
+    }
+    const porFase = {};
+    for (const run of runs) for (const r of run) (porFase[r.id] ??= []).push(r);
+    out[pf] = Object.fromEntries(Object.entries(porFase).map(([id, rs]) => {
+      const mortes = rs.map((r) => r.mortes);
+      // Causas por rodada, somadas e em mediana (hazard separado de hit, R4-02).
+      const nomes = [...new Set(rs.flatMap((r) => Object.keys(r.causas?.causes ?? {})))];
+      const causas = Object.fromEntries(nomes.map((c) => [c, mediana(rs.map((r) => r.causas?.causes?.[c] ?? 0))]));
+      const hot = {};
+      for (const r of rs) for (const h of r.causas?.hot ?? []) hot[h.from] = [...(hot[h.from] ?? []), h.n];
+      const vidas = rs.map((r) => r.vidasNaArena).filter((v) => v !== null && v !== undefined);
+      return [id, {
+        n: rs.length, mortes, mortesMed: mediana(mortes), mortesMax: Math.max(...mortes),
+        progressoMed: mediana(rs.map((r) => r.progresso)), causasMed: causas,
+        // Trechos de 320 px: mediana de mortes em cada um (0 nas rodadas em que não apareceu).
+        hotMed: Object.fromEntries(Object.entries(hot).map(([x, ns]) => [x, mediana([...ns, ...Array(rs.length - ns.length).fill(0)])]).filter(([, n]) => n > 0)),
+        vidasNaArena: vidas.length ? vidas : undefined,
+      }];
+    }));
+  }
+  fs.writeFileSync(path.join(dir, 'mediana.json'), JSON.stringify(out, null, 1));
+  const linhas = ['perfil       fase            n  mortes(med/max)  progresso  causas(med)            vidasNaArena'];
+  for (const [pf, fases] of Object.entries(out))
+    for (const [id, r] of Object.entries(fases)) if (r.n > 1)
+      linhas.push(`${pf.padEnd(12)} ${id.padEnd(15)} ${r.n}  ${String(r.mortesMed).padStart(5)}/${String(r.mortesMax).padEnd(9)} ${String(r.progressoMed).padStart(8)}%  ${JSON.stringify(r.causasMed).padEnd(22)} ${r.vidasNaArena ? r.vidasNaArena.join(',') : ''}`);
+  fs.writeFileSync(path.join(dir, 'mediana.txt'), linhas.join('\n') + '\n');
+  return out;
+}
 async function robos() {
   const dir = path.join(OUT, 'robos'); fs.mkdirSync(dir, { recursive: true });
   const perfis = ['agressivo', 'cauteloso', 'explorador'];
-  await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', pf], { cwd: dir, env: { ...process.env, BASE } })
+  // Com --fases, os robôs só jogam essas (as mesmas nas 3 rodadas).
+  const env = { ...process.env, BASE, ...(FASES ? { FASES } : {}) };
+  await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', pf, '0'], { cwd: dir, env })
     .then((r) => fs.writeFileSync(path.join(dir, `log_${pf}.txt`), r.o))));
   const r = await rodar('python3', [path.join(ROOT, 'scripts/bots/resumo.py')], { cwd: dir });
   // As fases coop_* não entram na varredura solo do bot.cjs (pedem dupla).
   fs.writeFileSync(path.join(dir, 'resumo.txt'), r.o + '\ncoop: medido por scripts/coop (robôs de dupla; ver docs/coop/TESTES-v1.md)\n');
-  log(`- robos: ${perfis.join(', ')} (${SECS} s por fase); resumo em robos/resumo.txt`);
+  // Rodadas 1..REPS-1, só nas fases de REPETE (ou nas de --fases). O resumo.py lê só a rodada 0 acima.
+  const rep = { ...env, FASES: FASES || REPETE.join(',') };
+  for (let k = 1; k < REPS; k++)
+    await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', `${pf}_r${k}`, String(k)], { cwd: dir, env: rep })
+      .then((r) => fs.writeFileSync(path.join(dir, `log_${pf}_r${k}.txt`), r.o))));
+  juntarRepeticoes(dir, perfis);
+  log(`- robos: ${perfis.join(', ')} (${SECS} s por fase, ${REPS} rodadas com semente); resumo em robos/resumo.txt, mediana em robos/mediana.txt`);
 }
 
 (async () => {

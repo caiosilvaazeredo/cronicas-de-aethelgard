@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { packIntent, unpackIntent } from './input';
+import { debounceEdges, packIntent, unpackIntent } from './input';
 import { emptyIntentPure, type NetIntent } from './input';
 
 const full: NetIntent = { move: 1, jump: true, guard: true, attack: true, pick: true, crouch: true, jumpHeld: true, sprint: true, attackHeld: true, up: true, reserve: true, climb: true };
@@ -37,5 +37,17 @@ describe('empacotar comandos', () => {
       expect(m >= -1 && m <= 1, String(bits)).toBe(true);
     }
     expect(unpackIntent(8).move).toBe(-1);
+  });
+});
+
+describe('borda repetida (V9)', () => {
+  const e = { ...emptyIntentPure() };
+  it('golpe, pulo e pegar ligados em dois quadros seguidos valem uma vez; o resto passa', () => {
+    const atk = packIntent({ ...e, attack: true, jump: true, pick: true, guard: true, move: 1 });
+    const out = unpackIntent(debounceEdges(atk, atk));
+    expect([out.attack, out.jump, out.pick]).toEqual([false, false, false]);
+    expect(out.guard).toBe(true);
+    expect(out.move).toBe(1);
+    expect(unpackIntent(debounceEdges(0, atk)).attack).toBe(true);
   });
 });

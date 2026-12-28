@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
-import { inviteUrl, parseInvite, seatNames } from './invite';
+import { describe, expect, it, vi } from 'vitest';
+import '../test/setup-node';
+vi.mock('phaser', async () => await import('../test/phaser-stub'));
+
+const { inviteUrl, isDefaultName, parseInvite, seatDefault, seatNames } = await import('./invite');
 
 describe('convite por link', () => {
   it('lê o código da sala do endereço (?sala=), aceitando minúsculas e espaços', () => {
@@ -23,8 +26,15 @@ describe('nomes no placar online', () => {
     expect(seatNames(0, 'Ana', 'Bia')).toEqual(['Ana', 'Bia']);
     expect(seatNames(1, 'Bia', 'Ana')).toEqual(['Ana', 'Bia']);
   });
-  it('nome padrão ("Player 1") vira o do lugar, para não ter dois "Player 1"', () => {
-    expect(seatNames(0, 'Player 1', 'Player 1')).toEqual(['Player 1', 'Player 2']);
-    expect(seatNames(1, 'Player 1', '')).toEqual(['Player 1', 'Player 2']);
+  it('nome padrão vira o do lugar, traduzido ("Jogador N"), para não ter dois iguais e nenhum "Player" no HUD', () => {
+    expect(seatNames(0, 'Player 1', 'Player 1')).toEqual(['Jogador 1', 'Jogador 2']);
+    expect(seatNames(1, 'Player 1', '')).toEqual(['Jogador 1', 'Jogador 2']);
+    expect(seatNames(1, '', 'Jogador 1')).toEqual(['Jogador 1', 'Jogador 2']);
+    expect(seatNames(0, '', '').join(' ')).not.toMatch(/Player/);
+  });
+  it('nome padrão em todas as telas: o mesmo texto do assento', () => {
+    expect(seatDefault(1)).toBe('Jogador 2');
+    expect(isDefaultName('  ')).toBe(true);
+    expect(isDefaultName('Jogador 22')).toBe(false);
   });
 });

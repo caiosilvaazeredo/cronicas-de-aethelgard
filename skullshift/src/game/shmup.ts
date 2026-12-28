@@ -334,6 +334,11 @@ export class ShmupSystem {
     });
   }
 
+  /** Onde está a montaria com o cavaleiro (para o balão das falas do voo, R4-07). */
+  riderPos(): { x: number; y: number } {
+    return { x: this.x, y: this.y };
+  }
+
   private get right(): number {
     return this.camX + this.host.halfView();
   }

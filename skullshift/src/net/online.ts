@@ -4,8 +4,9 @@ import { LEVELS, versusLevels } from '../game/level';
 import { coopIndex } from '../game/coopslot';
 import { COOP_LEVEL_IDS } from '../data/coop';
 import { inputMode } from '../ui/hotkey';
-import { hashValues } from './hash';
-import { coopSeatArgs, type LevelSig, type OnlineMatch } from './match';
+import { levelSigOf } from './hash';
+import { loadEdits } from '../editor/store';
+import { coopSeatArgs, type LevelSig, type MatchMode, type OnlineMatch } from './match';
 import { seatNames } from './invite';
 import { NetSession } from './session';
 
@@ -14,8 +15,17 @@ import { NetSession } from './session';
  * do jogo, e a saída ao menu.
  */
 let active: OnlineMatch | null = null;
+/** A sala da partida ativa (V4): fica aberta para a sinalização do reinício do ICE e sai com a partida. */
+let activeRoom: { close(): Promise<void> } | null = null;
+/** Fechar a aba ou o navegador avisa o amigo na hora ('bye'), em vez de 30 s de espera (V3). */
+let stopHide: (() => void) | null = null;
 
 export const currentOnline = (): OnlineMatch | null => active;
+
+/** Nome do amigo como o placar mostra (MPJ3-01: o padrão vira "Jogador N" do lugar dele); '' sem partida. */
+export function onlinePeerName(m: OnlineMatch | null = active): string {
+  return m ? seatNames(m.seat, m.name, m.peerName)[1 - m.seat] : '';
+}
 
 /** Controle deste jogador: o que ele estiver usando agora. */
 export function localDevice(): DeviceId {
@@ -34,26 +44,62 @@ function watchAway(match: OnlineMatch): void {
   stopAway?.();
   stopAway = null;
   if (typeof document === 'undefined') return;
-  const onVis = () => match.away(document.visibilityState === 'hidden');
+  const onVis = () => match.away(document.visibilityState === 'hidden', 'tab');
   document.addEventListener('visibilitychange', onVis);
   stopAway = () => document.removeEventListener('visibilitychange', onVis);
   match.onPeerLeft(() => stopAway?.());
 }
 
-/**
- * Assinatura da fase (V6): a fase inteira em JSON, resumida. Os dois conferem antes de começar; uma fase mexida
- * no editor (ou um jogo desatualizado) daria partidas diferentes e um desync no meio. No coop vale o id.
- */
-export const levelSig: LevelSig = (s) => {
+const levelOf = (s: Parameters<LevelSig>[0]) => {
   const i = s.mode === 'coop' ? (s.coop && COOP_LEVEL_IDS.includes(s.coop.level) ? coopIndex(s.coop.level) : -1) : s.level;
-  const def = LEVELS[i];
-  return def ? hashValues([JSON.stringify(def)]) : undefined;
+  return LEVELS[i];
 };
 
-export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
+/**
+ * Assinatura da fase (V6, V9): a fase em JSON com as chaves em ordem e sem os textos (a regra do `gameplayKey`),
+ * resumida. Os dois conferem antes de começar; uma fase mexida no editor (ou um jogo desatualizado) daria partidas
+ * diferentes e um desync no meio; uma placa traduzida, não. No coop vale o id.
+ */
+export const levelSig: LevelSig = (s) => {
+  const def = levelOf(s);
+  return def ? levelSigOf(def) : undefined;
+};
+
+/** Este aparelho tem um rascunho do editor para a fase? (o 'nope' leva `edit`, OR3-06) */
+const editedHere = (s: Parameters<LevelSig>[0]): boolean => {
+  const def = levelOf(s) as { id?: string } | undefined;
+  try {
+    return !!def?.id && !!loadEdits()[def.id];
+  } catch {
+    return false;
+  }
+};
+
+function watchHide(match: OnlineMatch): void {
+  stopHide?.();
+  stopHide = null;
+  if (typeof window === 'undefined') return;
+  const onHide = () => match.leave();
+  window.addEventListener('pagehide', onHide);
+  stopHide = () => window.removeEventListener('pagehide', onHide);
+}
+
+/** Para onde a saída leva sem destino escolhido (V2): coop → mapa do coop; Versus → a tela do online ("a sala acabou"). */
+export function leaveTarget(mode: MatchMode | null): { key: string; data?: object } {
+  if (mode === 'coop') return { key: 'coop', data: { stage: 'map' } };
+  if (mode === 'versus') return { key: 'online', data: { ended: true } };
+  return { key: 'menu', data: { stage: 'modes' } };
+}
+
+/** `room`: a sala, que fica aberta até a partida acabar (a reconexão combina o caminho novo por ela, V4). */
+export function bindOnline(game: Phaser.Game, match: OnlineMatch, room?: { close(): Promise<void> }): void {
   active = match;
+  activeRoom = room ?? null;
   match.sigOf = levelSig;
+  match.editedOf = editedHere;
   watchAway(match);
+  watchHide(match);
+  match.onPeerLeft(() => closeRoom());
   match.onStart((m) => {
     if (active !== match) return;
     const coop = m.mode === 'coop' ? m.coop : undefined;
@@ -62,6 +108,7 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
     if (m.mode === 'coop' ? !coop || !COOP_LEVEL_IDS.includes(coop.level) : !versusLevels().includes(m.level)) return leaveOnline(topScene(game));
     const level = coop ? coopIndex(coop.level) : m.level;
     const net = new NetSession({ ...m, level }, match.transport());
+    net.peerAway = () => match.peerAway;
     const mine = localDevice();
     // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.
     const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;
@@ -79,15 +126,32 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch): void {
 export function unbindOnline(match: OnlineMatch): void {
   if (active !== match) return;
   active = null;
-  stopAway?.();
-  stopAway = null;
+  unwatch();
+  closeRoom();
 }
 
-/** Sai da partida online (avisa o amigo) e volta ao menu. */
-export function leaveOnline(scene: Phaser.Scene, to: { key: string; data?: object } = { key: 'menu', data: { stage: 'modes' } }): void {
-  active?.leave();
-  active = null;
+function unwatch(): void {
   stopAway?.();
   stopAway = null;
-  scene.scene.start(to.key, to.data);
+  stopHide?.();
+  stopHide = null;
+}
+
+function closeRoom(): void {
+  const r = activeRoom;
+  activeRoom = null;
+  void r?.close().catch(() => {});
+}
+
+/**
+ * Sai da partida online (avisa o amigo). Sem destino, vai pelo modo da partida (V2): o coop ao mapa do coop, o
+ * Versus à tela do online ("a sala acabou"); sem partida, ao menu.
+ */
+export function leaveOnline(scene: Phaser.Scene, to?: { key: string; data?: object }): void {
+  const dest = to ?? leaveTarget(active ? active.mode : null);
+  active?.leave();
+  active = null;
+  unwatch();
+  closeRoom();
+  scene.scene.start(dest.key, dest.data);
 }

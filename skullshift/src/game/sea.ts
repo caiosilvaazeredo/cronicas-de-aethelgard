@@ -70,6 +70,11 @@ export interface SeaHost {
   players?(): Fighter[];
   /** Derruba `p` (sem argumento: o jogador da história). */
   killPlayer(p?: Fighter): void;
+  /**
+   * R4-02: fere `p` em vez de derrubar (bala, água-viva e coral), empurrando para longe de `fromX`.
+   * Só a história (Fácil e Padrão) liga isto; sem ele (coop, Versus, Difícil), o perigo mata como antes.
+   */
+  hurtPlayer?(p: Fighter, fromX: number): void;
   popText(x: number, y: number, text: string, color: string): void;
 }
 
@@ -88,7 +93,7 @@ export class SeaSystem {
   private phaseAt = 0;
   private warned = false;
   private levers: Lever[] = [];
-  private crates: Array<{ x: number; w: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; phase: number }> = [];
+  private crates: Array<{ x: number; w: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; phase: number; top: number }> = [];
   private planks: Array<{ x: number; w: number; top: number; zone: Phaser.GameObjects.Zone; imgs: Phaser.GameObjects.Image[]; state: 'up' | 'shaking' | 'down'; at: number; ties?: Phaser.GameObjects.Graphics }> = [];
   private cannons: Array<{ x: number; y: number; dir: number; every: number; next: number; img: Phaser.GameObjects.Image }> = [];
   private balls: Array<{ img: Phaser.GameObjects.Image; vx: number; vy: number; life: number }> = [];
@@ -133,7 +138,7 @@ export class SeaSystem {
       const zone = this.ledge(x, 0, w);
       const imgs: Phaser.GameObjects.Image[] = [];
       for (let k = 0; k < n; k++) imgs.push(s.add.image(0, 0, def.crateTex ?? 'crate').setOrigin(0, 0).setDepth(DEPTH.terrain + 0.4));
-      this.crates.push({ x, w, zone, imgs, phase: k });
+      this.crates.push({ x, w, zone, imgs, phase: k, top: NaN });
     }
     for (const [sc, t, n, h] of def.planks ?? []) {
       const x = X(sc, t) - TILE / 2 + (n * TILE) / 2;
@@ -331,8 +336,28 @@ export class SeaSystem {
     for (const c of this.crates) {
       const bob = triBob(f + 23 * c.phase);
       const top = wy - 30 + bob;
+      // Testes v1, volta 4 (S2-6): quem está em pé no caixote vai junto (subindo e descendo). Sem isto, num
+      // quadro em que o caixote sobe mais que a folga da colisão (quadro lento: vários passos de maré de uma
+      // vez), os pés ficam dentro da zona de mão única e o lutador atravessa o caixote e cai na água.
+      if (!Number.isNaN(c.top) && top !== c.top) this.carry(c.x, c.w, c.top, top - c.top);
+      c.top = top;
       this.moveLedge(c.zone, c.x, top);
       c.imgs.forEach((img, k) => img.setPosition(c.x - c.w / 2 + k * TILE + 1, top - 2));
+    }
+  }
+
+  /**
+   * Leva junto quem está em pé no topo `top` (largura `w` centrada em `x`) quando ele anda `dy`: vivo, sem
+   * subir (vy ≥ 0), com os pés na faixa [top − 3, top + 8] e o corpo sobre o caixote. Só aritmética do estado
+   * dos lutadores: igual nos dois aparelhos do online.
+   */
+  private carry(x: number, w: number, top: number, dy: number): void {
+    for (const q of this.all()) {
+      if (!q.alive || q.body.velocity.y < 0) continue;
+      if (q.feet < top - 3 || q.feet > top + 8) continue;
+      if (Math.abs(q.x - x) > w / 2 + q.body.width / 2) continue;
+      q.sprite.y += dy;
+      q.body.y += dy;
     }
   }
 
@@ -406,7 +431,7 @@ export class SeaSystem {
           sfx('hit');
         } else {
           b.life = 0;
-          this.host.killPlayer(q);
+          this.hazard(q, b.img.x);
         }
         break;
       }
@@ -420,6 +445,12 @@ export class SeaSystem {
 
   // ---------- águas-vivas e corais ----------
 
+  /** Toque num perigo do mar: fere se o host souber ferir (R4-02); senão, derruba. */
+  private hazard(p: Fighter, fromX: number): void {
+    if (this.host.hurtPlayer) this.host.hurtPlayer(p, fromX);
+    else this.host.killPlayer(p);
+  }
+
   private updateJellies(dt: number): void {
     for (const j of this.jellies) {
       j.t += dt;
@@ -427,7 +458,7 @@ export class SeaSystem {
       const k = (dsin(j.t * 0.9) + 1) / 2;
       j.sprite.y = j.top + (j.bottom - j.top) * k;
       j.sprite.x += dsin(j.t * 1.7) * 0.3;
-      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - j.sprite.x) < 30 && Math.abs(q.feet - 30 - j.sprite.y) < 40) this.host.killPlayer(q);
+      for (const q of this.all()) if (q.alive && !q.invulnerable && Math.abs(q.x - j.sprite.x) < 30 && Math.abs(q.feet - 30 - j.sprite.y) < 40) this.hazard(q, j.sprite.x);
     }
   }
 
@@ -436,7 +467,7 @@ export class SeaSystem {
       if (!p.alive || p.invulnerable) continue;
       for (const c of this.corals) {
         if (Math.abs(p.x - c.x) < 26 && p.feet > c.top - 40 && p.feet <= c.top + 4) {
-          this.host.killPlayer(p);
+          this.hazard(p, c.x);
           break;
         }
       }

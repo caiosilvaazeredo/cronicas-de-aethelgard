@@ -43,6 +43,7 @@ describe('sessão online', () => {
     const s = new NetSession(match(1), f.t);
     const now = performance.now();
     (s as unknown as { lastStepAt: number }).lastStepAt = now - 9000;
+    s.lock.peerFrame = 10; // o amigo já começou (carregando, não pergunta; V3)
     expect(s.waitStage).toBe('ask');
     s.keepWaiting();
     expect(s.waitStage).toBe('slow');
@@ -115,5 +116,80 @@ describe('rastro da divergência (V7)', () => {
       expect(z.mine + z.peer).toBeLessThanOrEqual(8);
     }
     expect(a.ses.desyncs).toEqual([]);
+  });
+});
+
+describe('ausência e carga (V3)', () => {
+  it('coop com o amigo fora da tela: não cai aos 30 s, cai aos 120 s; sem "fora", como antes', () => {
+    expect(waitStage(30000, { away: true, coop: true })).toBe('ask');
+    expect(waitStage(119000, { away: true, coop: true })).toBe('ask');
+    expect(waitStage(120000, { away: true, coop: true })).toBe('drop');
+    expect(waitStage(30000, { away: true })).toBe('drop'); // Versus continua em 30 s
+    expect(waitStage(30000, { coop: true })).toBe('drop');
+    expect(waitStage(9000, {})).toBe('ask');
+  });
+  it('o amigo ainda carrega a fase: não passa de "slow" antes dos 30 s', () => {
+    expect(waitStage(9000, { loading: true })).toBe('slow');
+    expect(waitStage(29000, { loading: true })).toBe('slow');
+    expect(waitStage(100, { loading: true })).toBe('ok');
+    expect(waitStage(30000, { loading: true })).toBe('drop');
+  });
+  it('a sessão lê o "fora" do amigo e o modo da partida', () => {
+    const f = fakeTransport();
+    const s = new NetSession({ ...match(1), mode: 'coop' }, f.t);
+    s.lock.peerFrame = 5;
+    (s as unknown as { lastStepAt: number }).lastStepAt = performance.now() - 40000;
+    expect(s.waitStage).toBe('drop');
+    s.peerAway = () => true;
+    expect(s.waitStage).toBe('ask');
+    s.lock.peerFrame = -1;
+    expect(s.peerLoading).toBe(true);
+  });
+});
+
+describe('borda repetida e pacotes (V5, V9)', () => {
+  it('golpe ligado em quadros seguidos vale 1 vez; soltar e apertar de novo vale de novo', () => {
+    const q: string[][] = [[], []];
+    const subs: Array<Array<(d: string) => void>> = [[], []];
+    const tr = (me: 0 | 1): Transport => ({ send: (d) => q[1 - me].push(d), onMessage: (cb) => subs[me].push(cb) });
+    const seen: boolean[] = [];
+    const mk = (seat: 0 | 1, atk: (f: number) => boolean) => {
+      const ses = new NetSession({ seat, seed: 9, level: 3, loadouts: [[], []], delay: 2 }, tr(seat));
+      let f = 0;
+      const scene = { sys: { step: () => void (seat === 1 && seen.push(ses.inputs[0].attack), f++) }, time: { now: 0 }, tweens: { getDelta: () => 0 }, events: { once: () => undefined } };
+      ses.attach(scene as never, () => ({ move: 0, jump: false, jumpHeld: false, guard: false, attack: atk(f), pick: false, crouch: false, sprint: false }), () => ({ hash: 1 }));
+      return () => (scene.sys.step as (t: number, d: number) => void)(0, STEP_MS);
+    };
+    // O assento 0 manda o golpe nos quadros 3, 4, 5 e 6 (seguidos), e de novo no 9.
+    const a = mk(0, (f) => (f >= 1 && f <= 4) || f === 7);
+    const b = mk(1, () => false);
+    for (let i = 0; i < 30; i++) {
+      a();
+      b();
+      for (const me of [0, 1] as const) q[me].splice(0).forEach((d) => subs[me].forEach((s) => s(d)));
+    }
+    expect(seen.filter(Boolean).length).toBe(2);
+  });
+
+  it('a 120 Hz, no máximo ~61 pacotes por segundo', () => {
+    const f = fakeTransport();
+    const s = new NetSession(match(3), f.t);
+    const scene = { sys: { step: () => undefined }, time: { now: 0 }, tweens: { getDelta: () => 0 }, events: { once: () => undefined } };
+    s.attach(scene as never, () => ({ move: 0, jump: false, jumpHeld: false, guard: false, attack: false, pick: false, crouch: false, sprint: false }), () => ({ hash: 1 }));
+    // O outro lado responde sempre (comandos de sobra), para a partida andar.
+    let t = 0;
+    const real = performance.now;
+    performance.now = () => t;
+    try {
+      for (let i = 0; i < 120; i++) {
+        t += 1000 / 120;
+        f.deliver(JSON.stringify({ m: 3, start: 0, inputs: Array.from({ length: 64 }, () => 0), ack: -1, sums: [], f: s.lock.frame, adv: 0 }));
+        (scene.sys.step as unknown as (t: number, d: number) => void)(0, 1000 / 120);
+      }
+    } finally {
+      performance.now = real;
+    }
+    expect(s.flushes).toBeLessThanOrEqual(61);
+    expect(s.flushes).toBeGreaterThanOrEqual(55);
   });
 });

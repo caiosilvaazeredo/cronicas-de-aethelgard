@@ -97,3 +97,65 @@ describe('CPU do Versus', () => {
     expect(freed).toBe(true);
   });
 });
+
+describe('CPU que disputa a vez (V8)', () => {
+  const mk = (me: object, foe: object, o: { leader?: number; goal?: number; skill?: 'easy' | 'normal' | 'hard'; rand?: () => number } = {}) =>
+    new CpuController({
+      level: level() as never,
+      self: () => me as never,
+      foe: () => foe as never,
+      goal: o.goal ?? -1,
+      itemNear: () => false,
+      dt: () => 1 / 60,
+      rand: o.rand ?? (() => 0.99),
+      leader: o.leader === undefined ? undefined : () => o.leader!,
+      skill: o.skill ?? 'normal',
+    });
+
+  it('sem a vez e com o outro a 400 px, vai atrás dele: move = sign(dx)', () => {
+    // CPU é o jogador 2 (objetivo à esquerda); o jogador 1 tem a vez e está à direita, fugindo para lá.
+    expect(mk(fighter(1000), fighter(1400), { leader: 0 }).read().move).toBe(1);
+    expect(mk(fighter(1000), fighter(600), { leader: 0, goal: 1 }).read().move).toBe(1); // objetivo e outro do mesmo lado
+    expect(mk(fighter(1000), fighter(600), { leader: 1, goal: 1 }).read().move).toBe(-1); // jogador 1, sem a vez (o 2 tem)
+  });
+
+  it('com a vez, corre para o objetivo mesmo com o outro atrás', () => {
+    expect(mk(fighter(1000), fighter(1400), { leader: 1 }).read().move).toBe(-1);
+  });
+
+  it('sem o leader (como antes): corre para o objetivo', () => {
+    expect(mk(fighter(1000), fighter(1400)).read().move).toBe(-1);
+  });
+
+  it('nível: no DIFÍCIL responde ao golpe mais vezes que no FÁCIL (mesmo sorteio)', () => {
+    let seq = 0;
+    const rnd = () => ((seq = (seq * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    const counters = (skill: 'easy' | 'hard') => {
+      seq = 7;
+      const foe = fighter(940);
+      const c = mk(fighter(1000), foe, { skill, rand: rnd });
+      let n = 0;
+      for (let k = 0; k < 400; k++) {
+        if (k % 20 === 0) (foe.state = 'attack'), (foe.attackId = k);
+        if (c.read().attack) n++;
+      }
+      return n;
+    };
+    expect(counters('hard')).toBeGreaterThan(counters('easy'));
+  });
+
+  it('a mesma sequência de sorteio dá as mesmas decisões', () => {
+    const run = () => {
+      let seq = 42;
+      const rnd = () => ((seq = (seq * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+      const foe = fighter(950);
+      const c = mk(fighter(1000), foe, { rand: rnd, leader: 0 });
+      return Array.from({ length: 200 }, (_, k) => {
+        if (k % 30 === 0) (foe.state = 'attack'), (foe.attackId = k);
+        const it = c.read();
+        return `${it.move}${+it.attack}${+it.jump}`;
+      }).join();
+    };
+    expect(run()).toBe(run());
+  });
+});

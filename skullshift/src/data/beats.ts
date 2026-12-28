@@ -388,16 +388,16 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   skyroute: [
     [1, 's', 'Voar é fácil. Difícil é lembrar que eu não devia saber fazer isso.'],
-    [2, 'f', 'Um papagaio de papel preso no telhado azul. Eu segurava a linha. Alguém pequeno ria.'],
+    [2, 'f', 'Um papagaio de papel sobre a casa azul. Eu na linha, alguém rindo.'],
   ],
   wingcastle: [
     [1, 's', 'Salões enormes, vazios. Os guardas voam em círculos sem saber por quê.'],
     [3, 'x', 'Guardam por hábito. Esqueceram o motivo. Não lhes lembres.'],
   ],
   stormflight: [
-    [1, 's', 'Trovão, raio, chuva. E eu no meio, feito de material condutor.'],
-    [2, 'f', 'Trovão longe. Uma vela na janela e uma vozinha: "Conta comigo até o trovão passar."'],
-    [3, 'x', 'Voa mais baixo. E para de olhar para a chuva.'],
+    [1, 's', 'Tempestade, chamam isto? Não chove. Só chovem inimigos.'],
+    [2, 'f', 'Trovão longe. Uma vela na janela. "Conta comigo até o trovão passar."'],
+    [3, 'x', 'Não olhes para a lua, Ossian. Olha para a frente.'],
   ],
   wingkey: [
     [1, 's', 'Uma chave no alto da torre. Sempre no alto. Nunca no chão, ao lado da porta.'],
@@ -408,9 +408,9 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Deixa que soprem. Cada um que cai, Ossian, me deixa mais perto...'],
   ],
   duskflight: [
-    [1, 's', 'Está anoitecendo. Aqui nunca tinha anoitecido antes.'],
+    [1, 's', 'O último voo com sol. Depois dele, a noite é do rei.'],
     [2, 'f', 'Penas no peitoril de uma janela. Alguém dava migalhas aos pássaros.'],
-    [3, 'x', '...O céu escurece quando o fim se aproxima. É natural. Continua.'],
+    [3, 'x', '...A noite chega quando o fim se aproxima. É natural. Continua.'],
   ],
   winggun: [
     [1, 's', 'A guarda inteira do rei no ar. Devem gostar muito dele.'],

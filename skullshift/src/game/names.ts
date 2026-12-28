@@ -1,5 +1,5 @@
 /**
- * Nomes dos jogadores (como na seleção do FIFA): o padrão ("Player 1"), o nome da conta Steam
+ * Nomes dos jogadores (como na seleção do FIFA): o padrão ("Jogador 1"), o nome da conta Steam
  * (quando o jogo roda pela Steam) ou um nome novo temporário, que vale só nesta sessão.
  *
  * Na versão Steam (Electron + Steamworks), o processo do jogo expõe o nome do usuário em
@@ -42,7 +42,12 @@ export function steamName(): string | null {
   }
 }
 
-export const defaultName = (i: number) => `Player ${i + 1}`;
+/**
+ * Nome padrão, o mesmo da sala online (R4-01): "Jogador 1". Fica em português de propósito: o
+ * gancho do `setText` o traduz pelo molde "Jogador {0}" (já em strings.json), e assim este módulo
+ * não puxa o Phaser (via `i18n`) para os testes da rede que usam `cleanName`.
+ */
+export const defaultName = (i: number): string => `Jogador ${i + 1}`;
 
 /** Opções disponíveis para o jogador i, na ordem do ◀ ▶. */
 export function nameModes(): NameMode[] {

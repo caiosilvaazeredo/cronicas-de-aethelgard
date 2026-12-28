@@ -5,7 +5,9 @@ import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES, hasUpgrade } from '../game/upgrades';
 import { setSetting, settings, sfx } from '../game/settings';
 import { nextBestOf } from '../game/series';
-import { trf } from '../i18n';
+import { defaultName } from '../game/names';
+import { CPU_SKILL_NAME, CPU_SKILLS, cpuSkill, setCpuSkill } from '../game/cpu';
+import { tr, trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { backdrop } from '../ui/backdrop';
@@ -75,7 +77,7 @@ export class LoadoutScene extends Phaser.Scene {
     hotkey(this, pillButton(this, P ? W / 2 - 280 : 520, P ? HH - 120 : 662, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? 1.3 : 0.8), 'ESC', PAD.B);
     // Linha de teclas acima da etiqueta ENTER do LUTAR (botão em escala 1: a etiqueta sobe até y 615).
     this.add
-      .text(W / 2, P ? HH - 500 : 602, 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca', {
+      .text(W / 2, P ? HH - 500 : 602, this.cpuSeat() >= 0 ? 'P1: W/S escolhe, E marca  ·  D: nível da CPU  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca' : 'P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca', {
         fontFamily: BODY_FONT,
         fontSize: P ? '22px' : '14px',
         color: '#bfd0e0',
@@ -91,8 +93,22 @@ export class LoadoutScene extends Phaser.Scene {
     kb.on('keydown-DOWN', () => this.move(1, 1));
     kb.on('keydown-PERIOD', () => this.toggle(1, this.cursor[1]));
     kb.on('keydown-T', () => this.toggleTest());
+    kb.on('keydown-D', () => this.cycleCpu());
     kb.on('keydown-ENTER', () => this.go());
     kb.on('keydown-ESC', () => this.scene.start('menu', { stage: 'modes' }));
+    this.redraw();
+  }
+
+  /** Lugar da CPU (-1: dois jogadores). */
+  private cpuSeat(): number {
+    return this.lastData.devices?.indexOf('cpu') ?? -1;
+  }
+
+  /** Nível da CPU (V8): FÁCIL → NORMAL → DIFÍCIL; fica guardado para a próxima vez. */
+  private cycleCpu(): void {
+    if (this.cpuSeat() < 0) return;
+    setCpuSkill(CPU_SKILLS[(CPU_SKILLS.indexOf(cpuSkill()) + 1) % CPU_SKILLS.length]);
+    sfx('select');
     this.redraw();
   }
 
@@ -145,7 +161,11 @@ export class LoadoutScene extends Phaser.Scene {
       const top = P ? 280 : 122;
       const x0 = P ? (pi === 0 ? 30 : W / 2 + 10) : pi === 0 ? 70 : W / 2 + 30;
       const sc = P ? 1 : 1;
-      const head = this.add.text(w / 2, 0, `${pi === 0 ? 'PLAYER 1' : 'PLAYER 2'}  ·  ${this.picks[pi].size}${this.test ? '' : '/' + MAX}`, { fontFamily: FONT, fontSize: P ? '32px' : '24px', color: PLAYER_HEX[pi], stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5, 0);
+      // VIS-09: o nome padrão traduzido ("JOGADOR 1"), e a CPU com o nível dela (toque ou D troca, V8).
+      const cpu = this.cpuSeat() === pi;
+      const who = cpu ? `${tr('CPU')} ◀ ${tr(CPU_SKILL_NAME[cpuSkill()])} ▶` : defaultName(pi).toUpperCase();
+      const head = this.add.text(w / 2, 0, `${who}  ·  ${this.picks[pi].size}${this.test ? '' : '/' + MAX}`, { fontFamily: FONT, fontSize: P ? '32px' : '24px', color: PLAYER_HEX[pi], stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5, 0);
+      if (cpu) head.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycleCpu());
       items.push(head);
       OPTS.forEach((o, k) => {
         const y = (P ? 56 : 40) + k * rowH;

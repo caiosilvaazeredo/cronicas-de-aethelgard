@@ -273,6 +273,19 @@ describe('CoopDirector: fonte de forma contra trava (R3-02)', () => {
     expect(b.log.items).toEqual([]);
   });
 
+  it('S4-9: o lagarto inimigo morre na água sem soltar o leque (ninguém pegou): o leque volta na fonte', () => {
+    const { dir, log, host, setScreen, foes } = setup('coop_2');
+    setScreen(2);
+    foes.add('crest'); // lagarto vivo no cenário: nada aparece
+    for (let n = 0; n < SOURCE_F * 2; n++) step(dir);
+    expect(log.items).toEqual([]);
+    foes.delete('crest'); // morreu na água, sem item
+    for (let n = 0; n < SOURCE_F - 1; n++) step(dir);
+    expect(log.items).toEqual([]);
+    step(dir);
+    expect(log.items).toEqual([[host.tileX(2, 1), 'crest', DROP_TTL]]);
+  });
+
   it('dois diretores com as mesmas entradas: mesmo hash a cada passo (e o contador entra nele)', () => {
     const run = (lose: number) => {
       const { dir, ps, setScreen } = setup('coop_1');
@@ -524,12 +537,12 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     // Pico (P1) vira lagarto e nada até o caixote 17; Bolota (P2) fica no 5: quem fica pede a forma.
     ps[0].x = 2 * W + 17 * 64;
     ps[1].x = 2 * W + 5 * 64;
+    ps[0].def = { id: 'lizard', head: 60 };
     drain(dir, 60);
     expect(log.speak.at(-1)).toEqual([1, LADO]);
     drain(dir, 400);
     // o passe: Pico joga, Bolota pega; "Pegou?" sai de quem jogou (Pico)
     ps[0].x = 2 * W + 7 * 64;
-    ps[0].def = { id: 'lizard', head: 60 };
     step(dir, { reserve: true });
     for (let i = 0; i < 80 && ps[1].def.id !== 'lizard'; i++) step(dir);
     expect(ps[1].def.id).toBe('lizard');
@@ -541,6 +554,25 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     const { dir, ps, log, setScreen } = setup('coop_2');
     setScreen(2);
     drain(dir);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 17 * 64;
+    ps[1].def = { id: 'lizard', head: 60 };
+    drain(dir, 60);
+    expect(log.speak.at(-1)).toEqual([0, LADO]);
+  });
+
+  it("S4-11: separados sem forma na dupla (ou só quem ficou atrás em forma), 'split' não fala; o falante é o de agora", () => {
+    const { dir, ps, log, setScreen } = setup('coop_2');
+    setScreen(2);
+    drain(dir);
+    const n = log.speak.length;
+    ps[0].x = 2 * W + 17 * 64;
+    ps[1].x = 2 * W + 5 * 64;
+    drain(dir, 200);
+    ps[1].def = { id: 'lizard', head: 60 }; // a forma com quem ficou atrás: não pede a forma
+    drain(dir, 200);
+    expect(log.speak).toHaveLength(n);
+    // trocam de lugar (a Bolota, lagarto, nadou à frente): quem pede é o Pico, que ficou atrás agora
     ps[0].x = 2 * W + 5 * 64;
     ps[1].x = 2 * W + 17 * 64;
     drain(dir, 60);

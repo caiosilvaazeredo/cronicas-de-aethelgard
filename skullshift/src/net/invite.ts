@@ -1,3 +1,4 @@
+import { defaultName } from '../game/names';
 import { CODE_ALPHABET, normalizeCode } from './room';
 
 /** Parâmetro do endereço que leva o código da sala: ...?sala=AB3CD abre o jogo direto nela. */
@@ -21,14 +22,21 @@ export function inviteUrl(href: string, code: string): string {
   return u.toString();
 }
 
-const isDefault = (n: string) => !n.trim() || /^Player \d$/.test(n.trim());
+/**
+ * Nome padrão (o jogador não escolheu um): vazio, ou o "Player N"/"Jogador N" de versões anteriores. Desde a rodada 3
+ * o jogo manda '' no 'hello' quando o nome é o padrão (o padrão traduzido de um aparelho não seria reconhecido no outro).
+ */
+export const isDefaultName = (n: string): boolean => !n.trim() || /^(Player|Jogador) \d$/.test(n.trim());
+
+/** Nome padrão do lugar (MPJ3-01): "Jogador N", traduzido (`defaultName` de game/names.ts, R4-01). */
+export const seatDefault = (seat: number): string => defaultName(seat);
 
 /**
  * Nomes [jogador 1, jogador 2] no placar online, iguais nos dois aparelhos. Quem não escolheu
- * nome (o padrão "Player 1") aparece com o nome padrão do lugar onde está.
+ * nome aparece com o nome padrão do lugar onde está ("Jogador 1" quem criou, "Jogador 2" quem entrou).
  */
 export function seatNames(seat: 0 | 1, mine: string, peer: string): [string, string] {
-  const name = (n: string, s: number) => (isDefault(n) ? `Player ${s + 1}` : n.trim());
+  const name = (n: string, s: number) => (isDefaultName(n) ? seatDefault(s) : n.trim());
   const me = name(mine, seat);
   const other = name(peer, 1 - seat);
   return seat === 0 ? [me, other] : [other, me];

@@ -17,7 +17,67 @@ export interface CpuWorld {
   /** Há item ao alcance de pegar? */
   itemNear: () => boolean;
   dt: () => number;
+  /** Sorteio da CPU. Passe o `rand` de net/random (com semente quando há uma): a mesma semente dá a mesma partida (V8). */
   rand?: () => number;
+  /** Quem tem a vez (índice do jogador; -1 = ninguém). Sem a vez, a CPU persegue o outro para tomá-la (MVP3-01). */
+  leader?: () => number;
+  /** Nível da CPU (padrão: o escolhido no Loadout, `cpuSkill()`). */
+  skill?: CpuSkill;
+}
+
+/** Níveis da CPU do Versus (V8). */
+export type CpuSkill = 'easy' | 'normal' | 'hard';
+export const CPU_SKILLS: readonly CpuSkill[] = ['easy', 'normal', 'hard'];
+export const CPU_SKILL_NAME: Record<CpuSkill, string> = { easy: 'FÁCIL', normal: 'NORMAL', hard: 'DIFÍCIL' };
+
+/**
+ * O que muda com o nível: chance de responder ao golpe no tempo do contra, reação (s), pausa entre golpes (s),
+ * de que distância persegue quem tem a vez (px) e chance de se esquivar por cima.
+ */
+export const CPU_TUNING: Record<CpuSkill, { counter: number; react: number; cool: number; chase: number; dodge: number }> = {
+  easy: { counter: 0.18, react: 0.22, cool: 0.95, chase: 700, dodge: 0.12 },
+  normal: { counter: 0.45, react: 0.12, cool: 0.55, chase: 1100, dodge: 0.25 },
+  hard: { counter: 0.7, react: 0.09, cool: 0.4, chase: 1600, dodge: 0.35 },
+};
+
+const SKILL_KEY = 'skullshift.cpuSkill';
+let skillNow: CpuSkill | null = null;
+
+/** Nível escolhido no Loadout (fica guardado no aparelho). */
+export function cpuSkill(): CpuSkill {
+  if (skillNow) return skillNow;
+  try {
+    const v = typeof localStorage !== 'undefined' ? localStorage.getItem(SKILL_KEY) : null;
+    skillNow = CPU_SKILLS.includes(v as CpuSkill) ? (v as CpuSkill) : 'normal';
+  } catch {
+    skillNow = 'normal';
+  }
+  return skillNow;
+}
+
+export function setCpuSkill(v: CpuSkill): void {
+  skillNow = v;
+  try {
+    localStorage.setItem(SKILL_KEY, v);
+  } catch {
+    /* sem armazenamento: vale só nesta sessão */
+  }
+}
+
+/** Registro do Versus contra a CPU (só no desenvolvimento): para o teste `versus-cpu.cjs` medir as partidas. */
+export interface VersusLog {
+  /** Quadros lidos por cada CPU. */
+  frames: number;
+  /** Vez tomada pela CPU (de quem estava sem ela para com ela) e quadro em que aconteceu. */
+  takes: Array<{ cpu: number; f: number }>;
+  /** Mortes vistas pela CPU (a própria e a do outro), com o quadro. */
+  deaths: Array<{ who: number; f: number }>;
+}
+
+function devLog(): VersusLog | null {
+  if (!(import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV || typeof window === 'undefined') return null;
+  const w = window as unknown as { __versusLog?: VersusLog };
+  return (w.__versusLog ??= { frames: 0, takes: [], deaths: [] });
 }
 
 const emptyIntent = (): Intent => ({ move: 0, jump: false, guard: false, attack: false, pick: false, crouch: false, jumpHeld: false, sprint: false });
@@ -31,8 +91,35 @@ export class CpuController implements Controller {
   private lastX = 0;
   private jumpHold = 0;
   private dodge = 0;
+  private readonly tune: (typeof CPU_TUNING)[CpuSkill];
+  private readonly me: number;
+  private hadLead = false;
+  private wasAlive = [true, true];
+  private frame = 0;
+  private readonly log = devLog();
 
-  constructor(private w: CpuWorld) {}
+  constructor(private w: CpuWorld) {
+    this.tune = CPU_TUNING[w.skill ?? cpuSkill()];
+    this.me = w.goal === 1 ? 0 : 1;
+    this.cool = this.tune.cool + 0.05;
+  }
+
+  /** Registro (DEV): vez tomada e mortes, sem custo fora do desenvolvimento. */
+  private note(me: Fighter, foe: Fighter | undefined): void {
+    const log = this.log;
+    if (!log) return;
+    this.frame++;
+    log.frames = Math.max(log.frames, this.frame);
+    const lead = this.w.leader?.() === this.me;
+    if (lead && !this.hadLead) log.takes.push({ cpu: this.me, f: this.frame });
+    this.hadLead = lead;
+    const alive = [this.me === 0 ? me.alive : !!foe?.alive, this.me === 1 ? me.alive : !!foe?.alive];
+    // Duas CPUs veem a mesma morte: anota uma vez só.
+    alive.forEach((a, i) => {
+      if (!a && this.wasAlive[i] && !log.deaths.some((d) => d.who === i && Math.abs(d.f - this.frame) <= 1)) log.deaths.push({ who: i, f: this.frame });
+    });
+    this.wasAlive = alive;
+  }
 
   private r(): number {
     return (this.w.rand ?? Math.random)();
@@ -42,6 +129,7 @@ export class CpuController implements Controller {
     const it = emptyIntent();
     const me = this.w.self();
     const foe = this.w.foe();
+    if (me) this.note(me, foe);
     if (!me?.alive) return it;
     const dt = this.w.dt();
     this.cool -= dt;
@@ -56,11 +144,17 @@ export class CpuController implements Controller {
     const reach = (me.def.melee?.reach ?? 70) + 10;
 
     // Direção: rumo ao objetivo; se o outro está no caminho e perto, encara e luta.
+    // Sem a vez (o outro a tem), a CPU vai atrás dele para tomá-la (MVP3-01): sem isso, só corria e esperava.
+    const lead = this.w.leader?.() ?? -1;
+    const chasing = lead === 1 - this.me && !!foe?.alive;
     let move = goal;
     let fight = false;
-    if (foe && foe.alive && level && dist < 420 && (Math.sign(dx) === goal || dist < reach)) {
+    if (foe && foe.alive && level && dist < 420 && (Math.sign(dx) === goal || dist < reach || chasing)) {
       fight = true;
       me.faceTarget = foe.x;
+      move = Math.sign(dx) || goal;
+    } else if (chasing && foe && dist < this.tune.chase) {
+      me.faceTarget = null;
       move = Math.sign(dx) || goal;
     } else me.faceTarget = null;
 
@@ -68,8 +162,8 @@ export class CpuController implements Controller {
       // O outro começou um golpe: na metade das vezes, responde no tempo do contra.
       if (foe.state === 'attack' && foe.attackId !== this.seen) {
         this.seen = foe.attackId;
-        if (dist < reach + 60 && this.r() < 0.45) this.react = 0.12 + this.r() * 0.08;
-        else if (this.r() < 0.25) this.dodge = 0.35;
+        if (dist < reach + 60 && this.r() < this.tune.counter) this.react = this.tune.react + this.r() * 0.08;
+        else if (this.r() < this.tune.dodge) this.dodge = 0.35;
       }
       if (this.react > 0 && this.react <= dt + 0.001) it.attack = true;
       if (this.dodge > 0) {
@@ -79,7 +173,7 @@ export class CpuController implements Controller {
       }
       if (dist <= reach && this.cool <= 0 && me.state !== 'attack') {
         it.attack = true;
-        this.cool = 0.55 + this.r() * 0.6;
+        this.cool = this.tune.cool + this.r() * 0.6;
       }
       // Colado: às vezes espera um pouco (dá chance ao contra) em vez de avançar.
       if (dist < reach * 0.6) {

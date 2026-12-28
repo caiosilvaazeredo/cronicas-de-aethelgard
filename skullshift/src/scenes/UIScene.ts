@@ -1,15 +1,17 @@
 import { flyCoins, rollNumber } from '../ui/juice';
-import { noTr } from '../i18n';
+import { noTr, tr, trf } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
 import Phaser from 'phaser';
 import { setMusicIntensity } from '../game/music';
-import { currentOnline, leaveOnline } from '../net/online';
+import { currentOnline, leaveOnline, onlinePeerName } from '../net/online';
+import { pingBand } from '../net/match';
 import { RESERVE_LABEL } from '../game/controls';
 import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W } from '../config';
 import { Hud } from '../game/Hud';
 import { Px } from '../ui/pixelart';
 import { LEVELS } from '../game/level';
+import { endlessHideCurrent, endlessSkipCost } from '../maker/endless';
 import { TouchPad } from '../game/touch';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
@@ -32,7 +34,7 @@ export interface VictoryInfo {
  * HUD, botões de toque, botão de menu, faixas e a parte de tela da animação de vitória.
  * É recriada quando o celular gira (o estado vem do GameScene).
  */
-type HudLike = Pick<Hud, 'setChar' | 'setScreen' | 'setGo' | 'setVisible' | 'setReserve'>;
+type HudLike = Pick<Hud, 'setChar' | 'setScreen' | 'setGo' | 'setVisible' | 'setReserve'> & Partial<Pick<Hud, 'livesSpot' | 'placeLives'>>;
 
 export class UIScene extends Phaser.Scene {
   hud?: HudLike;
@@ -121,6 +123,8 @@ export class UIScene extends Phaser.Scene {
     this.waitText = undefined;
     this.waitAsk = undefined;
     this.waitSay = '';
+    this.pingText = undefined;
+    this.pingShown = -1;
     const kb = this.input.keyboard!;
     for (const k of ['UP', 'W']) kb.on(`keydown-${k}`, () => this.pauseBox && this.selectPause(this.pauseSel - 1));
     for (const k of ['DOWN', 'S']) kb.on(`keydown-${k}`, () => this.pauseBox && this.selectPause(this.pauseSel + 1));
@@ -171,6 +175,8 @@ export class UIScene extends Phaser.Scene {
       g.reserveOn ? { labels: g.devices.map((d) => RESERVE_LABEL[d]), drop: (i) => g.dropReserve(i) } : undefined,
       g.mode === 'story' && !!LEVELS[g.levelIndex]?.shmup,
       (g.mode as string) === 'coop',
+      // R4-01: história (e livre) com 1 jogador: "OSSIAN" pequeno e as vidas junto do disco.
+      g.mode === 'story' && g.players.length === 1,
     );
     g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     this.hud.setScreen(g.screen, g.mode === 'versus' && g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
@@ -449,12 +455,17 @@ export class UIScene extends Phaser.Scene {
     else this.openPause();
   }
 
-  /** Pausa: o jogo congela e abre o menu (continuar, configurações, reiniciar, sair). */
-  openPause(): void {
+  /**
+   * Pausa: o jogo congela e abre o menu (continuar, configurações, reiniciar, sair).
+   * `confirmLeave`: online, a pergunta SIM/NÃO do SAIR DA PARTIDA (MP R3 V2 c), com NÃO em foco.
+   */
+  openPause(confirmLeave = false): void {
     const g = this.g;
     if (this.pauseBox || g.ended) return;
     // Online: a partida não para (o amigo continua jogando); só abre o menu.
     if (!g.net) g.scene.pause();
+    // MP R3 V2 (d): o amigo vê a faixa "saiu da tela" enquanto o menu está aberto.
+    else currentOnline()?.away(true);
     setMusicIntensity('calm');
     sfx('select');
     const P = VIEW.portrait;
@@ -474,10 +485,24 @@ export class UIScene extends Phaser.Scene {
       { label: 'REINICIAR FASE', act: () => g.restartMatch() },
       { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
-    // Desafio sem fim: pular a fase custa uma vida (antes de sair).
-    if (g.endless && !g.net) this.pauseRows.splice(this.pauseRows.length - 1, 0, { label: 'PASSAR FASE (−1 VIDA)', act: () => (this.closePause(), g.endlessSkipLevel()) });
-    // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo.
-    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => leaveOnline(g) }];
+    // MP R3 O2: desafio sem fim: pular é grátis ou custa uma vida (`endlessSkipCost`), e dá para
+    // pular tirando a fase do sorteio (antes de sair).
+    if (g.endless && !g.net) {
+      const skip = endlessSkipCost() === 0 ? 'PASSAR FASE (GRÁTIS)' : 'PASSAR FASE (−1 VIDA)';
+      this.pauseRows.splice(
+        this.pauseRows.length - 1,
+        0,
+        { label: skip, act: () => (this.closePause(), g.endlessSkipLevel()) },
+        { label: 'PASSAR E TIRAR DO SORTEIO', act: () => (this.closePause(), endlessHideCurrent(), g.endlessSkipLevel()) },
+      );
+    }
+    // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo, depois de um SIM (MP R3 V2 c).
+    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => this.reopenPause(true) }];
+    if (g.net && confirmLeave)
+      this.pauseRows = [
+        { label: 'NÃO', act: () => this.reopenPause(false) },
+        { label: 'SIM', act: () => leaveOnline(g) },
+      ];
     const last = this.pauseRows.length - 1;
     // Jogo da vila: sair volta para a vila (sem prêmio).
     if (!g.net && LEVELS[g.levelIndex]?.village) this.pauseRows[last] = { label: '◀ VILA', act: () => g.scene.start('village', {}) };
@@ -503,7 +528,10 @@ export class UIScene extends Phaser.Scene {
     panel.fillStyle(0x10223a, 0.97).fillRoundedRect(-pw / 2, -ph / 2, pw, ph, 22);
     panel.lineStyle(4, 0xfff7dc, 0.8).strokeRoundedRect(-pw / 2, -ph / 2, pw, ph, 22);
     items.push(panel);
-    items.push(this.add.text(0, -ph / 2 + (P ? 70 : 48), 'PAUSA', { fontFamily: FONT, fontSize: P ? '64px' : '46px', color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 10 }).setOrigin(0.5));
+    // MP R3 V2 (b): online o jogo não para, e o título diz isso (letra menor para caber no painel).
+    const title = !g.net ? 'PAUSA' : confirmLeave ? 'SAIR DA PARTIDA?' : 'MENU — A PARTIDA CONTINUA';
+    const titleSize = !g.net ? (P ? '64px' : '46px') : P ? '44px' : '30px';
+    items.push(this.add.text(0, -ph / 2 + (P ? 70 : 48), title, { fontFamily: FONT, fontSize: titleSize, color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 10 }).setOrigin(0.5));
     this.pauseRows.forEach((r, i) => {
       const y = -ph / 2 + (P ? 170 : 116) + i * rh + rh / 2;
       const bg = this.add.graphics();
@@ -544,7 +572,15 @@ export class UIScene extends Phaser.Scene {
     this.pauseBox.destroy();
     this.pauseBox = undefined;
     if (!this.g.net) this.g.scene.resume();
+    else currentOnline()?.away(false); // MP R3 V2 (d)
     setMusicIntensity('normal');
+  }
+
+  /** MP R3 V2 (c): troca o menu do online pela pergunta SIM/NÃO (ou volta dela), sem fechar a pausa. */
+  private reopenPause(confirmLeave: boolean): void {
+    this.pauseBox?.destroy();
+    this.pauseBox = undefined;
+    this.openPause(confirmLeave);
   }
 
   /** Navegação da pausa pelo teclado e controle (o jogo está parado, então a interface lê). */
@@ -564,6 +600,8 @@ export class UIScene extends Phaser.Scene {
     const stage = net && !this.g.ended ? net.waitStage : 'ok';
     const online = stage === 'ok' ? null : currentOnline();
     if (stage === 'drop') {
+      // MP R3 V2 (e): o amigo já saiu de vez: volta para fora da partida em vez de deixar a tela parada.
+      if (online?.peerLeft) return leaveOnline(this.g);
       // 30 s sem nada do amigo: desiste como se a conexão tivesse caído.
       online?.drop();
       return this.waitText?.setVisible(false), this.showWaitAsk(false);
@@ -576,18 +614,55 @@ export class UIScene extends Phaser.Scene {
         .setDepth(DEPTH.hud + 30);
     }
     if (waiting) {
-      const text =
-        stage === 'ask'
-          ? 'o amigo não responde'
-          : online?.unstable
-            ? 'conexão instável… reconectando'
-            : online?.peerAway
-              ? 'o amigo saiu da tela do jogo… esperando'
-              : 'esperando o amigo…';
-      if (text !== this.waitSay) this.waitText!.setText(say((this.waitSay = text)));
+      // MP R3 V3: o nome do amigo, há quanto tempo ele saiu da tela e se ainda está carregando a fase.
+      // Por quadro só monta a chave; o texto só é refeito quando ela muda (no máximo 1 vez por segundo).
+      const away = !!online?.peerAway && !online.unstable;
+      const loading = !away && (net?.lock.peerFrame ?? 0) < 0;
+      const secs = away ? Math.floor((net?.waitingMs ?? 0) / 1000) : 0;
+      const key = `${stage}|${online?.unstable ? 'u' : away ? 'a' : loading ? 'l' : ''}|${secs}`;
+      if (key !== this.waitSay) {
+        this.waitSay = key;
+        const who = onlinePeerName() || tr('o amigo');
+        const text = away
+          ? trf('{0} saiu da tela… esperando ({1})', who, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)
+          : stage === 'ask'
+            ? tr('o amigo não responde')
+            : online?.unstable
+              ? tr('conexão instável… reconectando')
+              : loading
+                ? trf('{0} ainda está carregando a fase…', who)
+                : tr('esperando o amigo…');
+        this.waitText!.setText(say(text));
+      }
     }
     this.waitText?.setVisible(waiting);
     this.showWaitAsk(stage === 'ask');
+  }
+
+  /** MP R3 V6: canto do ping ("● 48 ms" em verde, amarelo ou vermelho); só refaz quando o número muda. */
+  private pingText?: Phaser.GameObjects.Text;
+  private pingShown = -1;
+  private netPingTick(): void {
+    const g = this.g;
+    const online = g?.net && !g.ended ? currentOnline() : null;
+    if (!online || online.peerLeft) {
+      this.pingText?.setVisible(false);
+      return;
+    }
+    const ms = currentOnline()?.rttNow ?? 0;
+    if (!this.pingText?.active) {
+      this.pingText = noTr(
+        this.add
+          .text(W - 16, (VIEW.portrait ? PORTRAIT.hudH : 0) + 12, '', { fontFamily: FONT, fontSize: '22px', color: '#7be07b', stroke: '#10223a', strokeThickness: 5 })
+          .setOrigin(1, 0)
+          .setDepth(DEPTH.hud + 2),
+      );
+      this.pingShown = -1;
+    }
+    this.pingText.setVisible(true);
+    if (ms === this.pingShown) return;
+    this.pingShown = ms;
+    this.pingText.setText(`● ${ms} ms`).setColor({ good: '#7be07b', ok: '#ffd84a', bad: '#ff6a5a' }[pingBand(ms)]);
   }
 
   private showWaitAsk(on: boolean): void {
@@ -610,6 +685,7 @@ export class UIScene extends Phaser.Scene {
   update(): void {
     this.goalTick();
     this.netWaitTick();
+    this.netPingTick();
     this.coopHud?.update();
     if (this.chooseBox && !this.pauseBox) {
       const cp = this.input.gamepad?.gamepads.find((p) => p && p.connected);
@@ -1087,26 +1163,47 @@ export class UIScene extends Phaser.Scene {
     this.infoText.setText(text);
   }
 
-  /** Vidas da fase (modo história): caveirinhas no canto; null = infinitas (∞). */
+  /**
+   * Vidas da fase (modo história): caveirinhas no canto; null = infinitas (∞). Solo (R4-01): a
+   * fileira fica embaixo do "OSSIAN", encostada ao disco, e com mais de 5 vira "caveira x N".
+   */
   setLives(left: number | null, max: number): void {
     this.livesBox?.destroy();
     const P = VIEW.portrait;
     const items: Phaser.GameObjects.GameObject[] = [];
     makeLifeArt(this);
+    const spot = this.hud?.livesSpot?.();
     // Caveiras de pixel 3× (4× em pé), na escala inteira do resto do HUD; vazias em cinza (sem alfa).
-    const s = P ? 4 : 3;
+    const s = spot?.s ?? (P ? 4 : 3);
+    const font = spot ? `${spot.font}px` : P ? '34px' : '24px';
+    const half = (11 * s) / 2;
+    const count = (t: string) => this.add.text(half + 6, 0, t, { fontFamily: FONT, fontSize: font, color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5);
+    let width = half;
     if (left === null) {
       items.push(this.add.image(0, 0, 'life_skull').setScale(s / 3));
-      items.push(this.add.text(P ? 30 : 24, 0, 'x ∞', { fontFamily: FONT, fontSize: P ? '34px' : '24px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5));
+      const t = count('x ∞');
+      if (!spot) t.setX(P ? 30 : 24);
+      items.push(t);
+      width = t.x + t.width;
+    } else if (spot && max > 5) {
+      // Fácil (muitas vidas): uma caveira e o número, para o bloco não chegar no MENU.
+      items.push(this.add.image(0, 0, left > 0 ? 'life_skull' : 'life_skull_off').setScale(s / 3));
+      const t = noTr(count(`x ${left}`));
+      items.push(t);
+      width = t.x + t.width;
     } else {
+      // Solo: da esquerda para a direita, a partir do disco; no canto, da direita para a esquerda.
+      const step = spot ? spot.step : -(P ? 50 : 38);
       for (let i = 0; i < max; i++) {
         const on = i < left;
-        items.push(this.add.image(-i * (P ? 50 : 38), 0, on ? 'life_skull' : 'life_skull_off').setScale(s / 3));
+        items.push(this.add.image(i * step, 0, on ? 'life_skull' : 'life_skull_off').setScale(s / 3));
       }
+      width = Math.max(0, max - 1) * Math.abs(step) + half;
     }
-    const x = left === null ? W - (P ? 130 : 96) : W - (P ? 40 : 30);
-    const y = P ? PORTRAIT.topPad + 60 : 30;
+    const x = spot ? spot.x : left === null ? W - (P ? 130 : 96) : W - (P ? 40 : 30);
+    const y = spot ? spot.y : P ? PORTRAIT.topPad + 60 : 30;
     this.livesBox = this.add.container(x, y, items).setDepth(DEPTH.hud + 2);
+    this.hud?.placeLives?.(width);
     if (left !== null && left < max) this.tweens.add({ targets: this.livesBox, scale: { from: 1.25, to: 1 }, duration: 300, ease: 'Back.easeOut' });
   }
 
@@ -1255,6 +1352,8 @@ export class UIScene extends Phaser.Scene {
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
         if (online?.peerLeft) againBtn.setVisible(false);
+        // MP R3 V6: o amigo pediu a revanche antes.
+        online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', onlinePeerName())))));
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
         if (g.replay && g.mode === 'versus') {
           const rx = side ? W - 150 : W / 2;

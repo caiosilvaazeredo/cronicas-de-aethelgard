@@ -5,15 +5,21 @@ import { setFreePlay } from '../game/progress';
 import { backdrop } from '../ui/backdrop';
 import { encodeLevel, decodeLevelWhy, type DecodeWhy } from '../editor/tools';
 import { mountMaker, setMakerReturn } from '../maker/slot';
-import { MAKER_MAX, MAKER_STYLES, SHARE_TEXT, blankLevel, filterByTag, filterFav, getMaker, codeProven, importCheck, importMakerWhy, makerCount, officeStyle, makerDesc, makerHeld, makerHeldCount, makerGhost, makerGoal, makerLevels, makerStats, makerName, makerTags, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
-import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPoolInfo, endlessRun, endlessTakeResult, type EndlessResult } from '../maker/endless';
+import { MAKER_MAX, MAKER_STYLES, SHARE_TEXT, authorProven, blankLevel, filterByTag, filterFav, getMaker, codeProven, importCheck, importMakerWhy, makerCount, officeStyle, makerDesc, makerHeldCount, makerGhost, makerGoal, makerLevels, makerStats, makerName, makerOverBudget, makerTags, makerUids, putMaker, removeMaker, replaceMaker, setMakerFav, setMakerInfo, setMakerStars, shareEd, shareKept, sortMakers, type ImportCheck, type MakerLevel, type MakerSort } from '../maker/store';
+import { ENDLESS_BONUS_EVERY, ENDLESS_LIVES, ENDLESS_MIN, endlessBegin, endlessBest, endlessCurrent, endlessEnd, endlessPoolInfo, endlessRun, endlessTakeResult, endlessUnhideAll, type EndlessResult } from '../maker/endless';
+import { levelLink } from '../maker/link';
 import type { Editable } from '../editor/model';
 import { saneEditable } from '../editor/sane';
 import { DESC_MAX, goalKey, MAKER_TAGS, TAGS_MAX, tagText } from '../editor/goals';
 import { steamPresence } from '../game/platform';
 import { COOP_LEVEL_IDS } from '../data/coop';
-import { formatShort, looksShort, resolveShort, shortFor, shortOf } from '../maker/shortcode';
+import { formatShort, looksShort, resolveShort, shortFor } from '../maker/shortcode';
 import { WORLDS_MAX, WORLD_LEVELS_MAX, WORLD_NAME_MAX, readWorlds, worldAdd, worldBegin, worldCurrent, worldDone, worldEnd, worldOpen, worldRemove, worldRename, worldRun, worldSetLevels, worldTakeResult, writeWorlds, type MakerWorld } from '../maker/worlds';
+
+/** O1: frase do ENVIAR/COPIAR quando vai o link (o link vem depois, no fim). */
+const SHARE_LINK_TEXT = 'Joga minha fase "{0}" no Skullshift! Toque no link para abrir:';
+/** OR3-03: acima disto (a frase com o código), muitos mensageiros cortam ou recusam. */
+const SHARE_BIG = 1900;
 
 /**
  * Oficina de fases: criar, editar, vencer (prova de conclusão) e compartilhar fases por código,
@@ -91,7 +97,21 @@ const CSS = `
 .mk-pick .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .mk-pick .n{font:400 18px/1 'Anak Manja PT',system-ui,sans-serif;width:22px;text-align:center}
 .mk-warn{font-size:14px;font-weight:700;color:#a03a00;margin:6px 0}
-@media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}}
+.mk-ftog{display:none}
+.mk-actc{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;width:min(720px,100%);margin-top:6px}
+.mk-actc .mk-card{flex:1 1 240px;cursor:pointer;align-items:center;text-align:center;font:400 20px/1.2 'Anak Manja PT',system-ui,sans-serif;color:#10223a;padding:18px 12px}
+.mk-actc .mk-card:hover,.mk-actc .mk-card:focus-visible{background:#fff;outline:3px solid #ffb020;outline-offset:1px}
+.mk-actc .mk-card small{font:14px/1.3 'Matcha Style',system-ui,sans-serif;color:#3a4a60}
+.mk-row.share{flex-direction:row-reverse;justify-content:flex-start}
+.mk-modal details{margin:10px 0 4px;border:2px dashed #10223a;border-radius:12px;padding:6px 10px;background:rgba(255,255,255,.5)}
+.mk-modal summary{cursor:pointer;font:400 17px/1.2 'Anak Manja PT',system-ui,sans-serif}
+@media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}
+.mk{padding:10px 8px 20px}.mk h1{font-size:28px}.mk .sub{font-size:13px;margin:4px 0 8px}
+.mk-bar{flex-wrap:nowrap;gap:6px;margin-bottom:8px}.mk-bar .mk-b{font-size:13px;padding:7px 9px 5px;border-width:3px;box-shadow:0 3px 0 #10223a;white-space:nowrap}
+.mk-tabs{margin-bottom:8px;gap:4px}.mk-tab{font-size:13px;padding:6px 8px 4px;white-space:nowrap}
+.mk-filter{margin-bottom:8px;gap:4px}.mk-ft{font-size:13px;padding:4px 9px}
+.mk-ftog{display:inline-block}.mk-tags:not(.open) .mk-ft:not(.mk-ftog){display:none}
+.mk-row.share{flex-direction:column;align-items:stretch}}
 `;
 
 export class MakerScene extends Phaser.Scene {
@@ -103,8 +123,17 @@ export class MakerScene extends Phaser.Scene {
   private sort: MakerSort = 'recent';
   private favOnly = false;
 
+  /** O1: código que chegou pelo link (`#fase=`) ou por outra tela: abre o "Jogar código" preenchido. */
+  private pending: string | null = null;
+  /** Celular: etiquetas abertas no chip "# Filtrar ▾". */
+  private tagsOpen = false;
+
   constructor() {
     super('maker');
+  }
+
+  init(data?: { code?: unknown }): void {
+    this.pending = typeof data?.code === 'string' && data.code ? data.code : null;
   }
 
   create(): void {
@@ -128,8 +157,12 @@ export class MakerScene extends Phaser.Scene {
     if (worldRun()) worldEnd();
     const wres = worldTakeResult();
     if (wres) this.tab = 'worlds';
+    const code = this.pending;
+    this.pending = null;
+    if (code) this.tab = 'code';
     this.render();
-    if (res) this.endlessSummary(res);
+    if (code) this.codeDialog(code);
+    else if (res) this.endlessSummary(res);
     else if (wres) this.worldSummary(wres);
     const esc = (e: KeyboardEvent) => {
       if (e.key !== 'Escape' || !this.root || this.scene.isPaused()) return;
@@ -214,7 +247,12 @@ export class MakerScene extends Phaser.Scene {
       return;
     }
     const mine = all.filter((l) => l.from === this.tab);
-    if (this.tab === 'code') {
+    const refocus = () => {
+      const k = keep ? r.querySelector<HTMLElement>(`[data-k="${window.CSS.escape(keep)}"]`) : null;
+      (k ?? (bar.firstElementChild as HTMLButtonElement | null))?.focus();
+    };
+    // MOJ3-07: a aba Baixadas vazia não mostra o sem fim (um modo que ainda não dá para entender).
+    if (this.tab === 'code' && mine.length) {
       const eb = document.createElement('div');
       eb.className = 'mk-bar';
       // Abaixo do mínimo, o botão já diz quanto falta: "(2/3)".
@@ -228,10 +266,41 @@ export class MakerScene extends Phaser.Scene {
       e.className = 'mk-empty';
       e.textContent = this.tab === 'me' ? tr('Nenhuma fase ainda. Crie a primeira!') : tr('Nenhuma fase baixada. Peça um código a um amigo.');
       r.appendChild(e);
+      // MOJ3-07: dois cartões de ação no vazio (criar; colar o código de um amigo).
+      const acts = document.createElement('div');
+      acts.className = 'mk-actc';
+      const act = (k: string, title: string, hint: string, fn: () => void) => {
+        const c = document.createElement('button');
+        c.className = 'mk-card';
+        c.dataset.k = k;
+        const t = document.createElement('span');
+        t.textContent = title;
+        const h2 = document.createElement('small');
+        h2.textContent = hint;
+        c.append(t, h2);
+        c.addEventListener('click', fn);
+        acts.appendChild(c);
+      };
+      if (this.tab === 'me') act('empty-create', `＋ ${tr('Criar a primeira fase (3 min)')}`, tr('Escolha um estilo e desenhe no editor.'), () => this.createDialog());
+      act('empty-code', `⌨ ${tr('Recebeu um código? Cole aqui')}`, tr('O código de um amigo começa com SKS1-.'), () => this.codeDialog());
+      r.appendChild(acts);
+      refocus();
       return;
     }
     const filter = document.createElement('div');
-    filter.className = 'mk-filter';
+    // MOJ3-04: no celular as etiquetas ficam num chip "# Filtrar ▾" (abre e fecha); no computador, abertas.
+    filter.className = `mk-filter mk-tags${this.tagsOpen ? ' open' : ''}`;
+    const tog = document.createElement('button');
+    tog.className = `mk-ft mk-ftog${this.tag ? ' on' : ''}`;
+    const cur = this.tag ? MAKER_TAGS.find((t) => t.id === this.tag) : undefined;
+    tog.textContent = `# ${cur ? tr(cur.text) : tr('Filtrar')} ${this.tagsOpen ? '▴' : '▾'}`;
+    tog.setAttribute('aria-expanded', String(this.tagsOpen));
+    tog.dataset.k = 'tags-toggle';
+    tog.addEventListener('click', () => {
+      this.tagsOpen = !this.tagsOpen;
+      this.render();
+    });
+    filter.appendChild(tog);
     for (const t of [{ id: null as string | null, text: 'Todas' }, ...MAKER_TAGS]) {
       const f = document.createElement('button');
       f.className = `mk-ft${this.tag === t.id ? ' on' : ''}`;
@@ -248,10 +317,6 @@ export class MakerScene extends Phaser.Scene {
     if (this.tab === 'code') r.appendChild(this.sortBar());
     const byTag = filterByTag(mine, this.tag);
     const list = this.tab === 'code' ? this.codeList() : byTag;
-    const refocus = () => {
-      const k = keep ? r.querySelector<HTMLElement>(`[data-k="${window.CSS.escape(keep)}"]`) : null;
-      (k ?? (bar.firstElementChild as HTMLButtonElement | null))?.focus();
-    };
     if (!list.length) {
       const e = document.createElement('div');
       e.className = 'mk-empty';
@@ -346,7 +411,8 @@ export class MakerScene extends Phaser.Scene {
     const { pool } = info;
     const b = this.modal(`∞ ${tr('DESAFIO SEM FIM')}`);
     const p = document.createElement('p');
-    p.textContent = trf('Fases baixadas em sequência, sorteadas. Você tem {0} vidas: morrer, perder o desafio da fase ou pular custa uma. Vida extra a cada {1} fases.', ENDLESS_LIVES, ENDLESS_BONUS_EVERY);
+    // MOP3-01: pular é de graça antes de morrer na fase ou depois de 3 mortes nela.
+    p.textContent = trf('Fases baixadas em sequência, sorteadas. Você tem {0} vidas: morrer ou perder o desafio da fase custa uma. Pular é grátis antes da 1ª morte na fase ou depois de 3. Vida extra a cada {1} fases.', ENDLESS_LIVES, ENDLESS_BONUS_EVERY);
     const best = document.createElement('div');
     best.className = 'mk-lbl';
     best.textContent = (endlessBest() === 1 ? tr('Recorde: 1 fase') : trf('Recorde: {0} fases', endlessBest()));
@@ -355,6 +421,7 @@ export class MakerScene extends Phaser.Scene {
     // MOJ2-03/MOP2-06: de onde vem o número do sorteio ("3 baixadas · 1 ⚠ sem prova não entra · 2 no sorteio").
     const parts = [info.total === 1 ? tr('1 baixada') : trf('{0} baixadas', info.total)];
     if (info.semProva) parts.push(info.semProva === 1 ? tr('1 ⚠ sem prova não entra') : trf('{0} ⚠ sem prova não entram', info.semProva));
+    if (info.tiradas) parts.push(info.tiradas === 1 ? tr('1 tirada') : trf('{0} tiradas', info.tiradas));
     if (info.filtradas) parts.push(info.filtradas === 1 ? tr('1 fora do filtro') : trf('{0} fora do filtro', info.filtradas));
     parts.push(pool.length === 1 ? tr('1 fase no sorteio') : trf('{0} fases no sorteio', pool.length));
     cnt.textContent = parts.join(' · ');
@@ -384,6 +451,14 @@ export class MakerScene extends Phaser.Scene {
           this.endlessDialog();
         }, 'blue sm');
       }
+    }
+    // MOP3-01 (b): as fases tiradas do sorteio na pausa voltam com um toque.
+    if (info.tiradas) {
+      this.btn(row, tr('Devolver as tiradas'), () => {
+        endlessUnhideAll();
+        this.render();
+        this.endlessDialog();
+      }, 'blue sm').dataset.k = 'unhide';
     }
     const cancel = this.btn(row, tr('Cancelar'), () => b.parentElement?.remove(), 'sm');
     const go = this.btn(row, `▶ ${tr('COMEÇAR')}`, () => {
@@ -453,6 +528,9 @@ export class MakerScene extends Phaser.Scene {
     if (st) chip(tr(st.name));
     if (lv.from === 'code') {
       chip(tr('Baixada'), 'dl');
+      // MOP3-01 (c): de quem é o ✓ (o autor venceu, veio no código; ou você venceu aqui).
+      if (authorProven(lv)) chip(`✓ ${tr('O autor venceu')}`, 'ok');
+      if (lv.clears > 0) chip(`✓ ${tr('Você venceu')}`, 'ok');
       // O5: código sem a prova da Oficina (editor da campanha, montado à mão): pode ser impossível.
       if (!lv.cleared) chip(`⚠ ${tr('Sem prova')}`, 'no');
     } else if (lv.cleared) chip(`✓ ${tr('Concluída')}`, 'ok');
@@ -461,6 +539,13 @@ export class MakerScene extends Phaser.Scene {
     if (ver > 1) chip(trf('v{0}', ver));
     for (const id of makerTags(lv)) chip(`# ${tr(tagText(id) ?? id)}`, 'tg');
     c.appendChild(chips);
+    if (lv.from === 'code' && lv.pruned) {
+      // OR3-04: o saneamento tirou algo que este jogo não conhece.
+      const w = document.createElement('div');
+      w.className = 'mk-warn';
+      w.textContent = `⚠ ${tr('Parte desta fase é de uma versão mais nova do jogo e ficou de fora. Atualize o jogo para jogá-la como o autor fez.')}`;
+      c.appendChild(w);
+    }
     if (lv.from === 'code') c.appendChild(this.rating(lv));
     const ss = makerStats(lv);
     const stats = document.createElement('div');
@@ -485,8 +570,7 @@ export class MakerScene extends Phaser.Scene {
       stats.appendChild(g);
     }
     if (ss.deadliest) stat(`☠ ${trf('Mais mortes: cenário {0} ({1})', ss.deadliest.screen + 1, ss.deadliest.deaths)}`);
-    const sc = shortOf(lv.uid);
-    if (sc) stat(`#${formatShort(sc)}`);
+    // MOJ3-01: o código curto (só deste navegador) saiu do cartão; fica no compartilhar, recolhido.
     c.appendChild(stats);
     const acts = document.createElement('div');
     acts.className = 'mk-acts';
@@ -504,7 +588,9 @@ export class MakerScene extends Phaser.Scene {
   /** Mundos guardados (fases apagadas já saem pelo saneamento). */
   private worlds(): MakerWorld[] {
     // Fase guardada à parte (esta versão não abre) continua no mundo: some só a fase apagada.
-    return readWorlds((u) => !!getMaker(u) || makerHeld(u));
+    // OR3-01: uma leitura só (antes, uma leitura completa por fase de mundo).
+    const uids = makerUids();
+    return readWorlds((u) => uids.has(u));
   }
 
   private saveWorlds(list: MakerWorld[], note?: HTMLElement): boolean {
@@ -690,9 +776,11 @@ export class MakerScene extends Phaser.Scene {
         row.className = 'mk-pick';
         const t = document.createElement('span');
         t.className = 't';
-        t.textContent = `${lv.name} — ${styleOf(lv)}`;
+        // MOP3-06: fase sem prova trancaria o resto do mundo; o ＋ fica desligado até vencer.
+        t.textContent = `${lv.cleared ? '✓' : '⚠'} ${lv.name} — ${styleOf(lv)}`;
         row.appendChild(t);
-        iconBtn(row, '＋', tr('Pôr no mundo'), `add-${lv.uid}`, () => pick.push(lv.uid), full);
+        if (!lv.cleared) row.title = tr('Vença a fase antes de pôr no mundo.');
+        iconBtn(row, '＋', lv.cleared ? tr('Pôr no mundo') : tr('Vença a fase antes de pôr no mundo.'), `add-${lv.uid}`, () => pick.push(lv.uid), full || !lv.cleared);
         pool.appendChild(row);
       }
       if (!all.length) {
@@ -843,7 +931,7 @@ export class MakerScene extends Phaser.Scene {
     this.btn(row, `✎ ${tr('CRIAR E EDITAR')}`, () => {
       const lv = blankLevel(pick, name.value.trim() || tr('Fase sem nome'));
       if (!putMaker(lv)) {
-        note.textContent = tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+        note.textContent = makerOverBudget() ? tr('Oficina cheia (espaço): apague alguma baixada.') : tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
         return;
       }
       b.parentElement?.remove();
@@ -922,13 +1010,14 @@ export class MakerScene extends Phaser.Scene {
     ta.focus();
   }
 
-  private codeDialog(): void {
+  private codeDialog(prefill = ''): void {
     const b = this.modal(tr('Jogar código'));
     const note = document.createElement('div');
     note.className = 'mk-note';
     note.textContent = tr('Cole o código de um amigo (SKS1-…) ou digite um código curto deste navegador.');
     const ta = document.createElement('textarea');
     ta.placeholder = tr('SKS1-… ou ABC-DEF-GHJ');
+    ta.value = prefill;
     b.append(note, ta);
     const row = document.createElement('div');
     row.className = 'mk-row';
@@ -984,7 +1073,8 @@ export class MakerScene extends Phaser.Scene {
         if (res.err === 'invalid') note.textContent = tr('Código de fase com defeito: a fase não abre. Peça o código de novo ao amigo.');
         else {
           // O3: cheia ou sem espaço: a fase é boa, só não dá para guardar; dá para jogar mesmo assim.
-          note.textContent = res.err === 'full' ? trf('Oficina cheia ({0} fases). Apague alguma para guardar esta.', MAKER_MAX) : tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).');
+          // OR3-02: cheia por espaço (orçamento) ou por quantidade.
+          note.textContent = res.err !== 'full' ? tr('Não deu para salvar neste navegador (armazenamento cheio ou bloqueado).') : makerCount() >= MAKER_MAX ? trf('Oficina cheia ({0} fases). Apague alguma para guardar esta.', MAKER_MAX) : tr('Oficina cheia (espaço): apague alguma baixada.');
           if (!row.querySelector('[data-k="play-unsaved"]')) {
             this.btn(row, `▶ ${tr('Jogar sem guardar')}`, () => {
               b.parentElement?.remove();
@@ -1080,39 +1170,34 @@ export class MakerScene extends Phaser.Scene {
       return;
     }
     const code = await encodeLevel('maker', ed);
+    // O1: o link abre a Oficina do amigo com o código colado (fase grande demais para link: só o texto).
+    const url = levelLink(code);
+    const msg = trf(SHARE_TEXT, lv.name, code);
+    const sendText = url ? `${trf(SHARE_LINK_TEXT, lv.name)} ${url}` : msg;
     const p = document.createElement('div');
     p.className = 'mk-note';
-    p.textContent = tr('Mande este código para um amigo. Ele cola em "Jogar código".');
+    p.textContent = url ? tr('Mande o link para um amigo: ele abre o jogo com a fase pronta. Ou mande o código, que ele cola em "Jogar código".') : tr('Mande este código para um amigo. Ele cola em "Jogar código".');
     const ta = document.createElement('textarea');
     ta.value = code;
     ta.readOnly = true;
-    b.append(p, ta);
-    // MOJ2-09: a baixada sem prova continua sem prova para quem receber.
-    if (lv.from === 'code' && !lv.cleared) {
+    // OR3-03: o tamanho e o aviso para mensageiros com limite (a frase também conta).
+    const size = document.createElement('div');
+    size.className = 'mk-cnt';
+    size.textContent = trf('{0} letras', code.length);
+    b.append(p, ta, size);
+    if (msg.length > SHARE_BIG) {
       const w = document.createElement('div');
       w.className = 'mk-warn';
-      w.textContent = `⚠ ${tr('Esta fase está sem prova: quem receber também vai ver "Sem prova", e ela fica fora do desafio sem fim.')}`;
+      w.textContent = `⚠ ${tr('Grande para o Discord: use Copiar só o código, mande pelo WhatsApp ou como arquivo.')}`;
       b.appendChild(w);
     }
-    const sc = shortFor(lv.uid, code);
-    if (sc) {
-      const shown = formatShort(sc);
-      const l = document.createElement('div');
-      l.className = 'mk-lbl';
-      l.textContent = tr('Código curto');
-      const line = document.createElement('div');
-      line.className = 'mk-short';
-      const big = document.createElement('div');
-      big.className = 'mk-big';
-      big.textContent = shown;
-      line.appendChild(big);
-      const cs = this.btn(line, `⎘ ${tr('COPIAR')}`, () => {
-        void navigator.clipboard?.writeText(shown).then(() => (cs.textContent = `✓ ${tr('COPIADO')}`)).catch(() => undefined);
-      }, 'sm');
+    // MOJ2-09 / MOP3-02: quem receber vê "Sem prova" sempre que a cópia não leva a prova do autor
+    // (mesmo depois de você vencer aqui).
+    if (lv.from === 'code' && !(lv.ed.props?.share && shareKept(lv))) {
       const w = document.createElement('div');
-      w.className = 'mk-note';
-      w.textContent = tr('Este código curto só funciona neste navegador. Para levar a fase a outro computador, use o código longo.');
-      b.append(l, line, w);
+      w.className = 'mk-warn';
+      w.textContent = `⚠ ${lv.clears > 0 ? tr('Você venceu, mas a prova é do autor: quem receber vai ver "Sem prova".') : tr('Esta fase está sem prova: quem receber também vai ver "Sem prova", e ela fica fora do desafio sem fim.')}`;
+      b.appendChild(w);
     }
     const rev = getMaker(lv.uid)?.rev ?? 0;
     if (lv.from === 'me' && rev > 1) {
@@ -1123,24 +1208,58 @@ export class MakerScene extends Phaser.Scene {
     }
     // Rótulo "v{n}" no cartão pode ter mudado.
     if (lv.from === 'me') this.render();
+    // MOJ3-01: botões na ordem de importância (o principal primeiro; no celular, Fechar por último).
     const row = document.createElement('div');
-    row.className = 'mk-row';
-    this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'sm');
-    // MOJ2-02: COPIAR leva uma frase que diz ao amigo o que fazer; "só o código" fica ao lado.
-    const only = this.btn(row, tr('Copiar só o código'), () => {
-      ta.select();
-      void navigator.clipboard?.writeText(code).then(() => (only.textContent = `✓ ${tr('COPIADO')}`)).catch(() => document.execCommand('copy'));
-    }, 'sm');
-    const msg = trf(SHARE_TEXT, lv.name, code);
-    const cp = this.btn(row, `⎘ ${tr('COPIAR')}`, () => {
-      void navigator.clipboard?.writeText(msg).then(() => (cp.textContent = `✓ ${tr('COPIADO')}`)).catch(() => {
-        ta.value = msg;
+    row.className = 'mk-row share';
+    const copyMsg = (btn: HTMLButtonElement, text: string) => {
+      void navigator.clipboard?.writeText(text).then(() => (btn.textContent = `✓ ${tr('COPIADO')}`)).catch(() => {
+        ta.value = text;
         ta.select();
         document.execCommand('copy');
       });
-    }, 'go sm');
+    };
+    const canShare = typeof navigator.share === 'function';
+    if (canShare) {
+      const send = this.btn(row, `${tr('ENVIAR')} ↗`, () => {
+        navigator.share({ title: lv.name, text: url ? trf(SHARE_LINK_TEXT, lv.name) : msg, ...(url ? { url } : {}) }).catch((e: unknown) => {
+          // Fechou a janela de enviar: nada a fazer. Outro erro: copia.
+          if ((e as { name?: string })?.name !== 'AbortError') copyMsg(send, sendText);
+        });
+      }, 'go sm');
+      send.dataset.k = 'share-send';
+    }
+    const cp = this.btn(row, `⎘ ${tr('COPIAR')}`, () => copyMsg(cp, sendText), canShare ? 'blue sm' : 'go sm');
+    cp.dataset.k = 'share-copy';
+    const only = this.btn(row, tr('Copiar só o código'), () => {
+      ta.value = code;
+      ta.select();
+      void navigator.clipboard?.writeText(code).then(() => (only.textContent = `✓ ${tr('COPIADO')}`)).catch(() => document.execCommand('copy'));
+    }, 'sm');
+    this.btn(row, tr('Fechar'), () => b.parentElement?.remove(), 'sm');
     b.appendChild(row);
-    ta.select();
+    // MOJ3-01: o código curto não viaja: fica recolhido, depois dos botões que levam a fase ao amigo.
+    const sc = shortFor(lv.uid, code);
+    if (sc) {
+      const shown = formatShort(sc);
+      const det = document.createElement('details');
+      const sum = document.createElement('summary');
+      sum.textContent = `${tr('Só neste navegador')} ▸`;
+      const line = document.createElement('div');
+      line.className = 'mk-short';
+      const big = document.createElement('div');
+      big.className = 'mk-big';
+      big.textContent = shown;
+      line.appendChild(big);
+      const cs = this.btn(line, tr('Copiar código curto'), () => {
+        void navigator.clipboard?.writeText(shown).then(() => (cs.textContent = `✓ ${tr('COPIADO')}`)).catch(() => undefined);
+      }, 'sm');
+      const w = document.createElement('div');
+      w.className = 'mk-note';
+      w.textContent = tr('Este código curto só funciona neste navegador. Para levar a fase a outro computador, use o código longo.');
+      det.append(sum, line, w);
+      b.appendChild(det);
+    }
+    (row.firstElementChild as HTMLButtonElement | null)?.focus();
   }
 
   private confirmDelete(lv: MakerLevel): void {

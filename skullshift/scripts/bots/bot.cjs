@@ -1,5 +1,8 @@
 // Robô jogador: node bot.cjs <perfil> [segundos por fase]
 // Perfis: agressivo, cauteloso, explorador, caotico, retrato (celular em pé)
+// Argumentos: <perfil> [segundos] [início] [quantas] [etiqueta] [rodada]. FASES=id1,id2 (ambiente) limita a lista.
+// R4-12: o acaso do robô (e o Math.random/RND da página) sai de mulberry32(fase × 7919 + rodada): a mesma
+// rodada repete as mesmas escolhas, e rodadas 0, 1 e 2 dão as 3 repetições do aceite pela mediana.
 const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const profile = process.argv[2] || 'agressivo';
@@ -7,7 +10,17 @@ const SECS = Number(process.argv[3] || 9);
 const OFFSET = Number(process.argv[4] || 0);
 const COUNT = Number(process.argv[5] || 0);
 const TAG = process.argv[6] || profile;
-const rnd = (a) => a[Math.floor(Math.random() * a.length)];
+const RODADA = Number(process.argv[7] || process.env.RODADA || 0);
+const SO = process.env.FASES ? process.env.FASES.split(',') : null;
+// Gerador pequeno com semente (mulberry32), o mesmo nos dois lados (robô e página).
+const mulberry32 = (a) => () => {
+  a = (a + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+};
+let rand = mulberry32(RODADA);
+const rnd = (a) => a[Math.floor(rand() * a.length)];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 // Pulo segurado (~0,26 s): com o pulo variável, um toque rápido dá só um pulinho.
 let hop;
@@ -66,11 +79,20 @@ let hop;
         const dy = c.top - (pl.feet ?? pl.y);
         if (dx > -10 && dx < 200 && dy > -40 && dy < 160) hazIn = Math.min(hazIn, Math.max(0, dx));
       }
+      // rockIn: distância até a rocha rolando (FieldSystem) que vem na direção da caveira, até 480 px à
+      // frente e até 4 degraus acima ou abaixo (só leitura). Como o coral: quem joga vê a rocha e pula ou golpeia.
+      let rockIn = 9999;
+      for (const b of s.field?.boulders ?? []) {
+        if (b.dead) continue;
+        const dx = b.img.x - pl.x;
+        const dy = b.img.y - ((pl.feet ?? pl.y) - 30);
+        if (dx > -20 && dx < 480 && b.vx < 0 && Math.abs(dy) < 260) rockIn = Math.min(rockIn, Math.max(0, dx));
+      }
       // Voo: a caveira fica escondida e quem anda é a câmera do ShmupSystem (só leitura).
       const sh = s.shmup;
       const x = sh ? sh.camX : pl.x;
       const alive = sh ? !!sh.alive : pl.alive;
-      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, gap, gapIn, hazIn, shmup: !!sh };
+      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
@@ -80,13 +102,23 @@ let hop;
       // Vão à frente: pula segurando a direita (os 30% ao acaso continuam).
       if (st && st.gapIn < 150) await hop();
       await kb.press('j'); await sleep(120); await kb.press('j');
-      if (Math.random() < 0.3) await hop();
+      if (rand() < 0.3) await hop();
       await sleep(150);
     },
     async cauteloso(st) {
       if (st?.shmup) {
         // Voo: segura o tiro e avança um pouco (no voo não há inimigos em s.enemies).
         await kb.down('j'); await kb.down('d'); await sleep(260); await kb.up('d');
+        await sleep(80);
+        return;
+      }
+      // Rocha rolando para cá: para e pula por cima, para a frente, quando ela está a ~190 px (a rocha anda
+      // 230 px/s e um turno do robô atrasa; golpear na hora certa errava quase sempre).
+      if (st && st.rockIn < 480) {
+        guardTurns = 0;
+        await kb.up('d');
+        await sleep(Math.max(0, Math.min(1800, ((st.rockIn - 190) / 230) * 1000)));
+        await kb.down('d'); await hop(); await sleep(200); await kb.up('d');
         await sleep(80);
         return;
       }
@@ -151,31 +183,31 @@ let hop;
         await kb.down('d'); await sleep(Math.max(0, (st.gapIn - 40) * 4)); await hop(); await sleep(120); await kb.up('d');
       } else {
         await kb.down('d'); await sleep(260); await kb.up('d');
-        if (Math.random() < 0.25) await hop();
+        if (rand() < 0.25) await hop();
       }
       await sleep(80);
     },
     async explorador() {
       await kb.down('d');
       await kb.down('w'); await sleep(200); await kb.up('w'); await sleep(40); await hop(); // pulo duplo
-      if (Math.random() < 0.4) await kb.press('e');
-      if (Math.random() < 0.2) { await kb.down('s'); await kb.press('e'); await kb.up('s'); } // guardar item
-      if (Math.random() < 0.15) await kb.press('r'); // soltar reserva
-      if (Math.random() < 0.2) { await kb.down('w'); await sleep(250); await kb.up('w'); } // escadas / voo
+      if (rand() < 0.4) await kb.press('e');
+      if (rand() < 0.2) { await kb.down('s'); await kb.press('e'); await kb.up('s'); } // guardar item
+      if (rand() < 0.15) await kb.press('r'); // soltar reserva
+      if (rand() < 0.2) { await kb.down('w'); await sleep(250); await kb.up('w'); } // escadas / voo
       await sleep(120);
     },
     async caotico() {
       const keys = ['a', 'd', 'w', 's', 'j', 'k', 'q', 'e', 'r', 'Shift', 'Space', 'ArrowUp', 'ArrowDown'];
       for (let i = 0; i < 4; i++) {
         const k = rnd(keys);
-        if (Math.random() < 0.5) await kb.press(k);
-        else { await kb.down(k); await sleep(Math.random() * 200); await kb.up(k); }
+        if (rand() < 0.5) await kb.press(k);
+        else { await kb.down(k); await sleep(rand() * 200); await kb.up(k); }
       }
       await sleep(60);
     },
     async retrato() {
       await kb.down('d'); await kb.press('j');
-      if (Math.random() < 0.35) await hop();
+      if (rand() < 0.35) await hop();
       await sleep(250);
     },
   };
@@ -190,12 +222,24 @@ let hop;
   for (let n = 0; n < (COUNT || total); n++) {
     const lv = (n + OFFSET) % total;
     if (String(ids[lv]).startsWith('coop_')) continue;
+    if (SO && !SO.includes(ids[lv])) continue;
     errs = [];
     guardTurns = 0;
-    await p.evaluate((lv) => (window.__skullshift.scene.getScenes(false).forEach(s => s.scene.key !== 'game' && s.scene.isActive() && s.scene.stop()), window.__skullshift.scene.start('game', { mode: 'story', devices: ['kb-full'], level: lv })), lv);
+    const seed = lv * 7919 + RODADA;
+    rand = mulberry32(seed);
+    // Página: Math.random e o RND do Phaser com a mesma semente antes de abrir a fase. O jogo anda em
+    // tempo real, então a repetição é parecida, não idêntica (ver PLANO §6: vale a mediana de 3).
+    await p.evaluate(([lv, seed, src]) => {
+      Math.random = new Function('return ' + src)()(seed);
+      window.Phaser?.Math?.RND?.sow?.([String(seed)]);
+      window.__skullshift.scene.getScenes(false).forEach(s => s.scene.key !== 'game' && s.scene.isActive() && s.scene.stop());
+      window.__skullshift.scene.start('game', { mode: 'story', devices: ['kb-full'], level: lv });
+    }, [lv, seed, mulberry32.toString()]);
     await sleep(1300);
     const t0 = Date.now();
     let maxX = 0, startX = null, lastX = null, stuckFor = 0, maxStuck = 0, st = null;
+    // R4-12: vidas na hora em que o portão do rei fecha (limite da dificuldade − mortes até ali).
+    let vidasNaArena = null;
     while (Date.now() - t0 < SECS * 1000) {
       st = await state().catch(() => null);
       if (st) {
@@ -204,6 +248,13 @@ let hop;
         if (!st.cut && st.alive && lastX !== null && Math.abs(st.x - lastX) < 2) stuckFor += 1; else stuckFor = 0;
         maxStuck = Math.max(maxStuck, stuckFor);
         lastX = st.x;
+        if (st.arena && vidasNaArena === null)
+          vidasNaArena = await p.evaluate(async (lv) => {
+            const m = await import('/src/game/progress.ts');
+            // Livre deixa o limite infinito: lê o limite da dificuldade com o livre desligado por um instante.
+            m.setFreePlay(false); const lim = m.deathLimit(lv); m.setFreePlay(true);
+            return lim - window.__skullshift.scene.getScene('game').deaths;
+          }, lv).catch(() => null);
         if (st.cut) await kb.press('j'); // passa as falas
         if (process.env.BOT_DEBUG) console.log(Math.round((Date.now() - t0) / 100) / 10, JSON.stringify(st));
       }
@@ -214,8 +265,10 @@ let hop;
     const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
     // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
     const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
+    // R4-12: cada morte [x, y, causa], para os aceites por trecho ("nenhuma morte de água em x < 1280").
+    const lista = await p.evaluate((id) => { try { return JSON.parse(localStorage.getItem('skullshift.deaths.v1') || '{}')[id] ?? []; } catch { return []; } }, id).catch(() => []);
     report.push({
-      lv, id, causas,
+      lv, id, rodada: RODADA, semente: seed, causas, lista, vidasNaArena,
       progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
       mortes: fin.deaths ?? 0,
       terminou: !!fin.ended,

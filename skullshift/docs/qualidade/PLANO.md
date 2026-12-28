@@ -80,7 +80,7 @@ Testadores **não abrem o navegador** (a máquina tem 4 núcleos): leem o pacote
 |---|---|---|
 | Erros de página | 0 | robôs, coletor |
 | Fases em que o robô explorador fica parado ≥ 8 turnos com < 15% de progresso | 0 (exceto as de propósito, listadas) | robôs |
-| Mortes do robô cauteloso nos mundos 1–2 | ≤ 2 por fase | robôs |
+| Mortes do robô cauteloso nos mundos 1–2 | ≤ 2 por fase, pela **mediana de 3 rodadas com semente** (R4-12: `robos/mediana.txt`) | robôs |
 | Tempo de entrada → resposta (pulo, golpe) | ≤ 1 quadro de lógica | sensação |
 | Janela do contra | 150–200 ms | sensação |
 | Texto por cima de texto | 0 telas | capturas |

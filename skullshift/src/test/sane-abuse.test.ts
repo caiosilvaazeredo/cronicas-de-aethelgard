@@ -79,3 +79,45 @@ describe('saneamento da 2ª camada (abuso)', () => {
     expect(timed({ screens: [{ segments: [[0.5, 20, 0], [0, 20.5, 0]] }] })!.screens[0].segments).toEqual([]);
   });
 });
+
+describe('MPOA3-01: bomba de peças', () => {
+  const tiles = (s: AnyObj) => (s.screens as AnyObj[]).reduce((n, sc) => n + [...(sc.segments ?? []), ...(sc.floats ?? [])].reduce((m: number, x: number[]) => m + x[1], 0), 0);
+  const foes = (s: AnyObj) => (s.screens as AnyObj[]).reduce((n, sc) => n + (sc.enemies ?? []).length, 0);
+
+  it('2400 trechos sobrepostos e 960 inimigos saem com ≤ 1600 tiles e ≤ 200 inimigos, rápido', async () => {
+    const bomb = {
+      screens: Array.from({ length: 40 }, () => ({
+        segments: Array.from({ length: 30 }, () => [0, 40, 9]),
+        floats: Array.from({ length: 30 }, () => [0, 40, 5]),
+        enemies: Array.from({ length: 24 }, (_, i) => [i % 20, 'goblin']),
+      })),
+    };
+    const s = timed(bomb)!;
+    expect(tiles(s)).toBeLessThanOrEqual(1600 * 2);
+    for (const sc of s.screens as AnyObj[]) {
+      for (const k of ['segments', 'floats']) expect((sc[k] as number[][]).reduce((m, x) => m + x[1], 0)).toBeLessThanOrEqual(40);
+    }
+    expect((s.screens as AnyObj[])[0].segments).toEqual([[0, 40, 9]]);
+    // O último cenário não passa do fim da fase.
+    expect((s.screens as AnyObj[])[39].segments).toEqual([[0, 20, 9]]);
+    expect(foes(s)).toBe(200);
+    // Pelo código SKS1 (o caso forjado de 743 letras): entra já sem a bomba.
+    const { encodeLevel, decodeLevel } = await import('../editor/tools');
+    const code = await encodeLevel('maker', bomb as never);
+    expect(code.length).toBeLessThan(2000);
+    const got = await decodeLevel(code);
+    const s2 = timed(got!.ed)!;
+    expect(foes(s2)).toBe(200);
+    expect(tiles(s2)).toBe(tiles(s));
+  });
+
+  it('sem sobreposição fica intacto; trechos da mesma altura que se cobrem viram um; alturas diferentes ficam', () => {
+    const scr = { segments: [[0, 8], [10, 10, 2]], floats: [[3, 4, 3], [9, 2, 3]] };
+    expect(timed({ screens: [scr, { segments: [[0, 20]] }] })!.screens[0]).toEqual(scr);
+    const s = timed({ screens: [{ segments: [[0, 10], [5, 10], [2, 3, 1]] }, { segments: [[0, 20]] }] })!;
+    expect(s.screens[0].segments).toEqual([[0, 15], [2, 3, 1]]);
+    // Trecho que passa do cenário (para o próximo) continua valendo dentro da fase.
+    expect(timed({ screens: [{ segments: [[10, 30]] }, { segments: [] }] })!.screens[0].segments).toEqual([[10, 30]]);
+    expect(timed({ screens: [{ segments: [[10, 30]] }] })!.screens[0].segments).toEqual([[10, 10]]);
+  });
+});

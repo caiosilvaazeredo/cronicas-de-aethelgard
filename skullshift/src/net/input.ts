@@ -45,3 +45,14 @@ export function unpackIntent(bits: number): NetIntent {
   });
   return out;
 }
+
+/** Bits das bordas (apertou agora): pulo, golpe e pegar. */
+export const EDGE_BITS = (1 << 4) | (1 << 6) | (1 << 7);
+
+/**
+ * Borda repetida (V9): pulo, golpe ou pegar que vêm ligados em dois quadros seguidos valem uma vez (o segundo sai).
+ * Um cliente mexido que mande o golpe em todo quadro não golpeia em todo quadro. São 2 operações de bits por assento.
+ */
+export function debounceEdges(prev: number, cur: number): number {
+  return cur & ~(prev & EDGE_BITS);
+}

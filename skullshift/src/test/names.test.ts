@@ -32,13 +32,13 @@ describe('nomes dos jogadores', () => {
     setNameMode(0, 'temp', ' Bia\n');
     expect(tempName(0)).toBe('Bia');
     expect(playerName(0)).toBe('Bia');
-    expect(playerName(1)).toBe('Player 2');
+    expect(playerName(1)).toBe('Jogador 2');
   });
 
   it('trocar o modo sem nome novo guarda o nome digitado antes', () => {
     setNameMode(1, 'temp', 'Rafa');
     setNameMode(1, 'default');
-    expect(playerName(1)).toBe('Player 2');
+    expect(playerName(1)).toBe('Jogador 2');
     setNameMode(1, 'temp');
     expect(playerName(1)).toBe('Rafa');
   });
@@ -53,6 +53,6 @@ describe('nomes dos jogadores', () => {
     expect(playerName(0)).toBe('Caveira😀Muit');
     win.skullshiftSteam = { personaName: '​\n' };
     expect(steamName()).toBeNull();
-    expect(playerName(0)).toBe('Player 1');
+    expect(playerName(0)).toBe('Jogador 1');
   });
 });

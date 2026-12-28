@@ -24,7 +24,7 @@ ela saiba, os selos da prisão do Xamã que a guia.
 
 - Jogadores de plataforma 2D (10+ anos), sessões curtas (fases de 1–3 min) e longas (mundos, versus).
 - Computador (teclado/controle), celular (toque, em pé e deitado), Steam. 11 idiomas.
-- Três dificuldades (Fácil 10 vidas, Padrão 6, Difícil 3).
+- Três dificuldades (Fácil 10 vidas, Padrão 6, Difícil 3) Fácil e Padrão: perigos do mar ferem; Difícil: matam (R4-02, só na história).
 
 ## 4. Laços de jogo
 

@@ -1388,8 +1388,9 @@ export const LEVEL_REEF: LevelDef = {
       [3, 13, 2],
     ],
     corals: [
-      // c0: um coral só no pouso (ensina). O 2º coral tirava o pouso e pedia pique na 1ª tela (DIF3-01).
-      [0, 11, 0],
+      // c0: um coral só, no pouso (ensina). O 2º coral tirava o pouso e pedia pique na 1ª tela (DIF3-01).
+      // O pouso fica no h1 (ver o c0 abaixo), então o coral também.
+      [0, 11, 1],
       [1, 7, 0],
       [1, 9, 0],
       [2, 6, 0],
@@ -1408,7 +1409,12 @@ export const LEVEL_REEF: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 5, 0], [5, 3, 1], [10, 4, 0], [16, 4, 1]], deco: [[1, 'tree']], enemies: [[17, 'shark_coral']] },
+    // c0 (R3-09): tudo no h1, acima da maré cheia (água em 438, h1 em 408). No h0, o começo e o pouso ficavam
+    // 34 px debaixo d'água metade do tempo (quem renascia no começo com a maré cheia se afogava): maré, coral e
+    // salto juntos na 1ª tela. A maré fica nos vãos e volta a cobrir o chão do c1 em diante. O pouso começa um
+    // tile antes (1º vão de 1 tile, ~130 px antes do coral) e o tubarão vai para o fim do h1 (tile 19), para o
+    // pouso depois do 2º vão não cair em cima dele.
+    { segments: [[0, 8, 1], [9, 5, 1], [16, 4, 1]], deco: [[1, 'tree']], enemies: [[19, 'shark_coral']] },
     { segments: [[0, 4, 1], [6, 5, 0], [13, 2, 2], [17, 3, 1]], enemies: [[8, 'lizard_tide'], [18, 'shark_hammer']] },
     { segments: [[0, 3, 1], [5, 4, 0], [11, 3, 2], [16, 4, 0]], floats: [[8, 3, 3]], enemies: [[12, 'shark_coral'], [18, 'lizard_sand']] },
     { segments: [[0, 5, 0], [7, 2, 1], [11, 2, 2], [15, 5, 1]], enemies: [[3, 'lizard_tide'], [18, 'shark_elite']] },

@@ -996,8 +996,8 @@ export class GameScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const at = (p: Fighter | undefined) => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: cam.worldView.centerX, y: cam.worldView.y + 120 });
     const [a, b] = this.players;
-    // Com o troll na arena, a legenda desce abaixo da barra dele (como a fala do Xamã).
-    const capY = () => cam.worldView.y + (this.coop?.boss ? 130 : 0);
+    // Com o troll na arena, a legenda desce abaixo da barra dele e das marcas I/II/III (topo do balão em y ≥ 175).
+    const capY = () => cam.worldView.y + (this.coop?.boss ? 200 : 0);
     const b0 =
       who === 'caption'
         ? new SpeechBubble(this, () => ({ x: cam.worldView.right - 24, y: capY() }), text, '', 0xfff7dc, true)

@@ -874,8 +874,14 @@ export class CoopDirector {
           break;
         }
         case 'lifeLost':
-          // Na arena a faixa cobriria a barra do troll: lá fica só o ícone de vidas da HUD.
-          if (!this.state.boss) this.host.banner(`Vidas da dupla: ${e.left}`, 1200);
+          // Na arena a faixa cobriria a barra do troll: lá fica só o ícone de vidas da HUD. Durante a espera da
+          // câmera a faixa "Esperando..." da HUD ocupa o mesmo lugar: o aviso sai pequeno sobre quem está de pé.
+          if (this.state.boss) break;
+          if (this.state.cam.waitFor === undefined) this.host.banner(`Vidas da dupla: ${e.left}`, 1200);
+          else {
+            const f = fs.find((q) => q.alive);
+            if (f) this.host.popText(f.x, f.feet - f.def.head - 30, `Vidas da dupla: ${e.left}`, '#ff9a7a');
+          }
           break;
         case 'wipe':
           this.host.fx?.balloonEnd?.(0, 'wipe');

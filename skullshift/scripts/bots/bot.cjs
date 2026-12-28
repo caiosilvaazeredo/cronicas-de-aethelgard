@@ -40,6 +40,16 @@ let hop;
         const dx = e.f.x - pl.x;
         if (dx >= 0) near = Math.min(near, dx);
       }
+      // drop: aranha do teto caindo perto (dx com sinal; 9999 se não houver). A defesa não segura ataque
+      // de cima: quem para embaixo é esmagado. above: aranha ainda no teto (ou avisando) logo à frente; o
+      // aviso dura só 350 ms, menos que um turno do robô, então ele passa correndo por baixo, sem parar.
+      let drop = 9999, above = 9999;
+      for (const h of s.hangers ?? []) {
+        if (!h.f.alive || h.state === 'free') continue;
+        const dx = h.f.x - pl.x;
+        if (h.state === 'drop') { if (Math.abs(dx) < 140 && Math.abs(dx) < Math.abs(drop)) drop = dx; }
+        else if (dx > -60 && dx < 240) above = Math.min(above, dx);
+      }
       const ground = typeof s.level.isGround === 'function' ? (x) => s.level.isGround(x) : () => true;
       // gap: vão logo à frente (o robô pula andando em vez de pular parado e cair na água).
       const gap = !ground(pl.x + 70);
@@ -47,11 +57,20 @@ let hop;
       // No pique, uma leitura por turno anda 135–200 px: só olhar x+70 chegava tarde.
       let gapIn = 9999;
       for (let d = 32; d <= 224; d += 16) if (!ground(pl.x + d)) { gapIn = d; break; }
+      // hazIn: distância até o 1º coral de fogo à frente (até 200 px), na altura dos pés (só leitura do
+      // SeaSystem). Quem joga vê o coral e pula; sem isso o cauteloso andava para dentro dele.
+      let hazIn = 9999;
+      for (const c of s.sea?.corals ?? []) {
+        const dx = c.x - pl.x;
+        // No ar (pés acima do coral) também conta: o robô vê o coral onde vai pousar.
+        const dy = c.top - (pl.feet ?? pl.y);
+        if (dx > -10 && dx < 200 && dy > -40 && dy < 160) hazIn = Math.min(hazIn, Math.max(0, dx));
+      }
       // Voo: a caveira fica escondida e quem anda é a câmera do ShmupSystem (só leitura).
       const sh = s.shmup;
       const x = sh ? sh.camX : pl.x;
       const alive = sh ? !!sh.alive : pl.alive;
-      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, cut: !!s.cutscene, boss: !!s.boss, gap, gapIn, shmup: !!sh };
+      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, gap, gapIn, hazIn, shmup: !!sh };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
@@ -71,22 +90,66 @@ let hop;
         await sleep(80);
         return;
       }
-      // Defendendo 6 turnos seguidos sem o inimigo mudar de lugar: dá um passo à frente.
-      const same = st && Math.abs(st.near) < 170 && Math.abs(st.near - guardNear) < 4;
-      guardTurns = same ? guardTurns + 1 : 0;
-      if (st) guardNear = st.near;
-      if (st && Math.abs(st.near) < 170 && guardTurns < 6) {
-        // Inimigo perto: defende um pouco e tenta o CONTRA (um toque isolado de ataque na hora do golpe).
+      // Aranha do teto caindo perto: não para embaixo dela. À frente, recua; em cima ou atrás, corre.
+      if (st && Math.abs(st.drop) < 140) {
+        guardTurns = 0;
+        if (st.drop > 40) { await kb.up('d'); await kb.down('a'); await sleep(300); await kb.up('a'); }
+        else { await kb.down('Shift'); await kb.down('d'); if (st.gapIn < 150) await hop(); else await sleep(320); await kb.up('d'); await kb.up('Shift'); }
+        await sleep(60);
+        return;
+      }
+      // Aranha no teto logo à frente e nenhum inimigo no chão em alcance: passa por baixo no pique
+      // ("olhe para cima, e não pare de andar"), pulando o vão se houver. O aviso dura 350 ms, menos
+      // que um turno do robô: parar para ver a aranha cair custa mais mortes do que passar.
+      if (st && st.above < 240 && st.near > 130) {
+        guardTurns = 0;
+        await kb.down('Shift'); await kb.down('d');
+        if (st.gapIn < 150) await hop(); else await sleep(420);
+        await kb.up('d'); await kb.up('Shift');
+        await sleep(40);
+        return;
+      }
+      // Inimigo no chão à frente:
+      // - em alcance do golpe (< 80 px): defende, contra-ataca e emenda um 2º golpe;
+      // - de 80 a 170 px: defende parado e tenta o CONTRA (um toque isolado de ataque na hora do golpe);
+      //   se ele não vem em 3 turnos, anda DEFENDENDO até ele (andar com a defesa erguida, sem entrar
+      //   desprotegido no golpe);
+      // - 7 turnos assim sem resolver: pulo para a frente.
+      const close = st && st.near < 170;
+      guardTurns = close ? guardTurns + 1 : 0;
+      if (close && guardTurns >= 7) {
+        // 7 turnos e o inimigo segue ali (do outro lado de um vão, num degrau, tonto fora do alcance):
+        // pula para a frente, como uma pessoa faria para destravar.
+        guardTurns = 0;
+        await kb.down('d'); await hop(); await sleep(160); await kb.up('d');
+      } else if (close && st.near < 80) {
         await kb.up('d');
-        await kb.down('q'); await sleep(220); await kb.up('q');
+        await kb.down('q'); await sleep(240); await kb.up('q');
+        await kb.press('j'); await sleep(110); await kb.press('j');
         await sleep(120);
+        await kb.down('q'); await sleep(160); await kb.up('q');
+      } else if (close && guardTurns <= 3) {
+        await kb.up('d');
+        await kb.down('q'); await sleep(320); await kb.up('q');
         await kb.press('j');
-        await sleep(320);
+        await sleep(160);
+        await kb.down('q'); await sleep(140); await kb.up('q');
+      } else if (close && st.gapIn < 80) {
+        // Andar defendendo levaria para dentro do vão: pula.
+        await kb.down('d'); await hop(); await sleep(120); await kb.up('d');
+      } else if (close) {
+        await kb.down('q'); await kb.down('d'); await sleep(320); await kb.up('d'); await kb.up('q');
+      } else if (st && st.hazIn < 130) {
+        // Coral à frente: anda até ~45 px dele e pula por cima, segurando a direita.
+        await kb.down('d'); await sleep(Math.max(0, (st.hazIn - 45) * 4)); await hop(); await sleep(160); await kb.up('d');
       } else if (st?.gap) {
         // Vão à frente: pulo segurando a direita, como uma pessoa faria.
         await kb.down('d'); await hop(); await sleep(120); await kb.up('d');
+      } else if (st && st.gapIn < 150) {
+        // Vão chegando: anda até perto da borda (~250 px/s) e pula dali, em vez de só ver o vão
+        // depois de já estar caindo (um turno do robô anda ~150 px).
+        await kb.down('d'); await sleep(Math.max(0, (st.gapIn - 40) * 4)); await hop(); await sleep(120); await kb.up('d');
       } else {
-        if (guardTurns >= 6) guardTurns = 0;
         await kb.down('d'); await sleep(260); await kb.up('d');
         if (Math.random() < 0.25) await hop();
       }
@@ -117,8 +180,8 @@ let hop;
     },
   };
   const turn = turns[profile] ?? turns.agressivo;
-  // Estado do cauteloso: turnos seguidos defendendo com o mesmo "near".
-  let guardTurns = 0, guardNear = 9999;
+  // Estado do cauteloso: turnos seguidos defendendo.
+  let guardTurns = 0;
   // As fases coop_* pedem dupla (passe, degrau): ficam fora da varredura solo e são medidas
   // pelos robôs de dupla de scripts/coop (o coletor escreve a linha no resumo).
   const ids = await p.evaluate(async () => (await import('/src/game/level.ts')).LEVELS.map((l) => l.id));
@@ -128,7 +191,7 @@ let hop;
     const lv = (n + OFFSET) % total;
     if (String(ids[lv]).startsWith('coop_')) continue;
     errs = [];
-    guardTurns = 0; guardNear = 9999;
+    guardTurns = 0;
     await p.evaluate((lv) => (window.__skullshift.scene.getScenes(false).forEach(s => s.scene.key !== 'game' && s.scene.isActive() && s.scene.stop()), window.__skullshift.scene.start('game', { mode: 'story', devices: ['kb-full'], level: lv })), lv);
     await sleep(1300);
     const t0 = Date.now();
@@ -142,6 +205,7 @@ let hop;
         maxStuck = Math.max(maxStuck, stuckFor);
         lastX = st.x;
         if (st.cut) await kb.press('j'); // passa as falas
+        if (process.env.BOT_DEBUG) console.log(Math.round((Date.now() - t0) / 100) / 10, JSON.stringify(st));
       }
       await turn(st);
     }

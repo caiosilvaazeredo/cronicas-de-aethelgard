@@ -240,11 +240,13 @@ export class UIScene extends Phaser.Scene {
 
   private bannerFace(text: string, ms: number, sub?: string): void {
     const maxW = VIEW.portrait ? W - 120 : 1000;
-    // Deitado com a barra do chefe no alto (y 88, marcas I/II/III até ~140): a faixa desce para não
-    // cobrir a barra. Em pé a faixa já fica bem abaixo dela; sem chefe, o lugar de sempre.
+    // Deitado com a barra do chefe no alto (y 88, marcas I/II/III até ~148): a faixa desce para o vão
+    // entre a barra e os balões de fala do alto do mundo (topo em ~262), em uma linha só cada: título
+    // em 40 px (centro ~174, de ~150 a ~198) e frase logo abaixo (de 210 a ~242). Em pé a faixa já fica
+    // bem abaixo da barra; sem chefe, o lugar de sempre.
     const low = !VIEW.portrait && !!this.bossBox;
-    const titleDy = VIEW.portrait ? 240 : low ? 120 : 230;
-    const subDy = VIEW.portrait ? 175 : low ? 82 : 192;
+    const titleDy = VIEW.portrait ? 240 : low ? 186 : 230;
+    const subDy = VIEW.portrait ? 175 : low ? 150 : 192;
     if (sub) {
       // Frase de abertura (a narrativa da fase), embaixo do nome.
       const st = noTr(this.add
@@ -264,25 +266,29 @@ export class UIScene extends Phaser.Scene {
         // Ancorada pelo topo: frases de duas linhas crescem para baixo, nunca por cima do título.
         .setOrigin(0.5, 0)
         .setDepth(DEPTH.hud);
-      // Duas linhas equilibradas (nada de uma palavra sozinha embaixo).
-      if (st.width > maxW) st.setWordWrapWidth(Math.min(maxW, Math.ceil(st.width / 2) + 60));
+      // Duas linhas equilibradas (nada de uma palavra sozinha embaixo). Com a barra do chefe não cabe
+      // a segunda linha (desceria sobre o balão de fala): a frase encolhe numa linha só.
+      if (low) {
+        if (st.width > W - 80) st.setScale((W - 80) / st.width);
+      } else if (st.width > maxW) st.setWordWrapWidth(Math.min(maxW, Math.ceil(st.width / 2) + 60));
       this.bannerTexts.push(st);
       this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 300, onComplete: () => st.destroy() });
     }
     const t = this.add
       .text(W / 2, this.worldMidY - titleDy, text, {
         fontFamily: FONT,
-        fontSize: VIEW.portrait ? '70px' : '46px',
+        fontSize: VIEW.portrait ? '70px' : low ? '40px' : '46px',
         color: '#fff7dc',
         stroke: '#10223a',
-        strokeThickness: 10,
+        strokeThickness: low ? 8 : 10,
         align: 'center',
       })
       .setOrigin(0.5)
       .setDepth(DEPTH.hud);
     // Título comprido ("Área 3 — Nome longo"): quebra no travessão em vez de encolher (em inglês,
     // alemão e russo ele passava da largura). A segunda linha cresce para cima, longe da frase.
-    if (t.width > W - 160 && text.includes(' — ')) {
+    // Com a barra do chefe, a segunda linha subiria sobre as marcas I/II/III: encolhe em vez disso.
+    if (!low && t.width > W - 160 && text.includes(' — ')) {
       t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(this.worldMidY - titleDy + 32 + (VIEW.portrait ? 8 : 0));
     }
     if (t.width > W - 60) t.setScale((W - 60) / t.width);

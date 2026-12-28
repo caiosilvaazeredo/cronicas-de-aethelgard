@@ -409,6 +409,20 @@ describe('CoopDirector: degrau e câmera', () => {
     expect(log.speak).toHaveLength(n);
   });
 
+  it('R3-06: vida perdida durante a espera da câmera não abre faixa (a da espera da HUD ocupa o lugar)', () => {
+    const { dir, ps, log } = setup('coop_1');
+    ps[0].alive = false;
+    dir.died(0, 'hit');
+    let waiting: boolean | undefined;
+    for (let i = 0; i < BAL.normal[0] + 5 && waiting === undefined; i++) {
+      if (i === BAL.normal[0] - 30) ps[1].x = W - 20; // Bolota chega na borda pouco antes do balão estourar
+      const ev = step(dir);
+      if (ev.some((e) => e.k === 'lifeLost')) waiting = dir.state.cam.waitFor !== undefined;
+    }
+    expect(waiting).toBe(true);
+    expect(log.banners.filter((b) => b.startsWith('Vidas da dupla'))).toEqual([]);
+  });
+
   it('R3-06: vida perdida na arena não abre faixa; fora dela, abre', () => {
     for (const [level, want] of [['coop_boss', 0], ['coop_1', 1]] as const) {
       const { dir, ps, log } = setup(level);

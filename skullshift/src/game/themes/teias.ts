@@ -1,0 +1,364 @@
+import { DORIAN, HARMONIC, PHRYGIAN, type Theme } from '../score';
+
+/**
+ * Caverna das Teias. Motivo da aranha: ela gira em volta da tônica (1 7 1 b2) e salta num trítono
+ * até o 5, como quem cai pelo fio; depois desce devagar. O acorde napolitano (b2M) é a sombra do mundo
+ * e a campanella do violão são os fios.
+ */
+export const TEIAS: Theme = {
+  meter: 4,
+  bpm: 96,
+  root: 50,
+  mode: HARMONIC,
+  sections: {
+    Entrada: { chords: '1 b2M 1 5M', lead: '', groove: ['respiro', 'campanella'], dyn: 0.25 },
+    // Pergunta para no 5 grave; resposta sobe ao b2 agudo e se enrola de volta.
+    A: {
+      chords: '1 6 4 5M 1 b2M 1/5M 1',
+      lead: `1:1.5 7,:0.5 1 b2 5:3 4 | 3:1.5 2:0.5 3 4 6:3 5 | 4:1.5 5:0.5 4 3 2:2 1:2 | 7,:2 2 5,:3 -:2
+        | 1:1.5 7,:0.5 1 b2 5:2 1':2 | b2':1.5 1':0.5 6 5 4:4 | 3:1.5 4:0.5 3 2 7,:2 2:2 | 1:5 -:3`,
+      groove: ['arpejo', 'campanella'],
+      dyn: 0.45,
+    },
+    // O fio visto de cima: notas longas, região alta, partindo do 6.
+    B: {
+      chords: '6 3M b7M 1 6 4 b2M 5M',
+      lead: `1':3 b7 6:3 5 | 5:3 4 3:4 | b7:3 6 5:2 4:2 | 3:2 4 5:3 -:2
+        | 6:1.5 5:0.5 6 1' 3':3 2' | 1':1.5 7:0.5 1' 6 4:4 | b2':3 1' 6:2 4:2 | 5:2 4 2 7,:2 -:2`,
+      groove: 'campanella',
+      dyn: 0.6,
+    },
+    // Volta do tema com segunda aranha em terças.
+    A2: {
+      chords: '1 6 4 5M 1 b2M 1/5M 1',
+      lead: `1:1.5 7,:0.5 1 b2 ^5:3 4 | 3:1.5 2:0.5 3 4 ^6:3 5 | 4 5 6 5 4:2 2:2 | 7,:1 2 4 2 5:3 -
+        | 1:1.5 7,:0.5 1 b2 5 7 1':2 | b2':2 6 1' b2' 6 4:2 | 5 3 1 3 2:2 7,:2 | 1:5 -:3`,
+      lead2: 'tercas',
+      groove: 'tremolo',
+      dyn: 0.72,
+      golpe: 'X.....x.',
+    },
+    C: { chords: '1 b2M 4 1 6 b2M 5M 5M', lead: '', groove: ['campanella', 'lento'], dyn: 0.3 },
+  },
+  intro: ['Entrada'],
+  form: ['A', 'B', 'A2', 'C'],
+  levels: {
+    // Caverna Úmida: gotas que caem do teto e respondem ao tema.
+    cave: {
+      sections: {
+        Gota: {
+          chords: '1 b2M 1 5M 6 4 5M 1',
+          lead: `1' 5 3:4 -:2 | b2' 6 4:4 -:2 | 3' 1' 5:4 -:2 | 2' 7 5:4 -:2
+            | 3:2 4 5 6:4 | 1' 6 4:3 5 4:2 | 5:1.5 4:0.5 2:2 7,:2 2:2 | 1:5 -:3`,
+          groove: ['respiro', 'lento'],
+          dyn: 0.35,
+        },
+      },
+      form: ['A', 'Gota', 'B', 'A2', 'C'],
+    },
+    // Ninho: patinhas no teto, paradas bruscas, e não se pode parar de andar.
+    nest: {
+      transpose: 2,
+      tempo: 1.08,
+      sections: {
+        Patas: {
+          chords: '1 1 b2M 1 4 1 b2M/5M 1',
+          lead: `1:0.5 b2:0.5 1 - 1:0.5 b2:0.5 1 - 5:2 | 5:0.5 4:0.5 3 - 4:0.5 3:0.5 1 -:3 | 4:0.5 5:0.5 6 - 4:0.5 5:0.5 6 - b2':2 | 1':0.5 7:0.5 5 - 3:0.5 2:0.5 1 -:3
+            | 4:2 1':3 6 5 4 | 5:1.5 4:0.5 3:2 2 3 1:2 | b2:1.5 4:0.5 6 4 7,:2 2:2 | 1:4 -:4`,
+          groove: ['alternado', 'marcha'],
+          dyn: 0.55,
+          golpe: 'X..x..x.',
+        },
+        Teto: {
+          chords: '6 b7M 1 1 6 b7M 5M 5M',
+          lead: `3 4 5 6 1':3 - | 4 5 6 b7 1':2 b7:2 | 5:3 4 3 2 1:2 | -:2 1:0.5 b2:0.5 1 -:2 3:2
+            | 6 5 6 1' 6:3 - | 4 3 4 b7 4:3 - | 7, 2 4 5 7:3 5 | b2':3 7 5 4 2:2`,
+          groove: 'pedal',
+          dyn: 0.7,
+        },
+      },
+      form: ['Patas', 'A', 'Teto', 'Patas', 'C', 'A2'],
+      grooves: { A: 'alternado', C: ['alternado', 'respiro'] },
+    },
+    // Pontes de Teia: três passos, um salto e o vazio; depois o fio esticado, em sextas.
+    webbridge: {
+      transpose: -3,
+      tempo: 1.12,
+      sections: {
+        Fio: {
+          chords: '1 1 6 b7M 4 1 b2M 5M',
+          lead: `1 2 3 5:3 - 3 | 3 4 5 1':3 - 5 | 6 5 6 3':3 - 1' | b7:2 6 5 4:3 -
+            | 4 5 6 1':3 - 6 | 5 4 3 5:3 - 3 | 4 3 b2 6:3 - 4 | 2 4 7,:2 5,:2 -:2`,
+          groove: 'galope',
+          dyn: 0.65,
+        },
+        Rompe: {
+          chords: '6 3M 4 1 6 b2M 5M 5M',
+          lead: `1':2 2' 1' 3':4 | b7:4 5:2 3:2 | 1':3 6 4:4 | 5:3 4 3:2 -:2
+            | 3:1.5 2:0.5 3 4 6:3 5 | b2' 1' b2' 4':2 b2' 6:2 | 5 4 5 7 2':3 1' | 7:2 5 4 2:2 -:2`,
+          lead2: 'sextas',
+          groove: 'tremolo',
+          dyn: 0.85,
+        },
+      },
+      form: ['Fio', 'A', 'Rompe', 'C', 'Fio', 'A2'],
+      grooves: { A: 'galope', C: ['tremolo', 'campanella'] },
+    },
+    // Blocos Trocados: a mesma frase muda de cor (menor, maior) como a alavanca. Leve.
+    key2: {
+      transpose: -1,
+      tempo: 0.94,
+      sections: {
+        Troca: {
+          chords: '1 1 4M 4M 1 1 1M 5M',
+          lead: `1 3 5:2 - 5 4 3 | 5:1.5 4:0.5 3:2 -:4 | 1 4 #6:2 - #6 5 4 | #6:1.5 5:0.5 4:2 -:4
+            | 1 3 5:2 1':2 b7 5 | 5 4 3 4 1:2 -:2 | 1 #3 5:2 1':2 7 5 | 7 5 4 2 5:2 -:2`,
+          groove: ['alternado', 'arpejo'],
+          dyn: 0.4,
+        },
+        Pensar: {
+          chords: '6 3M 4 1 b2M 1 5M 1',
+          lead: `6:2 5 3 1:4 | -:4 3 4 5:2 | 4:3 5 4:2 1:2 | 3:5 -:3
+            | 4:2 b2:2 6,:4 | -:4 1 2 3:2 | 2:3 3 2 7, 5,:2 | 1:5 -:3`,
+          groove: 'lento',
+          dyn: 0.25,
+        },
+      },
+      form: ['Troca', 'Pensar', 'A', 'Troca', 'C'],
+      grooves: { A: 'arpejo', C: ['arpejo', 'lento'] },
+    },
+    // Caverna Escura: três tochas. O motivo nasce aos pedaços e só na terceira aparece inteiro.
+    darkcave: {
+      transpose: -5,
+      tempo: 0.85,
+      mode: PHRYGIAN,
+      sections: {
+        Breu: {
+          chords: '1 1/2 2 1 1 7 2 6',
+          lead: `-:8 | 1:1.5 #7,:0.5 1 2:5 | -:8 | 1:6 -:2 | -:8 | 4:1.5 3:0.5 4 2:5 | -:8 | 6,:6 -:2`,
+          groove: 'respiro',
+          dyn: 0.05,
+        },
+        Tocha: {
+          chords: '1 6 7 1 4 1 2 5M',
+          lead: `1:1.5 #7,:0.5 1 2 5:4 | -:4 3:4 | 4:1.5 3:0.5 4 2:5 | 1:5 -:3 | 4:2 6:2 5:3 4 | 5:4 -:4 | 6:3 5 4:2 2:2 | #7,:5 -:3`,
+          groove: ['lento', 'respiro'],
+          dyn: 0.25,
+        },
+        Eco: { chords: '1 2 1 2', lead: '', groove: ['respiro', 'campanella'], dyn: 0.1 },
+        Luz: {
+          chords: '1 6 3 7 4 6 2 1',
+          lead: `1:1.5 #7,:0.5 1 2 5:3 4 | 3:1.5 2:0.5 3 4 6:3 5 | 7:4 6 5 3:2 | 4:5 -:3 | 4 5 6:2 1':4 | 3':3 1' 6:4 | 4:2 6:2 4:2 2:2 | 1:5 -:3`,
+          groove: ['arpejo', 'lento'],
+          dyn: 0.5,
+        },
+      },
+      intro: [],
+      form: ['Breu', 'Tocha', 'Eco', 'Luz'],
+    },
+    // Salão dos Casulos: valsa de pêndulo; a melodia sobe e desce no fio como eles.
+    cocoons: {
+      transpose: -2,
+      tempo: 1.12,
+      meter: 3,
+      sections: {
+        Embalo: {
+          chords: '1 1 4 4 5M 5M 1 5M 6 3M b2M 4 1 5M 1 1',
+          lead: `1:0.5 7,:0.5 1 b2 5:2 4 | 3:4 -:2 | 4:0.5 3:0.5 4 5 1':2 6 | 4:4 -:2 | 5:2 4 2:2 7, | 2:2 4 5:3 | 5 3 1 3:3 | 2:4 -:2
+            | 1':3 b7 6:2 | 5:3 b7 5:2 | 6:3 5 4:2 | 4:2 6 1':3 | 3':3 2' 1':2 | 7:2 5 4 2:2 | 1:0.5 7,:0.5 1 2 3:2 2 | 1:4 -:2`,
+          groove: 'valsa',
+          dyn: 0.5,
+        },
+        Pendulo: {
+          chords: '1 b2M 1 b2M 6 b7M 5M 5M',
+          lead: `1 3 5 1':3 | b2' 6 4 b2:3 | 1 3 5 3':3 | 4' b2' 6 4:3 | 3':2 1' 6:3 | 2':2 b7 4:3 | 7 5 4 2:3 | 5,:4 -:2`,
+          groove: ['lento', 'campanella'],
+          dyn: 0.7,
+        },
+        Fios: { chords: '6 3M 4 1 6 b2M 5M 5M', lead: '', groove: 'campanella', dyn: 0.3 },
+        Embalo2: {
+          chords: '1 1 4 4 5M 5M 1 5M 6 3M b2M 4 1 5M 1 1',
+          lead: `1:0.5 7,:0.5 1 b2 5:2 4 | ^3:4 -:2 | 4:0.5 3:0.5 4 6 1':2 6 | 4:3 5 4 3 | 5:2 4 2:2 7, | 2 4 5 7:3 | 5 3 1 3:3 | 2:4 -:2
+            | 1':3 b7 6:2 | 5:3 b7 5:2 | 6:3 5 4:2 | 4:2 6 1':3 | ^3':3 2' 1':2 | 7:2 5 4 2:2 | 1:0.5 7,:0.5 1 2 3:2 2 | 1:4 -:2`,
+          lead2: 'sextas',
+          groove: ['valsa', 'tremolo'],
+          dyn: 0.75,
+        },
+      },
+      intro: [],
+      form: ['Embalo', 'Pendulo', 'Fios', 'Embalo2'],
+    },
+    // Tiro na Teia: nota repetida feito gatilho, galope, e o refrão aberto em sextas.
+    webgun: {
+      transpose: 2,
+      tempo: 1.2,
+      sections: {
+        Tiro: {
+          chords: '1 1 b2M 1 1 6 b2M 5M',
+          lead: `1 1 1 5:2 4 3 2 | 1:3 1:3 5,:2 | b2 b2 b2 6:2 5 4 b2 | 1:3 5:3 3:2
+            | 1 1 1 1':2 b7 6 5 | 6:3 3:3 1':2 | b2':2 1' b2' 6:2 5 4 | 5:3 7:3 -:2`,
+          groove: ['galope', 'pedal'],
+          dyn: 0.8,
+          golpe: 'X..x..x.',
+        },
+        Onda: {
+          chords: '1 b7M 6 5M 4 1 b2M 5M',
+          lead: `1':3 7 1':2 5:2 | b7:3 6 b7:2 4:2 | 6:3 5 6:2 3:2 | 5:4 7 5 4 2
+            | 4:1.5 3:0.5 4 5 1':3 6 | 5:1.5 4:0.5 5 7 1':4 | b2':3 1' 6 5 4:2 | 5:3 4:3 2:2`,
+          lead2: 'sextas',
+          groove: 'rasgueado',
+          dyn: 0.95,
+          golpe: 'X..X..x.',
+        },
+        Recarga: { chords: '1 b2M 1 5M', lead: '', groove: 'pedal', dyn: 0.35, golpe: 'x...x.xx' },
+      },
+      intro: ['Recarga'],
+      form: ['Tiro', 'A', 'Onda', 'Recarga', 'Tiro', 'A2', 'Onda'],
+      grooves: { A: 'galope', A2: 'galope' },
+    },
+    // Ninho dos Príncipes: o voo (1 5 1') é do Morcego, o zumbido cromático é da Abelha; na Coroa, juntos.
+    princes: {
+      tempo: 1.14,
+      sections: {
+        Morcego: {
+          chords: '1 6 b7M 1 4 1 b2M 5M',
+          lead: `1:3 5:3 1':2 | 1':1.5 7:0.5 1' b7 6:4 | b7:3 4:3 b7:2 | 5 4 3:4 -:2
+            | 4:3 1':3 3':2 | 1' 7 1' 5 3:4 | b2':3 6:3 4:2 | 5 4 2 7, 5:2 -:2`,
+          groove: 'galope',
+          dyn: 0.7,
+        },
+        Abelha: {
+          chords: '1 1 4 4 6 b7M b2M 5M',
+          lead: `5:0.5 #4:0.5 5:0.5 6:0.5 5:2 3 5 1':2 | 5:0.5 #4:0.5 5:0.5 6:0.5 5 4 3:2 1:2 | 1':0.5 7:0.5 1':0.5 b2':0.5 1':2 6 4 1':2 | 1':0.5 7:0.5 1':0.5 b2':0.5 1' 6 4:2 -:2
+            | 1':3 6:3 3:2 | b7:3 4:3 2:2 | b2':1.5 1':0.5 6 5 4:2 b2:2 | 7, 2 4 5 7:4`,
+          groove: ['tremolo', 'campanella'],
+          dyn: 0.75,
+        },
+        Coroa: {
+          chords: '1 b7M 6 5M 1 4 b2M/5M 1',
+          lead: `1:3 5:3 1':2 | b7:3 4:3 2':2 | 1':3 6 3':4 | 2':2 1' 7 5:4
+            | 1':3 5:3 3':2 | 1':2 6 4 1':4 | b2':3 6 7:2 2':2 | 1':6 -:2`,
+          // Por baixo do voo, o motivo da aranha entra dois tempos depois.
+          lead2: `-:2 1:1.5 7,:0.5 1 b2 5:2 | -:2 2:1.5 1:0.5 2 1 b7,:2 | 3:3 1 6:4 | 7:2 5 4 2:4
+            | -:2 1:1.5 7,:0.5 1 b2 5:2 | 4:2 4 1 6:4 | 4:3 4 5:2 7:2 | 5:6 -:2`,
+          groove: 'rasgueado',
+          dyn: 1,
+          golpe: 'X..x..x.',
+        },
+        Asas: { chords: '1 b2M 1 5M', lead: '', groove: ['pedal', 'rasgueado'], dyn: 0.55, golpe: 'X.....xx' },
+      },
+      intro: ['Asas'],
+      form: ['Morcego', 'A', 'Abelha', 'C', 'Coroa'],
+      grooves: { A: 'galope', C: ['tremolo', 'pedal'] },
+    },
+    // Câmara dos Ovos: acalanto grave e morno; cascas que estalam; a aranha embala os filhotes.
+    eggs: {
+      transpose: 5,
+      tempo: 0.9,
+      mode: DORIAN,
+      sections: {
+        Ninho: {
+          chords: '1 4 1 7 3 4 5M 1',
+          lead: `5:3 3 5:3 - | 6:3 4 6:3 - | 5:1.5 4:0.5 5 7 1':3 5 | 4:5 -:3 | 5:3 7 3':4 | 1':3 6 4:4 | 2':2 #7 5 4:2 2:2 | 1:5 -:3`,
+          groove: 'arpejo',
+          dyn: 0.35,
+        },
+        Casca: {
+          chords: '1 b6M 1 b6M 4 1 5M 5M',
+          lead: `1':0.5 1':0.5 5 -:2 1':0.5 1':0.5 3' -:2 | 3':0.5 3':0.5 1' -:2 b6:2 -:2 | 5:0.5 5:0.5 3 -:2 5:0.5 5:0.5 1' -:2 | 1':2 b6:2 3:2 -:2
+            | 4:3 6 1':4 | 5:3 4 3:4 | 2 4 5 #7 2':3 - | 5:4 -:4`,
+          groove: ['respiro', 'alternado'],
+          dyn: 0.3,
+        },
+        Mae: {
+          chords: '1 b6M 4m 5M 1 b2M 1/5M 1',
+          lead: `1:1.5 #7,:0.5 1 b2 5:3 4 | 3:1.5 2:0.5 3 4 b6:3 5 | 4:1.5 5:0.5 4 3 2:2 1:2 | #7,:2 2 5:3 -:2
+            | 1:1.5 #7,:0.5 1 b2 5:2 1':2 | b2':1.5 1':0.5 b6 5 4:4 | 3:1.5 4:0.5 3 2 #7,:2 2:2 | 1:5 -:3`,
+          groove: 'campanella',
+          dyn: 0.4,
+        },
+        Ninho2: {
+          chords: '1 4 1 7 3 4 5M 1',
+          lead: `5:3 3 5:3 - | 6:3 4 6:3 - | 5:1.5 4:0.5 5 7 1':3 5 | 4:3 5 4 3 4:2 | 5:3 7 3':4 | 4':2 3' 1' 6:2 4:2 | 2':2 #7 5 4:2 2:2 | 1:5 -:3`,
+          lead2: 'tercas',
+          groove: ['arpejo', 'lento'],
+          dyn: 0.45,
+        },
+      },
+      intro: [],
+      form: ['Ninho', 'Casca', 'Mae', 'Ninho2'],
+    },
+    // Covil da Rainha: o motivo aumentado, em passo de cortejo; o veneno rasteja e a coroa explode.
+    queen: {
+      transpose: -4,
+      tempo: 0.97,
+      sections: {
+        Passos: { chords: '1 b2M 1 5M', lead: '', groove: ['marcha', 'pedal'], dyn: 0.4, golpe: 'X...X.xx' },
+        Trono: {
+          chords: '1 1 6 6 4 1 b2M 5M',
+          lead: `1:3 7, 1:2 b2:2 | ^5:5 4 3:2 | 3:3 2 3:2 4:2 | ^1':5 b7 6:2 | 4:3 5 6:2 1':2 | ^3':5 2' 1':2 | b2':3 1' 6 5 4:2 | 7,:2 2 4 5:2 -:2`,
+          groove: ['marcha', 'rasgueado'],
+          dyn: 0.8,
+          golpe: 'X...x...',
+        },
+        Veneno: {
+          chords: '1 b2M 1 b2M 4 b2M 5M 5M',
+          lead: `1 b2 1 7, 1:4 | b2 3 b2 1 b2:4 | 3 4 3 2 3:2 5:2 | 4 5 4 b2 4:4 | 6 5 4 5 6:2 1':2 | b2' 1' 6 1' b2':4 | 2' 1' 7 6 7:2 5:2 | 5 4 2 4 7,:2 -:2`,
+          groove: ['campanella', 'pedal'],
+          dyn: 0.4,
+        },
+        Coroada: {
+          chords: '1 b7M 6 5M 4 1 b2M/5M 1',
+          lead: `1' 2' 3':2 1':2 5:2 | 2':3 1' b7:2 4:2 | 1':3 b7 6:2 3:2 | 7:1.5 6:0.5 5 4 5:4
+            | 4:1.5 3:0.5 4 5 1':3 6 | 1':1.5 7:0.5 1' b2' 5':3 4' | 4':2 b2' 6 7:2 2':2 | 1':6 -:2`,
+          lead2: 'sextas',
+          groove: 'rasgueado',
+          dyn: 1,
+          golpe: 'X..X..x.',
+        },
+      },
+      intro: ['Passos'],
+      form: ['Trono', 'Veneno', 'A2', 'Coroada', 'C'],
+      grooves: { C: ['lento', 'marcha'] },
+    },
+    // Sonho das Teias: cânone, a segunda ocarina repete o que a primeira esqueceu.
+    p_teias: {
+      transpose: 3,
+      tempo: 0.88,
+      sections: {
+        Sonho: {
+          chords: '1 1 b2M b2M 6 4 5M 1',
+          lead: `5:1.5 #4:0.5 5 6 1':4 | -:4 3':2 1':2 | b2':3 1' 6:4 | -:8 | 3':1.5 2':0.5 3' 1' 6:4 | 4:5 -:3 | 2':3 1' 7:2 5:2 | 1':5 -:3`,
+          lead2: `-:8 | 5:1.5 #4:0.5 5 6 3:4 | -:4 4:2 b2:2 | 6:3 5 4:4 | -:4 3:4 | -:2 6:2 1':4 | -:4 5:2 2:2 | -:2 5:1.5 #4:0.5 5:4`,
+          groove: ['lento', 'respiro'],
+          dyn: 0.25,
+        },
+        TetoVivo: {
+          chords: '6 3M b7M 1 6 3M b2M 5M',
+          lead: `3:2 1':3 b7 6:2 | 5:5 -:3 | 4:2 2':3 1' b7:2 | 5:5 -:3 | 1':2 3':3 2' 1':2 | b7:3 3' 5':4 | 4':2 b2' 6 4:4 | 2:2 4 5 7:3 -`,
+          groove: 'campanella',
+          dyn: 0.5,
+        },
+      },
+      intro: [],
+      form: ['Sonho', 'TetoVivo', 'C'],
+    },
+    // Masmorra: o labirinto gira no ciclo das quintas e sempre volta ao mesmo salão.
+    dungeon: {
+      transpose: 1,
+      tempo: 1.04,
+      sections: {
+        Labirinto: {
+          chords: '1 4 b7M 3M 6 b2M 5M 1',
+          lead: `5:3 1 3 4 5:2 | 4:3 1 2 3 4:2 | 4:3 b7, 2 3 4:2 | 3:3 b7, 1 2 3:2
+            | 3:1.5 2:0.5 3 4 6:3 5 | 4:1.5 3:0.5 4 6 b2':3 1' | 7:2 5 4 2:2 4:2 | 3 2 1:4 -:2`,
+          groove: ['alternado', 'sincopa'],
+          dyn: 0.6,
+          golpe: 'X.....x.',
+        },
+      },
+      form: ['A', 'Labirinto', 'A2', 'C'],
+      grooves: { C: ['sincopa', 'campanella'] },
+    },
+  },
+};

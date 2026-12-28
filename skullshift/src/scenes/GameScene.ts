@@ -6,7 +6,7 @@ import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
 import { playFx } from '../game/fx';
-import { duckMusic, jingle, playMusic, setMusicIntensity, type Track } from '../game/music';
+import { duckMusic, jingle, playMusic, setMusicIntensity, type Track, setMusicStage } from '../game/music';
 import { between, chance, pickOne, randState } from '../net/random';
 import { coopPeerGone, type NetSession } from '../net/session';
 import { coopMapData, LEVEL_MISMATCH, nextCoopLevel, type OnlineMatch } from '../net/match';
@@ -3794,6 +3794,7 @@ export class GameScene extends Phaser.Scene {
       popText: (x, y, text, color) => this.popText(x, y, text, color),
       boss: LEVELS[this.levelIndex].shmupBoss,
       pact: getPact(),
+      level: LEVELS[this.levelIndex].id,
       seed: LEVELS[this.levelIndex].shmupSeed,
       density: LEVELS[this.levelIndex].shmupDensity,
       ember: !!LEVELS[this.levelIndex].ember,
@@ -4123,6 +4124,8 @@ export class GameScene extends Phaser.Scene {
       else if (k === 'merchant') this.boss = new MerchantBoss(host);
       else this.boss = k === 'minotaur' ? new MinotaurBoss(host) : k === 'spider' ? new SpiderQueenBoss(host) : new PrincesBoss(host, (pact) => setPact(pact));
       playMusic(k === 'shaman' ? 'final' : 'boss', k === 'shaman' ? undefined : def.id);
+      // Luta final: três mundos por etapa da música.
+      if (k === 'shaman') setMusicStage(Math.floor(this.finalePhase / 3));
       void this.boss.intro();
     }
     this.boss?.update(time, dt);

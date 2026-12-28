@@ -6,6 +6,14 @@ import type { SignalStore } from './store';
  * só desenvolvimento.
  */
 const KEY = 'skullshift.netdev';
+/**
+ * Ponte entre dois contextos do navegador (e2e, B11): com `window.__netdevBridge` definido (pelo teste, antes do
+ * jogo), cada escrita daqui vai também para lá (caminho e valor, não a árvore inteira: duas escritas quase juntas
+ * nos dois lados não se apagam), e o teste aplica a do outro lado com `window.__netdevApply` (o banco abre só na
+ * tela online: `window.__netdevReady` avisa o teste para entregar, antes da 1ª leitura, o que chegou antes). Assim cada aba tem o
+ * PRÓPRIO localStorage (save, desync) e o banco de mentira continua um só. Sem a ponte, nada muda.
+ */
+type BridgeWin = { __netdevBridge?: (path: string, value: unknown) => void; __netdevApply?: (path: string, value: unknown) => void; __netdevReady?: () => void };
 type Tree = Record<string, unknown>;
 const parts = (p: string) => p.split('/').filter(Boolean);
 
@@ -24,7 +32,7 @@ function read(t: Tree, path: string): unknown {
   }
   return n === undefined ? null : n;
 }
-function write(path: string, value: unknown): void {
+function write(path: string, value: unknown, fromBridge = false): void {
   const t = load();
   const ks = parts(path);
   let n = t;
@@ -36,6 +44,7 @@ function write(path: string, value: unknown): void {
   else n[ks[ks.length - 1]] = value;
   localStorage.setItem(KEY, JSON.stringify(t));
   window.dispatchEvent(new Event('netdev'));
+  if (!fromBridge) (window as unknown as BridgeWin).__netdevBridge?.(path, value);
 }
 
 export function localTabStore(): SignalStore {
@@ -44,6 +53,9 @@ export function localTabStore(): SignalStore {
   const fire = () => listeners.forEach((l) => l());
   window.addEventListener('storage', (e) => e.key === KEY && fire());
   window.addEventListener('netdev', fire);
+  const bw = window as unknown as BridgeWin;
+  bw.__netdevApply = (path, value) => write(path, value, true);
+  bw.__netdevReady?.();
   let seq = 0;
   return {
     uid,

@@ -33,16 +33,27 @@ export const COOP_SPEAKER_NAME: Record<CoopSpeaker, string> = {
  *   'd' = os dois (balão entre eles)
  *   'v' = visão de longe: sem balão de personagem; legenda curta no alto da tela enquanto algo
  *         aparece no horizonte (usada uma vez só, em coop_3, para o Xamã e a caveira pequena)
+ *   Falante relativo (C1/C5, rodada 4): quem é decide a cena no momento do gatilho.
+ *   'x' = quem jogou a forma ('pass') / quem foi na frente ('split' e 'arrive': o de maior x)
+ *   'f' = quem pegou a forma ('pass') / quem ficou para trás ('split' e 'arrive')
+ * 4º campo opcional, o gatilho (padrão 'arrive'):
+ *   'arrive' = quando a câmera chega no cenário (como sempre foi)
+ *   'pass'   = depois do primeiro passe pego neste cenário
+ *   'split'  = quando os dois se separam neste cenário (vivos, a mais de COOP_SPLIT_PX um do outro)
+ *   Uma fala com gatilho que não aconteceu até a câmera sair do cenário é descartada.
  * Cenários de 0 a 3 (toda fase do coop tem pelo menos 4).
  */
-export type CoopBeatKind = 'p' | 'b' | 'd' | 'v';
-export type CoopBeat = [screen: number, kind: CoopBeatKind, text: string];
+export type CoopBeatKind = 'p' | 'b' | 'd' | 'v' | 'x' | 'f';
+export type CoopBeatOn = 'arrive' | 'pass' | 'split';
+export type CoopBeat = [screen: number, kind: CoopBeatKind, text: string, on?: CoopBeatOn];
 
 export const COOP_BEAT_SPEAKER: Record<CoopBeatKind, CoopSpeaker | null> = {
   p: 'pico',
   b: 'bolota',
   d: 'dupla',
   v: null,
+  x: null,
+  f: null,
 };
 
 export type CoopLevelId = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
@@ -68,8 +79,8 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'p', 'Eu passo! ...Não, espera, quem segura não molha o pé? Eu seguro!'],
     [1, 'p', 'Tu empurra o caixote, eu subo, tu sobe em mim. Viu? Tenho cérebro.'],
     [1, 'b', 'Teve uma ideia. Uma. Vou anotar a data.'],
-    [2, 'b', 'A maré está voltando! Me passa a forma, eu estou do lado de lá!'],
-    [2, 'p', 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.'],
+    [2, 'f', 'A maré está voltando! Me passa a forma, eu fiquei pra trás!', 'split'],
+    [2, 'x', 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.', 'pass'],
     [3, 'p', 'Quando chegar na mina, o Rei Goblin vai me dar uma tocha só minha.'],
     [3, 'b', 'Quando chegar na vila, o Rei Gnomo... Pera. Os dois reis querem o elo?'],
   ],

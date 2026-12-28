@@ -5,6 +5,9 @@
  * Antes, CANCELAR de verdade: criar → cancelar → criar de novo dá outro código, e o código
  * cancelado não acha mais a sala.
  * Usa ?online=local (banco de mentira entre abas), sem Firebase.
+ * Roda duas vezes (B8): VERSUS (desce para a linha "fase", troca a fase e confere que os dois jogam a fase
+ * escolhida) e COOP (a linha "modo" troca para COOP; os dois entram no coop, na mesma fase). MODE=versus ou
+ * MODE=coop roda só um.
  *
  * Uso (com o servidor de desenvolvimento rodando: npx vite --port 5173):
  *   node tests/e2e/online-lobby.cjs
@@ -13,7 +16,8 @@ const { chromium } = require('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=local';
 
-(async () => {
+async function run(MODE) {
+  console.log(`--- ${MODE.toUpperCase()} ---`);
   const b = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await b.newContext();
   const pages = [await ctx.newPage(), await ctx.newPage()];
@@ -69,9 +73,18 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   const code = await pages[0].evaluate(() => window.__skullshift.scene.getScene('online').room.code);
   console.log('código da sala:', code);
   if (code === oldCode) await fail('criar de novo repetiu o código cancelado');
-  await pages[0].keyboard.press('ArrowRight'); // troca a fase, só para ver que mexe
+  // A sala abre na linha "modo" (VERSUS). Versus: desce para "fase" e troca a fase. Coop: troca o modo para COOP.
+  const before = await pages[0].evaluate(() => { const s = window.__skullshift.scene.getScene('online'); return { mode: s.mode, level: s.level }; });
+  if (before.mode !== 'versus') await fail('a sala não abriu em VERSUS: ' + JSON.stringify(before));
+  if (MODE === 'versus') await pages[0].keyboard.press('ArrowDown');
+  await pages[0].keyboard.press('ArrowRight');
+  await sleep(200);
+  const chosen = await pages[0].evaluate(() => { const s = window.__skullshift.scene.getScene('online'); return { mode: s.mode, level: s.level, coop: s.coopLevel }; });
+  if (chosen.mode !== MODE) await fail(`a escolha não ficou em ${MODE}: ${JSON.stringify(chosen)}`);
+  if (MODE === 'versus' && chosen.level === before.level) await fail('a seta não trocou a fase do Versus: ' + JSON.stringify(chosen));
+  console.log('escolha da sala:', JSON.stringify(chosen));
   const shots = process.env.SHOT_DIR;
-  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-host.png` });
+  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-${MODE}-host.png` });
 
   if (process.env.VIA_LINK) {
     // Aba 2 abre o link de convite (?sala=CÓDIGO): entra sozinha, sem digitar.
@@ -81,7 +94,7 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
     await pages[1].keyboard.press('e');
     await sleep(200);
     await pages[1].keyboard.type(code.toLowerCase(), { delay: 60 });
-    if (shots) await pages[1].screenshot({ path: `${shots}/lobby-join.png` });
+    if (shots) await pages[1].screenshot({ path: `${shots}/lobby-${MODE}-join.png` });
     console.log('digitado:', await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').code));
     await pages[1].keyboard.press('Enter');
   }
@@ -89,24 +102,34 @@ const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=
   console.log('aba 1:', await status(pages[0]));
   await waitFor(pages[1], () => /conectado/.test(window.__skullshift.scene.getScene('online').status?.text ?? ''), null, 10000, 'quem entrou não conectou');
   console.log('aba 2:', await status(pages[1]));
-  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-ready.png` });
+  const re = MODE === 'coop' ? /COOP/ : /VERSUS/;
+  await waitFor(pages[1], (src) => new RegExp(src).test(window.__skullshift.scene.getScene('online').roomText?.text ?? ''), re.source, 10000, `quem entrou não viu ${MODE.toUpperCase()} na sala`);
+  console.log('aba 2 vê:', JSON.stringify(await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').roomText.text)));
+  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-${MODE}-ready.png` });
 
   // COMEÇAR (ENTER) na aba 1; as duas entram no jogo.
   await pages[0].keyboard.press('Enter');
   for (const p of pages) await waitFor(p, () => window.__skullshift.scene.isActive('game') && !!window.__skullshift.scene.getScene('game').net, null, 60000, 'a partida não começou');
   await sleep(6000);
   const frames = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').net.lock.frame)));
-  const levels = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').levelIndex ?? null)));
+  const levels = await Promise.all(pages.map((p) => p.evaluate(() => { const g = window.__skullshift.scene.getScene('game'); return { mode: g.mode, level: g.levelIndex ?? null, coop: g.coopArgs?.level ?? null }; })));
   const desyncs = await Promise.all(pages.map((p) => p.evaluate(() => window.__skullshift.scene.getScene('game').net.desyncs)));
   console.log('quadros:', frames, 'fase:', levels, 'divergências:', desyncs);
-  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-game.png` });
+  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-${MODE}-game.png` });
   if (frames.some((f) => f < 120)) await fail('a partida não andou');
+  if (levels.some((l) => l.mode !== MODE)) await fail(`a partida não é ${MODE}: ${JSON.stringify(levels)}`);
+  if (MODE === 'versus' && levels.some((l) => l.level !== chosen.level)) await fail(`os dois não estão na fase escolhida (${chosen.level}): ${JSON.stringify(levels)}`);
+  if (MODE === 'coop' && levels.some((l) => l.coop !== chosen.coop)) await fail(`os dois não estão na fase do coop escolhida (${chosen.coop}): ${JSON.stringify(levels)}`);
   if (desyncs.some((d) => d && d.length)) await fail('os jogos ficaram diferentes');
 
   // A aba 2 fecha: a aba 1 avisa e volta ao menu.
   await pages[1].close();
   await waitFor(pages[0], () => window.__skullshift.scene.isActive('menu'), null, 20000, 'quem ficou não voltou ao menu quando o amigo saiu');
   if (errs.length) await fail('erros na página');
-  console.log('OK: sala, código, ligação direta, partida e saída');
+  console.log(`OK (${MODE}): sala, código, ligação direta, partida e saída`);
   await b.close();
+}
+
+(async () => {
+  for (const m of process.env.MODE ? [process.env.MODE] : ['versus', 'coop']) await run(m);
 })();

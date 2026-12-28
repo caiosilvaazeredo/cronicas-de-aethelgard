@@ -8,7 +8,9 @@
  * - o alvo do troll ("tanque") fica a ~300 px na frente, mas às vezes chega perto para bater (golpe defendido)
  *   e aí precisa fugir da pancada ou aparar (aparar com erro de tempo);
  * - o outro fica nas costas batendo (Pico: lança a cada 30 f; Bolota: bolota a cada 40 f, de longe);
- * - investida: o tanque tenta o pulo duplo na hora (erro de tempo) ou atravessa o troll se está perto;
+ * - investida: o tanque tenta o pulo duplo na hora (erro de tempo) ou atravessa o troll se está perto; o pulo
+ *   tem a física do jogo (Fighter.ts): segura o 1º pulo `hold` quadros, solta (se ainda sobe a mais de 230 px/s,
+ *   o pulo é cortado, `cutJumpVy`) e aperta o 2º 3 quadros depois, segurando até descer;
  * - pisão: sai da sombra (às vezes esquece);
  * - balão: o caído guia o balão até o parceiro e o parceiro reanima quando não há aviso de golpe.
  */
@@ -30,9 +32,14 @@ import {
 const FLOOR = 472;
 const X0 = 50;
 const X1 = 1270;
+// Física do pulo igual à do jogo (config GRAVITY/JUMP_V, Fighter DOUBLE_JUMP/JUMP_CUT_V; Arcade a 60 passos/s:
+// vy += g, depois y += vy). Sem importar Fighter.ts, que puxa o Phaser.
 const GF = 1500 / 3600; // px/f²
 const JV = 580 / 60;
 const JV2 = (580 * 0.88) / 60;
+const JCUT = 230 / 60; // pulo variável: soltar PULAR subindo mais rápido que isto corta para isto
+/** Do soltar o 1º pulo ao apertar o 2º (quadros): o dedo leva ~50 ms. */
+export const REPRESS_F = 3;
 const RUN = 4; // px/f
 const BODY_W = 40;
 const BODY_H = 60;
@@ -45,16 +52,76 @@ export interface DuoSkill {
   greed: number;
   /** Chance de tentar aparar (em vez de fugir) quando a pancada vem e está perto. */
   parryTry: number;
-  /** Erro (desvio, quadros) do aparar e do pulo da investida. */
+  /** Erro (desvio, quadros) do aparar e da hora do pulo da investida. */
   timing: number;
+  /** Quadros que segura o 1º pulo antes de soltar para o 2º (média e ruído ±). Menos de ~14 corta o 1º pulo. */
+  hold: number;
+  holdNoise: number;
   /** Chance de não sair da sombra do pisão. */
   stompMiss: number;
   /** Robôs dos testes: sem desvio nenhum. */
   robot?: boolean;
 }
 
-export const AVERAGE: DuoSkill = { react: 18, reactNoise: 6, greed: 0.3, parryTry: 0.3, timing: 6, stompMiss: 0.12 };
-export const ROBOT: DuoSkill = { react: 0, reactNoise: 0, greed: 1, parryTry: 0, timing: 0, stompMiss: 1, robot: true };
+export const AVERAGE: DuoSkill = { react: 18, reactNoise: 6, greed: 0.3, parryTry: 0.3, timing: 6, stompMiss: 0.12, hold: 16, holdNoise: 3 };
+export const ROBOT: DuoSkill = { react: 0, reactNoise: 0, greed: 1, parryTry: 0, timing: 0, stompMiss: 1, robot: true, hold: 16, holdNoise: 0 };
+
+/**
+ * Altura (px acima do chão) a cada quadro de um pulo duplo com a física do jogo: aperta no quadro 0, segura
+ * `hold` quadros, solta, aperta o 2º em `second` e segura. Índice i = altura depois do passo i.
+ */
+export function jumpArc(hold: number, second: number): number[] {
+  let feet = 0;
+  let vy = 0;
+  let grounded = true;
+  let jumps = 0;
+  let cut = false;
+  let prev = false;
+  const hs: number[] = [];
+  for (let f = 0; f < 120; f++) {
+    const held = f < hold || f >= second;
+    if (cut) {
+      if (vy >= 0) cut = false;
+      else if (!held) {
+        vy = Math.max(vy, -JCUT);
+        cut = false;
+      }
+    }
+    if (held && !prev) {
+      if (grounded) [vy, grounded, jumps, cut] = [-JV, false, 1, true];
+      else if (jumps < 2) [vy, jumps, cut] = [-JV2, 2, true];
+    }
+    prev = held;
+    if (!grounded) {
+      vy += GF;
+      feet += vy;
+      if (feet >= 0) [feet, vy, grounded, jumps] = [0, 0, true, 0];
+    }
+    hs.push(-feet);
+    if (f > 5 && grounded) break;
+  }
+  return hs;
+}
+
+/** Quadros em que a investida acerta quem está no caminho: da testa encostar até o centro passar (só a frente). */
+export const chargeHazardF = (bodyW = BODY_W): number => Math.ceil((TROLL.hurtW + bodyW) / 2 / TROLL.chargeV);
+
+/**
+ * Folga do pulo duplo sobre a investida: antecedências `lead` (quadros entre apertar o 1º pulo e a testa do troll
+ * encostar) que passam, para o padrão de botão (hold, second). `n` = quantas passam (folga ≈ ±(n − 1)/2).
+ */
+export function chargeSlack(hold: number, second: number, chargeH: number = TROLL.chargeH, bodyW = BODY_W): { lo: number; hi: number; n: number } {
+  const hs = jumpArc(hold, second);
+  const L = chargeHazardF(bodyW);
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (let lead = 0; lead < hs.length; lead++) {
+    let ok = true;
+    for (let k = 0; k < L && ok; k++) ok = (hs[lead + k] ?? 0) >= chargeH;
+    if (ok) [lo, hi] = [Math.min(lo, lead), Math.max(hi, lead)];
+  }
+  return hi < lo ? { lo: 0, hi: -1, n: 0 } : { lo, hi, n: hi - lo + 1 };
+}
 
 interface P {
   x: number;
@@ -62,13 +129,14 @@ interface P {
   vy: number;
   grounded: boolean;
   jumps: number;
+  cut: boolean;
   alive: boolean;
   invulnF: number;
   attackT: number;
   attackId: number;
   facing: 1 | -1;
   holdAttack: boolean;
-  plan?: { kind: 'jump'; at: number; second: number } | { kind: 'parry'; at: number };
+  plan?: { kind: 'jump'; at: number; hold: number; second: number } | { kind: 'parry'; at: number };
   greedy: boolean;
   dodgeFrom?: number;
 }
@@ -104,6 +172,7 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
     vy: 0,
     grounded: true,
     jumps: 0,
+    cut: false,
     alive: true,
     invulnF: 0,
     attackT: -1,
@@ -171,10 +240,13 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
           if (!skill.robot && seen.phase === 'chargeWarn' && !me.plan) {
             if (Math.abs(dx) < 70) want = seen.x - fc * 150; // atravessa
             else {
-              // Pulo duplo: estar a ~198 px no meio da passagem.
+              // Pulo duplo: mira o meio da folga do seu jeito de apertar (hold); erra a hora e o hold.
               const arrive = Math.max(0, (Math.abs(dx) - (TROLL.hurtW + BODY_W) / 2) / TROLL.chargeV);
-              const passMid = seen.t - lag + arrive + 6;
-              me.plan = { kind: 'jump', at: f + Math.max(0, Math.round(passMid - 23 - 20) + noise(skill.timing)), second: 23 + noise(skill.timing >> 1) };
+              const contact = seen.t - lag + arrive;
+              const aim = chargeSlack(skill.hold, skill.hold + REPRESS_F);
+              const lead = aim.n ? (aim.lo + aim.hi) / 2 : 20;
+              const hold = Math.max(1, skill.hold + noise(skill.holdNoise));
+              me.plan = { kind: 'jump', at: f + Math.max(0, Math.round(contact - lead) + noise(skill.timing)), hold, second: hold + REPRESS_F };
             }
           }
         } else {
@@ -201,9 +273,10 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
         want = me.x;
       } else if (me.plan?.kind === 'jump') {
         want = me.x;
-        if (f === me.plan.at) inp.jump = true;
-        if (f === me.plan.at + me.plan.second) inp.jump = true;
-        if (f > me.plan.at + 80) me.plan = undefined;
+        // `jump` aqui é o botão segurado (o aperto é a borda, com `prev`).
+        const e = f - me.plan.at;
+        inp.jump = (e >= 0 && e < me.plan.hold) || (e >= me.plan.second && e < me.plan.second + 40);
+        if (e > 80) me.plan = undefined;
       }
       want = Math.max(X0 + 24, Math.min(X1 - 24, want));
       const d = want - me.x;
@@ -220,14 +293,24 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
       const inp = inputs[i];
       if (!me.alive) continue;
       me.x = Math.max(X0 + 20, Math.min(X1 - 20, me.x + inp.dirX * RUN));
+      // Pulo variável (Fighter.ts): soltou PULAR ainda subindo rápido → corta (cutJumpVy).
+      if (me.cut) {
+        if (me.vy >= 0) me.cut = false;
+        else if (!inp.jump) {
+          me.vy = Math.max(me.vy, -JCUT);
+          me.cut = false;
+        }
+      }
       if (inp.jump && !prev[i].jump) {
         if (me.grounded) {
           me.vy = -JV;
           me.grounded = false;
           me.jumps = 1;
+          me.cut = true;
         } else if (me.jumps < 2) {
           me.vy = -JV2;
           me.jumps = 2;
+          me.cut = true;
         }
       }
       if (!me.grounded) {
@@ -238,6 +321,7 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
           me.vy = 0;
           me.grounded = true;
           me.jumps = 0;
+          me.cut = false;
         }
       }
       const cycle = i === 0 ? 30 : 40;
@@ -322,7 +406,7 @@ export function fightOnce(diff: CoopDifficulty, skill: DuoSkill, seed: number, m
 }
 
 /** Primeira vez na luta: mais lenta, mais gulosa, erra mais o tempo. */
-export const NOVICE: DuoSkill = { react: 24, reactNoise: 8, greed: 0.6, parryTry: 0.15, timing: 10, stompMiss: 0.25 };
+export const NOVICE: DuoSkill = { react: 24, reactNoise: 8, greed: 0.6, parryTry: 0.15, timing: 10, stompMiss: 0.25, hold: 14, holdNoise: 4 };
 
 /** Habilidade na tentativa `k` (0 = primeira): aprende de NOVICE até AVERAGE em 3 tentativas. */
 export function learned(k: number): DuoSkill {
@@ -335,6 +419,8 @@ export function learned(k: number): DuoSkill {
     parryTry: mix(NOVICE.parryTry, AVERAGE.parryTry),
     timing: Math.round(mix(NOVICE.timing, AVERAGE.timing)),
     stompMiss: mix(NOVICE.stompMiss, AVERAGE.stompMiss),
+    hold: Math.round(mix(NOVICE.hold, AVERAGE.hold)),
+    holdNoise: Math.round(mix(NOVICE.holdNoise, AVERAGE.holdNoise)),
   };
 }
 

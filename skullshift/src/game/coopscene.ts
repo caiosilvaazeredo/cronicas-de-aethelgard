@@ -116,6 +116,9 @@ export const COOP_BASES: readonly [CoopBase, CoopBase] = ['pico', 'bolota'];
  * e a cambalhota/parada de mão salta 1,34×; as duas furam as réguas de altura feitas para o passe e o degrau.
  */
 export const COOP_KIT_DROP: ReadonlySet<string> = new Set(['pickaxe', 'flip']);
+const other = (p: Pi): Pi => (p === 0 ? 1 : 0);
+/** Distância entre os dois que conta como "se separaram" para o gatilho 'split' das falas (6 tiles). */
+export const COOP_SPLIT_PX = 6 * TILE;
 /** O kit da dupla a partir da lista de habilidades da história (igual nos dois aparelhos). */
 export const coopKit = (all: readonly string[]): string[] => all.filter((id) => !COOP_KIT_DROP.has(id));
 
@@ -132,6 +135,8 @@ export interface CoopFighter {
   alive: boolean;
   facing: 1 | -1;
   attackId: number;
+  /** Corta a arrancada da ficha (Fighter.noDash). */
+  noDash?: boolean;
   def: { id: CharId; head: number };
   sprite: { y: number; setVisible(v: boolean): unknown };
   body: {
@@ -286,6 +291,11 @@ export class CoopDirector {
   private pulled?: Pi;
   private beats: CoopBeat[];
   private beatBusy = 0;
+  /**
+   * Gatilhos das falas no cenário atual (C1/C5): quem pegou o 1º passe e quem foi na frente na 1ª separação.
+   * Só apresentação (fora do hash): sai dos eventos e posições da regra, iguais nos dois aparelhos.
+   */
+  private beatOn: { screen: number; pass?: Pi; split?: Pi } = { screen: -1 };
   private bossLines: CoopLine[] = [];
   private bossStarted = false;
   private overF = 0;
@@ -331,6 +341,9 @@ export class CoopDirector {
       const x = this.host.nearestGround(want, 1, 48, W - 48);
       const feet = this.host.groundY(x) ?? FLOOR_Y;
       const f = this.host.spawnPlayer(pi, COOP_BASE_CHAR[COOP_BASES[pi]], x, feet);
+      // FOR4-02 (FASES §6.10): no coop ninguém tem a arrancada do goblin (793/955 px de pulo dispensavam o passe
+      // do vau de 10 tiles). Só o coop: a história e o Versus criam o Fighter sem isto.
+      f.noDash = true;
       // A câmera da dupla pausa o puxão de quem está apanhando: anota o dano (mantém o efeito de antes).
       const before = f.onHurt as ((ff: CoopFighter) => void) | undefined;
       (f as { onHurt?: (ff: CoopFighter) => void }).onHurt = (ff) => {
@@ -454,6 +467,7 @@ export class CoopDirector {
     if (acts.length) this.applyBoss(acts);
     this.formSources();
     this.updateFx();
+    this.noteBeatTriggers(views);
     if (this.beatBusy > 0) this.beatBusy--;
     return ev;
   }
@@ -668,16 +682,39 @@ export class CoopDirector {
 
   // ---------- falas ----------
 
-  /** No lugar de updateBeats da história: falas da fase quando a câmera chega no cenário. */
+  /** Gatilhos do cenário atual: zera ao trocar de cenário; anota a 1ª separação (o 1º passe vem do `apply`). */
+  private noteBeatTriggers(v: [CoopPlayerView, CoopPlayerView]): void {
+    const sc = this.host.screen();
+    if (this.beatOn.screen !== sc) this.beatOn = { screen: sc };
+    if (this.beatOn.split === undefined && v[0].alive && v[1].alive && Math.abs(v[0].x - v[1].x) >= COOP_SPLIT_PX)
+      this.beatOn.split = v[1].x > v[0].x ? 1 : 0;
+  }
+
+  /**
+   * No lugar de updateBeats da história: falas da fase na ordem, cada uma no seu gatilho (`CoopBeat[3]`):
+   * 'arrive' quando a câmera chega no cenário; 'pass' e 'split' quando acontecem no próprio cenário (a que
+   * não aconteceu até a câmera sair é descartada). Falante relativo: 'x' (quem jogou / foi na frente) e 'f'.
+   */
   updateBeats(): void {
     if (this.beatBusy > 0 || this.host.transitioning() || this.ended) return;
     const sc = this.host.screen();
-    const b = this.beats[0];
-    if (b && b[0] <= sc) {
-      this.beats.shift();
-      const who: CoopSpeakerAt = b[1] === 'p' ? 0 : b[1] === 'b' ? 1 : b[1] === 'd' ? 'both' : 'caption';
+    this.beats = this.beats.filter((b) => (b[3] ?? 'arrive') === 'arrive' || b[0] >= sc);
+    const on = this.beatOn.screen === sc ? this.beatOn : { screen: sc };
+    const i = this.beats.findIndex((b) => {
+      const t = b[3] ?? 'arrive';
+      return t === 'arrive' ? b[0] <= sc : b[0] === sc && on[t] !== undefined;
+    });
+    if (i >= 0) {
+      const b = this.beats.splice(i, 1)[0];
+      const t = b[3] ?? 'arrive';
+      // 'x'/'f': no passe, quem jogou é o outro de quem pegou; na separação e na chegada, quem está na frente.
+      const ahead: Pi =
+        t === 'pass' ? other(on.pass as Pi) : t === 'split' ? (on.split as Pi) : this.fs[1].x > this.fs[0].x ? 1 : 0;
+      const k = b[1];
+      const who: CoopSpeakerAt =
+        k === 'p' ? 0 : k === 'b' ? 1 : k === 'd' ? 'both' : k === 'x' ? ahead : k === 'f' ? other(ahead) : 'caption';
       const ms = this.say(who, b[2]);
-      if (b[1] === 'v') this.showVision(ms);
+      if (k === 'v') this.showVision(ms);
       return;
     }
     const l = this.bossLines[0];
@@ -833,6 +870,9 @@ export class CoopDirector {
             this.host.sfx?.('perfect');
           }
           this.quip(e.to, this.pick(COOP_PASS[COOP_BASES[e.to]]));
+          // Gatilho 'pass' das falas: o 1º passe pego no cenário (quem pegou; 'x' = quem jogou).
+          if (this.beatOn.screen !== this.host.screen()) this.beatOn = { screen: this.host.screen() };
+          if (this.beatOn.pass === undefined) this.beatOn.pass = e.to;
           break;
         }
         case 'passDrop': {

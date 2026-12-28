@@ -122,7 +122,7 @@ describe('actionKey: tecla de cada ação, com a troca de botões (R3-01)', () =
       expect(H.attackKey('kb-right')).toBe('ENTER');
       expect(H.attackKey('cpu')).toBe('');
       expect(H.passSeal('kb-left')).toBe('PASSA: T');
-      expect(H.passSeal('kb-right')).toBe('PASSA: ,');
+      expect(H.passSeal('kb-right')).toBe('PASSA: VÍRGULA');
       expect(H.passSeal('pad1')).toBe('PASSA: Y');
       for (const d of ['cpu', 'touch', 'gesture'] as const) expect(H.passSeal(d), d).toBe('');
     } finally {

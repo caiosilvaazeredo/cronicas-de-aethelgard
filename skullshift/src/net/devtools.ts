@@ -1,6 +1,9 @@
 import { emptyIntentPure, type NetIntent } from './input';
 import { SeededRng } from './rng';
 import { NetSession, type Transport } from './session';
+import { coopSeatArgs } from './match';
+import type { CoopLevelId } from '../data/coop';
+import type { CoopDifficulty } from '../game/coop';
 
 /**
  * Ferramentas de desenvolvimento do online (usadas pelo teste tests/e2e/online-determinism.cjs):
@@ -35,9 +38,27 @@ export function botInput(seat: number): (frame: number) => NetIntent {
   };
 }
 
-export async function startLocalMatch(o: { seat: 0 | 1; room: string; seed: number; level?: number; bot?: boolean; delay?: number; debugEvery?: number; pacing?: boolean }): Promise<void> {
+/**
+ * Partida entre duas abas (BroadcastChannel). `mode: 'coop'` (B4): a fase do coop pelo id (`coop`, padrão coop_1) e
+ * a dificuldade (`diff`, padrão normal), com a semente da partida no diretor, como no online de verdade
+ * (coopSeatArgs), mas sem gravar o save (`save: false`: o teste não mexe no progresso de ninguém).
+ */
+export async function startLocalMatch(o: {
+  seat: 0 | 1;
+  room: string;
+  seed: number;
+  level?: number;
+  bot?: boolean;
+  delay?: number;
+  debugEvery?: number;
+  pacing?: boolean;
+  mode?: 'versus' | 'coop';
+  coop?: CoopLevelId;
+  diff?: CoopDifficulty;
+}): Promise<void> {
   const { versusLevels } = await import('../game/level');
-  const level = o.level ?? versusLevels()[0];
+  const coop = o.mode === 'coop' ? { level: o.coop ?? ('coop_1' as CoopLevelId), diff: o.diff ?? ('normal' as CoopDifficulty) } : undefined;
+  const level = coop ? (await import('../game/coopslot')).coopIndex(coop.level) : o.level ?? versusLevels()[0];
   const net = new NetSession({ seat: o.seat, seed: o.seed, level, loadouts: [[], []], delay: o.delay ?? 4, debugEvery: o.debugEvery }, broadcastTransport(o.room, o.seat));
   const w = window as unknown as { __skullshift: Phaser.Game; __netlog?: unknown };
   const log = { frame: 0, sums: net.sums, detail: net.detail, applied: net.applied, desync: net.desyncs, events: [] as string[] };
@@ -49,5 +70,12 @@ export async function startLocalMatch(o: { seat: 0 | 1; room: string; seed: numb
   const bot = o.bot ? botInput(o.seat) : undefined;
   const game = w.__skullshift;
   const from = game.scene.getScenes(true)[0];
-  from.scene.start('game', { mode: 'versus', devices: ['kb-full', 'kb-full'], level, loadouts: [[], []], net, netLocal: bot ? () => bot(net.lock.frame) : undefined, netEvents: log.events });
+  const netLocal = bot ? () => bot(net.lock.frame) : undefined;
+  if (coop) {
+    const data = { mode: 'coop', devices: ['kb-full', 'kb-full'], level, net, netLocal, netEvents: log.events, coop: { ...coopSeatArgs(o.seat, coop, o.seed), save: false } };
+    // Como no online: a cena de carga traz o que a fase do coop usa antes do jogo.
+    from.scene.start('loading', { next: 'game', data });
+    return;
+  }
+  from.scene.start('game', { mode: 'versus', devices: ['kb-full', 'kb-full'], level, loadouts: [[], []], net, netLocal, netEvents: log.events });
 }

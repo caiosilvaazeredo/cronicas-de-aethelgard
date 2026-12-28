@@ -35,9 +35,13 @@ const wait = (ms = 5) => new Promise((r) => setTimeout(r, ms));
 // A medida da distância espera até 1 s por resposta: com a máquina carregada (testes em paralelo), uma
 // revanche pode levar alguns segundos.
 vi.setConfig({ testTimeout: 40000 });
-/** Espera até `ok()` (a revanche mede a distância de novo antes do 'start': leva algumas idas e voltas). */
+/**
+ * Espera até `ok()` (a revanche mede a distância de novo antes do 'start': leva algumas idas e voltas). O prazo é
+ * de relógio (B10): contar voltas de 5 ms esticava a espera muito além do prazo do teste com a máquina carregada.
+ */
 async function until(ok: () => boolean, ms = 25000): Promise<void> {
-  for (let t = 0; t < ms && !ok(); t += 5) await wait(5);
+  const end = performance.now() + ms;
+  while (!ok() && performance.now() < end) await wait(5);
 }
 
 describe('atraso de comando pela distância', () => {
@@ -439,7 +443,7 @@ describe('fim da fase confirmado pelos dois (V4)', () => {
 });
 
 describe('PRÓXIMA FASE na mesma sala (V5)', () => {
-  it('venceu coop_1 → os dois pedem → começa coop_2 na MESMA OnlineMatch, com o atraso medido de novo', async () => {
+  it('venceu coop_1 → os dois pedem → começa coop_2 na MESMA OnlineMatch, com o atraso medido de novo', { timeout: 60000 }, async () => {
     const [a, b] = linkPair(20, { ctrl: true });
     let pings = 0;
     const send = a.sendCtrl!;
@@ -451,7 +455,9 @@ describe('PRÓXIMA FASE na mesma sala (V5)', () => {
     guest.onStart((m) => got.push(m));
     host.onStart((m) => hostGot.push(m));
     await wait(50);
-    host.start(-1, 9, { mode: 'coop', coop: { level: 'coop_1', diff: 'hard' } });
+    // Atraso 2 no 1º 'start': delayFor nunca dá menos de 3, então qualquer atraso ≥ 3 na revanche saiu da
+    // medida nova (B10: com a máquina carregada a ida e volta medida varia; o teste não depende dela).
+    host.start(-1, 2, { mode: 'coop', coop: { level: 'coop_1', diff: 'hard' } });
     await until(() => got.length === 1 && hostGot.length === 1);
     expect(got[0].level).toBe(-1);
     host.done(600);
@@ -465,9 +471,9 @@ describe('PRÓXIMA FASE na mesma sala (V5)', () => {
     expect(got[1].seed).toBe(hostGot[1].seed);
     // Mediu de novo: 5 respostas contadas (a 1ª não conta) e o atraso saiu da medida, não do 9 de antes.
     expect(pings).toBeGreaterThanOrEqual(6);
-    // Ida e volta de ~40 ms: 3 ou 4 quadros (não os 9 do primeiro 'start').
+    // O atraso saiu da medida nova (≥ 3, não os 2 do primeiro 'start'), igual nos dois e no intervalo aceito.
     expect(got[1].delay).toBeGreaterThanOrEqual(3);
-    expect(got[1].delay).toBeLessThanOrEqual(5);
+    expect(got[1].delay).toBeLessThanOrEqual(MAX_DELAY);
     expect(got[1].delay).toBe(hostGot[1].delay);
     // A partida nova zera o fim da anterior.
     expect(host.peerDoneFrame).toBeUndefined();

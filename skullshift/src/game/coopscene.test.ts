@@ -500,10 +500,75 @@ describe('CoopDirector: falas, vitória, determinismo', () => {
   });
 });
 
+describe('falas com gatilho (C1/C5, rodada 4)', () => {
+  const LADO = 'A maré está voltando! Me passa a forma, eu fiquei pra trás!';
+  const PEGOU = 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.';
+  /** Roda passos até nenhum balão novo sair (as falas de chegada dos cenários 0–2 saem em fila). */
+  const drain = (dir: CoopDirector, n = 1200) => {
+    for (let i = 0; i < n; i++) {
+      step(dir);
+      dir.updateBeats();
+    }
+  };
+
+  it("coop_2 c2: na chegada nenhuma das duas; 'split' sai de quem ficou para trás, 'pass' de quem jogou", () => {
+    const { dir, ps, log, setScreen } = setup('coop_2');
+    setScreen(2);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 6 * 64;
+    drain(dir);
+    const texts = log.speak.map((l) => l[1]);
+    expect(texts).not.toContain(LADO);
+    expect(texts).not.toContain(PEGOU);
+    expect(texts).toHaveLength(4); // as 4 falas de chegada dos cenários 0 e 1 (nenhuma do 2)
+    // Pico (P1) vira lagarto e nada até o caixote 17; Bolota (P2) fica no 5: quem fica pede a forma.
+    ps[0].x = 2 * W + 17 * 64;
+    ps[1].x = 2 * W + 5 * 64;
+    drain(dir, 60);
+    expect(log.speak.at(-1)).toEqual([1, LADO]);
+    drain(dir, 400);
+    // o passe: Pico joga, Bolota pega; "Pegou?" sai de quem jogou (Pico)
+    ps[0].x = 2 * W + 7 * 64;
+    ps[0].def = { id: 'lizard', head: 60 };
+    step(dir, { reserve: true });
+    for (let i = 0; i < 80 && ps[1].def.id !== 'lizard'; i++) step(dir);
+    expect(ps[1].def.id).toBe('lizard');
+    drain(dir, 400);
+    expect(log.speak.filter((l) => l[1] === PEGOU)).toEqual([[0, PEGOU]]);
+  });
+
+  it('o falante relativo troca com a posição: Bolota na frente → Pico pede a forma', () => {
+    const { dir, ps, log, setScreen } = setup('coop_2');
+    setScreen(2);
+    drain(dir);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 17 * 64;
+    drain(dir, 60);
+    expect(log.speak.at(-1)).toEqual([0, LADO]);
+  });
+
+  it('gatilho que não aconteceu no cenário é descartado ao sair dele; as falas do cenário 3 seguem', () => {
+    const { dir, log, setScreen } = setup('coop_2');
+    setScreen(2);
+    drain(dir);
+    setScreen(3);
+    drain(dir);
+    const texts = log.speak.map((l) => l[1]);
+    expect(texts).not.toContain(LADO);
+    expect(texts).not.toContain(PEGOU);
+    expect(texts).toHaveLength(6); // 0, 1 e 3
+  });
+});
+
 describe('testes v1: kit, chão firme, barra do troll', () => {
   it('S1-3: o kit da dupla não tem picareta nem cambalhota', () => {
     expect(coopKit(['carry', 'flip', 'hammer', 'axe', 'pickaxe'])).toEqual(['carry', 'hammer', 'axe']);
     expect(COOP_KIT_DROP.has('pickaxe')).toBe(true);
+  });
+
+  it('FOR4-02: no coop os dois nascem sem a arrancada (noDash)', () => {
+    const { ps } = setup();
+    expect(ps.map((p) => (p as { noDash?: boolean }).noDash)).toEqual([true, true]);
   });
 
   it('S1-4: marco só em chão firme e a volta da queda da dupla nunca cai sobre o vão', () => {

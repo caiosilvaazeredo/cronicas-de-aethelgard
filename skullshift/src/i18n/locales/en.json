@@ -3049,5 +3049,18 @@
 "PASSA: {0}": "PASS: {0}",
 "Reserva / passe (coop)": "Reserve / pass (co-op)",
 "Derrube o bicho, vire ele.\nPASSE joga a forma: tecla\nsob o retrato ou PASSA.": "Knock the beast down, become it.\nPASS throws the form: key\nunder your portrait or PASS.",
-"Vidas da dupla": "Duo lives"
+"Vidas da dupla": "Duo lives",
+"Ligado à sala do amigo": "Connected to your friend's room",
+"Jogador {0}": "Player {0}",
+"PONTO": "PERIOD",
+"VÍRGULA": "COMMA",
+"PONTO E VÍRGULA": "SEMICOLON",
+"BARRA": "SLASH",
+"APÓSTROFO": "APOSTROPHE",
+"CRASE": "BACKTICK",
+"MENOS": "MINUS",
+"A placa do chão abre\no portão: um segura,\no outro passa. Depois\ntroquem.": "The floor plate opens\nthe gate: one holds it,\nthe other goes through.\nThen swap.",
+"Ninguém pula o vão: o\nLAGARTO nada ao caixote\nde lá e PASSA a forma.": "No one can jump the gap:\nthe LIZARD swims to the\nfar crate and PASSES\nthe form.",
+"A maré cobre a placa\ndo fundo. A seca fica\naqui, longe do portão.": "The tide covers the\nlow plate. The dry one\nis here, far from the gate.",
+"A maré está voltando! Me passa a forma, eu fiquei pra trás!": "The tide is coming back! Pass me the form, I got left behind!"
 }

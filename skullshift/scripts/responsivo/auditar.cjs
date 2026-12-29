@@ -76,7 +76,9 @@ function medir(toque) {
       if (q.px < MINL) add('letra', q.px < 9, q.nome, +q.px.toFixed(1));
       if (!q.mundo && !q.m && (q.l < rc.left - 2 || q.r > rc.right + 2 || q.t < rc.top - 2 || q.b > rc.bottom + 2)) add('cortado', true, q.nome, [q.l, q.t, q.r, q.b].map(Math.round));
       const dono = vis.find((a) => a.c === 'alvo' && a.o !== q.o && pai(q.o, a.o));
-      if (dono && q.r - q.l > dono.r - dono.l + 3) add('estouro', true, q.nome, `${Math.round(q.r - q.l)}>${Math.round(dono.r - dono.l)}`);
+      // Só vale se o texto está DENTRO do botão (nome embaixo do nó do mapa não conta).
+      const meio = (q.t + q.b) / 2;
+      if (dono && meio > dono.t && meio < dono.b && q.r - q.l > dono.r - dono.l + 3) add('estouro', true, q.nome, `${Math.round(q.r - q.l)}>${Math.round(dono.r - dono.l)}`);
     } else {
       const lado = Math.min(q.r - q.l, q.b - q.t);
       if (toque && lado < 36) add('dedo', lado < 28, q.nome, Math.round(lado));
@@ -103,7 +105,7 @@ function medir(toque) {
       if (r.bottom < 0 || r.top > VH) continue;
       if (proprio && parseFloat(st.fontSize) < MINL) add('letra', parseFloat(st.fontSize) < 9, 'dom ' + nome, parseFloat(st.fontSize));
       if (toque && clica && Math.min(r.width, r.height) < 36) add('dedo', Math.min(r.width, r.height) < 28, 'dom ' + nome, Math.round(Math.min(r.width, r.height)));
-      if ((proprio || clica) && (r.left < -2 || r.right > VW + 2)) { let rola = false; for (let n = e.parentElement; n; n = n.parentElement) if (/auto|scroll|hidden/.test(getComputedStyle(n).overflowX)) rola = true; if (!rola) add('cortado', true, 'dom ' + nome, [Math.round(r.left), Math.round(r.right)]); }
+      if ((proprio || clica) && (r.left < -2 || r.right > VW + 2)) { let rola = false; for (let n = e.parentElement; n; n = n.parentElement) if (/auto|scroll/.test(getComputedStyle(n).overflowX)) rola = true; if (!rola) add('cortado', true, 'dom ' + nome, [Math.round(r.left), Math.round(r.right)]); }
       if (proprio && e.scrollWidth > e.clientWidth + 2 && st.overflowX === 'hidden' && st.textOverflow !== 'ellipsis') add('estouro', true, 'dom ' + nome, e.scrollWidth);
     }
   }
@@ -131,6 +133,7 @@ async function mostrar(p, [, cena, dados, depois, espera = 2000]) {
     document.querySelectorAll('.ed,.ed-modal,.mk-modal').forEach((e) => e.remove());
     if (d.fase) { d.level = d.fase === '@placa' ? window.__L.findIndex((l) => l.screens?.[0]?.sign) : d.fase === '@0' ? 0 : window.__L.findIndex((l) => l.id === d.fase); delete d.fase; }
     g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && !['fade', cena].includes(s.scene.key) && s.scene.stop());
+    if (cena === 'dungeon') return import('/src/game/dungeon.ts').then((m) => { if (!m.getRun()) m.startRun('mare', 'map', false); g.scene.start(cena, d); });
     if (cena === 'EDITOR') return import('/src/editor/editor.ts').then((m) => m.openEditor(g, 0));
     g.scene.start(cena, d);
   }, [cena, dados]);
@@ -158,7 +161,7 @@ async function mostrar(p, [, cena, dados, depois, espera = 2000]) {
           await p.evaluate(() => new Promise((ok) => { window.__cada = 1; requestAnimationFrame(() => requestAnimationFrame(ok)); }));
           await p.screenshot({ path: path.join(FOTOS, GIRO ? 'giro__' + foto : foto), type: 'jpeg', quality: 72 });
           await p.evaluate(() => { window.__cada = 12; });
-          if (GIRO) await p.setViewportSize({ width: ap[1], height: ap[2] });
+          if (GIRO) { await p.setViewportSize({ width: ap[1], height: ap[2] }); await p.waitForTimeout(700); }
           for (const e of p.erros) r.achados.push({ tipo: 'erro', grave: true, alvo: e });
         } catch (e) { r.achados.push({ tipo: 'erro', grave: true, alvo: e.message.split('\n')[0].slice(0, 200) }); await p?.context().close().catch(() => {}); p = undefined; }
         tudo.push(r);
@@ -166,12 +169,15 @@ async function mostrar(p, [, cena, dados, depois, espera = 2000]) {
       await b.close();
     }
   }));
+  // Medida parcial (só algumas telas): junta com o que a pasta já tinha.
+  const arq = path.join(OUT, (GIRO ? 'giro-' : '') + 'medidas.json'), id = (r) => [r.tela, r.aparelho, r.lang].join(), novos = new Set(tudo.map(id));
+  if (fs.existsSync(arq)) tudo.push(...JSON.parse(fs.readFileSync(arq, 'utf8')).filter((r) => !novos.has(id(r))));
   tudo.sort((a, b) => (a.familia + a.tela + a.aparelho + a.lang).localeCompare(b.familia + b.tela + b.aparelho + b.lang));
   const pre = GIRO ? 'giro-' : '';
   fs.writeFileSync(path.join(OUT, pre + 'medidas.json'), JSON.stringify(tudo, null, 1));
   const tipos = ['letra', 'dedo', 'cortado', 'colisao', 'estouro', 'erro'], n = (l, t, gr) => l.flatMap((r) => r.achados).filter((a) => a.tipo === t && (!gr || a.grave)).length;
   const linha = (nome, l) => `| ${nome} | ${tipos.map((t) => `${n(l, t)}${n(l, t, true) ? ` (${n(l, t, true)})` : ''}`).join(' | ')} |`;
   const tab = (tit, ch) => [`\n## Por ${tit}\n`, `| ${tit} | ${tipos.join(' | ')} |`, `|${'---|'.repeat(7)}`, ...[...new Set(tudo.map((r) => r[ch]))].map((v) => linha(v, tudo.filter((r) => r[ch] === v)))].join('\n');
-  fs.writeFileSync(path.join(OUT, pre + 'resumo.md'), `# Auditoria${GIRO ? ' (girando)' : ''}: ${tudo.length} telas medidas\n\nEntre parênteses, os graves.\n${tab('aparelho', 'aparelho')}\n${tab('tela', 'tela')}\n${langs.length > 1 ? tab('idioma', 'lang') : ''}\n`);
-  console.log(`${tudo.length} medidas em ${Math.round((Date.now() - T0) / 1000)} s`); console.log(linha('TOTAL', tudo));
+  fs.writeFileSync(path.join(OUT, pre + 'resumo.md'), `# Auditoria${GIRO ? ' (girando)' : ''}: ${tudo.length} telas medidas\n\nEntre parênteses, os graves.\n${tab('aparelho', 'aparelho')}\n${tab('tela', 'tela')}\n${new Set(tudo.map((r) => r.lang)).size > 1 ? tab('idioma', 'lang') : ''}\n`);
+  console.log(`${novos.size} medidas novas (${tudo.length} na pasta) em ${Math.round((Date.now() - T0) / 1000)} s`); console.log(linha('TOTAL', tudo));
 })();

@@ -55,24 +55,27 @@ export function installHiRes(g: Phaser.Game, enabled: () => boolean): void {
   const kx = () => canvas.width / base().width;
   const ky = () => canvas.height / base().height;
   let onScreen = true;
+  const viewport = gl.viewport.bind(gl);
+  const scissor = gl.scissor.bind(gl);
+  type Area = [number, number, number, number];
+  const put = (fn: (x: number, y: number, w: number, h: number) => void, [x, y, w, h]: Area) => {
+    const a = onScreen ? kx() : 1;
+    const b = onScreen ? ky() : 1;
+    fn(Math.round(x * a), Math.round(y * b), Math.round(w * a), Math.round(h * b));
+  };
+  // Última área pedida, em px do jogo. O Phaser troca de alvo sem pedir a área de novo (câmera com
+  // efeito): sem reaplicar, a cena saía ampliada e cortada dentro da textura do efeito.
+  let vp: Area | undefined;
+  let sc: Area | undefined;
+  gl.viewport = (...a: Area) => put(viewport, (vp = a));
+  gl.scissor = (...a: Area) => put(scissor, (sc = a));
   const bind = gl.bindFramebuffer.bind(gl);
   gl.bindFramebuffer = (target: number, fb: WebGLFramebuffer | null) => {
-    onScreen = fb === null;
     bind(target, fb);
-  };
-  const viewport = gl.viewport.bind(gl);
-  gl.viewport = (x: number, y: number, w: number, h: number) => {
-    if (!onScreen) return viewport(x, y, w, h);
-    const a = kx();
-    const b = ky();
-    viewport(Math.round(x * a), Math.round(y * b), Math.round(w * a), Math.round(h * b));
-  };
-  const scissor = gl.scissor.bind(gl);
-  gl.scissor = (x: number, y: number, w: number, h: number) => {
-    if (!onScreen) return scissor(x, y, w, h);
-    const a = kx();
-    const b = ky();
-    scissor(Math.round(x * a), Math.round(y * b), Math.round(w * a), Math.round(h * b));
+    if (onScreen === (fb === null)) return;
+    onScreen = fb === null;
+    if (vp) put(viewport, vp);
+    if (sc) put(scissor, sc);
   };
   // O Phaser calcula o recorte com a altura da tela: ele vê a altura "do jogo".
   Object.defineProperty(gl, 'drawingBufferWidth', { configurable: true, get: () => Math.round(dbw.call(gl) / kx()) });

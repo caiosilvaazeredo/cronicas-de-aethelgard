@@ -8,7 +8,9 @@ base = sys.argv[1]
 antes = sys.argv[2] if len(sys.argv) > 2 else None
 ORDEM = ['cel-deitado-pequeno', 'cel-deitado', 'computador', 'ultralarga', 'tablet-deitado', 'janela-quadrada', 'cel-em-pe-pequeno', 'cel-em-pe', 'dobravel-em-pe', 'tablet-em-pe']
 fotos = defaultdict(list)
+# As fotos de giro (giro__...) ficam só em capturas/
 for f in os.listdir(base + '/capturas'):
+    if f.startswith("giro__"): continue
     tela, ap, lang = f[:-4].rsplit('__', 2)
     fotos[tela + ('' if lang == 'pt-BR' else '__' + lang)].append((ORDEM.index(ap), ap, f))
 os.makedirs(base + '/pranchas', exist_ok=True)

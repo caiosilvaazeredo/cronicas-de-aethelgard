@@ -21,8 +21,8 @@ exports.TELAS = {
   ],
   hud: [
     ['partida', 'game', fase('@0'), null, 5000], ['partida_vs', 'game', { mode: 'versus', devices: DOIS, level: 0 }, null, 5000],
-    ['pausa', 'game', fase('@0'), ui + 'u.openPause()', 4500], ['pausa_sair', 'game', fase('@0'), ui + 'u.openPause(true)', 4500],
-    ['foto', 'game', fase('@0'), ui + 'u.openPhoto()', 4500], ['voo', 'game', fase('flight'), null, 5000],
+    ['pausa', 'game', fase('@0'), ui + 'u.openPause()', 4500],
+    ['foto', 'game', fase('@0'), ui + 'u.openPause();u.openPhoto()', 4500], ['voo', 'game', fase('flight'), null, 5000],
     ['chefe', 'game', fase('flight'), ui + "u.showBossBar('REI DAS ABELHAS','Soberano da Colmeia',0xb0306a)", 5000],
     ['derrota', 'game', fase('@0'), ui + "u.showGoalFail('NÃO FOI DESTA VEZ','O tempo acabou antes da saída.',20000)", 4500],
     ['vitoria_vs', 'game', { mode: 'versus', devices: DOIS, level: 0 }, ui + "u.showVictory({pi:0,title:'P1 VENCEU!',sub:'Chegou ao fim do caminho'},true)", 4500],

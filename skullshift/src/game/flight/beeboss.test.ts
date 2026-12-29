@@ -6,7 +6,7 @@ import '../../test/setup-node';
 vi.mock('phaser', async () => await import('../../test/phaser-stub'));
 
 const B = await import('./beeboss');
-const { FlightBoss, FLASH_GAP, breathAngles, echoAngles, revoadaSpot } = await import('./boss');
+const { FlightBoss, FLASH_GAP, STUN_MS, breathAngles, echoAngles, revoadaSpot } = await import('./boss');
 type World = import('./world').FlightWorld;
 type Shot = import('./world').Shot;
 
@@ -277,6 +277,34 @@ describe('luta inteira', () => {
     f.run(1250);
     f.boss.blast(sp.x, sp.y, 380, 3);
     expect(f.boss.hp).toBe(197);
+  });
+
+  it('grito de perto atordoa: corta o ataque, tiro vale o dobro, e depois ele volta a atacar', () => {
+    for (const kind of ['imp', 'bee'] as const) {
+      const f = sky(kind);
+      f.run(5000);
+      const sp = f.boss.sprite;
+      // Longe demais: nada acontece.
+      const hp = f.boss.hp;
+      expect(f.boss.blast(sp.x - 441, sp.y, 380, 3)).toBe(false);
+      expect(f.boss.hp).toBe(hp);
+      expect(f.boss.blast(sp.x - 300, sp.y, 380, 3)).toBe(true);
+      expect(f.boss.hp).toBe(hp - 3);
+      const n = f.log.fired.length;
+      f.w.shots.push({ obj: new Obj(sp.x, sp.y, 'sonic_wave') as never, vx: 0, vy: 0, r: 16, enemy: false });
+      f.run(17);
+      expect(f.boss.hp).toBe(hp - 5);
+      f.run(STUN_MS - 100);
+      expect(f.log.fired.length).toBe(n);
+      expect(f.objs.filter((o) => o.active && o.tex === 'fb_star')).toHaveLength(3);
+      f.run(200);
+      expect(f.objs.filter((o) => o.active && o.tex === 'fb_star')).toHaveLength(0);
+      f.w.shots.push({ obj: new Obj(sp.x, sp.y, 'sonic_wave') as never, vx: 0, vy: 0, r: 16, enemy: false });
+      f.run(17);
+      expect(f.boss.hp).toBe(hp - 6);
+      f.run(9000);
+      expect(f.log.fired.length).toBeGreaterThan(n);
+    }
   });
 
   it('favo quebrado antes de abrir não solta gota', () => {

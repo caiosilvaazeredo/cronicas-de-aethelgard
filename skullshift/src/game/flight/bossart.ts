@@ -132,4 +132,14 @@ export function makeBossArt(scene: Phaser.Scene): void {
     }
   e.outline(INK);
   e.toTexture(scene, 'fb_eyes', 4);
+
+  // Estrela de tonto (chefe atordoado pelo grito).
+  const st = new Px(13, 13);
+  const row = [1, 1, 3, 9, 7, 5, 7, 5];
+  row.forEach((n, k) => st.rect(6 - (n - 1) / 2, 2 + k, n, 1, k < 4 ? 0xffe066 : 0xffb52e));
+  st.rect(5, 7, 3, 3, 0xffb52e);
+  st.set(6, 9, -1);
+  st.set(5, 5, 0xfffbe0);
+  st.outline(INK);
+  st.toTexture(scene, 'fb_star', 3);
 }

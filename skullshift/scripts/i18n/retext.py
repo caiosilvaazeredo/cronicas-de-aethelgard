@@ -12,6 +12,7 @@ def lit(s):  # forma do texto dentro de aspas simples no TS
     return s.replace('\\', '\\\\').replace('\n', '\\n').replace("'", "\\'")
 files = [f for f in glob.glob(f'{base}/src/**/*.ts', recursive=True) if not f.endswith('.test.ts')]
 src = {f: open(f, encoding='utf8').read() for f in files}
+was = dict(src)
 sp = f'{base}/src/i18n/strings.json'
 lst = json.load(open(sp, encoding='utf8'))
 loc = {l: json.load(open(f'{base}/src/i18n/locales/{l}.json', encoding='utf8'), object_pairs_hook=collections.OrderedDict) for l in L}
@@ -49,7 +50,9 @@ for old, new, tr in m.CH:
                 d.pop(old, None); continue
         if old is not None: d.pop(old, None)
         d[new] = v
-for f, s in src.items(): open(f, 'w', encoding='utf8').write(s)
+# So grava o que mudou: outros agentes podem estar editando o resto.
+for f, s in src.items():
+    if s != was[f]: open(f, 'w', encoding='utf8').write(s)
 open(sp, 'w', encoding='utf8').write('[\n' + ',\n'.join(json.dumps(x, ensure_ascii=False) for x in lst) + '\n]\n')
 for l, d in loc.items():
     open(f'{base}/src/i18n/locales/{l}.json', 'w', encoding='utf8').write('{\n' + ',\n'.join(f'{json.dumps(k, ensure_ascii=False)}: {json.dumps(v, ensure_ascii=False)}' for k, v in d.items()) + '\n}\n')

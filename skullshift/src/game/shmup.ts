@@ -82,6 +82,8 @@ export class ShmupSystem implements FlightWorld {
   readonly hard: boolean;
   private screechReady = 0;
   private screechWasReady = true;
+  /** Hora de lembrar do grito na luta com o chefe (0 = já lembrou, ou já usou nele). */
+  private screechTipAt = -1;
   private prevSpecial = true;
   private shieldUp = false;
   private shieldAt = 0;
@@ -350,7 +352,7 @@ export class ShmupSystem implements FlightWorld {
     }
   }
 
-  /** Grito sônico: anel que apaga os tiros inimigos por perto e machuca quem estiver nele. */
+  /** Grito sônico: apaga os tiros inimigos por perto, machuca quem estiver no anel e atordoa o chefe. */
   private screech(time: number): void {
     const s = this.host.scene;
     this.screechReady = time + SCREECH_MS;
@@ -382,7 +384,7 @@ export class ShmupSystem implements FlightWorld {
       f.hp -= 2;
       if (f.hp <= 0) this.pop(f.sprite.x, f.sprite.y);
     }
-    this.boss?.blast(this.x, this.y, R, 3);
+    if (this.boss?.blast(this.x, this.y, R, 3)) this.screechTipAt = 0;
   }
 
   /** Volta do escudo e carga do grito (os avisos na tela; o desenho é da montaria). */
@@ -394,6 +396,14 @@ export class ShmupSystem implements FlightWorld {
     if (this.mount.screech && !this.screechWasReady && time >= this.screechReady) {
       this.screechWasReady = true;
       this.host.popText(this.x, this.y - 130, 'GRITO PRONTO!', '#ffe066');
+    }
+    // Uma vez por luta: o grito serve contra o chefe, mas só de perto.
+    if (this.boss && this.mount.screech && this.screechTipAt) {
+      if (this.screechTipAt < 0) this.screechTipAt = time + 5000;
+      else if (time >= this.screechTipAt && time >= this.screechReady) {
+        this.screechTipAt = 0;
+        this.host.popText(this.x, this.y - 130, 'GRITE PERTO DO CHEFE!', '#ffe066');
+      }
     }
   }
 

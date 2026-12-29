@@ -27,28 +27,47 @@ function ringPx(r: number): Px {
   return p;
 }
 
-/** Escudo do morcego, gomos do medidor do grito e os 3 quadros do anel do grito (pixel 3×). */
+/** Tamanhos da esfera de som: 5 enchendo e a pronta. */
+const ORB_R = [2, 4, 6, 8, 9, 11] as const;
+const ORB = 28;
+
+/**
+ * Esfera de som que o morcego carrega nas garras, na grade das folhas dele. Enchendo é azul, com
+ * ondas correndo por dentro (`f` = 0 ou 1); pronta fica dourada e pulsa.
+ */
+function orbPx(stage: number, f: number): Px {
+  const p = new Px(ORB, ORB);
+  const c = ORB / 2;
+  const full = stage === ORB_R.length - 1;
+  const r = ORB_R[stage] + (full && f ? 1 : 0);
+  const [deep, base, light, core] = full ? [0xc8781e, 0xffb52e, 0xffe066, 0xfffbe0] : [0x2f5fb0, 0x4a86d8, 0x7fb8ff, 0xe8f7ff];
+  p.disc(c, c, r, base);
+  for (let y = -r - 1; y <= r + 1; y++)
+    for (let x = -r - 1; x <= r + 1; x++) {
+      if (p.get(c + x, c + y) === -1) continue;
+      const d = Math.hypot(x, y);
+      // Sombra embaixo à direita, luz em cima à esquerda e o miolo claro.
+      if (x + y > r * 0.75) p.set(c + x, c + y, deep);
+      // Onda de som: arco que anda do meio para a borda.
+      const w = r * (f ? 0.78 : 0.52);
+      if (r > 4 && Math.abs(d - w) < 0.6 && x > -r * 0.2) p.set(c + x, c + y, light);
+      if (d < r * 0.36) p.set(c + x, c + y, core);
+      if (Math.hypot(x + r * 0.45, y + r * 0.5) < Math.max(1, r * 0.2)) p.set(c + x, c + y, core);
+    }
+  p.outline(0x1d1a2b);
+  return p;
+}
+
+/** Escudo do morcego, esfera do grito e os 3 quadros do anel do grito (pixel 3×). */
 function makeMountFx(scene: Phaser.Scene): void {
   if (scene.textures.exists('bat_shield')) return;
-  const ink = 0x1d1a2b;
   const sh = ringPx(23);
   // Reflexo curto dentro da bolha, em cima à esquerda.
   const c = 25;
   for (const [x, y] of [[-15, -9], [-15, -10], [-14, -11], [-13, -12], [-12, -13], [-11, -14], [-10, -14]]) sh.set(c + x, c + y, 0xbfe9ff);
   sh.set(c - 13, c - 11, 0xffffff);
   sh.toTexture(scene, 'bat_shield', 3);
-  const pip = (key: string, base: number, light: number) => {
-    const p = new Px(6, 6);
-    p.rect(1, 1, 4, 4, base);
-    if (light !== base) {
-      p.rect(1, 1, 3, 1, light);
-      p.set(1, 2, light);
-    }
-    p.outline(ink);
-    p.toTexture(scene, key, 3);
-  };
-  pip('scr_pip_on', 0xffe066, 0xfff7dc);
-  pip('scr_pip_off', 0x10223a, 0x10223a);
+  ORB_R.forEach((_, i) => [0, 1].forEach((f) => orbPx(i, f).toTexture(scene, `scr_orb${i}${f}`, 1)));
   [16, 60, 124].forEach((r, i) => ringPx(r).toTexture(scene, `scr_ring${i}`, 3));
 }
 
@@ -84,7 +103,7 @@ const NEVER = -1e9;
 
 /**
  * Montaria e cavaleiro do voo (só desenho e animação; regras em shmup.ts): Ossian montado no
- * Príncipe dos Morcegos ou das Abelhas, com o escudo e o medidor do grito em volta.
+ * Príncipe dos Morcegos ou das Abelhas, com o escudo em volta e a esfera do grito nas garras.
  *
  * `ride` é o grupo que gira, recua e leva tudo o que é montaria (bicho, manto, cavaleiro, rédeas,
  * asas e clarão), na mesma escala; escudo e gomos ficam fora. O quadro da montaria é escolhido aqui
@@ -102,8 +121,9 @@ export class FlightMount {
   private wings: Phaser.GameObjects.Image[] = [];
   private flash: Phaser.GameObjects.Image;
   private shield?: Phaser.GameObjects.Image;
-  /** 12 gomos do medidor do grito, em volta do morcego. */
-  private pips: Phaser.GameObjects.Image[] = [];
+  /** Esfera de som nas garras do morcego: cresce enquanto o grito recarrega. */
+  private orb?: Phaser.GameObjects.Image;
+  private orbFullAt = NEVER;
   /** Relógios (em quadros) da batida, das asas da abelha e do manto. */
   private beat = 0;
   private wingBeat = 0;
@@ -146,18 +166,15 @@ export class FlightMount {
       layers.unshift(far);
       layers.splice(layers.indexOf(this.rider), 0, near);
     }
+    if (this.def.screech) {
+      this.orb = s.add.image(0, 0, 'scr_orb50');
+      layers.splice(1, 0, this.orb);
+    }
     this.ride = s.add.container(0, 0, layers).setScale(k);
     const parts: Phaser.GameObjects.GameObject[] = [this.ride];
     if (this.def.shield) {
       this.shield = s.add.image(0, -20, 'bat_shield');
       parts.unshift(this.shield);
-    }
-    if (this.def.screech) {
-      for (let i = 0; i < 12; i++) {
-        const a = -Math.PI / 2 + (i / 12) * Math.PI * 2;
-        this.pips.push(s.add.image(Math.round(Math.cos(a) * 86), Math.round(-20 + Math.sin(a) * 86), 'scr_pip_off'));
-      }
-      parts.push(...this.pips);
     }
     this.container = s.add.container(x, y, parts).setDepth(DEPTH.fighters + 1);
     this.place({ sheet: 'idle', i: 0 }, POSE.base);
@@ -194,8 +211,20 @@ export class FlightMount {
     if (on) this.flash.setTexture(`muzzle_${this.pact}${shotT < 35 ? 0 : 1}`);
     this.setWhite(hurtT < 60 && settings().flashes);
     this.drawShield(time, hurtT, m.shield);
-    const lit = m.screech >= 1 ? 12 : Math.floor(m.screech * 12);
-    this.pips.forEach((p, i) => p.setTexture(i < lit ? 'scr_pip_on' : 'scr_pip_off'));
+    this.drawOrb(time, m.screech);
+  }
+
+  /** Esfera do grito: nasce pequena, enche em 5 tamanhos e, pronta, fica dourada e pulsa devagar. */
+  private drawOrb(time: number, k: number): void {
+    if (!this.orb) return;
+    const full = k >= 1;
+    if (!full) this.orbFullAt = NEVER;
+    else if (this.orbFullAt === NEVER) this.orbFullAt = time;
+    const stage = full ? ORB_R.length - 1 : Math.min(ORB_R.length - 2, Math.floor(k * (ORB_R.length - 1)));
+    const f = Math.floor(time / (full ? 380 : 140)) % 2;
+    // Logo que enche, dá um salto e assenta.
+    const pop = Math.max(0, 1 - (time - this.orbFullAt) / 180);
+    this.orb.setVisible(k > 0.06).setTexture(`scr_orb${stage}${f}`).setScale(1 + 0.45 * pop);
   }
 
   /** Quadro da montaria agora: grito > tiro > manobra. */
@@ -240,6 +269,7 @@ export class FlightMount {
     const y = ay - 96;
     this.rider.setPosition(x - RIDER.sx, y - RIDER.sy).setFrame(pose);
     this.cape.setPosition(x - 1 - CAPE.kx, y - 19 - CAPE.ky);
+    this.orb?.setPosition(x + 17, y + 47);
     this.reins.setPosition(x + REIN_AT.x, y + REIN_AT.y).setFrame(f.i + (f.sheet === 'attack' ? frameCount(this.pact, 'idle') : 0));
     this.wings[0]?.setPosition(x - 4 - WING.rx, y + 2 - WING.ry);
     this.wings[1]?.setPosition(x - 9 - WING.rx, y + 4 - WING.ry);

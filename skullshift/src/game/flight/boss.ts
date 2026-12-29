@@ -57,6 +57,8 @@ const POSES: Record<Pose, string[]> = {
 /** Pausa da troca de parte e espera depois que o jogador renasce (ms). */
 export const STAGE_PAUSE = 1200;
 const REVIVE_PAUSE = 900;
+/** Atordoado pelo grito sônico: não ataca e cada tiro vale o dobro (ms). */
+export const STUN_MS = 1600;
 /** Espaço entre um clarão de acerto e o próximo (ms): menos de 3 por segundo. */
 export const FLASH_GAP = 350;
 
@@ -113,6 +115,8 @@ export class FlightBoss implements BossRig {
   private props = new Set<Phaser.GameObjects.GameObject>();
   private poseNow: Pose = 'idle';
   private readonly shown = { hp: 1 };
+  private stunUntil = 0;
+  private stars: Phaser.GameObjects.Image[] = [];
   readonly diff: Difficulty = getDifficulty();
   goal: BossRig['goal'];
   move?: (dt: number) => void;
@@ -221,6 +225,8 @@ export class FlightBoss implements BossRig {
   private cancel(): void {
     const b = this.state;
     this.gen++;
+    this.stunUntil = 0;
+    this.stars = [];
     this.bee?.clear();
     for (const o of this.props) o.destroy();
     this.props.clear();
@@ -313,12 +319,58 @@ export class FlightBoss implements BossRig {
 
   // ---------- dano ----------
 
-  /** Dano fora dos tiros (grito sônico), se o chefe estiver no raio. */
-  blast(x: number, y: number, r: number, dmg: number): void {
+  /** Grito sônico: fere e atordoa o chefe, se ele estiver no raio. Devolve se atordoou. */
+  blast(x: number, y: number, r: number, dmg: number): boolean {
     const b = this.state;
-    if (b.dying) return;
+    if (b.dying) return false;
     this.bee?.blast(x, y, r);
-    if (b.sprite.visible && Math.hypot(b.sprite.x - x, b.sprite.y - y) < r + 60) this.damage(dmg);
+    if (!b.sprite.visible || Math.hypot(b.sprite.x - x, b.sprite.y - y) >= r + 60) return false;
+    this.damage(dmg);
+    // Entrando, trocando de parte ou caindo ele não se atordoa.
+    if (b.dying || this.w.scene.time.now < b.safe) return false;
+    this.stun();
+    return true;
+  }
+
+  /** O golpe em curso é cortado e o chefe fica tonto, com estrelas na cabeça: hora de atirar. */
+  private stun(): void {
+    const b = this.state;
+    const s = this.w.scene;
+    const sp = b.sprite;
+    this.cancel();
+    b.busy = true;
+    this.stunUntil = s.time.now + STUN_MS;
+    // Quem chegou perto para gritar não é derrubado por encostar nele.
+    b.ghost = Math.max(b.ghost, this.stunUntil + 300);
+    this.pose('dizzy');
+    this.tint(0xc4d2ff);
+    sfx('clack', 0.6);
+    this.w.popText(sp.x, Math.max(this.w.top + 40, sp.y - b.def.hitR - 40), 'ATORDOADO!', '#ffe066');
+    for (let i = 0; i < 3; i++) this.stars.push(this.keep(s.add.image(sp.x, sp.y, 'fb_star')));
+    let t = 0;
+    const [x0, y0] = [sp.x, sp.y];
+    this.move = (dt) => {
+      t += dt;
+      // Perde altura, cambaleia e as estrelas giram na frente e atrás da cabeça.
+      const y = Math.min(this.w.bottom - 40, y0 + 34 * Math.min(1, t / 0.35));
+      sp.setPosition(x0 + Math.sin(t * 7) * 8, y).setRotation(Math.sin(t * 7) * 0.09);
+      this.stars.forEach((o, i) => {
+        const a = t * 5 + (i / 3) * Math.PI * 2;
+        o.setPosition(Math.round(sp.x + Math.cos(a) * b.def.hitR * 0.6), Math.round(sp.y - b.def.hitR * 0.82 + Math.sin(a) * 16)).setDepth(DEPTH.fighters + (Math.sin(a) > 0 ? 0.3 : -0.1));
+      });
+    };
+    this.after(STUN_MS, () => {
+      this.dropStars();
+      this.stunUntil = 0;
+      sp.setRotation(0);
+      this.pose('idle');
+      this.done(500);
+    });
+  }
+
+  private dropStars(): void {
+    for (const o of this.stars) this.toss(o);
+    this.stars = [];
   }
 
   /** Todo dano passa por aqui, venha do tiro ou do grito. */
@@ -401,7 +453,7 @@ export class FlightBoss implements BossRig {
       if (this.bee?.hit(sh)) sh.r = -1;
       else if (onBoss()) {
         sh.r = -1;
-        this.damage(1);
+        this.damage(time < this.stunUntil ? 2 : 1);
       } else continue;
       w.spark(sh.obj.x, sh.obj.y);
       if (this.dying) return;

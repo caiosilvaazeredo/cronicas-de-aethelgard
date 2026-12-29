@@ -3,8 +3,8 @@ import { bitOf, frameCount, POSE, seatOf, type BeastFrame, type Pact } from './r
 
 /**
  * Arte do cavaleiro do voo, na grade 1× das folhas das montarias: Ossian sentado e inclinado à
- * frente, pernas no flanco, mãos nas rédeas, espada na cinta e manto ao vento. A cabeça é a do
- * sprite original (`skull_attack`, que já olha inclinada para a frente), copiada pixel a pixel.
+ * frente, pernas no flanco, mãos nas rédeas, espada na cinta e manto ao vento. A cabeça é um crânio
+ * de perfil, com as cores e o contorno do sprite original.
  */
 const INK = 0x1d1a2b;
 const BONE = 0xefe1ab;
@@ -15,7 +15,7 @@ const RED = [0xff6a6a, 0xd42a3c, 0x8a1a2a] as const;
 const LEATHER = [0xb07a48, 0x8a5a35, 0x5e3a22] as const;
 const GOLD = [0xffe066, 0xd8a530] as const;
 const REIN = 0xc8955a;
-const PAL: Record<string, number> = { '#': INK, b: BONE, d: BONE_D, r: 0xff4242 };
+const PAL: Record<string, number> = { '#': INK, b: BONE, l: BONE_L, d: BONE_D, x: BONE_X, r: 0xff4242 };
 
 /** Quadro do cavaleiro e onde fica a bacia (assento) dentro dele. */
 export const RIDER = { w: 88, h: 88, sx: 38, sy: 60 } as const;
@@ -23,55 +23,71 @@ export const CAPE = { w: 48, h: 34, kx: 45, ky: 11, frames: 4 } as const;
 export const WING = { w: 60, h: 64, rx: 54, ry: 34, frames: 3 } as const;
 export const REINS = { w: 44, h: 48 } as const;
 
+/** Crânio de perfil, olhando para a frente do voo: uma órbita só, nariz, maçã do rosto e dentes de cima. */
 const HEAD = [
-  '...........#####dddddd',
-  '.........#######dddddddddd',
-  '.......######bbbbbbbbdddddd',
-  '......#####bbddbbbbbbbbbddddd',
-  '.....####bbdddddbbbbbbbbbbdddd',
-  '....####bddddddbbbbbbbbbbbbddddd',
-  '...###bbddddddbbbbbbbbbbbbbbbdddd',
-  '...##bbddddddbbbbbbbbbbbbbbbbbdddd',
-  '..##bbddddddbbbbbbbbbbbbbbbbbbbddd',
-  '.##bbbdddddbbbbbbbbbbbbbbbbbbbbbddd',
-  '.##bbddddddbbbbbbbbbbbbbbbbbbbbbbddd',
-  '##bbddddddbbbbbbbbbdddbbbbbbbbbbbbdd',
-  '##bbdddddbbbbbbbbbbddddddbbbbbbbbbddd',
-  '##bbdddddbbbbbbbbbbddddddddbbbbbbbbdd',
-  '##bdddddbbbbbbbbbbbddddddddbbbbbbbbddd',
-  '##bdddddbbbbbbb###bbddddddbbbbbbbbbddd',
-  '##bdddddbbbbbb######bdddbbbbbbbbbbbbdd',
-  '##bdddddbbbbb#######bbdbb###bbbbbbbbdd',
-  '##bddddddbbbb########bbb#####bbbbbbbdd',
-  '.##bdddddbbb#########bb######bbbbbbbdd',
-  '.##bdddddddb#########d########bbbbbb##',
-  '..##ddddddddd####rr###d########dbbbb##',
-  '..###dddddddd####rr###d########ddddd##',
-  '...####ddd##ddd########d###rr####dddd#',
-  '....##########bbd######d####rr####dddd',
-  '......#########bbb#####d#########dddd#',
-  '.............##bbbd##dd#########dddd##',
-  '.............##bbbbdddd######dddddd##',
-  '.............##bbbbddddbbddddddddd##',
+  '............##########',
+  '.........################',
+  '.......######bbbbbbbb######',
+  '......####bbbbbbbbbbbbbb####',
+  '.....###bbbbbbbbbbbbbbbbbb###',
+  '....###bbbbbbbbbbbbbllllllb###',
+  '...###bbbbbbbbbbbbllllllllll###',
+  '..###dbbbbbbbbbbbllllllllllll###',
+  '..##dbbbbbbbbbbbbllllllllllllb###',
+  '.###dbbbbbbbbbbbbbbllllllllbbbb##',
+  '.##ddbbbbbbbbbbbbbbbbbbbbbbbbbb###',
+  '.##ddbbbbbbbbbbbbbbbbbbbbbllllll###',
+  '###ddbbbbbbbbbbbbbbbbbbbb###bbbbb##',
+  '##dddbbbbbbbbbbbbbbbbbb########bb##',
+  '##dddbbbbbbbbbbbbbbbb##########bb##',
+  '##dddbbbbbbbbbbbbbbbbb#########bb###',
+  '###ddbbbbbbbbbbbbbbbb##########bbb##',
+  '.##dddbbbbbbbbbbbbbbb##########bbb##',
+  '.##ddddbbbbbbbbbbbbbb######rr##bbb##',
+  '.###dddbbbbbbbbbbbbbbb#####rr##bbb##',
+  '..##dddddddddddddbbbbb########bbb###',
+  '..###ddddddddbbbbbbbbbb#######bbd##',
+  '...###ddddddddbbbbbbbbbbb##bbbbdd####',
+  '....###ddddddxxxxxbbbbbbbbbbbbbbb#####',
+  '.....###ddddddddddxxxxxxxxbbbbbbbbbb###',
+  '......####dddddddddbbbbbbbbbbbbbbbbbb##',
+  '.......######ddddddbbbbll#ll#ll#ll#l###',
+  '.........###########bbbll#ll#ll#ll#l##',
+  '............##########################',
+  '...................##################',
 ];
-/** Queixo com os dentes: desce separado para abrir a boca. */
-const JAW = ['.............##bbbbdddbbbbbbddddd###', '.............##bbbb#bbbbbbbb######', '..............##bb##bbbbbb####', '...............####bbbbb###', '..................#######'];
-/** Olhos fechados de dor (`skull_attack`, quadro 3), a partir da linha 15 da cabeça. */
+/** Queixo com os dentes, a partir da linha JAW_Y da cabeça: desce separado para abrir a boca. */
+const JAW = [
+  '...........##bddbb##',
+  '...........##bddbb##',
+  '...........###ddbb###',
+  '............##ddbb##################',
+  '............##ddbbbb#################',
+  '............###dbbbbbbll#ll#ll#ll#b##',
+  '.............##dbbbbbbbbbbbbbbbbbbb##',
+  '.............###bbbbbbbbbbbbbbbbbbb##',
+  '..............####dddddddddddddddd###',
+  '...............####ddddddddddddd####',
+  '.................##################',
+  '..................###############',
+];
+const JAW_Y = 24;
+/** Olho apertado de dor, a partir da linha PAIN_Y da cabeça. */
 const PAIN = [
-  '##bdddddbbbbbbbbbbbbddddddbbbbbbbbbddd',
-  '##bdddddbbbbbbbbbbbbbdddbbbbbbbbbbbbdd',
-  '##bdddddbbbbb##bbbbbbbdbbbbbbbbbbbbbdd',
-  '##bddddddbbbbb###bbbbbbbbbbbbbbbbbbbdd',
-  '.##bdddddbbbbbb####bbbbbbbbbbbbbbbbbdd',
-  '.##bdddddddddddd####ddddddd###bbbbbb##',
-  '..##ddddddddddddd#####dddd####ddbbbb##',
-  '..###dddddddd##########dd####ddddddd##',
-  '...####ddd##ddddd#######d####dddddddd#',
-  '....##########bbdddddddddd#######ddddd',
-  '......#########bbbddddddddddd#####ddd#',
-  '.............##bbbdddddddddddddddddd##',
-  '.............##bbbbdddddddddddddddd##',
+  '.##ddbbbbbbbbbbbbbbbbbbbbbbbbbbb###',
+  '###ddbbbbbbbbbbbbbbbbbbbbbbbbbbbb##',
+  '##dddbbbbbbbbbbbbbbbbbbbdddddbbbb##',
+  '##dddbbbbbbbbbbbbbbbbb##ddddddbbb##',
+  '##dddbbbbbbbbbbbbbbbbb####dddddbb###',
+  '###ddbbbbbbbbbbbbbbbbddd####dddbbb##',
+  '.##dddbbbbbbbbbbbbbbbddddd####dbbb##',
+  '.##ddddbbbbbbbbbbbbbbddddd####dbbb##',
+  '.###dddbbbbbbbbbbbbbbbdd####dddbbb##',
+  '..##dddddddddddddbbbbb####ddddbbb###',
+  '..###ddddddddbbbbbbbbb##dddddbbbd##',
+  '...###ddddddddbbbbbbbbbbbbbbbbbdd####',
 ];
+const PAIN_Y = 11;
 
 function stamp(p: Px, rows: readonly string[], ox: number, oy: number): void {
   rows.forEach((row, y) => {
@@ -207,19 +223,11 @@ export function riderFrame(pact: Pact, pose: number): Px {
   const head = part();
   const [ox, oy] = [X + f.head[0] + s.hx, Y + f.head[1] + s.hy];
   const jaw = s.jaw ?? 0;
-  // Boca escancarada: vão escuro entre os dentes de cima e o queixo.
-  if (jaw) head.rect(ox + 14, oy + 26, 18, jaw + 4, INK);
-  stamp(head, jaw ? JAW.slice(1) : JAW, ox, oy + HEAD.length + jaw + (jaw ? 1 : 0));
+  // Boca aberta: vão escuro entre os dentes de cima e o queixo.
+  if (jaw) head.rect(ox + 19, oy + 27, 15, jaw + 2, INK);
+  stamp(head, JAW, ox, oy + JAW_Y + jaw);
   stamp(head, HEAD, ox, oy);
-  if (jaw) {
-    // Dentes de cima, dentes de baixo e o osso que liga o queixo ao crânio.
-    const m = oy + HEAD.length;
-    for (const x of [19, 23, 27]) head.rect(ox + x, m, 3, 2, BONE_L);
-    for (const x of [21, 25]) head.rect(ox + x, m + jaw - 1, 3, 2, BONE_L);
-    head.rect(ox + 15, m, 3, jaw + 1, BONE_D);
-    head.rect(ox + 18, m + jaw + 1, 11, 2, BONE);
-  }
-  if (s.pain) stamp(head, PAIN, ox, oy + 15);
+  if (s.pain) stamp(head, PAIN, ox, oy + PAIN_Y);
   rim(head);
   glue(out, head, 0);
 

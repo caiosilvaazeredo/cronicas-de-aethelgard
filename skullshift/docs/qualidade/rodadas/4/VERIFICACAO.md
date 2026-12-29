@@ -55,3 +55,29 @@ Depois: `validacao/qualidade/rodada-4-depois/`:
 - O `score.test.ts > tema boss` estoura os 5 s com a CPU cheia. É da sessão da música.
 - Pode valer pôr um `testTimeout` maior.
 - `coopnet.test.ts` ganhou um `vi.mock('phaser')` cujo comentário fala de "names.ts traduz", mas `names.ts` não importa mais o `i18n`. O mock sobrou, e não faz mal.
+
+## Volta 2
+
+**Veredito: DEVOLVER** (R4-04, R4-09 e R4-12 OK, e o aceite do R4-06 pelo robô também; R4-02 e R4-05 ainda falham no número).
+
+Código: árvore de trabalho sobre `f41703c` (correções da volta 2 sem commit). Jogo na cópia congelada `http://localhost:5188`.
+
+- **Robôs.** `validacao/qualidade/rodada-4-depois-v2/robos/mediana.txt`: 3 perfis × 3 rodadas × 25 fases (Maré, Forja, `boneyard` e os reis), 20 s por fase, 0 erros de página. A coleta acabou às 23:16, antes de o servidor ser religado com a troca do `spiderSense`. Ela mexe só na aranha, que não é cobrada em nenhum aceite medido aqui.
+- **Medida nova.** `mortes` agora é só morte de verdade (mapa de mortes). As feridas vão na coluna `feridasMed`. Os números de "mortes" da volta 1 contavam também as feridas.
+- **Testes.** Depois do religamento: `tsc` limpo, `vitest` 1164 de 1164 verdes e `check-reach` de `reef` e `boneyard` OK (2 de 2).
+
+| ID | Resultado | Evidência |
+|---|---|---|
+| R4-02 | **FALHOU no número** (qa-mecanica; o aceite fica com o coordenador) | O código está certo: a ferida vai para `wounds` e fica fora de `deaths` e do mapa de mortes. O portão e o recomeço da fase usam mortes + feridas, e o `sea-hurt.test` está verde. Cauteloso, medianas: `deck` 1 morte (5 feridas) e `masts` 2 (3 feridas), os dois OK. Já `undersea` tem **4**, todas de golpe de inimigo, e o aceite pede ≤ 2. A Maré soma **23** (aceite ≤ 20). Explorador: Maré **24**, acima da Forja **20**. Nas fases do mar já não há morte por coral, bala ou água-viva. O que sobra são golpes de inimigo e água (`undersea`, `hightide`, `shore`, `reef`, `sharkking`). Fazer o perigo do mar ferir, como pede o R4-02, não leva esse número até o aceite. |
+| R4-04 | **OK** | Explorador `reef`: 3 mortes em cada rodada (3, 3 e 3; aceite ≤ 3). Em x 1600–1920 caem 2, 2 e 1 (mediana 2, abaixo do n ≥ 3 que o aceite proíbe). `check-reach` OK. |
+| R4-05 | **FALHOU** (qa-dinamica) | Passou: mortes em x < 1280 (medianas: agressivo 1, cauteloso 1, explorador 2; aceite ≤ 2). Passou: explorador `boneyard` 3, menos que `gnollking` 5. Falhou: o cauteloso tem **4** mortes (aceite ≤ 3; na volta 1 eram 2) e progresso de **22%** (21, 30 e 22; aceite ≥ 25%). As mortes do cauteloso agora são de rocha em x ≈ 1490–1540: é a rocha do c1, `[1,3,3,1,3200]`, que rola para a direita, logo depois do caçador e do bruto. |
+| R4-06 | **OK** (robô e teste direto) | O robô agora joga as fases de rei na história, com save novo, no Padrão. O explorador entra na arena com `vidasNaArena` = 6 (o limite) em todas as vezes que chega lá: `sharkking` 6, `gnomeking` 6 e 6, `goblinking` 6 e 6, `lizardking` 6. O cauteloso não chega a nenhuma arena em 20 s, e o explorador não chegou à do `gnollking`. O `arena.cjs` da volta 1 cobre os 5 reis. |
+| R4-09 | **OK** | Lembrança em pé, x 351–929 a 100% e 354–927 a 125% e 150%. A parte visível vai de 301 a 979, então cabe (`rodada-4-depois-v2/capturas/r4-09_lembranca_retrato_{100,125,150}.jpg`). Tamanho: 25 px a 100% e 31 px a 125% e 150%. Deitado, a quebra continua em 820 px. |
+| R4-12 | **OK** (com a limitação aceita pelo coordenador) | Na coleta (`mediana.txt`), mortes e feridas aparecem em colunas separadas (`feridasMed`) e `vidasNaArena` é lido na história. A volta 1 tinha mostrado que a mesma semente não repete o resultado. O PLANO §6 agora registra isso e diz que vale a mediana. |
+
+### O que devolver (volta 2)
+
+1. **R4-02.** O código está aprovado. O aceite numérico falha: Maré do cauteloso 23 (≤ 20), `undersea` 4 (≤ 2) e Maré do explorador 24, acima da Forja 20. O que sobra são golpes de inimigo e água, fora do alcance do R4-02.
+   - **qa-coordenador:** decidir se o aceite muda para "0 mortes por perigo do mar" (que já passa).
+   - **qa-dinamica (se o aceite ficar):** mexer em `undersea`, `hightide` e `shore`.
+2. **R4-05, qa-dinamica.** `boneyard` do cauteloso com 4 mortes (≤ 3) e progresso de 22% (≥ 25%). As mortes vêm da rocha do c1 (`[1,3,3,1,3200]`), em x ≈ 1490–1540.

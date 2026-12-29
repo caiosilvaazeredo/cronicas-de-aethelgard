@@ -1113,6 +1113,12 @@ do coop (`COOP_MUSIC`, `COOP_SFX`), avisos sem cobrir barra/balões, HUD legíve
 fala da revelação. Ferramentas: robôs leem o voo e pulam o coop; cauteloso nas Teias; coletor com menu
 de modos, pausa e coop. R3-11 (cauteloso ≥ 20% em `cave` em todas as corridas) ficou no backlog.
 
+### Rodada 4 de qualidade (aprovada, 11 de 12)
+Perigos do mar ferem no Fácil/Padrão (`wounds`, fora das mortes), vidas cheias no portão do rei, falas do
+voo destravadas, golpe de trás no quadro certo, picareta 2 blocos, HUD solo sem "PLAYER 1", 1º vão sem
+inimigo no pouso, reef c1, Empório em ondas, tamanho do texto nas placas e lembranças, robôs com semente e
+mediana de 3 rodadas (`robos/mediana.txt`). Backlog em `docs/qualidade/rodadas/4/RELATORIO.md`.
+
 ## Arte (rodadas, dezembro de 2026)
 Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
 código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +
@@ -1138,6 +1144,10 @@ honesta, `decodeLevelWhy`, prova só da Oficina).
   assinatura da fase; Oficina com saneamento por lista (portão gigante), alturas de 0,25, `cleanLine`, selo
   no SKS1, COLAR, desafio sem fim explicado. e2e novo `scripts/multiplayer/e2e-coop-online.cjs` (17/17,
   com e sem rede lenta). Ainda fora: código de mundo `SKW1-`, sinalização do online (`FIREBASE_CONFIG`).
+
+- Rodada 3 (aprovada, 13 de 13): online desligado avisa já na entrada, saídas e ausência honestas, reconexão
+  com `iceRestart`, ritmo suavizado, ping e nomes traduzidos, CPU com níveis, link `#fase=` e ENVIAR, desafio sem
+  fim justo, teto no saneamento. Backlog em `docs/multiplayer/rodadas/3/RELATORIO.md`.
 
 ## Modo coop "O Elo Partido" (v1, dezembro de 2026)
 Skill `modo-coop` (10 agentes). Pico (goblin, P1 azul) e Bolota (gnoma, P2 vermelho), história paralela,

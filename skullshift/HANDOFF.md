@@ -1119,6 +1119,13 @@ voo destravadas, golpe de trás no quadro certo, picareta 2 blocos, HUD solo sem
 inimigo no pouso, reef c1, Empório em ondas, tamanho do texto nas placas e lembranças, robôs com semente e
 mediana de 3 rodadas (`robos/mediana.txt`). Backlog em `docs/qualidade/rodadas/4/RELATORIO.md`.
 
+### Rodada 5 de qualidade (aprovada, 10 de 12)
+Picareta sobe 2 blocos do chão de onde saiu (fecha os paredões da aranha) e `key5` refeita em degraus de 2 com
+teste de alcance; coletor com `--anterior` (FASES NOVAS PARADAS); caranguejo fere na história; Pradaria,
+`treetops`, reis e arenas ajustados; robô conta vidas gastas; Vela Extra na 1ª onda; cursor do Empório; fala da
+separação do coop com gatilho `apart`. Achados do voo e da música para a outra sessão no §4 do PRIORIDADES.
+Backlog em `docs/qualidade/rodadas/5/RELATORIO.md`.
+
 ## Arte (rodadas, dezembro de 2026)
 Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
 código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +

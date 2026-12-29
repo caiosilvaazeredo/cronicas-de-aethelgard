@@ -117,6 +117,8 @@ export class ShopScene extends Phaser.Scene {
   private signText!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
+  /** Deitado: "Chega depois de N reis" na linha do nome (o painel só tem altura para 2 linhas de descrição). */
+  private arriveText?: Phaser.GameObjects.Text;
   /** Botão COMPRAR (R5-12: fica cinza e diz TRANCADO na carta que ainda não chegou). */
   private buyBtn?: { g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; locked?: boolean };
   private sheep!: Phaser.GameObjects.Sprite;
@@ -137,6 +139,8 @@ export class ShopScene extends Phaser.Scene {
     this.bitten = false;
     this.lastData = data;
     this.cards = [];
+    this.arriveText = undefined;
+    this.buyBtn = undefined;
     this.prevPad = { l: true, r: true, u: true, d: true, a: true, b: true };
   }
 
@@ -261,6 +265,7 @@ export class ShopScene extends Phaser.Scene {
   private descPanel(py: number): void {
     this.add.rectangle(W / 2, py, 1000, 96, 0x10223a, 0.92).setStrokeStyle(3, 0xfff7dc, 0.8);
     this.nameText = this.add.text(W / 2 - 480, py - 34, '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' });
+    this.arriveText = this.add.text(W / 2 + 290, py - 30, '', { fontFamily: BODY_FONT, fontSize: '17px', color: '#c8bca8' }).setOrigin(1, 0);
     this.howText = this.add.text(W / 2 - 480, py - 4, '', { fontFamily: BODY_FONT, fontSize: '18px', color: '#fff7dc', wordWrap: { width: 760 } });
     this.keepBuy(hotkey(this, pillButton(this, W / 2 + 390, py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(0.85), 'ENTER', PAD.A));
     this.add.text(W / 2, py + 70, '← → escolher  ·  Enter / A comprar  ·  Esc / B voltar', { fontFamily: BODY_FONT, fontSize: '16px', color: '#bfd0e0' }).setOrigin(0.5);
@@ -386,7 +391,10 @@ export class ShopScene extends Phaser.Scene {
     const wait = hasUpgrade(u.id) ? 0 : kingsToUnlock(u, kings);
     this.nameText.setText(u.name);
     // R5-12: na carta trancada a descrição termina dizendo quando o item chega, e o botão fica cinza.
-    this.howText.setText(wait > 0 ? `${u.how}\n${this.arrives(u.after ?? 0)}.` : u.how);
+    // Deitado, o aviso vai para a linha do nome (uma 3ª linha passaria da borda do painel).
+    const note = wait > 0 ? `${this.arrives(u.after ?? 0)}.` : '';
+    this.arriveText?.setText(note);
+    this.howText.setText(note && !this.arriveText ? `${u.how}\n${note}` : u.how);
     this.paintBuy(wait > 0);
   }
 

@@ -1534,10 +1534,10 @@ export const LEVEL_SHARKKING: LevelDef = {
     corals: [[1, 10, 1]],
   },
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree']], enemies: [[17, 'shark_coral']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree']], enemies: [[17, 'goblin_pirate']] },
     { segments: [[0, 5, 0], [6, 7, 1], [15, 5, 0]], enemies: [[9, 'gnoll_wreck'], [17, 'shark_hammer']] },
-    // R5-04: um inimigo por vez no c0. O 2º foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
-    { segments: [[0, 20, 0]], enemies: [[10, 'goblin_pirate']] },
+    // R5-04: um inimigo por vez no c0, o mais fraco (volta 2). O forte foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
+    { segments: [[0, 20, 0]], enemies: [[10, 'shark_coral']] },
   ],
   boss: {
     kind: 'sharkking',
@@ -1684,7 +1684,7 @@ export const LEVEL_TALLGRASS: LevelDef = {
   tiles: 'tiles_prairie',
   winText: 'Nenhum Gnoll te pegou de surpresa!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[9, 3, 2]], deco: [[3, 'bush'], [11, 'bush'], [17, 'bush']], enemies: [[7, 'gnoll_stalker']], sign: [2, 'No capim alto,\nalgo se mexe...'] }, // R5-05: um só na tela que ensina
+    { segments: [[0, 20, 0]], floats: [[9, 3, 2]], deco: [[3, 'bush'], [11, 'bush'], [17, 'bush']], enemies: [[11, 'gnoll_stalker']], sign: [2, 'No capim alto,\nalgo se mexe...'] }, // R5-05: um só, na moita do 11 (mais longe da placa)
     { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 0]], deco: [[2, 'bush'], [16, 'bush']], enemies: [[5, 'gnoll_stalker'], [11, 'gnoll_hunter'], [17, 'gnoll_stalker']] },
     { segments: [[0, 5, 0], [5, 3, 2], [8, 12, 0]], floats: [[14, 2, 3]], deco: [[12, 'bush']], enemies: [[10, 'gnoll_stalker'], [13, 'gnoll_stalker'], [17, 'gnoll']] },
     { segments: [[0, 6, 0], [8, 6, 0], [16, 4, 1]], deco: [[1, 'bush'], [9, 'stone']], enemies: [[3, 'gnoll_stalker'], [10, 'gnoll_brute'], [12, 'gnoll_stalker']] },
@@ -1751,10 +1751,10 @@ export const LEVEL_GNOLLKING: LevelDef = {
   tiles: 'tiles_prairie',
   winText: 'O Rei Gnoll caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'bones'], [16, 'skull_spike']], enemies: [[17, 'gnoll_hunter']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'bones'], [16, 'skull_spike']], enemies: [[17, 'gnoll']] },
     { segments: [[0, 6, 0], [7, 7, 1], [16, 4, 0]], deco: [[3, 'bush']], enemies: [[10, 'gnoll_brute']] },
-    // R5-04: um inimigo por vez no c0. O 2º foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
-    { segments: [[0, 20, 0]], enemies: [[10, 'gnoll']] },
+    // R5-04: um inimigo por vez no c0, o mais fraco (volta 2). O forte foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
+    { segments: [[0, 20, 0]], enemies: [[10, 'gnoll_hunter']] },
   ],
   boss: {
     kind: 'gnollking',
@@ -2203,8 +2203,9 @@ export const LEVEL_TREETOPS: LevelDef = {
   winText: 'Você atravessou pelas copas!',
   field: { mushrooms: [[1, 1, 0]] },
   screens: [
-    // R5-06: placa e 1º pulo menor (copa de 1 bloco, depois de 2).
-    { segments: [[0, 6, 0], [16, 4, 0]], floats: [[6, 3, 1], [9, 3, 2], [13, 3, 2]], deco: [[2, 'tree']], enemies: [[18, 'sgnome']], sign: [2, 'De copa em copa:\nsem correr!'] },
+    // R5-06: placa e 1º pulo menor (tocos de 1 e 2 blocos, depois a copa). Volta 2: os dois primeiros viram tocos
+    // sólidos, porque a tábua deixa passar por baixo e quem corria entrava debaixo dela e caía na água.
+    { segments: [[0, 6, 0], [6, 3, 1], [9, 3, 2], [16, 4, 0]], floats: [[13, 3, 2]], deco: [[2, 'tree']], enemies: [[18, 'sgnome']], sign: [2, 'De copa em copa:\nsem correr!'] },
     { segments: [[0, 3, 0], [17, 3, 0]], floats: [[2, 3, 2], [6, 2, 3], [9, 3, 4], [13, 3, 3]], enemies: [[18, 'sgnome_red']] },
     { segments: [[0, 4, 0], [15, 5, 0]], floats: [[3, 3, 3], [7, 3, 4], [11, 3, 3]], enemies: [[17, 'sgnome_red']] },
     { segments: [[0, 3, 0], [16, 4, 0]], floats: [[2, 2, 2], [5, 3, 3], [9, 2, 4], [12, 3, 3]], enemies: [[18, 'sgnome_elder']] },
@@ -2296,7 +2297,7 @@ export const LEVEL_GNOMEVILLAGE: LevelDef = {
   winText: 'A vila se rendeu!',
   clearToAdvance: true,
   screens: [
-    { segments: [[0, 20, 0]], floats: [[8, 3, 3]], deco: [[5, 'house'], [15, 'house']], enemies: [[11, 'sgnome']], sign: [4, 'Derrote todos:\no portão abre.'] }, // R5-07: um inimigo e a regra na placa
+    { segments: [[0, 20, 0]], floats: [[8, 3, 3]], deco: [[5, 'house'], [15, 'house']], enemies: [[18, 'sgnome']], sign: [4, 'Derrote todos:\no portão abre.'] }, // R5-07: um inimigo, junto do portão (o gnomo do estilingue foge; ali ele fica à frente), e a regra na placa
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[3, 'house']], enemies: [[10, 'sgnome_moss'], [16, 'sgnome']] },
     { segments: [[0, 20, 0]], deco: [[6, 'tower'], [15, 'house']], enemies: [[11, 'sgnome_elder']] },
     { segments: [[0, 5, 0], [7, 6, 1], [15, 5, 0]], deco: [[2, 'house']], enemies: [[9, 'sgnome_red'], [12, 'sgnome'], [17, 'sgnome_moss']] },
@@ -2311,10 +2312,10 @@ export const LEVEL_GNOMEKING: LevelDef = {
   intro: 'O Rei Gnomo guarda o fragmento no pé da árvore mais velha do bosque.',
   winText: 'O Rei Gnomo caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree'], [15, 'old_tree']], enemies: [[17, 'sgnome_red']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'tree'], [15, 'old_tree']], enemies: [[17, 'sgnome']] },
     { segments: [[0, 6, 0], [7, 7, 1], [16, 4, 0]], deco: [[3, 'bush']], enemies: [[10, 'sgnome_elder']] },
-    // R5-04: um inimigo por vez no c0. O 2º foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
-    { segments: [[0, 20, 0]], enemies: [[10, 'sgnome']] },
+    // R5-04: um inimigo por vez no c0, o mais fraco (volta 2). O forte foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
+    { segments: [[0, 20, 0]], enemies: [[10, 'sgnome_red']] },
   ],
   boss: {
     kind: 'gnomeking',
@@ -2547,10 +2548,10 @@ export const LEVEL_GOBLINKING: LevelDef = {
   intro: 'O Rei Goblin da Tocha conta cada pepita. E guarda o fragmento no meio do ouro.',
   winText: 'O Rei Goblin caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[3, 'gold_heap'], [16, 'gold']], enemies: [[17, 'torchgob_miner']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[3, 'gold_heap'], [16, 'gold']], enemies: [[17, 'torchgob']] },
     { segments: [[0, 6, 0], [7, 7, 1], [16, 4, 0]], enemies: [[10, 'torchgob_chief']] },
-    // R5-04: um inimigo por vez no c0. O 2º foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
-    { segments: [[0, 20, 0]], enemies: [[10, 'torchgob']] },
+    // R5-04: um inimigo por vez no c0, o mais fraco (volta 2). O forte foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
+    { segments: [[0, 20, 0]], enemies: [[10, 'torchgob_miner']] },
   ],
   boss: {
     kind: 'goblinking',
@@ -2798,10 +2799,10 @@ export const LEVEL_LIZARDKING: LevelDef = {
   intro: 'O Rei Lagarto nunca dorme. Ele cospe veneno, estica a língua e salta espalhando poças.',
   winText: 'O Rei Lagarto caiu! Fragmento da coroa recuperado!',
   screens: [
-    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'dead_tree']], enemies: [[17, 'lizard_poison']] },
+    { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'dead_tree']], enemies: [[17, 'lizard']] },
     { segments: [[0, 6, 0], [7, 7, 1], [16, 4, 0]], enemies: [[10, 'lizard_croc']] },
-    // R5-04: um inimigo por vez no c0. O 2º foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
-    { segments: [[0, 20, 0]], enemies: [[10, 'lizard']] },
+    // R5-04: um inimigo por vez no c0, o mais fraco (volta 2). O forte foi para o c2, que na história vira a arena (levelFor): lá ele não entra.
+    { segments: [[0, 20, 0]], enemies: [[10, 'lizard_poison']] },
   ],
   boss: {
     kind: 'lizardking',

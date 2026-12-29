@@ -1,4 +1,5 @@
-import { addCoins, getCoins, ownedUpgrades, saveUpgrade } from './progress';
+import { addCoins, getCoins, isDone, ownedUpgrades, saveUpgrade } from './progress';
+import { AREAS } from './areas';
 
 /**
  * Aprimoramentos comprados no Empório da Orelha-Preta (como a loja do Cuphead): custam ouro, que
@@ -19,6 +20,11 @@ export interface Upgrade {
   how: string;
   /** O que a placa da ovelha diz depois da compra. */
   sign: string;
+  /**
+   * R4-08 (Empório em ondas): reis vencidos para o item chegar à prateleira. Sem o campo, está lá desde o
+   * começo (onda 0). Onda 1: depois do 1º rei; onda 3: depois do 3º.
+   */
+  after?: number;
 }
 
 export const UPGRADES: Upgrade[] = [
@@ -27,6 +33,7 @@ export const UPGRADES: Upgrade[] = [
     name: 'Osso Teimoso',
     icon: 'skull_avatar',
     price: 60,
+    after: 1,
     how: 'Transformado, o golpe que te mataria só desfaz a transformação: você volta a ser a caveira e continua de pé.',
     sign: 'Béé. (Cai a pele, fica o osso.)',
   },
@@ -35,6 +42,7 @@ export const UPGRADES: Upgrade[] = [
     name: 'Espada Rebatedora',
     icon: 'tool_sword',
     price: 70,
+    after: 3,
     how: 'O golpe de espada rebate QUALQUER projétil que encostar nela: ossos, arpões, bolotas, fogo... e ele volta para quem atirou.',
     sign: 'Béé. (Bata no que voa.)',
   },
@@ -43,6 +51,7 @@ export const UPGRADES: Upgrade[] = [
     name: 'Vela Extra',
     icon: 'torch_item',
     price: 40,
+    after: 1,
     how: 'Uma vida a mais em cada fase antes de ela recomeçar.',
     sign: 'Béé. (Não deixe apagar.)',
   },
@@ -50,7 +59,9 @@ export const UPGRADES: Upgrade[] = [
     id: 'reflex',
     name: 'Reflexo de Osso',
     icon: 'icon_reflex',
-    price: 35,
+    // R4-08: chega na onda 3, com o preço da onda (era 35).
+    price: 55,
+    after: 3,
     how: 'A janela do CONTRA (atacar bem na hora do golpe) fica bem maior.',
     sign: 'Béé. (Para trás, depressa.)',
   },
@@ -84,10 +95,28 @@ export function hasUpgrade(id: UpgradeId): boolean {
   return ownedUpgrades().includes(id);
 }
 
-/** Compra, se houver ouro. Devolve true se comprou. */
+/** Fases de rei: a última de cada área (o prólogo e o Santuário ficam fora de AREAS). */
+export const KING_LEVELS: string[] = AREAS.map((a) => a.levels[a.levels.length - 1]);
+
+/** Reis vencidos (fases de rei concluídas). */
+export function kingsBeaten(): number {
+  return KING_LEVELS.filter((id) => isDone(id)).length;
+}
+
+/** Reis que ainda faltam para o item chegar (0 = já está à venda). */
+export function kingsToUnlock(u: Upgrade, kings = kingsBeaten()): number {
+  return Math.max(0, (u.after ?? 0) - kings);
+}
+
+/** O item está na prateleira? (Quem já comprou continua com ele, mesmo que a onda não tenha chegado.) */
+export function isUnlocked(u: Upgrade, kings = kingsBeaten()): boolean {
+  return kingsToUnlock(u, kings) === 0;
+}
+
+/** Compra, se o item já chegou e houver ouro. Devolve true se comprou. */
 export function buyUpgrade(id: UpgradeId): boolean {
   const u = UPGRADES.find((x) => x.id === id);
-  if (!u || hasUpgrade(id) || getCoins() < u.price) return false;
+  if (!u || hasUpgrade(id) || !isUnlocked(u) || getCoins() < u.price) return false;
   addCoins(-u.price);
   saveUpgrade(id);
   return true;

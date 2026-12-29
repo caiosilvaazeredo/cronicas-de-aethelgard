@@ -168,7 +168,8 @@ describe('saneamento com limites (O2)', () => {
   const one = (sc: Record<string, unknown>) => saneEditable({ screens: [sc] })?.screens[0] as Record<string, unknown>;
 
   it('chão e plataformas: só inteiros dentro do cenário', () => {
-    expect(one({ segments: [[0, 1e9, 0], [0, 20, 1e9], [-5e8, 3], [0.5, 3], [0, 20, 0], [19, 1], [0, 40, -2]] }).segments).toEqual([[0, 20, 0], [19, 1], [0, 40, -2]]);
+    // MPOA3-01: [19, 1] está dentro de [0, 20, 0] (mesma altura) e vira um só; [0, 40, -2] é cortado no fim da fase (1 cenário).
+    expect(one({ segments: [[0, 1e9, 0], [0, 20, 1e9], [-5e8, 3], [0.5, 3], [0, 20, 0], [19, 1], [0, 40, -2]] }).segments).toEqual([[0, 20, 0], [0, 20, -2]]);
     expect(one({ segments: [], floats: [[3, 2, 10], [3, 2, 9]] }).floats).toEqual([[3, 2, 9]]);
   });
 
@@ -231,7 +232,8 @@ describe('saneamento com limites (O2)', () => {
   it('fase grande demais é recusada inteira; cenário e chão de id estranho saem', () => {
     const sc = { segments: [[0, 20, 0]], sign: [3, 'x'.repeat(80)] };
     expect(saneEditable({ screens: Array.from({ length: 40 }, () => sc) })).not.toBeNull();
-    const fat = { segments: Array.from({ length: 30 }, () => [10, 10, -2]), floats: Array.from({ length: 30 }, () => [10, 10, -2]), storyItems: Array.from({ length: 24 }, () => [3, `i${'x'.repeat(22)}`, 1]), deco: Array.from({ length: 40 }, (_, i) => [i % 20, `d${'x'.repeat(22)}`, 1]), enemies: Array.from({ length: 24 }, () => [3, `g${'x'.repeat(22)}`, 1]) };
+    // MPOA3-01: trechos sobrepostos agora viram um só; o peso vem dos itens do Versus.
+    const fat = { segments: [[0, 20, 0]], versusItems: Array.from({ length: 24 }, () => [3, `v${'x'.repeat(22)}`, 1]), storyItems: Array.from({ length: 24 }, () => [3, `i${'x'.repeat(22)}`, 1]), deco: Array.from({ length: 40 }, (_, i) => [i % 20, `d${'x'.repeat(22)}`, 1]), enemies: Array.from({ length: 24 }, () => [3, `g${'x'.repeat(22)}`, 1]) };
     expect(saneEditable({ screens: Array.from({ length: 40 }, () => fat) })).toBeNull();
     expect(saneEditable({ screens: [{ segments: [] }], props: { theme: 'x y', tiles: '../a' } })?.props).toEqual({});
   });

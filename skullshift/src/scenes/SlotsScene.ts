@@ -21,9 +21,10 @@ const WIDE_W = 600;
 const WIDE_H = 310;
 /** Dificuldades: id, nome no botão, vidas (iguais a deathLimit em progress.ts), cor do botão e cor do texto no save. */
 const DIFFS: Array<[Difficulty, string, string, number, string]> = [
-  ['easy', 'FÁCIL', '10 vidas', 0xb8f0b0, '#2e7d32'],
-  ['normal', 'PADRÃO', '6 vidas', 0xbfe9ff, '#2f86e0'],
-  ['hard', 'DIFÍCIL', '3 vidas', 0xff9a8a, '#c0392b'],
+  // R4-02: no Fácil e no Padrão, bala, água-viva e coral ferem (tiram 1 vida sem voltar ao checkpoint).
+  ['easy', 'FÁCIL', '10 vidas · perigos do mar ferem', 0xb8f0b0, '#2e7d32'],
+  ['normal', 'PADRÃO', '6 vidas · perigos do mar ferem', 0xbfe9ff, '#2f86e0'],
+  ['hard', 'DIFÍCIL', '3 vidas · tudo mata', 0xff9a8a, '#c0392b'],
 ];
 
 export class SlotsScene extends Phaser.Scene {

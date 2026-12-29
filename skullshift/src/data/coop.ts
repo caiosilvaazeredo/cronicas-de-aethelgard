@@ -39,7 +39,8 @@ export const COOP_SPEAKER_NAME: Record<CoopSpeaker, string> = {
  * 4º campo opcional, o gatilho (padrão 'arrive'):
  *   'arrive' = quando a câmera chega no cenário (como sempre foi)
  *   'pass'   = depois do primeiro passe pego neste cenário
- *   'split'  = quando os dois se separam neste cenário (vivos, a mais de COOP_SPLIT_PX um do outro)
+ *   'split'  = quando os dois estão separados neste cenário (vivos, a COOP_SPLIT_PX ou mais um do outro) e o
+ *              da frente está numa forma; o falante é lido na hora da fala
  *   Uma fala com gatilho que não aconteceu até a câmera sair do cenário é descartada.
  * Cenários de 0 a 3 (toda fase do coop tem pelo menos 4).
  */

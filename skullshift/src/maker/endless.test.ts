@@ -67,9 +67,12 @@ describe('desafio sem fim', () => {
     for (let i = 0; i < 4; i++) expect(endlessWin()?.bonus).toBe(false);
     expect(endlessWin()?.bonus).toBe(true);
     expect(endlessRun()?.lives).toBe(ENDLESS_LIVES + 1);
+    // MOP3-01: pular depois de 1 morte na fase custa uma vida (antes da 1ª é grátis).
+    endlessLose();
     expect(endlessSkip()?.over).toBe(false);
     expect(endlessRun()?.skipped).toBe(1);
-    for (let i = 0; i < ENDLESS_LIVES - 1; i++) expect(endlessLose()?.over).toBe(false);
+    expect(endlessRun()?.lives).toBe(ENDLESS_LIVES - 1);
+    for (let i = 0; i < ENDLESS_LIVES - 2; i++) expect(endlessLose()?.over).toBe(false);
     expect(endlessLose()).toEqual({ lives: 0, over: true });
     expect(endlessLose()?.lives).toBe(0);
   });

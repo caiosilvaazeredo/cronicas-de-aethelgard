@@ -22,6 +22,7 @@ import { cullArea } from './cull';
 import { frameBottom, seat } from './foot';
 import { widenLadderFloats } from './secrets';
 import { Px, makeFloatBrace } from '../ui/pixelart';
+import { textPx } from './settings';
 
 /** Tons do chão de nuvem jogável (luz, corpo, sombra, base). */
 type CloudPal = { light: number; base: number; shade: number; deep: number };
@@ -1482,7 +1483,7 @@ export const LEVEL_REEF: LevelDef = {
       // c0: um coral só, no pouso (ensina). O 2º coral tirava o pouso e pedia pique na 1ª tela (DIF3-01).
       // O pouso fica no h1 (ver o c0 abaixo), então o coral também.
       [0, 11, 1],
-      [1, 7, 0],
+      // c1 (R4-04): só o coral do tile 9. O do 7 somava coral, maré sobre o chão e vão de 2 na mesma tela.
       [1, 9, 0],
       [2, 6, 0],
       [2, 17, 0],
@@ -1506,7 +1507,8 @@ export const LEVEL_REEF: LevelDef = {
     // tile antes (1º vão de 1 tile, ~130 px antes do coral) e o tubarão vai para o fim do h1 (tile 19), para o
     // pouso depois do 2º vão não cair em cima dele.
     { segments: [[0, 8, 1], [9, 5, 1], [16, 4, 1]], deco: [[1, 'tree']], enemies: [[19, 'shark_coral']] },
-    { segments: [[0, 4, 1], [6, 5, 0], [13, 2, 2], [17, 3, 1]], enemies: [[8, 'lizard_tide'], [18, 'shark_hammer']] },
+    // c1 (R4-04): a maré sobre o chão é a regra nova da tela. O degrau h2 começa um tile antes (vão de 1 tile).
+    { segments: [[0, 4, 1], [6, 5, 0], [12, 3, 2], [17, 3, 1]], enemies: [[8, 'lizard_tide'], [18, 'shark_hammer']] },
     { segments: [[0, 3, 1], [5, 4, 0], [11, 3, 2], [16, 4, 0]], floats: [[8, 3, 3]], enemies: [[12, 'shark_coral'], [18, 'lizard_sand']] },
     { segments: [[0, 5, 0], [7, 2, 1], [11, 2, 2], [15, 5, 1]], enemies: [[3, 'lizard_tide'], [18, 'shark_elite']] },
     { segments: [[0, 4, 1], [6, 6, 0], [14, 6, 1]], floats: [[8, 3, 2]], deco: [[18, 'skull_spike']], enemies: [[11, 'shark_hammer'], [17, 'goblin_captain']] },
@@ -1616,7 +1618,8 @@ export const LEVEL_BONEYARD: LevelDef = {
   winText: 'Você atravessou o cemitério!',
   field: {
     boulders: [
-      [0, 18, 3, -1, 3800],
+      // c0 (R4-05): rocha mais espaçada (4600 ms), sozinha na tela, para ensinar.
+      [0, 18, 3, -1, 4600],
       [1, 3, 3, 1, 3200],
       [2, 18, 3, -1, 3000],
       [3, 18, 1, -1, 2800],
@@ -1624,8 +1627,9 @@ export const LEVEL_BONEYARD: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 8, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]], deco: [[2, 'bones'], [5, 'skull_spike']], enemies: [[15, 'gnoll_hunter']] },
-    { segments: [[0, 6, 3], [6, 2, 2], [8, 2, 1], [10, 10, 0]], deco: [[13, 'skull_spike'], [17, 'bones']], enemies: [[14, 'gnoll_brute']] },
+    // R4-05: o c0 só tem a rocha (e a placa). O caçador vai para o c1, ao lado do bruto.
+    { segments: [[0, 8, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]], deco: [[2, 'bones'], [5, 'skull_spike']], sign: [3, 'Rocha rolando:\npule ou golpeie!'] },
+    { segments: [[0, 6, 3], [6, 2, 2], [8, 2, 1], [10, 10, 0]], deco: [[13, 'skull_spike'], [17, 'bones']], enemies: [[14, 'gnoll_brute'], [16, 'gnoll_hunter']] },
     { segments: [[0, 5, 0], [5, 3, 1], [8, 3, 2], [11, 3, 3], [14, 6, 3]], deco: [[2, 'dead_tree']], enemies: [[16, 'gnoll']] },
     { segments: [[0, 4, 3], [6, 4, 2], [12, 8, 1]], deco: [[15, 'bones']], enemies: [[8, 'gnoll_hunter']] },
     { segments: [[0, 20, 0]], deco: [[4, 'skull_spike'], [9, 'bones'], [17, 'skull_spike']], enemies: [[8, 'gnoll_brute'], [14, 'gnoll_hunter']] },
@@ -2151,7 +2155,8 @@ export const LEVEL_WOODS: LevelDef = {
   winText: 'Você entrou no bosque!',
   field: { boulderTex: 'log_roll', boulders: [[2, 15, 1, -1, 4200]] },
   screens: [
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'tree'], [6, 'bush'], [17, 'tree']], enemies: [[15, 'sgnome']], sign: [3, 'Bosque dos Gnomos.\nCuidado com as bolotas!'] },
+    // R2-09 (R4-03): gnomo no tile 18, fora do alcance de quem está na borda do vão (cópia da correção da road).
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'tree'], [6, 'bush'], [17, 'tree']], enemies: [[18, 'sgnome']], sign: [3, 'Bosque dos Gnomos.\nCuidado com as bolotas!'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[14, 'tree']], enemies: [[8, 'sgnome_red'], [16, 'goblin']] },
     { segments: [[0, 8, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], deco: [[3, 'tree']], enemies: [[12, 'sgnome']] },
     { segments: [[0, 5, 0], [7, 6, 0], [15, 5, 0]], floats: [[5, 2, 2], [13, 2, 2]], deco: [[9, 'bush']], enemies: [[9, 'sgnome_red'], [17, 'sgnome']] },
@@ -2328,7 +2333,8 @@ export const LEVEL_MINEENTRY: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[3, 'gold'], [16, 'gold']], enemies: [[15, 'torchgob']], sign: [3, 'Poeira caindo do teto:\nlá vem pedra!'] },
+    // R2-09 (R4-03): goblin da tocha no tile 18, fora do alcance de quem está na borda do vão (cópia da correção da road).
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[3, 'gold'], [16, 'gold']], enemies: [[18, 'torchgob']], sign: [3, 'Poeira caindo do teto:\nlá vem pedra!'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[14, 'gold']], hangers: [9], enemies: [[16, 'torchgob_blue']] },
     { segments: [[0, 8, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], enemies: [[12, 'torchgob']] },
     { segments: [[0, 5, 0], [7, 6, 0], [15, 5, 0]], floats: [[5, 2, 2], [13, 2, 2]], enemies: [[9, 'torchgob_miner'], [17, 'bat']] },
@@ -2556,7 +2562,8 @@ export const LEVEL_SWAMPEDGE: LevelDef = {
   winText: 'Você chegou à lagoa!',
   sea: { plankTex: 'lily', planks: [[2, 8, 2, 0], [3, 6, 2, 0]] },
   screens: [
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[2, 'dead_tree'], [15, 'bush']], enemies: [[15, 'lizard']], sign: [3, 'Lagoa dos Lagartos.\nCuidado com o veneno!'] },
+    // R2-09 (R4-03): lagarto no tile 18, fora do alcance de quem está na borda do vão (cópia da correção da road).
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[2, 'dead_tree'], [15, 'bush']], enemies: [[18, 'lizard']], sign: [3, 'Lagoa dos Lagartos.\nCuidado com o veneno!'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[14, 'bush']], enemies: [[8, 'lizard_poison'], [16, 'lizard']] },
     { segments: [[0, 8, 0], [10, 10, 0]], floats: [[13, 2, 2]], enemies: [[14, 'lizard_tide']] },
     { segments: [[0, 6, 0], [8, 12, 0]], deco: [[12, 'stone']], enemies: [[12, 'lizard_poison'], [17, 'gnoll_wreck']] },
@@ -4862,7 +4869,8 @@ export class Level {
   private addSign(x: number, ground: number, text: string): void {
     const s = this.scene;
     // A ação vira o botão do controle em uso ("segure [ESPAÇO]...").
-    const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: '14px', color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 }))
+    // R4-09: "Tamanho do texto" (Ajustes) chega à placa: 14 px a 100%, 21 px a 150%. A tábua cresce junto.
+    const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: textPx(14), color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 }))
       .setText(say(text))
       .setOrigin(0.5);
     const w = Math.ceil((label.width + 24) / 4) * 4;

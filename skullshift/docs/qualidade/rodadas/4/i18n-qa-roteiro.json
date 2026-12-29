@@ -1,0 +1,37 @@
+{
+  "dono": "qa-roteiro",
+  "item": "R4-07 (texto das falas de voo)",
+  "nota": "PT-BR é a chave; EN e os outros idiomas ficam para o retext.py do qa-verificador depois do commit do coop v1.2.",
+  "trocas": [
+    {
+      "antigo": "Um papagaio de papel preso no telhado azul. Eu segurava a linha. Alguém pequeno ria.",
+      "novo": "Um papagaio de papel sobre a casa azul. Eu na linha, alguém rindo.",
+      "onde": "src/data/beats.ts"
+    },
+    {
+      "antigo": "Trovão, raio, chuva. E eu no meio, feito de material condutor.",
+      "novo": "Tempestade, chamam isto? Não chove. Só chovem inimigos.",
+      "onde": "src/data/beats.ts"
+    },
+    {
+      "antigo": "Trovão longe. Uma vela na janela e uma vozinha: \"Conta comigo até o trovão passar.\"",
+      "novo": "Trovão longe. Uma vela na janela. \"Conta comigo até o trovão passar.\"",
+      "onde": "src/data/beats.ts"
+    },
+    {
+      "antigo": "Voa mais baixo. E para de olhar para a chuva.",
+      "novo": "Não olhes para a lua, Ossian. Olha para a frente.",
+      "onde": "src/data/beats.ts"
+    },
+    {
+      "antigo": "Está anoitecendo. Aqui nunca tinha anoitecido antes.",
+      "novo": "O último voo com sol. Depois dele, a noite é do rei.",
+      "onde": "src/data/beats.ts"
+    },
+    {
+      "antigo": "...O céu escurece quando o fim se aproxima. É natural. Continua.",
+      "novo": "...A noite chega quando o fim se aproxima. É natural. Continua.",
+      "onde": "src/data/beats.ts"
+    }
+  ]
+}

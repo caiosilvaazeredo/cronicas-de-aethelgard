@@ -20,6 +20,8 @@ const prim = (v: unknown) => v === null || v === undefined || ['string', 'number
 /** Inteiro entre `lo` e `hi` (limites dos cenários: 20 tiles de largura, alturas de -2 a 9). */
 const int = (v: unknown, lo: number, hi: number): boolean => Number.isInteger(v) && (v as number) >= lo && (v as number) <= hi;
 const TILE_MAX = 19;
+/** Tiles de um cenário. */
+const SCREEN_TILES = 20;
 const H_MIN = -2;
 const H_MAX = 9;
 /**
@@ -131,11 +133,85 @@ const bdItem = (it: unknown): it is Record<string, unknown> =>
   (it.s === undefined || (it.k === 'hill' ? inR(it.s, 20, 1600) : inR(it.s, 0.05, 4))) &&
   (it.v === undefined || inR(it.v, -400, 400));
 
-function screen(v: unknown): Record<string, unknown> | null {
+/**
+ * MPOA3-01: tiles que os trechos de chão (ou as plataformas) de um cenário cobrem, no máximo. O editor
+ * cobre no máximo 20 (um por coluna); as fases do jogo também.
+ */
+export const SCREEN_TILES_MAX = 40;
+/** MPOA3-01: inimigos na fase inteira (as do jogo têm até ~20; 24 × 40 cenários travavam a aba). */
+export const LEVEL_ENEMIES_MAX = 200;
+
+/**
+ * MPOA3-01 ("bomba de peças"): trechos limpos sem sobreposição e com teto. Trechos da mesma altura
+ * que se cobrem viram um só (o jogo só junta os encostados, e cada sobreposto era desenhado e tinha
+ * física de novo); o que passa do fim da fase (`end`, em tiles a partir do começo do cenário) é
+ * cortado; e o total coberto fica em `SCREEN_TILES_MAX`. Lista sem nada disso volta intacta.
+ */
+function unlap(l: unknown[], end: number): unknown[] {
+  const segs = l as number[][];
+  const hOf = (x: number[]) => x[2] ?? 0;
+  let overlap = false;
+  for (let i = 0; i < segs.length && !overlap; i++) {
+    for (let j = i + 1; j < segs.length; j++) {
+      const a = segs[i];
+      const b = segs[j];
+      if (hOf(a) === hOf(b) && a[0] < b[0] + b[1] && b[0] < a[0] + a[1]) {
+        overlap = true;
+        break;
+      }
+    }
+  }
+  let out: number[][] = segs;
+  if (overlap) {
+    // Une por altura, na ordem em que cada altura aparece (a forma da altura é a do 1º trecho dela).
+    const groups = new Map<number, { form: number[]; iv: Array<[number, number]> }>();
+    for (const x of segs) {
+      const g = groups.get(hOf(x)) ?? { form: x, iv: [] };
+      g.iv.push([x[0], x[0] + x[1]]);
+      groups.set(hOf(x), g);
+    }
+    out = [];
+    for (const { form, iv } of groups.values()) {
+      iv.sort((a, b) => a[0] - b[0]);
+      const merged: Array<[number, number]> = [];
+      for (const [a, b] of iv) {
+        const last = merged[merged.length - 1];
+        if (last && a < last[1]) last[1] = Math.max(last[1], b);
+        else merged.push([a, b]);
+      }
+      for (const [a, b] of merged) {
+        // Trecho tem até 40 tiles: o que passa vira outro, encostado.
+        for (let t = a; t < b; t += 40) {
+          const n = Math.min(40, b - t);
+          out.push(form.length > 2 ? [t, n, form[2]] : [t, n]);
+        }
+      }
+    }
+  }
+  // Fim da fase e teto de tiles cobertos (o resto sai; o último pode encurtar).
+  let left = SCREEN_TILES_MAX;
+  let changed = out !== segs;
+  const kept: number[][] = [];
+  for (const x of out) {
+    const n = Math.min(x[1], end - x[0], left);
+    if (x[0] >= end || n < 1) {
+      changed = true;
+      continue;
+    }
+    if (n !== x[1]) {
+      changed = true;
+      kept.push(x.length > 2 ? [x[0], n, x[2]] : [x[0], n]);
+    } else kept.push(x);
+    left -= n;
+  }
+  return changed ? kept : l;
+}
+
+function screen(v: unknown, end = Infinity): Record<string, unknown> | null {
   if (!isObj(v)) return null;
-  const out: Record<string, unknown> = { segments: list(v.segments, seg, SCREEN_CAPS.segments) ?? [] };
+  const out: Record<string, unknown> = { segments: unlap(list(v.segments, seg, SCREEN_CAPS.segments) ?? [], end) };
   const floats = list(v.floats, seg, SCREEN_CAPS.floats);
-  if (floats) out.floats = floats;
+  if (floats) out.floats = unlap(floats, end);
   for (const k of ['deco', 'enemies', 'storyItems', 'versusItems'] as const) {
     const l = list(v[k], piece, SCREEN_CAPS[k]);
     // Inimigos (item 12): asas e item carregado limpos; combinação sem sentido sai (o inimigo fica).
@@ -198,8 +274,17 @@ function haunt(v: unknown, n: number): Record<string, unknown> | null {
 /** A edição limpa, ou null se não dá para usar. */
 export function saneEditable(ed: unknown): Editable | null {
   if (!isObj(ed) || !Array.isArray(ed.screens) || ed.screens.length < 1 || ed.screens.length > 40) return null;
-  const screens = ed.screens.map(screen);
+  const total = ed.screens.length;
+  const screens = ed.screens.map((v, i) => screen(v, (total - i) * SCREEN_TILES));
   if (screens.some((s) => s === null)) return null;
+  // MPOA3-01: teto de inimigos na fase (os do fim saem; os cenários ficam).
+  let foes = LEVEL_ENEMIES_MAX;
+  for (const sc of screens as Array<Record<string, unknown>>) {
+    const e = sc.enemies as unknown[] | undefined;
+    if (!e) continue;
+    if (e.length > foes) sc.enemies = e.slice(0, foes);
+    foes -= (sc.enemies as unknown[]).length;
+  }
   const out: Record<string, unknown> = { screens };
   const n = screens.length;
   if (ed.storyStart !== undefined) {

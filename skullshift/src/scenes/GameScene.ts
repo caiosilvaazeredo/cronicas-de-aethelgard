@@ -1,13 +1,13 @@
 import { watchLoader } from '../game/health';
 import { DEATH_Y } from '../config';
 import { getCoins } from '../game/progress';
-import { buzz } from '../game/settings';
+import { buzz, textPx } from '../game/settings';
 import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
 import { playFx } from '../game/fx';
 import { duckMusic, jingle, playMusic, setMusicIntensity, type Track, setMusicStage } from '../game/music';
-import { between, chance, pickOne, randState } from '../net/random';
+import { between, chance, pickOne, rand, randState } from '../net/random';
 import { coopPeerGone, type NetSession } from '../net/session';
 import { coopMapData, LEVEL_MISMATCH, nextCoopLevel, type OnlineMatch } from '../net/match';
 import { GAME_BUILD } from '../net/version';
@@ -19,7 +19,7 @@ import { announceAchievements } from '../game/achievements';
 import { FINALE_WORLDS, allyId, finaleWorldDef, makeFinaleAllies } from '../game/finale';
 import { DEPTH, FLOOR_Y, GRAVITY, INVULN_TIME, BODY_FONT, FONT, H, PORTRAIT, RESPAWN_DELAY, SPLIT, TILE, VIEW, W, WATER_Y, computeSplit } from '../config';
 import { EnemyAI } from '../game/ai';
-import { CpuController } from '../game/cpu';
+import { CpuController, cpuSkill } from '../game/cpu';
 import { ReplayBuffer } from '../game/replay';
 import { GHOST_STEP_MS, MEDAL_COLOR, TrialBook, ghostAt, type GhostSample } from '../game/timetrial';
 
@@ -105,7 +105,7 @@ import { GnomeKingBoss, GoblinKingBoss, LizardKingBoss } from '../game/kings';
 import { abilityOf, accessoryOffset, baseOf, variantColor, variantOf, variantTexture, type Accessory } from '../game/variants';
 import { CENTER, areaOfLevel, areaTier, areaTitle } from '../game/areas';
 import { levelUpBanner } from '../ui/levelup';
-import { ngPlus, smithLevel, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
+import { ngPlus, smithLevel, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, getDifficulty, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
 import { getRun, saveRun } from '../game/dungeon';
 import { SpeechBubble } from '../game/speech';
 import { HauntSystem } from '../game/haunt';
@@ -607,7 +607,7 @@ export class GameScene extends Phaser.Scene {
             },
             win: (n) => this.storyWin(`${def.winText ?? 'Porta aberta!'}   ·   Presentes: ${n}/3`),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
-            killPlayer: () => this.killFighter(this.players[0], null, 'hit'),
+            killPlayer: () => this.killFighter(this.players[0], null, 'hazard'),
           },
           def.puzzle,
         );
@@ -619,7 +619,7 @@ export class GameScene extends Phaser.Scene {
             scene: this,
             level: this.level,
             player: () => this.players[0],
-            killPlayer: () => this.killFighter(this.players[0], null, 'hit'),
+            killPlayer: () => this.killFighter(this.players[0], null, 'hazard'),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
           },
           def.field,
@@ -631,7 +631,9 @@ export class GameScene extends Phaser.Scene {
             scene: this,
             level: this.level,
             player: () => this.players[0],
-            killPlayer: () => this.killFighter(this.players[0], null, 'hit'),
+            killPlayer: () => this.killFighter(this.players[0], null, 'hazard'),
+            // R4-02: no Fácil e no Padrão, bala, água-viva e coral ferem em vez de matar.
+            hurtPlayer: this.mode === 'story' && getDifficulty() !== 'hard' ? (p, fromX) => this.hurtByHazard(p, fromX) : undefined,
             popText: (x, y, text, color) => this.popText(x, y, text, color),
           },
           def.sea,
@@ -654,7 +656,7 @@ export class GameScene extends Phaser.Scene {
           win: () => this.storyWin(def.winText ?? 'A urna está a salvo!'),
           popText: (x, y, text, color) => this.popText(x, y, text, color),
           bar: () => this.ui,
-          killPlayer: () => this.killFighter(this.players[0], null, 'hit'),
+          killPlayer: () => this.killFighter(this.players[0], null, 'hazard'),
         });
       }
       if (def.retro) this.setupRetro();
@@ -849,6 +851,8 @@ export class GameScene extends Phaser.Scene {
         const f = new Fighter(this, ex, ground(ex), char as CharId, 1, 'enemy');
         this.setupSwim(f);
         f.facing = -1;
+        // R4-10: golpe para trás só no 1º quadro ativo (história e livre; o coop fica como está).
+        f.tightBack = this.mode === 'story';
         f.onProjectile = (ff) => this.spawnProjectile(ff);
         this.physics.add.collider(f.sprite, this.level.ground);
         // Casa assombrada: os inimigos são assombrações (lilás e translúcidos).
@@ -1069,7 +1073,9 @@ export class GameScene extends Phaser.Scene {
       }
       main.setText(bad ? tr(LEVEL_MISMATCH) : alone ? trf('{0} saiu da partida coop', peer) : tr('PRÓXIMA FASE ▶ (A/Enter/toque)'));
       main.setColor(bad || alone ? '#ffb3a8' : '#ffe066').setFontSize(`${(bad ? 24 : 34) * K}px`);
-      sub.setText(tr('MAPA (B/Esc)'));
+      // MP R3 V6: o amigo já pediu a próxima fase.
+      const wants = stage === 'menu' && !alone && !bad && match.peerWantsRematch;
+      sub.setText(wants ? `${trf('{0} quer a próxima!', peer)}   ·   ${tr('MAPA (B/Esc)')}` : tr('MAPA (B/Esc)'));
     };
     const goNext = () => {
       if (stage !== 'menu' || !mine() || match.peerLeft || match.mismatch || !next) return;
@@ -1092,6 +1098,8 @@ export class GameScene extends Phaser.Scene {
     // O amigo já tinha saído (a fase terminou aqui com os comandos que já tinham chegado).
     if (match.peerLeft) decide();
     match.onMismatch(() => mine() && draw());
+    // MP R3 V6: redesenha quando o amigo pede a próxima.
+    match.onPeerRematch(() => mine() && draw());
     // O amigo saiu: ninguém mais a esperar (só sobra o MAPA).
     this.coopEndRefresh = () => (stage === 'wait' ? decide() : draw());
     main.setInteractive({ useHandCursor: true }).on('pointerdown', goNext);
@@ -1161,6 +1169,10 @@ export class GameScene extends Phaser.Scene {
           goal: i === 0 ? 1 : -1,
           itemNear: () => this.items.some((it) => it.active && Math.abs(it.sprite.x - f.x) < 40 && Math.abs(f.feet - it.floor) < 30),
           dt: () => this.stepDelta / 1000,
+          // MP R3 V8: sorteio com semente (mesma semente, mesma partida), a vez e o nível escolhido no Loadout.
+          rand,
+          leader: () => this.leader,
+          skill: cpuSkill(),
         }),
       );
     else this.controllers.push(new PlayerController(this, device, () => this.ui?.pads[i]));
@@ -1808,14 +1820,13 @@ export class GameScene extends Phaser.Scene {
     if (!this.beatsLeft.length && !this.beatQueue.length) return;
     // Fases que não mudam de cenário (voo, fuga, mausoléu de uma tela só): as falas vêm com o tempo.
     const last = this.level.screenCount - 1;
-    // (no voo mais juntas: os de 5 telas acabam por volta dos 35 s)
-    const shmup = !!LEVELS[this.levelIndex].shmup;
-    const auto = shmup || last <= 0;
+    const auto = !!LEVELS[this.levelIndex].shmup || last <= 0;
     const elapsed = time - this.beatT0;
     this.beatsLeft = this.beatsLeft.filter((b) => {
       // Fala marcada para um cenário que a fase não tem (fase mais curta, editada) sai no último.
       const at = Math.min(b[0], last);
-      const due = auto ? elapsed > 6000 + b[0] * (shmup ? 8500 : 13000) : this.screen >= at && (at > 0 || elapsed > 2500);
+      // R4-07: no voo, a fase dura ~40 s; as falas vêm a cada 8 s para caberem nela.
+      const due = auto ? elapsed > (this.shmup ? 4000 + b[0] * 8000 : 6000 + b[0] * 13000) : this.screen >= at && (at > 0 || elapsed > 2500);
       if (due) this.beatQueue.push(b);
       return !due;
     });
@@ -1833,16 +1844,24 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     // Ossian só fala com ele inteiro no quadro (não abre balão para alguém fora da tela).
+    // No voo (R4-07), a caveira a pé fica escondida: quem fala é o cavaleiro, sempre no quadro.
     const vw = this.cameras.main.worldView;
-    if (kind !== 'x' && (p.x < vw.x + 30 || p.x > vw.right - 30 || p.feet > vw.bottom || p.feet - 90 < vw.y)) {
-      this.beatQueue.unshift([0, kind, text]);
+    const sh = this.shmup;
+    if (!sh && kind !== 'x' && (p.x < vw.x + 30 || p.x > vw.right - 30 || p.feet > vw.bottom || p.feet - 90 < vw.y)) {
+      // Volta ao fim da fila: uma fala presa não segura as outras para sempre.
+      this.beatQueue.push([0, kind, text]);
       this.beatBusyUntil = time + 400;
       return;
     }
+    const at = () => {
+      if (!sh) return { x: p.x, y: p.feet - p.labelHeight - 56 };
+      const r = sh.riderPos();
+      return { x: r.x, y: r.y - 90 };
+    };
     const b =
       kind === 'x'
         ? new SpeechBubble(this, () => ({ x: this.cameras.main.worldView.right - 24, y: this.cameras.main.worldView.y + (this.bossStarted ? 130 : 0) }), text, trf('{0} (de longe)', tr(SPEAKER_NAME.shaman)), 0x9b6bf0, true)
-        : new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
+        : new SpeechBubble(this, at, text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
     this.quip = b;
     this.time.delayedCall(ms, () => {
       b.close();
@@ -1868,8 +1887,9 @@ export class GameScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(D + 1)
       .setAlpha(0);
+    // R4-09: o "Tamanho do texto" chega à lembrança (até 125%, para caber na caixa em pé).
     const body = this.add
-      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: '25px', color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, w * 0.8) }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
+      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: textPx(25, 1.25), color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, w * 0.8) }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(D + 1)
@@ -2384,8 +2404,32 @@ export class GameScene extends Phaser.Scene {
     p.life = 2;
   }
 
-  private killFighter(victim: Fighter, killer: Fighter | null, cause: 'hit' | 'water' | 'fall' | 'eaten'): void {
+  /**
+   * R4-02: perigo do mar na história (Fácil e Padrão). Tira 1 vida do contador, empurra para longe
+   * do perigo e dá a invencibilidade normal, sem voltar ao checkpoint. Na última vida (e nas fases
+   * em que a morte tem outra regra: vila, dungeon, Oficina, sem fim), derruba como antes.
+   */
+  private hurtByHazard(p: Fighter, fromX: number): void {
+    if (!p.alive || p.invulnerable || this.ended) return;
+    const def = LEVELS[this.levelIndex];
+    const limit = deathLimit(this.levelIndex);
+    if (def.village || def.dungeon || this.makerUid || this.endless || this.deaths + 1 >= limit) return this.killFighter(p, null, 'hazard');
+    this.deaths++;
+    this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1);
+    const dir = Math.sign(p.x - fromX) || -p.facing || 1;
+    p.body.setVelocityY(-340);
+    p.knockback(dir, 460);
+    p.protect(INVULN_TIME);
+    sfx('hit');
+    this.sparks(p.x, p.feet - 34);
+    this.cameras.main.shake(100, 0.005);
+    this.popText(p.x, p.feet - 150, tr('AI! −1 VIDA'), '#ff9f7a');
+  }
+
+  private killFighter(victim: Fighter, killer: Fighter | null, why: 'hit' | 'water' | 'fall' | 'eaten' | 'hazard'): void {
     if (!victim.alive) return;
+    // R4-02: `hazard` (perigo de um sistema) age como golpe; só o mapa de mortes guarda a causa própria.
+    const cause = why === 'hazard' ? 'hit' : why;
     // Recém-revivido: 1 s imune a tudo (inclusive água, lava e quedas).
     if (this.players.includes(victim) && this.time.now < victim.reviveGraceUntil) return;
     const dir = killer ? Math.sign(victim.x - killer.x) || 1 : 1;
@@ -2439,7 +2483,7 @@ export class GameScene extends Phaser.Scene {
       if (this.replay) this.replay.lastKo = this.time.now;
     }
     victim.kill(cause === 'water' ? 'water' : 'hit', dir);
-    if (story && victim === this.players[0] && !LEVELS[this.levelIndex].dungeon) deaths().add(LEVELS[this.levelIndex].id, x, victim.feet, cause);
+    if (story && victim === this.players[0] && !LEVELS[this.levelIndex].dungeon) deaths().add(LEVELS[this.levelIndex].id, x, victim.feet, why);
     if (story && victim === this.players[0] && this.makerUid) diedMaker(this.makerUid, screenOfX(x, W, this.level.screenCount));
     if (story && victim === this.players[0] && this.trailOn) trailDeath(x, victim.feet);
     // Desafio sem fim: cada morte custa uma vida; sem vidas, acaba o desafio.
@@ -4057,6 +4101,15 @@ export class GameScene extends Phaser.Scene {
       this.tweens.add({ targets: gate, y: gGround + 4, duration: 420, ease: 'Bounce.easeOut' });
       this.cameras.main.shake(200, 0.006);
       this.checkpointX = a + 160;
+      // R4-06: o rei é o pico (GDD §7). No Fácil e no Padrão, o portão devolve as vidas da antessala.
+      if (getDifficulty() !== 'hard' && !def.dungeon && !this.makerUid && this.deaths > 0) {
+        const limit = deathLimit(this.levelIndex);
+        if (limit !== Infinity) {
+          this.deaths = 0;
+          this.ui?.setLives(livesLeft(limit, 0), limit - 1);
+          this.popText(p.x, p.feet - 170, tr('+VIDAS'), '#9fffb0');
+        }
+      }
       const host = {
         scene: this as Phaser.Scene,
         player: () => this.players[0],
@@ -4303,6 +4356,8 @@ export class GameScene extends Phaser.Scene {
       // Coop: não há vencedor; a dupla se desfaz e os dois voltam ao menu (mesma política do Versus).
       if (this.coop) end('O AMIGO SAIU', currentOnline()?.leftReason === 'bye' ? trf('{0} saiu da partida coop', peer) : 'a conexão caiu · a dupla se desfez');
       else if (currentOnline()?.leftReason === 'bye') end('VITÓRIA POR W.O.!', trf('{0} desistiu da partida', peer));
+      // MP R3 V3: caiu depois de sair da tela do jogo (aba escondida, menu): também é W.O.
+      else if (currentOnline()?.leftReason === 'drop' && currentOnline()?.peerAway) end('VITÓRIA POR W.O.!', trf('{0} saiu da tela do jogo', peer));
       else end('O AMIGO CAIU', 'a conexão caiu · partida sem resultado');
     });
     // Rastro da divergência (V7): guarda os dois detalhes no aparelho (o do outro chega pelo canal de controle).
@@ -4450,6 +4505,7 @@ export class GameScene extends Phaser.Scene {
     char = this.resolveWing(char);
     const f = new Fighter(this, x, feet, char as CharId, 1, 'enemy');
     f.facing = -1;
+    f.tightBack = this.mode === 'story';
     f.onProjectile = (ff) => this.spawnProjectile(ff);
     this.physics.add.collider(f.sprite, this.level.ground);
     this.enemies.push({ f, ai: new EnemyAI(f, this.foeTarget(f), this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });
@@ -4616,8 +4672,11 @@ export class GameScene extends Phaser.Scene {
         this.makerFail(tr('DESAFIO NÃO CUMPRIDO'), miss ? trf(miss.text, miss.n) : why ? tr(why) : '', true);
         return;
       }
+      // MP R3 O2: fase baixada por código: a vitória é sua, mas a prova para compartilhar é do autor.
+      const fromCode = getMaker(this.makerUid)?.from === 'code';
       const r = clearMaker(this.makerUid, this.runMs, this.makerFromStart, this.makerRec?.encode());
-      const tag = !this.makerFromStart ? tr('Começou no meio: não vale como prova de conclusão.') : r.first ? tr('Prova de conclusão feita: já dá para compartilhar!') : r.record ? tr('NOVO RECORDE!') : '';
+      const firstTag = fromCode ? tr('Você venceu esta fase! (a prova de conclusão é do autor)') : tr('Prova de conclusão feita: já dá para compartilhar!');
+      const tag = !this.makerFromStart ? tr('Começou no meio: não vale como prova de conclusão.') : r.first ? firstTag : r.record ? tr('NOVO RECORDE!') : '';
       const g = st?.goal;
       const goalLine = g && r.first ? `\n${trf('Desafio: {0}', trf(goalKey(g.k, g.n ?? 0), g.n ?? 0))}` : '';
       let bonus = '';

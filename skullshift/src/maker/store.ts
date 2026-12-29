@@ -95,22 +95,58 @@ export function backupRaw(key: string, raw: string): boolean {
 
 /**
  * Itens guardados que o saneamento desta versão recusa (O1): ficam crus e voltam em toda gravação,
- * para uma versão mais nova (ou corrigida) do jogo poder abrir de novo. Recalculados a cada `read()`.
+ * para uma versão mais nova (ou corrigida) do jogo poder abrir de novo. Recalculados a cada leitura nova.
  */
 let held: unknown[] = [];
 /** O texto guardado não deu para ler e não há cópia: nenhuma gravação até haver. */
 let blocked = false;
 
-const read = (): MakerLevel[] => {
-  held = [];
+/**
+ * Orçamento de espaço da Oficina (OR3-02): a chave inteira não passa de tantas letras numa gravação que
+ * acrescenta fase (o save da campanha e o do coop dividem a mesma cota do navegador).
+ */
+export const MAKER_BUDGET = 2_000_000;
+
+/**
+ * OR3-01: a última leitura, pelo texto bruto. Se o `getItem` devolver o mesmo texto, a lista saneada
+ * é a mesma (sem `JSON.parse` nem `saneMaker` de novo). Os objetos daqui são só desta camada: quem lê
+ * por fora recebe cópia (`getMaker`, `makerLevels`), então mudar um objeto devolvido não estraga o cache.
+ */
+let cache: { raw: string; list: MakerLevel[]; held: unknown[] } | null = null;
+/** Motivo da última gravação recusada (`budget` = passaria do orçamento). */
+let lastErr: 'budget' | 'storage' | null = null;
+
+/** Outra aba gravou: a próxima leitura relê (a comparação do texto também pegaria, isto só adianta). */
+if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+  window.addEventListener('storage', (e: StorageEvent) => {
+    if (e.key === null || e.key === MAKER_KEY) cache = null;
+  });
+}
+
+const copy = <T>(v: T): T => (typeof structuredClone === 'function' ? structuredClone(v) : (JSON.parse(JSON.stringify(v)) as T));
+
+/** Lista saneada (objetos do cache: não mude, copie). */
+const readRaw = (): MakerLevel[] => {
   blocked = false;
   let raw: string | null;
   try {
     raw = window.localStorage.getItem(MAKER_KEY);
   } catch {
+    held = [];
+    cache = null;
     return [];
   }
-  if (!raw) return [];
+  if (!raw) {
+    held = [];
+    cache = null;
+    return [];
+  }
+  if (cache && cache.raw === raw) {
+    held = cache.held;
+    return cache.list;
+  }
+  held = [];
+  cache = null;
   let v: unknown;
   try {
     v = JSON.parse(raw);
@@ -122,39 +158,65 @@ const read = (): MakerLevel[] => {
     return [];
   }
   const out: MakerLevel[] = [];
+  const hold: unknown[] = [];
   for (const x of v) {
     const lv = saneMaker(x);
     if (lv) out.push(lv);
-    else if (x && typeof x === 'object') held.push(x);
+    else if (x && typeof x === 'object') hold.push(x);
   }
+  held = hold;
+  cache = { raw, list: out, held: hold };
   return out;
 };
-const write = (list: MakerLevel[]): boolean => {
-  if (blocked) return false;
+/** Cópia da lista guardada (pode mudar à vontade). */
+const read = (): MakerLevel[] => readRaw().map(copy);
+/**
+ * Grava. `list` só com objetos que ninguém mais muda (os do cache ou cópias saneadas). Com `grow`
+ * (acrescenta fase), recusa o que passaria de `MAKER_BUDGET` letras.
+ */
+const write = (list: MakerLevel[], grow = false): boolean => {
+  lastErr = null;
+  if (blocked) {
+    lastErr = 'storage';
+    return false;
+  }
   try {
     const keep = held.filter((h) => !list.some((l) => l.uid === (h as { uid?: unknown }).uid));
-    window.localStorage.setItem(MAKER_KEY, JSON.stringify([...list, ...keep]));
+    const text = JSON.stringify([...list, ...keep]);
+    if (grow && text.length > MAKER_BUDGET) {
+      lastErr = 'budget';
+      return false;
+    }
+    window.localStorage.setItem(MAKER_KEY, text);
+    cache = { raw: text, list, held: keep };
+    held = keep;
     return true;
   } catch {
+    lastErr = 'storage';
     return false;
   }
 };
 
+/** A última gravação recusada foi pelo orçamento de espaço da Oficina (OR3-02)? */
+export function makerOverBudget(): boolean {
+  return lastErr === 'budget';
+}
+
 /** A fase `uid` está guardada, mas esta versão do jogo não a abre (fica à parte, sem sumir). */
 export function makerHeld(uid: string): boolean {
-  read();
+  readRaw();
   return held.some((h) => (h as { uid?: unknown }).uid === uid);
 }
 
 /** Quantas fases guardadas esta versão não abre (o hub avisa que continuam guardadas). */
 export function makerHeldCount(): number {
-  read();
+  readRaw();
   return held.length;
 }
 
 /** Fases guardadas, contando as que ficaram à parte (o teto `MAKER_MAX` vale para todas). */
 export function makerCount(): number {
-  return read().length + held.length;
+  return readRaw().length + held.length;
 }
 
 /** Teto de cada contador (o armazenamento não cresce sem fim). */
@@ -207,18 +269,39 @@ export function makerLevels(): MakerLevel[] {
 }
 
 export function getMaker(uid: string): MakerLevel | undefined {
-  return read().find((l) => l.uid === uid);
+  const lv = readRaw().find((l) => l.uid === uid);
+  return lv ? copy(lv) : undefined;
 }
 
-/** Grava (nova ou existente). Falso se o armazenamento recusou. */
+/** Uids de todas as guardadas, contando as que ficaram à parte (uma leitura só; OR3-01). */
+export function makerUids(): Set<string> {
+  const set = new Set(readRaw().map((l) => l.uid));
+  for (const h of held) if (typeof (h as { uid?: unknown }).uid === 'string') set.add((h as { uid: string }).uid);
+  return set;
+}
+
+/**
+ * Grava (nova ou existente). Falso se o armazenamento recusou ou, para fase nova, se passaria do
+ * orçamento de espaço (`makerOverBudget()`).
+ */
 export function putMaker(lv: MakerLevel): boolean {
-  const list = read().filter((l) => l.uid !== lv.uid);
-  list.push(lv);
-  return write(list);
+  const cur = readRaw();
+  const grow = !cur.some((l) => l.uid === lv.uid);
+  const list = cur.filter((l) => l.uid !== lv.uid);
+  // O cache só guarda o que a leitura guardaria (saneado) e uma cópia (quem chamou pode continuar mudando `lv`).
+  const own = saneMaker(copy(lv));
+  if (!own) {
+    list.push(lv);
+    const ok = write(list, grow);
+    cache = null;
+    return ok;
+  }
+  list.push(own);
+  return write(list, grow);
 }
 
 export function removeMaker(uid: string): void {
-  write(read().filter((l) => l.uid !== uid));
+  write(readRaw().filter((l) => l.uid !== uid));
 }
 
 export function newUid(): string {
@@ -385,6 +468,14 @@ export function codeProven(id: string | undefined, ed: Editable): boolean {
 }
 
 /**
+ * MOP3-01 (c): a baixada traz a prova do autor (identidade da Oficina, cópia intacta). Quem receber
+ * do hub também vai ver a prova só nesse caso (`shareEd` tira a identidade da cópia mudada ou podada).
+ */
+export function authorProven(lv: MakerLevel): boolean {
+  return lv.from === 'code' && lv.cleared && !!lv.ed.props?.share && shareKept(lv);
+}
+
+/**
  * Cenário da Oficina (MPOA-04): `theme`/`tiles` só em pares de `MAKER_STYLES` (o chão escolhe o
  * céu); chão desconhecido vira Campo. Sem os dois, fica como veio (o padrão já é o Campo).
  */
@@ -437,15 +528,18 @@ export function importMakerWhy(ed: Editable, id?: string): ImportResult {
   const clean = saneEditable(ed);
   if (!clean) return { err: 'invalid' };
   const sane = officeStyle(clean);
-  const list = read();
+  const list = readRaw();
   const dup = sameCode(list, sane);
-  if (dup) return { lv: dup, existed: true };
+  if (dup) return { lv: copy(dup), existed: true };
   if (list.length + held.length >= MAKER_MAX) return { err: 'full' };
   const name = makerName(sane.props?.name, 'Fase compartilhada');
   const now = Date.now();
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? 'campo';
-  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: codeProven(id, sane), plays: 0, clears: 0, created: now, updated: now, ...sealOf(ed, sane) };
-  return putMaker(lv) ? { lv } : { err: 'storage' };
+  const seal = sealOf(ed, sane);
+  // OR3-04: a cópia podada não é a fase que o autor venceu: entra sem prova.
+  const lv: MakerLevel = { uid: newUid(), name, ed: sane, style: st, from: 'code', cleared: codeProven(id, sane) && !('pruned' in seal), plays: 0, clears: 0, created: now, updated: now, ...seal };
+  if (putMaker(lv)) return { lv };
+  return { err: makerOverBudget() ? 'full' : 'storage' };
 }
 
 /** `importMakerWhy` só com a fase (null se não deu). */
@@ -546,7 +640,7 @@ export function importCheck(ed: Editable): ImportCheck | null {
   const clean = saneEditable(ed);
   if (!clean) return null;
   const sane = officeStyle(clean);
-  const list = read();
+  const list = readRaw().map(copy);
   // O mesmo código colado duas vezes (com ou sem identidade): abre a baixada que já está aqui.
   const dup = sameCode(list, sane);
   if (dup) return { kind: 'same', lv: dup };
@@ -570,20 +664,21 @@ export function replaceMaker(uid: string, ed: Editable, id?: string): MakerLevel
   if (!old || old.from !== 'code' || !clean) return null;
   const sane = officeStyle(clean);
   const st = MAKER_STYLES.find((s) => s.tiles === sane.props?.tiles)?.id ?? old.style;
+  const seal = sealOf(ed, sane);
   const lv: MakerLevel = {
     uid: old.uid,
     name: makerName(sane.props?.name, old.name),
     ed: sane,
     style: st,
     from: 'code',
-    cleared: codeProven(id, sane),
+    cleared: codeProven(id, sane) && !('pruned' in seal),
     plays: old.plays,
     clears: old.clears,
     ...(old.fav ? { fav: true as const } : {}),
     ...(old.stars ? { stars: old.stars } : {}),
     created: old.created,
     updated: Date.now(),
-    ...sealOf(ed, sane),
+    ...seal,
   };
   return putMaker(lv) ? lv : null;
 }

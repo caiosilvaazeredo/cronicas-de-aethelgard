@@ -3,6 +3,7 @@ import { variantTexture } from './variants';
 import Phaser from 'phaser';
 import { DEPTH, FONT, H, PORTRAIT, W } from '../config';
 import { Px } from '../ui/pixelart';
+import { tr } from '../i18n';
 
 /** bottom: deitado (como o mockup) · top: deitado com botões de toque · portrait: em pé. */
 export type HudStyle = 'bottom' | 'top' | 'portrait' | 'split';
@@ -27,6 +28,8 @@ export class Hud {
   private discs: Phaser.GameObjects.Image[] = [];
   /** Caixa de reserva de cada jogador (como no Mario): moldura + item guardado. */
   private boxes: Array<{ box: Phaser.GameObjects.Container; item: Phaser.GameObjects.Image; key: Phaser.GameObjects.Text; size: number; hole: number; kind?: ItemId } | undefined> = [];
+  /** Solo (R4-01): onde começa a fileira de vidas, embaixo do nome e encostada ao disco. */
+  private lives?: { x: number; y: number; s: number; step: number; font: number; menuGap: boolean };
 
   constructor(
     private scene: Phaser.Scene,
@@ -44,6 +47,11 @@ export class Hud {
     compact = false,
     /** Modo coop: na forma-base, o retrato de Pico/Bolota (`pico_avatar`/`bolota_avatar`) quando existir. */
     private coop = false,
+    /**
+     * História com 1 jogador (R4-01): "OSSIAN" pequeno em cima e as vidas embaixo, os dois
+     * encostados ao disco, com a RESERVA logo depois do bloco. Versus e 2 jogadores não mudam.
+     */
+    solo = false,
   ) {
     const before = scene.children.list.length;
     const touchLayout = style === 'top';
@@ -56,6 +64,10 @@ export class Hud {
     const scale = sp ? 0.46 : touchLayout ? 0.36 : portrait ? 0.72 : small ? 0.36 : 0.62;
     const fontSize = sp ? '40px' : touchLayout ? '28px' : portrait ? '54px' : small ? '28px' : '44px';
     const labelGap = sp ? 80 : touchLayout ? 62 : portrait ? 112 : small ? 62 : 96;
+    solo = solo && !sp && players.length === 1;
+    // Solo: 26 px deitado, 30 em pé, 22 no toque (e no retrato menor do voo); o nome sobe um pouco.
+    const soloFont = portrait ? 30 : touchLayout || small ? 22 : 26;
+    const soloLift = portrait ? 26 : touchLayout || small ? 16 : 20;
     players.forEach((p, i) => {
       if (sp && split && i !== split.only) {
         this.slots.push(undefined);
@@ -78,17 +90,19 @@ export class Hud {
         .setScrollFactor(0)
         .setDepth(DEPTH.hud);
       const label = scene.add
-        .text(right ? ax - labelGap : ax + labelGap, y, p.name, {
+        .text(right ? ax - labelGap : ax + labelGap, solo ? y - soloLift : y, solo ? tr('OSSIAN') : p.name, {
           fontFamily: FONT,
-          fontSize,
+          fontSize: solo ? `${soloFont}px` : fontSize,
           color: '#' + p.color.toString(16).padStart(6, '0'),
           stroke: '#10223a',
-          strokeThickness: 8,
+          strokeThickness: solo ? 6 : 8,
         })
         .setOrigin(right ? 1 : 0, 0.5)
         .setScrollFactor(0)
         .setDepth(DEPTH.hud);
       this.slots.push({ avatar, label, current: p.char, baseScale: scale });
+      // Caveiras 3× (4× em pé), como as de sempre; a primeira fica com o centro meia caveira depois do nome.
+      if (solo) this.lives = { x: ax + labelGap + (portrait ? 22 : 17), y: y + soloLift, s: portrait ? 4 : 3, step: portrait ? 46 : 38, font: soloFont, menuGap: portrait };
     });
 
     // Indicador de cenários (o do meio é o central).
@@ -117,8 +131,9 @@ export class Hud {
         let bx = right ? slot.label.x - slot.label.width - gap : slot.label.x + slot.label.width + gap;
         // Em pé o MENU fica no meio do topo: a caixa não pode encostar nele.
         // Em pé o nome ocupa a esquerda e o MENU o meio: a caixa vai entre o MENU e as vidas.
-        if (portrait) bx = W / 2 + 150 + size / 2 + (right ? size + 30 : 0);
-        const by = slot.label.y;
+        if (portrait && !this.lives) bx = W / 2 + 150 + size / 2 + (right ? size + 30 : 0);
+        // Solo: no meio do bloco (nome em cima, vidas embaixo); `placeLives` a empurra depois das vidas.
+        const by = this.lives ? y : slot.label.y;
         // Moldura de madeira em pixel (18×18 de arte), faixa na cor do jogador embaixo.
         const g = scene.add.image(0, 0, reserveTexture(scene, p.color, rs));
         const h = size / 2;
@@ -139,7 +154,8 @@ export class Hud {
     this.goText = scene.add
       .text(sp ? W - 160 : W / 2, sp ? 106 : touchLayout ? 128 : portrait ? 206 + pad : 74, '', {
         fontFamily: FONT,
-        fontSize: '40px',
+        // Solo (R4-01): nenhum texto do HUD passa de 30 px.
+        fontSize: solo ? '30px' : '40px',
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 8,
@@ -177,6 +193,28 @@ export class Hud {
     const base = CHARS[char]?.base;
     const own = this.scene.textures.exists(`${char}_avatar`);
     return own || !base ? `${char}_avatar` : variantTexture(this.scene, `${base}_avatar`, char, 0);
+  }
+
+  /**
+   * Solo (R4-01): onde pôr a fileira de vidas (centro da 1ª caveira, escala, passo e fonte do "x ∞").
+   * Fora do solo, undefined (as vidas ficam no canto de cima, como antes).
+   */
+  livesSpot(): { x: number; y: number; s: number; step: number; font: number } | undefined {
+    return this.lives;
+  }
+
+  /**
+   * Solo: as vidas ocupam `width` px a partir do começo da fileira; a RESERVA vai logo depois do
+   * bloco (nome ou vidas, o que for mais largo). Em pé, se ela fosse encostar no MENU, fica onde era.
+   */
+  placeLives(width: number): void {
+    const L = this.lives;
+    const b = this.boxes[0];
+    const slot = this.slots[0];
+    if (!L || !b || !slot) return;
+    const left = slot.label.x;
+    const bx = left + Math.max(slot.label.width, L.x - left + width) + 22 + b.size / 2;
+    b.box.setX(L.menuGap && bx + b.size / 2 > W / 2 - 96 ? W / 2 + 150 + b.size / 2 : bx);
   }
 
   /** Troca o avatar com uma animação de "pop". */

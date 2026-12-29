@@ -63,7 +63,10 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
       this.dcs.push(d);
       return d;
     }
-    async createOffer() {
+    offers: unknown[] = [];
+    onnegotiationneeded: (() => void) | null = null;
+    async createOffer(o?: unknown) {
+      this.offers.push(o);
       return { type: 'offer', sdp: this.id };
     }
     async createAnswer() {
@@ -76,7 +79,9 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
         this.onicecandidate?.({ candidate: null });
       }, 0);
     }
+    remotes = 0;
     async setRemoteDescription(d: { type: string; sdp: string }) {
+      this.remotes++;
       this.remote = d;
       this.tryConnect();
     }
@@ -87,6 +92,8 @@ function fakeRtc(): RtcFactory & { made: AnyPC[] } {
     tryConnect() {
       const other = this.remote && byId.get(this.remote.sdp);
       if (!other || !this.local || !other.remote || !this.gotIce || !other.gotIce || this.connectionState === 'connected') return;
+      // Já ligados uma vez (reinício do ICE): os canais continuam os mesmos.
+      if ([this, other].some((p: AnyPC) => p.dcs.some((d: FakeDC) => d.peer))) return;
       const [host, guest] = this.dcs.length ? [this, other] : [other, this];
       if (!host.dcs.length) return;
       const pairs = host.dcs.map((hd: FakeDC) => {
@@ -164,6 +171,31 @@ describe('conexão direta entre os dois jogadores', () => {
     await new Promise((r) => setTimeout(r, 450));
     expect(closed).toBe(false);
     expect(shaky).toEqual([true, false]);
+  });
+
+  it('reconexão de verdade (V4): oscila, quem criou oferece de novo pela sinalização, a resposta volta e liga', async () => {
+    const { a, b, rtc } = await pair(8000);
+    const host = rtc.made.find((p: AnyPC) => p.dcs.length)!;
+    const guest = rtc.made.find((p: AnyPC) => p !== host)!;
+    let closed = false;
+    a.onClose(() => (closed = true));
+    const t0 = performance.now();
+    host.setState('disconnected');
+    expect(host.restarts).toBe(1);
+    // O navegador dispara 'negotiationneeded' depois do restartIce().
+    host.onnegotiationneeded?.();
+    await new Promise((r) => setTimeout(r, 30));
+    expect(host.offers.at(-1)).toEqual({ iceRestart: true });
+    expect(guest.remotes).toBe(2); // a oferta nova chegou a quem entrou
+    expect(host.remotes).toBe(2); // e a resposta voltou
+    host.setState('connected');
+    expect(performance.now() - t0).toBeLessThan(8000);
+    const got: string[] = [];
+    b.onMessage((m) => got.push(m));
+    a.send('ainda aqui');
+    await new Promise((r) => setTimeout(r, 10));
+    expect(got).toEqual(['ainda aqui']);
+    expect(closed).toBe(false);
   });
 
   it('conexão que fica oscilando além do tempo de espera fecha', async () => {

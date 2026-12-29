@@ -16,6 +16,7 @@ import { finishActions, queueActions, releaseLevelArt } from '../game/lazytex';
 import { setFreePlay } from '../game/progress';
 import { setSetting, settings, sfx } from '../game/settings';
 import { takeInvite } from './OnlineScene';
+import { takeLevelLink } from '../maker/link';
 
 const OPTIONS = [
   { label: 'HISTÓRIA  ·  1 jogador', mode: 'story' },
@@ -72,6 +73,12 @@ export class MenuScene extends Phaser.Scene {
   create(): void {
     steamPresence(tr('No menu inicial'));
     // Abriu pelo link de convite de um amigo (?sala=CÓDIGO): vai direto entrar na sala.
+    // Abriu por um link de fase (#fase=CÓDIGO): vai para a Oficina com o código pronto.
+    const lvl = takeLevelLink();
+    if (lvl) {
+      this.scene.start('maker', { code: lvl });
+      return;
+    }
     const code = takeInvite();
     if (code) {
       this.scene.start('online', { code });

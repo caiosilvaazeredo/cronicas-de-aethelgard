@@ -13,13 +13,13 @@ import type { CoopDifficulty } from '../game/coop';
  * Mensagens de controle têm o campo 't'; os pacotes do jogo (lockstep) não têm, e vão para a sessão.
  */
 type Ctrl =
-  | { t: 'hello'; name: string; v?: number }
+  | { t: 'hello'; name: string; v?: number; coopDone?: string[] }
   | { t: 'ping'; id: number }
   | { t: 'pong'; id: number }
   | ({ t: 'start'; level: number; seed: number; delay: number; sig?: number } & StartMode)
   | ({ t: 'room'; level?: number; sig?: number } & StartMode)
   | { t: 'go'; seed: number }
-  | { t: 'nope'; why: 'level'; seed?: number; sig?: number }
+  | { t: 'nope'; why: 'level'; seed?: number; sig?: number; edit?: boolean }
   | { t: 'done'; f: number }
   | { t: 'desync'; f: number; d: string }
   | { t: 'again' }
@@ -34,8 +34,11 @@ type Ctrl =
  */
 export const PROTO = 2;
 
-/** Aviso (sala e fim do coop) quando a fase escolhida não é igual nos dois aparelhos (V6). Passa por tr() na tela. */
-export const LEVEL_MISMATCH = 'A fase está diferente nos dois aparelhos (foi mexida no editor ou o jogo não atualizou). Escolham outra fase.';
+/**
+ * Aviso (sala e fim do coop) quando a fase escolhida não é igual nos dois aparelhos (V6). Passa por tr() na tela. Sem
+ * "Escolham outra fase" (MP R3 V9): no fim do coop não há fase para escolher; a sala acrescenta o pedido (OnlineScene).
+ */
+export const LEVEL_MISMATCH = 'A fase está diferente nos dois aparelhos (foi mexida no editor ou o jogo não atualizou).';
 
 /** Modo da partida online. Sem o campo (peer antigo), é Versus. */
 export type MatchMode = 'versus' | 'coop';
@@ -77,6 +80,8 @@ export function nextCoopLevel(id: CoopLevelId): CoopLevelId | undefined {
  * Coop online: o que o diretor recebe em cada assento. Os dois guardam a fase vencida no PRÓPRIO save do coop
  * (V3; a gravação é local, depois do fim, fora do lockstep e do resumo). A dificuldade é a de quem criou a sala.
  */
+// `_seat` fica na assinatura de propósito: hoje os dois assentos recebem o mesmo (a mesma fase, dificuldade e semente,
+// e os dois salvam). Se um dia o assento mudar algo (papel escolhido, MVP3-10), muda só aqui, e as chamadas já passam o assento.
 export function coopSeatArgs(_seat: 0 | 1, coop: CoopStart, seed: number): CoopStart & { seed: number; save: boolean } {
   return { level: coop.level, diff: coop.diff, seed, save: true };
 }
@@ -119,6 +124,25 @@ export const MAX_MSG = 4096;
 export const DESYNC_MSG = 1800;
 /** Quantos pings por segundo o outro lado pode pedir (mais que isso é ignorado). */
 const PING_PER_SEC = 10;
+/** Ping de fundo (V6): a cada 2 s, só para o canto "● 48 ms" e a sala (1 mensagem pequena pelo canal de controle). */
+export const PING_EVERY_MS = 2000;
+/** Escolhas da sala aceitas por segundo (V9): o resto espera e só a última vale. */
+export const ROOM_PER_SEC = 4;
+/** Quantas fases do coop vencidas vão no 'hello' (V7). */
+const COOP_DONE_MAX = 4;
+
+/** Fases do coop vencidas que chegam no 'hello' (V7): só ids conhecidos, sem repetir, até 4; o resto vira []. */
+export function saneCoopDone(v: unknown): CoopLevelId[] {
+  if (!Array.isArray(v)) return [];
+  const out: CoopLevelId[] = [];
+  for (const id of v.slice(0, COOP_LEVEL_IDS.length + 4)) if (COOP_LEVEL_IDS.includes(id as CoopLevelId) && !out.includes(id as CoopLevelId)) out.push(id as CoopLevelId);
+  return out.slice(0, COOP_DONE_MAX);
+}
+
+/** Faixa do ping (V6): verde até 80 ms, amarelo até 160, vermelho acima. */
+export function pingBand(ms: number): 'good' | 'ok' | 'bad' {
+  return ms <= 80 ? 'good' : ms <= 160 ? 'ok' : 'bad';
+}
 
 /**
  * Ida e volta e oscilação de uma série de medidas (ms), sem se deixar levar por um pico: a
@@ -166,8 +190,16 @@ export class OnlineMatch {
   /** Oscilação da rede na última medição (pior menos melhor ida e volta), em ms. */
   jitter = 0;
   peerWantsRematch = false;
-  /** O amigo trocou de janela ou minimizou o jogo (o navegador pausa a aba dele). */
+  /** O amigo trocou de janela, minimizou o jogo ou abriu o menu do online (o navegador pausa a aba dele). */
   peerAway = false;
+  /** Ida e volta de agora, em ms (V6): o ping de fundo a cada 2 s, suavizado; 0 antes da primeira medida. */
+  rttNow = 0;
+  /** Fases do coop que o outro já venceu (do 'hello', V7; peer antigo: []). */
+  peerCoopDone: CoopLevelId[] = [];
+  /** A fase diferente (V9): 'mine' = a edição é deste aparelho, 'peer' = do amigo, null = ninguém sabe. */
+  mismatchEdit: 'mine' | 'peer' | null = null;
+  /** Este aparelho tem uma edição local da fase escolhida? (online.ts liga com o editor; sem ela, não diz.) */
+  editedOf: ((s: { level: number } & StartMode) => boolean) | null = null;
   /** A conexão oscilou e está tentando voltar. */
   unstable = false;
   /** Por que o amigo saiu (vazio enquanto ele está aqui). */
@@ -212,16 +244,56 @@ export class OnlineMatch {
   private pings = new Map<number, { t0: number; done: (ms: number | null) => void }>();
   private pingId = 0;
   private gone = false;
+  private rematchCbs: Array<() => void> = [];
+  /** Por que este jogo está "fora" (aba escondida, menu aberto): o amigo vê "saiu da tela" enquanto houver um. */
+  private awayWhy = new Set<string>();
+  private pingTimer: ReturnType<typeof setInterval> | undefined;
+  /** Escolhas da sala: janela de 1 s, quantas nela, a que ficou esperando e a última aplicada (V9). */
+  private roomWin = 0;
+  private roomN = 0;
+  private roomLater: ReturnType<typeof setTimeout> | undefined;
+  private roomPending: Extract<Ctrl, { t: 'room' }> | null = null;
+  private roomKey = '';
+  /** Assinatura do último 'nope' mandado na sala (um só por escolha). */
+  private nopedSig: number | undefined;
 
   constructor(
     private readonly link: Link,
     readonly seat: 0 | 1,
     readonly name: string,
+    o: { coopDone?: readonly string[]; pingEveryMs?: number } = {},
   ) {
     link.onMessage((d) => this.receive(d));
     link.onClose(() => this.peerGone('drop'));
     link.onUnstable?.((u) => (this.unstable = u));
-    this.send({ t: 'hello', name, v: PROTO });
+    const done = saneCoopDone(o.coopDone);
+    this.send({ t: 'hello', name, v: PROTO, ...(done.length ? { coopDone: done } : {}) });
+    const every = o.pingEveryMs ?? PING_EVERY_MS;
+    if (every > 0) {
+      this.pingTimer = setInterval(() => void this.pingOnce(), every);
+      (this.pingTimer as { unref?: () => void }).unref?.();
+    }
+  }
+
+  /** Modo da última partida começada (V2: para onde a saída leva). Antes da primeira, o da sala. */
+  get mode(): MatchMode {
+    return (this.phase === 'playing' ? this.lastMode.mode : this.room?.mode) === 'coop' ? 'coop' : 'versus';
+  }
+
+  /** Um ping de fundo (V6): atualiza `rttNow` (média móvel, 0,5) quando a resposta volta em até 1 s. */
+  private async pingOnce(): Promise<void> {
+    if (this.gone || !this.gotHello || this.measuring) return;
+    const ms = await this.ping();
+    if (ms !== null) this.rttNow = this.rttNow ? Math.round(this.rttNow * 0.5 + ms * 0.5) : Math.round(ms);
+  }
+
+  private ping(): Promise<number | null> {
+    const id = ++this.pingId;
+    return new Promise<number | null>((done) => {
+      this.pings.set(id, { t0: performance.now(), done });
+      this.send({ t: 'ping', id });
+      setTimeout(() => this.pings.has(id) && (this.pings.delete(id), done(null)), 1000);
+    });
   }
 
   /** Controle vai pelo canal confiável (se houver): 'start' ou 'again' perdido travaria a sala. */
@@ -250,6 +322,7 @@ export class OnlineMatch {
         this.gotHello = true;
         this.peerName = sanePeerName(m.name);
         this.peerProto = typeof m.v === 'number' && Number.isInteger(m.v) && m.v > 0 ? m.v : 0;
+        this.peerCoopDone = saneCoopDone(m.coopDone);
         this.helloCbs.forEach((c) => c());
         // O convidado acabou de entrar: recebe a escolha atual da sala.
         if (this.seat === 0 && this.room && this.phase === 'lobby') this.sendRoomMsg(this.room);
@@ -288,7 +361,9 @@ export class OnlineMatch {
         }
         // Fase diferente nos dois (mexida no editor, jogo desatualizado): não começa; a sala continua.
         if (!this.sameSig(m.sig, { level: s.level, ...mode })) {
-          this.send({ t: 'nope', why: 'level', seed: s.seed, sig: m.sig });
+          const edit = this.editedOf?.({ level: s.level, ...mode }) === true;
+          this.send({ t: 'nope', why: 'level', seed: s.seed, sig: m.sig, ...(edit ? { edit } : {}) });
+          this.mismatchEdit = edit ? 'mine' : null;
           this.setMismatch(true);
           break;
         }
@@ -303,24 +378,21 @@ export class OnlineMatch {
           this.begin(p);
         }
         break;
-      case 'nope':
+      case 'nope': {
         if (this.seat !== 0 || m.why !== 'level') break;
-        if (this.pending && m.seed === this.pending.seed) {
-          this.pending = null;
-          this.setMismatch(true);
-        } else if (!this.pending && this.phase === 'lobby' && m.sig !== undefined && m.sig === this.roomSig) this.setMismatch(true);
+        const hit = this.pending && m.seed === this.pending.seed;
+        if (!hit && (this.pending || this.phase !== 'lobby' || m.sig === undefined || m.sig !== this.roomSig)) break;
+        if (hit) this.pending = null;
+        // A fase do amigo foi mexida no editor (OR3-06); se a edição é daqui, este aparelho diz.
+        const mine = this.room && this.editedOf?.(this.choiceStart(this.room)) === true;
+        this.mismatchEdit = m.edit === true ? 'peer' : mine ? 'mine' : null;
+        this.setMismatch(true);
         break;
+      }
       case 'room':
         // Só o anfitrião escolhe, e só vale na sala (depois do 'start' a partida já está combinada).
         if (this.seat !== 1 || this.phase !== 'lobby') break;
-        this.room = saneRoom(m);
-        this.roomCbs.forEach((c) => c(this.room!));
-        if (typeof m.sig === 'number') {
-          const c = this.room;
-          const same = this.sameSig(m.sig, c.mode === 'coop' && c.coop ? { level: -1, mode: 'coop', coop: c.coop } : { level: c.level ?? -1 });
-          if (!same) this.send({ t: 'nope', why: 'level', sig: m.sig });
-          this.setMismatch(!same);
-        }
+        this.roomLimited(m);
         break;
       case 'done':
         if (typeof m.f !== 'number' || !Number.isInteger(m.f) || m.f < 0 || this.peerDoneFrame !== undefined) break;
@@ -333,7 +405,10 @@ export class OnlineMatch {
         this.desyncSubs.forEach((c) => c(m.f, m.d));
         break;
       case 'again':
-        this.peerWantsRematch = true;
+        if (!this.peerWantsRematch) {
+          this.peerWantsRematch = true;
+          this.rematchCbs.forEach((c) => c());
+        }
         this.maybeRematch();
         break;
       case 'away':
@@ -360,22 +435,83 @@ export class OnlineMatch {
   async measure(n = 5): Promise<number> {
     const got: number[] = [];
     for (let tries = 0; tries < 8 && got.length < n; tries++) {
-      const id = ++this.pingId;
-      const ms = await new Promise<number | null>((done) => {
-        this.pings.set(id, { t0: performance.now(), done });
-        this.send({ t: 'ping', id });
-        setTimeout(() => this.pings.has(id) && (this.pings.delete(id), done(null)), 1000);
-      });
+      const ms = await this.ping();
       if (tries > 0 && ms !== null) got.push(ms);
     }
     const { rtt, jitter } = rttStats(got);
     this.jitter = jitter;
+    if (got.length) this.rttNow = Math.round(rtt);
     return rtt;
   }
 
-  /** Avisa o amigo que este jogo saiu da tela (true) ou voltou (false). */
-  away(on: boolean): void {
-    if (!this.gone) this.send({ t: on ? 'away' : 'back' });
+  /**
+   * Avisa o amigo que este jogo saiu da tela (true) ou voltou (false). `why` separa os motivos (V2): a aba escondida
+   * ('tab') e o menu aberto no online ('menu', o padrão); o "voltou" só vai quando não sobra nenhum.
+   */
+  away(on: boolean, why = 'menu'): void {
+    const was = this.awayWhy.size > 0;
+    if (on) this.awayWhy.add(why);
+    else this.awayWhy.delete(why);
+    const now = this.awayWhy.size > 0;
+    if (was !== now && !this.gone) this.send({ t: now ? 'away' : 'back' });
+  }
+
+  /** O amigo pediu revanche (ou a PRÓXIMA FASE) antes deste jogo (V6: "✔ {nome} quer!"). Se já pediu, `cb` roda na hora. */
+  onPeerRematch(cb: () => void): void {
+    this.rematchCbs.push(cb);
+    if (this.peerWantsRematch) cb();
+  }
+
+  /** A escolha da sala como o 'start' a descreveria (para assinatura e edição local). */
+  private choiceStart(c: RoomChoice): { level: number } & StartMode {
+    return c.mode === 'coop' && c.coop ? { level: -1, mode: 'coop', coop: c.coop } : { level: c.level ?? -1 };
+  }
+
+  /**
+   * Convidado: escolha da sala que chegou (V9). Até 4 por segundo; uma rajada guarda só a última e aplica no fim da
+   * janela. A mesma escolha repetida não avisa de novo, e o 'nope' só vai uma vez por escolha.
+   */
+  private roomLimited(m: Extract<Ctrl, { t: 'room' }>): void {
+    const now = performance.now();
+    if (now - this.roomWin >= 1000) {
+      this.roomWin = now;
+      this.roomN = 0;
+    }
+    if (this.roomN >= ROOM_PER_SEC) {
+      this.roomPending = m;
+      if (!this.roomLater) {
+        this.roomLater = setTimeout(() => {
+          this.roomLater = undefined;
+          const p = this.roomPending;
+          this.roomPending = null;
+          if (p && !this.gone && this.phase === 'lobby') this.roomLimited(p);
+        }, Math.max(1, 1000 - (now - this.roomWin)));
+      }
+      return;
+    }
+    this.roomPending = null;
+    this.applyRoom(m);
+  }
+
+  private applyRoom(m: Extract<Ctrl, { t: 'room' }>): void {
+    const c = saneRoom(m);
+    const key = JSON.stringify([c, m.sig]);
+    if (key === this.roomKey) return;
+    this.roomKey = key;
+    this.roomN++;
+    this.room = c;
+    this.roomCbs.forEach((cb) => cb(c));
+    if (typeof m.sig === 'number') {
+      const same = this.sameSig(m.sig, this.choiceStart(c));
+      if (!same && this.nopedSig !== m.sig) {
+        this.nopedSig = m.sig;
+        const edit = this.editedOf?.(this.choiceStart(c)) === true;
+        this.send({ t: 'nope', why: 'level', sig: m.sig, ...(edit ? { edit } : {}) });
+        this.mismatchEdit = edit ? 'mine' : null;
+      }
+      if (same) this.nopedSig = undefined;
+      this.setMismatch(!same);
+    }
   }
 
   /** A assinatura que chegou bate com a daqui? Sem assinatura (peer antigo) ou sem `sigOf`, vale. */
@@ -385,6 +521,7 @@ export class OnlineMatch {
   }
 
   private setMismatch(on: boolean): void {
+    if (!on) this.mismatchEdit = null;
     if (this.mismatch === on) return;
     this.mismatch = on;
     this.mismatchCbs.forEach((c) => c(on));
@@ -529,7 +666,14 @@ export class OnlineMatch {
     if (this.gone) return;
     this.send({ t: 'bye' });
     this.gone = true;
+    this.stopTimers();
     setTimeout(() => this.link.close(), 50);
+  }
+
+  private stopTimers(): void {
+    if (this.pingTimer) clearInterval(this.pingTimer);
+    if (this.roomLater) clearTimeout(this.roomLater);
+    this.pingTimer = this.roomLater = undefined;
   }
 
   /** A espera passou do limite: trata como se a conexão tivesse caído. */
@@ -542,6 +686,7 @@ export class OnlineMatch {
   private peerGone(why: LeftReason): void {
     if (this.gone) return;
     this.gone = true;
+    this.stopTimers();
     this.leftReason = why;
     this.leftCbs.forEach((c) => c());
   }

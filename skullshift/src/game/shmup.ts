@@ -113,6 +113,11 @@ export class ShmupSystem implements FlightWorld {
   get scene(): Phaser.Scene {
     return this.host.scene;
   }
+  /** Onde está a montaria com o cavaleiro (para o balão das falas do voo, R4-07). */
+  riderPos(): { x: number; y: number } {
+    return { x: this.x, y: this.y };
+  }
+
   get pact(): 'bat' | 'bee' {
     return this.host.pact;
   }

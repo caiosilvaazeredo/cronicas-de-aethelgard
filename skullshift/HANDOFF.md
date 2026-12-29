@@ -1152,6 +1152,12 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
   lockstep, `hold` no recomeço), atalho JOGAR ONLINE no mapa, volta 3 dos testes (troll vencido por robôs
   no Fácil e no Padrão; `coop_2` com passe de verdade; online com 0 divergências). Backlog v1.2 B1–B11 na
   revisão (B1: folga real do pulo duplo na investida é ±2–3 quadros, não ±6).
+- **v1.2 aprovada** (REVISAO-v1.2.md, produção 41f3bcd): física do pulo da simulação igual à do jogo e
+  investida do troll a 160 (toque de ~10 f passa); `coop_2` c2 com vão de 10 tiles que exige o passe e Pico
+  sem arrancada no coop (`noDash`); degrau com teste varrido (`feetPrev`); aparar com trava de 24 passos
+  (`PARRY_LOCK`); falas com gatilho `pass`/`split` e falante relativo `x`/`f`; caixote da maré carrega quem
+  está em cima (`sea.ts` `carry`, vale também na história); sala do convidado traduzida; `startLocalMatch`
+  com coop e e2e da campanha online inteira (31/31, 0 divergências). Backlog v1.3 D1–D9 na revisão.
 - Servir cópia congelada: copiar `src scripts tests public vendor index.html` antes de subir o Vite
   (pasta criada depois de iniciar não é servida).
 

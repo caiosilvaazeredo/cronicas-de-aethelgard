@@ -1,5 +1,5 @@
 import type Phaser from 'phaser';
-import { emptyIntentPure, packIntent, unpackIntent, type NetIntent } from './input';
+import { debounceEdges, emptyIntentPure, packIntent, unpackIntent, type NetIntent } from './input';
 import { Lockstep, type Packet } from './lockstep';
 import { useSeed } from './random';
 import { FixedStepper, Pacer, STEP_MS } from './stepper';
@@ -23,18 +23,34 @@ export interface NetMatch {
   delay: number;
   /** Depuração: guarda o resumo a cada N quadros (padrão 30) e os comandos aplicados. */
   debugEvery?: number;
+  /** Modo da partida (o coop espera mais quando o amigo só saiu da tela, V3). Sem o campo, Versus. */
+  mode?: string;
 }
 
 /** Esperas (ms reais sem o comando do amigo): aviso leve, pergunta se espera, e desiste. */
 export const WAIT_SHOW_MS = 400;
 export const WAIT_ASK_MS = 8000;
 export const WAIT_DROP_MS = 30000;
+/** Coop com o amigo fora da tela (menu, outra janela): a dupla espera até 2 min antes de desistir (V3). */
+export const WAIT_AWAY_COOP_MS = 120000;
 export type WaitStage = 'ok' | 'slow' | 'ask' | 'drop';
 
-/** Em que ponto da espera está: só compara um número (roda a cada quadro da interface). */
-export function waitStage(ms: number): WaitStage {
-  return ms >= WAIT_DROP_MS ? 'drop' : ms >= WAIT_ASK_MS ? 'ask' : ms > WAIT_SHOW_MS ? 'slow' : 'ok';
+/**
+ * Em que ponto da espera está: só compara números (roda a cada quadro da interface). V3: `away` (o amigo avisou que
+ * saiu da tela) no coop só desiste aos 2 min; `loading` (nenhuma notícia do amigo ainda: ele carrega a fase) não
+ * pergunta antes dos 30 s.
+ */
+export function waitStage(ms: number, o: { away?: boolean; coop?: boolean; loading?: boolean } = {}): WaitStage {
+  const drop = o.away && o.coop ? WAIT_AWAY_COOP_MS : WAIT_DROP_MS;
+  if (ms >= drop) return 'drop';
+  if (o.loading) return ms > WAIT_SHOW_MS ? 'slow' : 'ok';
+  return ms >= WAIT_ASK_MS ? 'ask' : ms > WAIT_SHOW_MS ? 'slow' : 'ok';
 }
+
+/** Desvio suavizado (V5): média móvel com este peso antes do ritmo combinado (um pacote atrasado não pausa). */
+export const DRIFT_ALPHA = 0.1;
+/** Sem passo novo, o pacote ainda sai a cada tanto (ms reais): reenvia o que falta, sem mandar 120 por segundo. */
+export const FLUSH_IDLE_MS = 16;
 
 /** A cada quantos quadros os dois comparam o resumo do estado. */
 const SUM_EVERY = 30;
@@ -95,6 +111,10 @@ export class NetSession {
   readonly stats = { stalls: 0, paced: 0 };
   /** Desliga o ritmo combinado (só para comparar nos testes). */
   pacing = true;
+  /** O amigo avisou que saiu da tela (online.ts liga com OnlineMatch.peerAway; V3). */
+  peerAway: () => boolean = () => false;
+  /** Pacotes mandados (V5: a 120 Hz, no máximo ~60 por segundo). */
+  flushes = 0;
   private closeCbs: Array<() => void> = [];
   private desyncCbs: Array<(frame: number) => void> = [];
   /** Instante (relógio real) do último quadro simulado: para mostrar "esperando o amigo". */
@@ -193,8 +213,13 @@ export class NetSession {
     if (!this.lastStepAt) return 'ok';
     const ms = this.waitingMs;
     const patience = performance.now() - Math.max(this.lastStepAt, this.waitedAt);
-    const st = waitStage(patience);
+    const st = waitStage(patience, { away: this.peerAway(), coop: this.match.mode === 'coop', loading: this.peerLoading });
     return st === 'ok' && ms > WAIT_SHOW_MS ? 'slow' : st;
+  }
+
+  /** O amigo ainda não mandou nada desta partida (está carregando a fase; V3). */
+  get peerLoading(): boolean {
+    return this.lock.peerFrame < 0;
   }
 
   /**
@@ -222,8 +247,11 @@ export class NetSession {
     const sys = scene.sys;
     const orig = sys.step.bind(sys);
     const stepper = new FixedStepper();
-    const pacer = new Pacer();
+    const pacer = new Pacer(6, DRIFT_ALPHA);
     let simT = 0;
+    let lastFlush = -Infinity;
+    // Última borda (pulo, golpe, pegar) de cada assento: repetida no quadro seguinte vale uma vez (V9).
+    let prev: [number, number] = [0, 0];
     scene.time.now = 0;
     this.held = false;
     this.lastStepAt = performance.now();
@@ -233,16 +261,21 @@ export class NetSession {
     const origDelta = tw.getDelta;
     tw.getDelta = () => STEP_MS;
     sys.step = (_time: number, delta: number) => {
-      stepper.advance(delta, () => {
+      let pushed = false;
+      const n = stepper.advance(delta, () => {
         // Adiantado em relação ao amigo: espera um passo (de leve) em vez de travar depois.
         if (this.held) return false;
         if (this.pacing && pacer.shouldWait(this.lock.drift)) return (this.stats.paced++, false);
-        if (this.lock.canPush()) this.lock.pushLocal(packIntent(readLocal()));
+        if (this.lock.canPush()) (this.lock.pushLocal(packIntent(readLocal())), (pushed = true));
         if (!this.lock.canAdvance()) return (this.stats.stalls++, false);
         const f = this.lock.frame;
         const [a, b] = this.lock.advance();
         this.lastStepAt = performance.now();
-        this.inputs = [unpackIntent(a), unpackIntent(b)];
+        // Os dois aplicam a mesma regra aos mesmos comandos: não muda o determinismo.
+        const ea = debounceEdges(prev[0], a);
+        const eb = debounceEdges(prev[1], b);
+        prev = [a, b];
+        this.inputs = [unpackIntent(ea), unpackIntent(eb)];
         simT += STEP_MS;
         orig(simT, STEP_MS);
         const every = this.match.debugEvery;
@@ -255,7 +288,13 @@ export class NetSession {
         }
         return true;
       });
-      this.lock.flush();
+      // V5: o pacote sai quando houve passo ou comando novo, ou a cada 16 ms (reenvio): a 120 Hz, metade dos pacotes.
+      const now = performance.now();
+      if (n > 0 || pushed || now - lastFlush >= FLUSH_IDLE_MS) {
+        lastFlush = now;
+        this.flushes++;
+        this.lock.flush();
+      }
     };
     scene.events.once('shutdown', () => {
       sys.step = orig;

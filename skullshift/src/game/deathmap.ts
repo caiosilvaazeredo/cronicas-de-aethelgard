@@ -4,7 +4,8 @@
  * lugar onde se morreu, e `__skullshiftDeaths()` no console devolve o relatório (por fase, os
  * trechos com mais mortes).
  */
-export type Cause = 'hit' | 'water' | 'fall' | 'eaten';
+/** `hazard`: perigo de um sistema (coral, água-viva, bala, rocha), separado do golpe de inimigo (R4-02). */
+export type Cause = 'hit' | 'water' | 'fall' | 'eaten' | 'hazard';
 export type Death = [x: number, y: number, cause: Cause];
 
 const MAX_PER_LEVEL = 300;

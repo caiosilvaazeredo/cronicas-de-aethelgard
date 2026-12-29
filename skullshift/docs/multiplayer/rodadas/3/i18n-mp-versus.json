@@ -1,0 +1,23 @@
+{
+ "O online ainda não foi ligado nesta versão do jogo. Versus e Coop locais funcionam com 2 controles.": "Online play isn't switched on in this version of the game yet. Local Versus and Co-op work with 2 controllers.",
+ "O Coop online ainda não foi ligado nesta versão do jogo. O Coop local funciona com 2 controles.": "Online Co-op isn't switched on in this version of the game yet. Local Co-op works with 2 controllers.",
+ "a sala acabou — CRIAR SALA de novo": "the room is over — CREATE ROOM again",
+ "A fase está diferente nos dois aparelhos (foi mexida no editor ou o jogo não atualizou).": "The level is different on the two devices (it was changed in the editor or the game didn't update).",
+ "Escolham outra fase.": "Pick another level.",
+ "Você tem uma edição desta fase no editor.": "You have an edit of this level in the editor.",
+ "A fase do amigo foi mexida no editor.": "Your friend's level was changed in the editor.",
+ "Bora jogar Skullshift! {1} · Sala {0}": "Let's play Skullshift! {1} · Room {0}",
+ "(liberada por {0})": "(unlocked by {0})",
+ "VOCÊ: {0} ({1})": "YOU: {0} ({1})",
+ "azul": "blue",
+ "vermelho": "red",
+ "PICO": "PICO",
+ "BOLOTA": "BOLOTA",
+ "conectado com {0} · ping {1} ms · esperando começar…": "connected with {0} · ping {1} ms · waiting to start…",
+ "medindo a conexão…": "measuring the connection…",
+ "P1: W/S escolhe, E marca  ·  D: nível da CPU  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca": "P1: W/S choose, E mark  ·  D: CPU level  ·  T: test mode  ·  R: rounds  ·  Enter: fight  ·  tap marks",
+ "CPU": "CPU",
+ "FÁCIL": "EASY",
+ "NORMAL": "NORMAL",
+ "DIFÍCIL": "HARD"
+}

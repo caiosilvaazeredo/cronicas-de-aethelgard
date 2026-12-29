@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+// game/names.ts traduz o nome padrão (i18n puxa o Phaser): no Node, o Phaser de mentira.
+vi.mock('phaser', async () => await import('../test/phaser-stub'));
 import { DEATH_Y, FLOOR_Y, W } from '../config';
 import type { CharId } from '../game/characters';
 import type { Intent } from '../game/controls';

@@ -4,7 +4,7 @@ import type { DeviceId } from '../game/controls';
 import { getCoins } from '../game/progress';
 import { sfx } from '../game/settings';
 import { playMusic } from '../game/music';
-import { UPGRADES, buyUpgrade, hasUpgrade } from '../game/upgrades';
+import { UPGRADES, buyUpgrade, hasUpgrade, kingsBeaten, kingsToUnlock } from '../game/upgrades';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { announceAchievements } from '../game/achievements';
@@ -78,10 +78,27 @@ function cloakIcon(): Px {
   p.outline(ICON_INK);
   return p;
 }
-/** Gera as texturas `icon_reflex` (72x72) e `icon_cloak` (80x56) uma única vez. */
+/** Cadeado da carta trancada (R4-08): arco de ferro e corpo dourado com o buraco da chave. */
+function lockIcon(): Px {
+  const p = new Px(12, 14);
+  const IRON = 0x8a93a8, IRON_L = 0xc8d0de, G = 0xe0a83a, GL = 0xffd77a, GD = 0x9a6418;
+  // Arco (2 px de grosso), aberto embaixo.
+  p.rect(3, 1, 6, 2, IRON); p.rect(2, 2, 2, 5, IRON); p.rect(8, 2, 2, 5, IRON);
+  p.rect(3, 1, 3, 1, IRON_L); p.set(2, 3, IRON_L);
+  // Corpo.
+  p.rect(1, 6, 10, 7, G);
+  p.rect(1, 6, 10, 1, GL); p.rect(1, 7, 1, 5, GL);
+  p.rect(1, 12, 10, 1, GD); p.rect(10, 7, 1, 6, GD);
+  // Buraco da chave.
+  p.rect(5, 8, 2, 2, ICON_INK); p.set(5, 10, ICON_INK); p.set(6, 10, ICON_INK); p.set(5, 11, ICON_INK);
+  p.outline(ICON_INK);
+  return p;
+}
+/** Gera as texturas `icon_reflex` (72x72), `icon_cloak` (80x56) e `icon_lock` (48x56) uma única vez. */
 export function makeUpgradeIcons(scene: Phaser.Scene): void {
   if (!scene.textures.exists('icon_reflex')) reflexIcon().toTexture(scene, 'icon_reflex', 4);
   if (!scene.textures.exists('icon_cloak')) cloakIcon().toTexture(scene, 'icon_cloak', 4);
+  if (!scene.textures.exists('icon_lock')) lockIcon().toTexture(scene, 'icon_lock', 4);
 }
 
 /**
@@ -94,7 +111,7 @@ export function makeUpgradeIcons(scene: Phaser.Scene): void {
 export class ShopScene extends Phaser.Scene {
   lastData: { devices?: DeviceId[]; area?: string; from?: string } = {};
   private sel = 0;
-  private cards: Array<{ box: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; tag: Phaser.GameObjects.Text }> = [];
+  private cards: Array<{ box: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; tag: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; lock: Phaser.GameObjects.Container; lockText: Phaser.GameObjects.Text; cw: number }> = [];
   private coinText!: Phaser.GameObjects.Text;
   private signText!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
@@ -223,9 +240,16 @@ export class ShopScene extends Phaser.Scene {
       icon.setScale(Math.min((P ? 64 : 74) / icon.width, (P ? 64 : 74) / icon.height) * (boost[u.icon] ?? 1));
       const name = this.add.text(0, P ? 37 : 44, u.name, { fontFamily: FONT, fontSize: P ? '19px' : '16px', color: '#10223a', align: 'center', wordWrap: { width: cw - 12 }, lineSpacing: P ? -4 : 0 }).setOrigin(0.5);
       const tag = this.add.text(0, P ? 72 : 70, '', { fontFamily: FONT, fontSize: P ? '21px' : '18px', color: '#8a5a00' }).setOrigin(0.5);
-      const box = this.add.container(x, cy, [frame, shelf, icon, name, tag]).setScale(this.cardScale);
+      // R4-08: carta trancada (o item chega depois de N reis): cadeado sobre o ícone apagado e uma faixa
+      // escura com o aviso, dentro da carta. O cursor passa por ela do mesmo jeito.
+      const iy = P ? -28 : -22;
+      const band = this.add.rectangle(0, iy + 22, cw - 10, P ? 26 : 22, 0x10223a, 0.82);
+      const padlock = this.add.image(0, iy - 8, 'icon_lock');
+      const lockText = this.add.text(0, iy + 22, '', { fontFamily: BODY_FONT, fontSize: P ? '15px' : '13px', color: '#fff7dc', align: 'center' }).setOrigin(0.5);
+      const lock = this.add.container(0, 0, [band, padlock, lockText]).setVisible(false);
+      const box = this.add.container(x, cy, [frame, shelf, icon, name, tag, lock]).setScale(this.cardScale);
       frame.setInteractive({ useHandCursor: true }).on('pointerdown', () => (this.sel === i ? this.buy() : this.select(i)));
-      this.cards.push({ box, frame, tag });
+      this.cards.push({ box, frame, tag, icon, lock, lockText, cw });
     }
   }
 
@@ -309,12 +333,24 @@ export class ShopScene extends Phaser.Scene {
   private select(i: number): void {
     this.sel = Phaser.Math.Wrap(i, 0, UPGRADES.length);
     const coins = getCoins();
+    const kings = kingsBeaten();
     this.coinText.setText(String(coins));
     this.cards.forEach((c, k) => {
       const u = UPGRADES[k];
       const own = hasUpgrade(u.id);
-      c.frame.setStrokeStyle(k === this.sel ? 8 : 5, k === this.sel ? 0xffb000 : 0x10223a).setFillStyle(own ? 0xcfe8c0 : 0xf4e3bf);
-      c.tag.setText(own ? 'COMPRADO' : `${u.price} ouro`).setColor(own ? '#2e7d32' : coins >= u.price ? '#8a5a00' : '#b03030');
+      // Quem já comprou não perde nada: o item comprado nunca aparece trancado.
+      const wait = own ? 0 : kingsToUnlock(u, kings);
+      c.frame.setStrokeStyle(k === this.sel ? 8 : 5, k === this.sel ? 0xffb000 : 0x10223a).setFillStyle(own ? 0xcfe8c0 : wait ? 0xd8ccb4 : 0xf4e3bf);
+      c.tag.setText(own ? 'COMPRADO' : `${u.price} ouro`).setColor(own ? '#2e7d32' : wait ? '#9a8f80' : coins >= u.price ? '#8a5a00' : '#b03030');
+      c.icon.setTint(wait ? 0x5a5060 : 0xffffff).setAlpha(wait ? 0.55 : 1);
+      c.lock.setVisible(wait > 0);
+      if (wait) {
+        // Cabe na faixa: o texto encolhe se a tradução for mais longa que a carta.
+        // A onda do item (reis vencidos no total), não quantos faltam: "depois de 3 reis" é o 3º rei.
+        const n = u.after ?? 0;
+        c.lockText.setScale(1).setText(n === 1 ? 'Chega depois de 1 rei' : `Chega depois de ${n} reis`);
+        c.lockText.setScale(Math.min(1, (c.cw - 16) / Math.max(1, c.lockText.width)));
+      }
       c.box.setScale((k === this.sel ? 1.08 : 1) * this.cardScale).setDepth(k === this.sel ? 2 : 1);
     });
     const u = UPGRADES[this.sel];
@@ -324,9 +360,14 @@ export class ShopScene extends Phaser.Scene {
 
   private buy(): void {
     const u = UPGRADES[this.sel];
+    const wait = kingsToUnlock(u);
     if (hasUpgrade(u.id)) {
       this.say('Esse já é seu, forasteiro.');
       sfx('select');
+    } else if (wait > 0) {
+      // R4-08: item trancado (ainda não chegou à prateleira).
+      sfx('select');
+      this.say(wait === 1 ? 'Ainda não chegou. Volte depois de mais 1 rei.' : `Ainda não chegou. Volte depois de mais ${wait} reis.`);
     } else if (buyUpgrade(u.id)) {
       sfx('pick');
       this.say('Ehehe... Negócio fechado, forasteiro!');

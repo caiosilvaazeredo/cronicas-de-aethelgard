@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { CROUCH_SCALE } from './crouch';
 import { settings, sfx } from './settings';
-import { DEPTH, FONT, GUARD_WALK_SPEED, INVULN_TIME, JUMP_V } from '../config';
+import { DEPTH, FONT, GUARD_WALK_SPEED, INVULN_TIME, JUMP_V, TILE } from '../config';
 import { CHARS, type CharDef, type CharId } from './characters';
 import { emptyIntent, type Intent } from './controls';
 import { markerTextures, tagTexture, TAG_ORIGIN_Y } from './coopart';
@@ -113,6 +113,10 @@ export class Fighter {
   /** Aranha grudada numa parede (-1 esquerda, 1 direita, 0 não). */
   private climbDir = 0;
   private climbHop = 0;
+  /** R4-11: pés de onde a picareta cravou; sem `def.climb`, a subida para 2 blocos acima. */
+  private climbFromY = 0;
+  /** A picareta só marca um novo ponto de partida depois de pisar no chão. */
+  private climbArmed = true;
   /** A cena diz se há uma parede de poço ao lado (para a aranha grudar sozinha). */
   wallProbe?: (x: number, feet: number) => number;
   /** Superfície da água (a cena define; ausente = sem água em que dê para nadar). */
@@ -146,6 +150,11 @@ export class Fighter {
   ghostTint = 0xffffff;
   /** Jogador (toca sons); inimigos ficam em silêncio. */
   isPlayer = false;
+  /**
+   * R4-10: o golpe só alcança atrás inteiro no 1º quadro ativo (16 px nos outros). Ligado nos
+   * inimigos da história e do livre; coop, Versus e as formas do jogador não mudam.
+   */
+  tightBack = false;
   /** Habilidades liberadas (só o jogador). */
   abilities = new Set<string>();
   /** Golpes extras que aguenta antes de cair (inimigos elite). */
@@ -299,7 +308,9 @@ export class Fighter {
     const frame = this.attackFrame();
     if (frame < m.from || frame > m.to) return null;
     const front = this.x + this.facing * m.reach;
-    const back = this.x - this.facing * m.back;
+    // R4-10 (C4): com `tightBack`, o inimigo só acerta atrás no quadro em que o golpe passa atrás.
+    const reachBack = this.tightBack && !this.isPlayer && frame !== m.from ? Math.min(m.back, 16) : m.back;
+    const back = this.x - this.facing * reachBack;
     return {
       x1: Math.min(front, back),
       x2: Math.max(front, back),
@@ -691,10 +702,28 @@ export class Fighter {
       this.climbHop -= dt;
       return;
     }
+    if (grounded) this.climbArmed = true;
     const wall = b.blocked.left ? -1 : b.blocked.right ? 1 : 0;
     // No chão, o jogador também gruda andando contra a parede (sem precisar pular).
     const push = grounded && this.isPlayer && this.intent.move === wall;
     if ((!grounded || push) && wall !== 0) {
+      if (this.climbDir === 0 && this.climbArmed) {
+        this.climbFromY = this.feet;
+        this.climbArmed = false;
+      }
+      // R4-11: a picareta (sem a aranha) sobe no máximo 2 blocos; ali fica presa até soltar ou pular.
+      if (!this.def.climb && this.feet <= this.climbFromY - 2 * TILE) {
+        if (this.intent.jump || this.intent.move !== wall) {
+          b.setVelocity(-wall * 160, this.intent.jump ? -380 : 0);
+          this.climbDir = 0;
+          this.climbHop = 0.25;
+          this.sprite.setAngle(0);
+          return;
+        }
+        this.climbDir = wall;
+        b.setVelocity(wall * 60, 0);
+        return;
+      }
       this.climbDir = wall;
       this.facing = wall as 1 | -1;
       b.setVelocity(wall * 60, -260);

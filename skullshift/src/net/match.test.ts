@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { delayFor, MAX_DELAY, nextCoopLevel, OnlineMatch, rttStats, saneMode, saneRoom, saneStart, type RoomChoice, sanePeerName, type StartedMatch } from './match';
+// game/names.ts traduz o nome padrão (i18n puxa o Phaser): no Node, o Phaser de mentira.
+vi.mock('phaser', async () => await import('../test/phaser-stub'));
+import { delayFor, LEVEL_MISMATCH, MAX_DELAY, nextCoopLevel, OnlineMatch, pingBand, rttStats, saneCoopDone, saneMode, saneRoom, saneStart, type RoomChoice, sanePeerName, type StartedMatch } from './match';
 import type { Link } from './peer';
 
 /**
@@ -485,13 +487,16 @@ describe('PRÓXIMA FASE na mesma sala (V5)', () => {
     const host = new OnlineMatch(a, 0, 'Ana');
     const guest = new OnlineMatch(b, 1, 'Bia');
     const got: StartedMatch[] = [];
+    const hostGot: StartedMatch[] = [];
     guest.onStart((m) => got.push(m));
+    host.onStart((m) => hostGot.push(m));
     await wait();
     host.start(-1, 4, { mode: 'coop', coop: { level: 'coop_1', diff: 'easy' } });
-    await until(() => got.length === 1);
+    // OR3-07: quem criou só começa com o 'go'; pedir a revanche antes disso seria zerado pelo próprio começo.
+    await until(() => got.length === 1 && hostGot.length === 1);
     host.rematch('coop_3');
     guest.rematch('coop_3');
-    await until(() => got.length === 2);
+    await until(() => got.length === 2 && hostGot.length === 2);
     expect(got[1].coop?.level).toBe('coop_1');
   });
 
@@ -500,13 +505,15 @@ describe('PRÓXIMA FASE na mesma sala (V5)', () => {
     const host = new OnlineMatch(a, 0, 'Ana');
     const guest = new OnlineMatch(b, 1, 'Bia');
     const got: StartedMatch[] = [];
+    const hostGot: StartedMatch[] = [];
     guest.onStart((m) => got.push(m));
+    host.onStart((m) => hostGot.push(m));
     await wait();
     host.start(7, 4);
-    await until(() => got.length === 1);
+    await until(() => got.length === 1 && hostGot.length === 1);
     host.rematch();
     guest.rematch();
-    await until(() => got.length === 2);
+    await until(() => got.length === 2 && hostGot.length === 2);
     expect(got[1].level).toBe(7);
     expect(got[1].mode).toBeUndefined();
   });
@@ -618,5 +625,126 @@ describe('rastro da divergência pelo canal de controle (V7)', () => {
     a.sendCtrl!(JSON.stringify({ t: 'desync', f: 3, d: 'y'.repeat(3000) }));
     await wait();
     expect(got).toEqual([[90, '{"x":1}']]);
+  });
+});
+
+describe('rodada 3 da multiplayer', () => {
+  it('V6: o pedido de revanche do outro chama onPeerRematch (uma vez), e quem chega depois recebe na hora', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    let n = 0;
+    host.onPeerRematch(() => n++);
+    await wait();
+    host.start(3, 4);
+    await wait(20);
+    guest.rematch();
+    await wait(20);
+    expect(n).toBe(1);
+    let late = 0;
+    host.onPeerRematch(() => late++);
+    expect(late).toBe(1);
+  });
+
+  it('V6: o ping de fundo atualiza rttNow a cada 2 s', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'setTimeout', 'performance'] });
+    try {
+      const [a, b] = linkPair(30, { ctrl: true });
+      const host = new OnlineMatch(a, 0, 'Ana');
+      new OnlineMatch(b, 1, 'Bia');
+      await vi.advanceTimersByTimeAsync(100);
+      expect(host.rttNow).toBe(0);
+      await vi.advanceTimersByTimeAsync(2100);
+      expect(host.rttNow).toBeGreaterThanOrEqual(55);
+      expect(host.rttNow).toBeLessThanOrEqual(70);
+      const sent: string[] = [];
+      const send = a.sendCtrl!;
+      a.sendCtrl = (d) => (sent.push(d), send(d));
+      await vi.advanceTimersByTimeAsync(4000);
+      expect(sent.filter((d) => d.includes('"t":"ping"')).length).toBe(2);
+      host.leave();
+    } finally {
+      vi.useRealTimers();
+    }
+    expect(pingBand(48)).toBe('good');
+    expect(pingBand(120)).toBe('ok');
+    expect(pingBand(300)).toBe('bad');
+  });
+
+  it("V7: a lista 'coopDone' estragada vira []; a boa chega até 4, sem repetir; peer antigo sem o campo", async () => {
+    expect(saneCoopDone('coop_1')).toEqual([]);
+    expect(saneCoopDone([1, null, 'x'])).toEqual([]);
+    expect(saneCoopDone(['coop_1', 'coop_1', 'coop_2', 'zz'])).toEqual(['coop_1', 'coop_2']);
+    expect(saneCoopDone(undefined)).toEqual([]);
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    new OnlineMatch(b, 1, 'Bia', { coopDone: ['coop_1', 'coop_2'] });
+    await wait(10);
+    expect(host.peerCoopDone).toEqual(['coop_1', 'coop_2']);
+    const [c, d] = linkPair(0, { ctrl: true });
+    const h2 = new OnlineMatch(c, 0, 'Ana');
+    new OnlineMatch(d, 1, 'Bia');
+    await wait(10);
+    expect(h2.peerCoopDone).toEqual([]);
+  });
+
+  it('V9: 100 escolhas da sala seguidas dão no máximo 4 avisos (e a última chega) e 1 nope', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const nopes: string[] = [];
+    const send = b.sendCtrl!;
+    b.sendCtrl = (d) => (d.includes('"t":"nope"') && nopes.push(d), send(d));
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    host.sigOf = () => 111;
+    guest.sigOf = () => 222;
+    const seen: RoomChoice[] = [];
+    guest.onRoom((c) => seen.push(c));
+    await wait(10);
+    for (let i = 0; i < 100; i++) host.sendRoom({ mode: 'versus', level: i % 5 });
+    await wait(50);
+    expect(seen.length).toBeLessThanOrEqual(4);
+    expect(nopes.length).toBeLessThanOrEqual(1);
+    await until(() => seen[seen.length - 1]?.level === 4, 3000);
+    expect(seen[seen.length - 1].level).toBe(4);
+    expect(nopes.length).toBeLessThanOrEqual(2);
+    expect(guest.mismatch).toBe(true);
+  });
+
+  it("V9: o 'nope' leva 'edit' quando a edição é de quem recusa; o aviso não pede outra fase", async () => {
+    expect(LEVEL_MISMATCH).not.toMatch(/Escolham/);
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    host.sigOf = () => 111;
+    guest.sigOf = () => 222;
+    guest.editedOf = () => true;
+    await wait(10);
+    host.sendRoom({ mode: 'versus', level: 2 });
+    await wait(20);
+    expect(guest.mismatchEdit).toBe('mine');
+    expect(host.mismatch).toBe(true);
+    expect(host.mismatchEdit).toBe('peer');
+  });
+
+  it('V2: o modo da partida (para a saída) e o "fora" por menu e por aba', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, 'Ana');
+    const guest = new OnlineMatch(b, 1, 'Bia');
+    await wait();
+    expect(host.mode).toBe('versus');
+    host.start(-1, 4, { mode: 'coop', coop: { level: 'coop_1', diff: 'easy' } });
+    await wait(20);
+    expect(host.mode).toBe('coop');
+    expect(guest.mode).toBe('coop');
+    host.away(true, 'tab');
+    host.away(true, 'menu');
+    await wait();
+    expect(guest.peerAway).toBe(true);
+    host.away(false, 'tab');
+    await wait();
+    expect(guest.peerAway).toBe(true);
+    host.away(false, 'menu');
+    await wait();
+    expect(guest.peerAway).toBe(false);
   });
 });

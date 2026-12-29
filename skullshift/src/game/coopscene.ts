@@ -295,7 +295,7 @@ export class CoopDirector {
    * Gatilhos das falas no cenário atual (C1/C5): quem pegou o 1º passe e quem foi na frente na 1ª separação.
    * Só apresentação (fora do hash): sai dos eventos e posições da regra, iguais nos dois aparelhos.
    */
-  private beatOn: { screen: number; pass?: Pi; split?: Pi } = { screen: -1 };
+  private beatOn: { screen: number; pass?: Pi } = { screen: -1 };
   private bossLines: CoopLine[] = [];
   private bossStarted = false;
   private overF = 0;
@@ -467,7 +467,7 @@ export class CoopDirector {
     if (acts.length) this.applyBoss(acts);
     this.formSources();
     this.updateFx();
-    this.noteBeatTriggers(views);
+    this.noteBeatTriggers();
     if (this.beatBusy > 0) this.beatBusy--;
     return ev;
   }
@@ -598,7 +598,7 @@ export class CoopDirector {
   /**
    * Fonte de forma contra trava (LD3-01, R3-02): a forma está "viva" se alguém está nela (de pé ou em balão),
    * se há passe dela no ar, item dela no chão ou inimigo vivo que a solta. Só arma depois que a forma esteve
-   * com a dupla (nunca no começo da fase). Com SOURCE_F passos seguidos sem ela, o item volta na fonte do
+   * com a dupla ou no cenário da fonte (inimigo que a solta; nunca aparece no começo da fase). Com SOURCE_F passos seguidos sem ela, o item volta na fonte do
    * cenário atual mais perto da dupla. Conta passos; os contadores entram no `hash()`.
    */
   private formSources(): void {
@@ -609,9 +609,13 @@ export class CoopDirector {
     this.srcItems.forEach((item, i) => {
       const held = ([0, 1] as Pi[]).some((p) => (fs[p].alive || !!this.state.balloons[p]) && fs[p].def.id !== fs[p].baseChar && itemOf(fs[p].def.id) === item);
       const flying = !!this.state.pass && itemOf(this.state.pass.form) === item;
-      if (held || flying) this.srcArmed[i] = 1;
       const here = this.meta!.formSources.filter((q) => q.item === item && q.at[0] === sc);
-      if (!this.srcArmed[i] || !here.length || busy || held || flying || this.host.formOnField?.(item)) {
+      // Arma quando a forma esteve com a dupla, ou (S4-9, volta 4) esteve no cenário da fonte: o inimigo que a
+      // solta (ou o item no chão). Se o lagarto morre na água sem soltar o leque, a fonte ainda o devolve.
+      // Continua sem aparecer no começo: enquanto o inimigo vive, `formOnField` segura a contagem.
+      const onField = !!here.length && !busy && !!this.host.formOnField?.(item);
+      if (held || flying || onField) this.srcArmed[i] = 1;
+      if (!this.srcArmed[i] || !here.length || busy || held || flying || onField) {
         this.srcIdle[i] = 0;
         return;
       }
@@ -682,12 +686,22 @@ export class CoopDirector {
 
   // ---------- falas ----------
 
-  /** Gatilhos do cenário atual: zera ao trocar de cenário; anota a 1ª separação (o 1º passe vem do `apply`). */
-  private noteBeatTriggers(v: [CoopPlayerView, CoopPlayerView]): void {
+  /** Gatilhos do cenário atual: zera ao trocar de cenário (o 1º passe vem do `apply`). */
+  private noteBeatTriggers(): void {
     const sc = this.host.screen();
     if (this.beatOn.screen !== sc) this.beatOn = { screen: sc };
-    if (this.beatOn.split === undefined && v[0].alive && v[1].alive && Math.abs(v[0].x - v[1].x) >= COOP_SPLIT_PX)
-      this.beatOn.split = v[1].x > v[0].x ? 1 : 0;
+  }
+
+  /**
+   * Gatilho 'split', lido na hora da fala (S4-11, volta 4): os dois vivos, a COOP_SPLIT_PX ou mais, e o da
+   * frente numa forma (sem forma na dupla não há o que passar). Devolve quem está na frente agora.
+   */
+  private splitAhead(): Pi | undefined {
+    const [a, b] = this.fs;
+    if (!a.alive || !b.alive || Math.abs(a.x - b.x) < COOP_SPLIT_PX) return undefined;
+    const front: Pi = b.x > a.x ? 1 : 0;
+    const f = this.fs[front];
+    return f.def.id !== f.baseChar ? front : undefined;
   }
 
   /**
@@ -699,17 +713,18 @@ export class CoopDirector {
     if (this.beatBusy > 0 || this.host.transitioning() || this.ended) return;
     const sc = this.host.screen();
     this.beats = this.beats.filter((b) => (b[3] ?? 'arrive') === 'arrive' || b[0] >= sc);
-    const on = this.beatOn.screen === sc ? this.beatOn : { screen: sc };
+    const pass = this.beatOn.screen === sc ? this.beatOn.pass : undefined;
+    const split = this.splitAhead();
     const i = this.beats.findIndex((b) => {
       const t = b[3] ?? 'arrive';
-      return t === 'arrive' ? b[0] <= sc : b[0] === sc && on[t] !== undefined;
+      return t === 'arrive' ? b[0] <= sc : b[0] === sc && (t === 'pass' ? pass : split) !== undefined;
     });
     if (i >= 0) {
       const b = this.beats.splice(i, 1)[0];
       const t = b[3] ?? 'arrive';
       // 'x'/'f': no passe, quem jogou é o outro de quem pegou; na separação e na chegada, quem está na frente.
       const ahead: Pi =
-        t === 'pass' ? other(on.pass as Pi) : t === 'split' ? (on.split as Pi) : this.fs[1].x > this.fs[0].x ? 1 : 0;
+        t === 'pass' ? other(pass as Pi) : t === 'split' ? (split as Pi) : this.fs[1].x > this.fs[0].x ? 1 : 0;
       const k = b[1];
       const who: CoopSpeakerAt =
         k === 'p' ? 0 : k === 'b' ? 1 : k === 'd' ? 'both' : k === 'x' ? ahead : k === 'f' ? other(ahead) : 'caption';

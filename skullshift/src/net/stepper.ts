@@ -32,11 +32,17 @@ export class FixedStepper {
  */
 export class Pacer {
   private since = 0;
-  constructor(private readonly every = 6) {}
+  private avg = 0;
+  /** `alpha` < 1 suaviza o desvio (média móvel, V5): um desvio que vai e volta (−2/+2) não pausa; um fixo pausa. */
+  constructor(
+    private readonly every = 6,
+    private readonly alpha = 1,
+  ) {}
 
   shouldWait(drift: number): boolean {
     this.since++;
-    if (drift < 1 || this.since < this.every) return false;
+    this.avg += this.alpha * (drift - this.avg);
+    if (this.avg < 1 || this.since < this.every) return false;
     this.since = 0;
     return true;
   }

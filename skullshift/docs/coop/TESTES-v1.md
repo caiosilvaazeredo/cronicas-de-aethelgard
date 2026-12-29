@@ -364,3 +364,52 @@ convidado separado.
 Conferir no HEAD o S2-5 (o leque volta ao tile 1 em ~3 s) e o S3-8. Medir o caminho rápido do c1 (degrau no caixote
 na maré alta) com o robô. Rodar o coop online com dois contextos se alguém fizer uma ponte de `localStorage` (hoje
 não há).
+
+## Volta 4 (coop v1.2, cópia congelada no :5184)
+
+Pedido: B3 da `REVISAO-v1.1.md` e as mudanças da v1.2. Nenhum arquivo do jogo foi mudado. Capturas e registros:
+`validacao/coop/v1/volta4/`. Os robôs são os controles da volta 3 (trocam o `read()`); no contêiner o jogo lê o
+controle a cada 3–4 quadros, então "toque de N quadros" tem essa resolução.
+
+**Scripts novos** (`scripts/coop/`, `NODE_PATH=/opt/node-tools/node_modules BASE=http://localhost:5184 node <script>`):
+`volta4-bot.cjs` (o `volta3-bot` + `sprint`), `volta4-coop2.cjs <passe|sempasse|perde> [diff]` (c2 da `coop_2`; c0 e c1
+pulados por teleporte, anotado), `volta4-chefe.cjs` (o `volta3-chefe` + `TAP=n GAP=g`, pulo duplo com dois toques
+de n quadros; `TESTJUMP=1` mede o pulo), `volta4-degrau.cjs <A|B>`, `volta4-caixote.cjs`, `volta4-telas.cjs`.
+
+| Item | Resultado | Números |
+|---|---|---|
+| B3a: o leque perdido volta pela fonte | **ok** | P1 lagarto no caixote 17 joga, P2 sai do caixote 5: o passe cai na água (o caixote não é sólido para o passe), o leque boia **5,07 s** e some; volta em x 2656 (tile 1, `[2,1,1]`) **2,88 s** de jogo depois (`coop2-perde-normal-2-leque-*.png`) |
+| B3a: o lagarto inimigo na água | não aconteceu | Em 5 rodadas o lagarto morreu em terra (margem nova). Ver S4-9 |
+| B3b: aviso da queda no chefe | **ok** | "QUEDA DA DUPLA +10" legível; a faixa "VIDAS DA DUPLA" não aparece na arena (`chefe-normal-simples-aviso-mais-N.png`). Ver S4-10 |
+| B3c: caminho rápido do c1 da `coop_2` | **dá, mas ver S2-6** | Degrau no caixote 11 na maré alta levou P1 ao paredão (pés 168, x 2268) na 1 tentativa em que a dupla não caiu do caixote. Alavanca e escada azul não testadas |
+| B3d: `coop_1` e `coop_boss` online | **ok** | o e2e novo cobre os dois (item 7) |
+| `coop_2` c2 com passe | **vencido 2 de 2**, 0 ajudas | Padrão: 48 s de jogo no c2; Fácil: 28 s. 1 passe pego em cada; "Pegou?" depois dele |
+| `coop_2` c2 sem passe | **não vencível: 0 de 6** | Pique + pulo duplo do caixote 5: o mais longe foi x 3533 (o caixote 17 começa em 3648); os 6 caem na água. `dashUntil` = 0 nos dois o tempo todo (sem arrancada) |
+| Troll, robô simples / forte | **vence na 1ª tentativa** nos 4 | Fácil 77 s / 49 s de jogo; Padrão 103 s / 69 s. Mortes na investida / pulos: Fácil 0/7 e 1/5; Padrão 3/11 e 2/6 |
+| Troll, dois toques de "10 f" (`TAP=10 GAP=3`, simples) | **vence**, 1 tentativa | Fácil 53 s, 0 mortes na investida em 3 pulos; Padrão 96 s, 1 em 12 |
+| Pulo medido (`TESTJUMP`) | toque de 10 f **passa** | 8 f não passa (pico 136–149 px). "10 f" (lido como ~12 f) chega a 172–177 px e fica **15–18 f** acima de 160: com os 6 f de contato do MECANICAS, folga de **±4–6 f**. O robô padrão: pico 187–190, 22–23 f acima de 160 |
+| Degrau, 10 pulos seguidos (2 rodadas) | **ok** | **17 de 17** pulos feitos acionaram o degrau (subida 160–185 px). Nos outros 3 o robô não pulou |
+| Falas com gatilho | **ok**, ver S4-11 | "Me passa a forma, eu fiquei pra trás" falada por quem estava atrás (Bolota no caixote 5, Pico lagarto à frente); "Pegou?" falada por quem jogou e só com `passes` = 1. Sem passe (sempasse e perde) o "Pegou?" nunca saiu |
+| Em pé, 720×1280 | **ok** | `em-pe-dupla.png`, `em-pe-mapa.png` e as `-toque`: setas ◀ ▶ dentro dos cartões, longe da borda; mapa com as 4 fases. Ver S4-12 |
+| `e2e-coop-online.cjs --base :5184` | **PASSOU 31 de 31**, 0 divergências | coop_1 → 2 → 3 → chefe → `coop:ending` nos dois, os dois saves. A sala do convidado mostra "LIGADO À SALA DO AMIGO" e "JOGADOR 1". Ver S4-13 |
+| Erros de página | 0 | em todos os scripts |
+
+### Problemas da volta 4
+
+- **S2-6. Caixote do mar solta quem está em cima no fim da subida da maré.** Com os dois parados no caixote do tile 11
+  da `coop_2` c1, o caixote sobe de y 477 a 411 com eles, e no fim (y 411→403) os pés saltam para 437 e os dois viram
+  balão na água (`volta4-caixote.cjs`, `coop2-c1-caixote-sobe-cai.png`). Aconteceu em 4 de 5 esperas no caminho rápido
+  do c1, e P2 caiu do caixote 5 do c2 do mesmo jeito em 2 de 4 rodadas. Atrapalha justo o caminho rápido, que é
+  esperar a maré alta em cima do caixote. Dono: programador-jogo (caixotes do mar).
+- **S4-9. Fonte do leque não arma se o lagarto inimigo morre na água antes de alguém pegar o leque** (`coopscene.ts:612`:
+  só arma depois que a forma esteve com a dupla). A margem nova evitou isso nas 5 rodadas, mas se acontecer o c2 volta
+  a ficar sem saída (S2-5). Dono: programador-jogo.
+- **S4-10. Chefe: o balão de fala no alto à esquerda encosta na barra do troll** e cobre a marca "I" da barra. Dono:
+  programador-ui.
+- **S4-11. O gatilho 'split' não olha a forma.** Sem passe, "Me passa a forma, eu fiquei pra trás" sai quando os dois
+  se separam mesmo sem ninguém ter forma, e com a fila de falas pode sair quando o falante já está na frente. Dono:
+  roteirista / programador-jogo (`coopscene.ts:689`).
+- **S4-12. Em pé:** a tela da dupla tem um vazio grande entre "8 VIDAS DA DUPLA" e as dicas; com toque, as etiquetas de
+  tecla (X, T, ENTER, H, O, ESC) continuam nos botões. Dono: programador-ui.
+- **S4-13. Fim de fase online, convidado:** "esperando Player 1…" (`GameScene.ts:1064`, `nameOf`): o nome do save não
+  é traduzido como na sala. Dono: programador-ui / multiplayer.

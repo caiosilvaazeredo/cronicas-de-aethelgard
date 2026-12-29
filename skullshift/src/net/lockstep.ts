@@ -174,7 +174,8 @@ export class Lockstep {
     if (!Array.isArray(p.sums) || p.sums.length > 16) return null;
     const sums = p.sums.filter((e): e is [number, number] => Array.isArray(e) && int(e[0]) && e[0] >= 0 && e[0] <= this.horizon && int(e[1]));
     const f = int(p.f) && p.f >= 0 && p.f <= this.horizon ? p.f : undefined;
-    const adv = int(p.adv) && Math.abs(p.adv) <= this.horizon ? p.adv : undefined;
+    // A vantagem de verdade não passa de 2 atrasos (+ folga): um número maior só serviria para fazer o outro pausar (V9).
+    const adv = int(p.adv) && Math.abs(p.adv) <= 2 * this.delay + 4 ? p.adv : undefined;
     return { start: p.start, inputs: p.inputs.map((b) => b & 0xffff), ack: p.ack, sums, f, adv };
   }
 

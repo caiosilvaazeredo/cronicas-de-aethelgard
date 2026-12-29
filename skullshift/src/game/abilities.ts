@@ -52,7 +52,8 @@ export const ABILITIES: Ability[] = [
     name: 'Picareta',
     icon: 'tool_pickaxe',
     after: 'key4',
-    how: 'Encostar numa parede no ar crava a picareta: a caveira sobe sozinha pela parede, como a aranha.',
+    // R4-11: a picareta sobe só 2 blocos; o paredão alto continua sendo da aranha.
+    how: 'Crava na parede e sobe um pouco (2 blocos).',
   },
 ];
 

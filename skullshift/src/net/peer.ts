@@ -59,18 +59,36 @@ export function connectPeer(room: Room, o: { rtc?: RtcFactory; timeoutMs?: numbe
       if (resolved || !dc || !cc || dc.readyState !== 'open' || cc.readyState !== 'open') return;
       resolved = true;
       clearTimeout(timer);
-      stopSig();
+      // A sinalização continua aberta enquanto a conexão viver (V4): é por ela que o caminho novo é combinado
+      // quando a rede muda (wi-fi → 4G). Só fecha com a conexão.
       const closers: Array<() => void> = [];
       const unstableCbs: Array<(u: boolean) => void> = [];
       let closed = false;
       let shaky: ReturnType<typeof setTimeout> | undefined;
-      let restarted = false;
       const fireClose = () => {
         if (closed) return;
         closed = true;
         if (shaky) clearTimeout(shaky);
+        stopSig();
         closers.forEach((c) => c());
       };
+      // Reinício do ICE (V4): só quem criou a sala oferece de novo (quem entrou responde pela sinalização, como no
+      // começo). Sem isso, a "reconexão" só voltava se o caminho de rede não tivesse mudado.
+      let offering = false;
+      const reoffer = async () => {
+        if (!host || closed || offering) return;
+        offering = true;
+        try {
+          const offer = await pc.createOffer({ iceRestart: true });
+          await pc.setLocalDescription(offer);
+          await room.signal.send({ sdp: { type: offer.type, sdp: offer.sdp } });
+        } catch {
+          /* o navegador recusou agora: tenta de novo na próxima oscilação */
+        } finally {
+          offering = false;
+        }
+      };
+      pc.onnegotiationneeded = () => void reoffer();
       dc.onclose = fireClose;
       cc.onclose = fireClose;
       pc.onconnectionstatechange = () => {
@@ -81,12 +99,14 @@ export function connectPeer(room: Room, o: { rtc?: RtcFactory; timeoutMs?: numbe
           // pouco antes de desistir, e pede uma vez para o navegador procurar o caminho de novo.
           if (shaky || closed) return;
           unstableCbs.forEach((c) => c(true));
-          if (!restarted) {
-            restarted = true;
+          // Quem criou pede o caminho novo (a cada oscilação): restartIce() dispara o 'negotiationneeded' e a oferta
+          // nova vai pela sinalização; num navegador sem restartIce, a oferta sai direto.
+          if (host) {
             try {
-              pc.restartIce?.();
+              if (pc.restartIce) pc.restartIce();
+              else void reoffer();
             } catch {
-              /* navegador antigo: espera voltar sozinha */
+              void reoffer();
             }
           }
           shaky = setTimeout(() => {

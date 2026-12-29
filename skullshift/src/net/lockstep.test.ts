@@ -279,3 +279,14 @@ describe('pacotes estragados do outro lado', () => {
     expect(a.advance()).toEqual([1, 42]);
   });
 });
+
+describe('vantagem que chega do outro (V9)', () => {
+  it('|adv| acima de 2·atraso + 4 é ignorado (não faz este lado pausar)', () => {
+    const l = new Lockstep({ delay: 3, local: 0, send: () => {} });
+    for (let i = 0; i < 6; i++) l.pushLocal(0);
+    l.receive({ start: 0, inputs: [0, 0, 0, 0, 0, 0], ack: -1, sums: [], f: 0, adv: -40 });
+    expect(l.drift).toBe(0);
+    l.receive({ start: 0, inputs: [], ack: -1, sums: [], f: 0, adv: -10 });
+    expect(l.drift).toBe(5);
+  });
+});

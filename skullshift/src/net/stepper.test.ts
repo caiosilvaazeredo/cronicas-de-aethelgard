@@ -51,3 +51,18 @@ describe('ritmo: quem está adiantado espera um passinho', () => {
     for (let i = 0; i < 100; i++) expect(p.shouldWait(-3)).toBe(false);
   });
 });
+
+describe('ritmo com o desvio suavizado (V5)', () => {
+  it('desvio que vai e volta (−2/+2, um pacote atrasado): nenhuma pausa', () => {
+    const p = new Pacer(6, 0.1);
+    let waits = 0;
+    for (let i = 0; i < 600; i++) if (p.shouldWait(i % 2 ? 2 : -2)) waits++;
+    expect(waits).toBe(0);
+  });
+  it('desvio fixo de 2: pausa', () => {
+    const p = new Pacer(6, 0.1);
+    let waits = 0;
+    for (let i = 0; i < 120; i++) if (p.shouldWait(2)) waits++;
+    expect(waits).toBeGreaterThanOrEqual(15);
+  });
+});

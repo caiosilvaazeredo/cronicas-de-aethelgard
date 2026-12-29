@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hashValues } from './hash';
+import { hashValues, levelSigOf } from './hash';
 
 describe('resumo do estado', () => {
   it('mesmos valores, mesmo resumo', () => {
@@ -21,5 +21,17 @@ describe('resumo do estado', () => {
     expect(Number.isInteger(h)).toBe(true);
     expect(h).toBeGreaterThanOrEqual(0);
     expect(h).toBeLessThan(2 ** 32);
+  });
+});
+
+describe('assinatura da fase (V9)', () => {
+  const base = { id: 'x', name: 'Ilhas', screens: [{ segments: [[0, 10, 0]], sign: [1, 'ATAQUE na hora'] }], tiles: 'shore' };
+  it('placa, nome ou ordem das chaves diferentes: a mesma assinatura', () => {
+    const other = { tiles: 'shore', screens: [{ sign: [1, 'ATTACK on time'], segments: [[0, 10, 0]] }], name: 'Islands', id: 'x' };
+    expect(levelSigOf(other)).toBe(levelSigOf(base));
+  });
+  it('chão diferente (ou a placa em outro lugar): outra assinatura', () => {
+    expect(levelSigOf({ ...base, screens: [{ segments: [[0, 9, 0]], sign: [1, 'ATAQUE na hora'] }] })).not.toBe(levelSigOf(base));
+    expect(levelSigOf({ ...base, screens: [{ segments: [[0, 10, 0]], sign: [2, 'ATAQUE na hora'] }] })).not.toBe(levelSigOf(base));
   });
 });

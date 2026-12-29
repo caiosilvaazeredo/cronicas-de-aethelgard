@@ -21,3 +21,28 @@ export function hashValues(vals: ReadonlyArray<number | boolean | string | null 
   }
   return h >>> 0;
 }
+
+/** Campos que são só texto (não mudam a partida): fora da assinatura da fase (V9, a regra do `gameplayKey` da oficina). */
+const TEXT_KEYS = new Set(['name', 'intro', 'desc', 'tags', 'music', 'light', 'title']);
+
+/**
+ * A fase como a partida a vê (V9): chaves em ordem e sem os textos (nome, introdução, o texto da placa; a placa fica
+ * pelo lugar). Uma tradução ou uma placa reescrita não dá "fase diferente"; um chão diferente dá.
+ */
+export function gameplayJSON(v: unknown): string {
+  const canon = (x: unknown): unknown => {
+    if (Array.isArray(x)) return x.map(canon);
+    if (!x || typeof x !== 'object') return x;
+    const o = x as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const k of Object.keys(o).sort()) {
+      if (TEXT_KEYS.has(k) || o[k] === undefined) continue;
+      out[k] = k === 'sign' && Array.isArray(o[k]) ? [(o[k] as unknown[])[0]] : canon(o[k]);
+    }
+    return out;
+  };
+  return JSON.stringify(canon(v));
+}
+
+/** Assinatura da fase para conferir nos dois aparelhos antes de começar. */
+export const levelSigOf = (def: unknown): number => hashValues([gameplayJSON(def)]);

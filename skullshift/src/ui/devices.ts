@@ -1,6 +1,8 @@
 import { buzz, sfx } from '../game/settings';
 import Phaser from 'phaser';
-import { FONT } from '../config';
+import { FONT, wantsTouchControls } from '../config';
+import { baseFont, boxTr } from '../i18n';
+import { cssScale, onFirstRender, restScale, scaledPx } from './fit';
 
 /** Cores dos jogadores (badges, metades do teclado, metade do controle). */
 export const PLAYER_TINT = [0x2f86e0, 0xe5463a];
@@ -173,7 +175,16 @@ export function playerBadge(scene: Phaser.Scene, x: number, y: number, n: number
   return scene.add.container(x, y, [g, t]);
 }
 
-/** Botão de texto clicável/tocável no estilo do jogo. */
+const refits = new WeakMap<Phaser.GameObjects.Container, () => void>();
+/** Refaz letra e área de toque de um pillButton cuja escala mudou depois do primeiro quadro. */
+export function fitPill(c: Phaser.GameObjects.Container): void {
+  refits.get(c)?.();
+}
+
+/**
+ * Botão de texto clicável/tocável no estilo do jogo. O rótulo encolhe sozinho para caber no botão;
+ * em tela pequena a letra cresce até 11 px e, no toque, a área cresce até 40 (o desenho não muda).
+ */
 export function pillButton(
   scene: Phaser.Scene,
   x: number,
@@ -191,10 +202,16 @@ export function pillButton(
   const t = scene.add
     .text(0, 0, label, { fontFamily: FONT, fontSize: '26px', color: '#10223a' })
     .setOrigin(0.5);
+  // Folga do rótulo: 14 px de cada lado; no computador, 6 (o que já cabia não muda de tamanho).
+  const room = w - (cssScale() < 0.95 ? 28 : 12);
+  boxTr(t, room);
   const c = scene.add.container(x, y, [g, t]).setSize(w, h + 10);
   // Botão "de verdade": afunda e achata ao apertar, volta com um quique e um clique macio.
   let base = 1;
   let down = false;
+  /** Escala de repouso enquanto o botão está apertado ou quicando. */
+  let resting: number | undefined;
+  const rest = () => (resting !== undefined && (down || scene.tweens.isTweening(c)) ? resting : c.scaleY);
   const release = (bounce: boolean) => {
     if (!down) return;
     down = false;
@@ -202,14 +219,17 @@ export function pillButton(
     c.y = y;
     if (bounce) {
       c.setScale(base * 0.94, base * 1.08);
-      scene.tweens.add({ targets: c, scaleX: base, scaleY: base, duration: 260, ease: 'Back.easeOut' });
-    } else c.setScale(base);
+      scene.tweens.add({ targets: c, scaleX: base, scaleY: base, duration: 260, ease: 'Back.easeOut', onComplete: () => (resting = undefined) });
+    } else {
+      c.setScale(base);
+      resting = undefined;
+    }
   };
   c.setInteractive({ useHandCursor: true })
     .on('pointerdown', () => {
       if (down) return;
+      base = resting = rest();
       down = true;
-      base = c.scaleY;
       scene.tweens.killTweensOf(c);
       c.y = y + 4;
       c.setScale(base * 1.06, base * 0.9);
@@ -221,6 +241,27 @@ export function pillButton(
       release(true);
       onClick();
     });
+  let letter = baseFont(t);
+  let grown = letter;
+  const fit = () => {
+    const s = restScale(c, rest());
+    if (!t.scene || s < 0.05) return;
+    // A cena trocou a letra do rótulo? Vale a dela.
+    if (baseFont(t) !== grown) letter = baseFont(t);
+    const lineH = t.height / Math.max(1, parseFloat(String(t.style.fontSize)));
+    grown = Math.max(letter, Math.min(scaledPx(letter, s), Math.floor((h - 8) / lineH)));
+    if (grown !== baseFont(t)) boxTr(t.setFontSize(grown), room);
+    const area = c.input?.hitArea as Phaser.Geom.Rectangle | undefined;
+    if (area && wantsTouchControls()) {
+      const k = cssScale() * s;
+      const more = (side: number) => Math.max(0, Math.min(12 / k, (40 / k - side) / 2));
+      const [ex, ey] = [more(w), more(h + 10)];
+      area.setTo(-ex, -ey, w + ex * 2, h + 10 + ey * 2);
+    }
+    c.emit('refit');
+  };
+  refits.set(c, fit);
+  onFirstRender(c, fit);
   return c;
 }
 

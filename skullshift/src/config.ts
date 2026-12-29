@@ -67,36 +67,50 @@ export const VIEW = { portrait: false, w: 1280, h: 720 };
 /** Faixas do layout em pé (coordenadas do canvas). */
 export const PORTRAIT = {
   hudH: 250, // topo: avatares, cenários, menu (inclui a folga do topo)
-  /** Folga no topo para a barra do sistema/app não cobrir o HUD. */
+  /** Folga no topo para a barra do app não cobrir o HUD (o entalhe já fica fora do canvas). */
   topPad: 0,
   worldH: 1300, // faixa do mundo (ajustada à altura da tela)
   zoom: 1.9, // mundo visível: ~674 px de largura
 };
 
-export function computeView(): { portrait: boolean; h: number } {
-  const iw = Math.max(1, window.innerWidth);
-  const ih = Math.max(1, window.innerHeight);
-  const portrait = ih > iw * 1.1;
-  const h = portrait ? Math.round(Math.min(2900, Math.max(1700, (1280 * ih) / iw))) : 720;
-  // Folga no topo: área segura do aparelho (notch, barra de status) + uma margem para a barra do app.
-  if (portrait) {
-    let inset = 0;
-    try {
-      const probe = document.createElement('div');
-      probe.style.cssText = 'position:fixed;top:0;height:env(safe-area-inset-top,0px);visibility:hidden';
-      document.body.appendChild(probe);
-      inset = probe.offsetHeight;
-      probe.remove();
-    } catch {
-      /* sem suporte */
-    }
-    PORTRAIT.topPad = Math.round((inset + 36) * (1280 / iw));
-  } else PORTRAIT.topPad = 0;
-  PORTRAIT.hudH = 250 + PORTRAIT.topPad;
+/**
+ * Lugar livre para o jogo, em px de CSS: o tamanho do #game, que o CSS já deixa fora do entalhe e
+ * da barra do sistema (index.html). Sem ele (testes) ou ainda sem tamanho, a janela inteira.
+ */
+export function gameBox(): { w: number; h: number } {
+  const el = typeof document === 'undefined' ? null : document.getElementById?.('game');
+  if (el && el.clientWidth > 0 && el.clientHeight > 0) return { w: el.clientWidth, h: el.clientHeight };
+  return { w: Math.max(1, window.innerWidth), h: Math.max(1, window.innerHeight) };
+}
+
+/** Formato da tela: em pé ou deitado, altura do canvas e folga do topo (px do jogo). */
+export interface ViewSpec {
+  portrait: boolean;
+  h: number;
+  pad: number;
+}
+
+/** Só calcula: quem decide trocar chama applyView (assim VIEW e PORTRAIT nunca ficam desencontrados). */
+export function computeView(): ViewSpec {
+  const { w, h: ih } = gameBox();
+  const portrait = ih > w * 1.1;
+  return {
+    portrait,
+    h: portrait ? Math.round(Math.min(3300, Math.max(1700, (1280 * ih) / w))) : 720,
+    // Folga de 36 px de CSS para a barra do app (o entalhe já ficou fora do #game).
+    pad: portrait ? Math.round(36 * (1280 / w)) : 0,
+  };
+}
+
+/** Passa a valer o formato calculado: tamanho do canvas e faixas do layout em pé, tudo junto. */
+export function applyView(v: ViewSpec): void {
+  VIEW.portrait = v.portrait;
+  VIEW.h = v.h;
+  PORTRAIT.topPad = v.pad;
+  PORTRAIT.hudH = 250 + v.pad;
   // O resto da altura fica para os botões (no mínimo ~700 px).
-  PORTRAIT.worldH = Math.round(Math.min(1500, Math.max(900, h - PORTRAIT.hudH - 700)));
+  PORTRAIT.worldH = Math.round(Math.min(1500, Math.max(900, v.h - PORTRAIT.hudH - 700)));
   PORTRAIT.zoom = PORTRAIT.worldH / 680;
-  return { portrait, h };
 }
 
 /** Topo da área dos botões (em pé). */
@@ -112,6 +126,6 @@ export const SPLIT = { hudS: 140, bandH: 660, zoom: 0.97 };
 
 export function computeSplit(h: number): void {
   const half = h / 2;
-  SPLIT.bandH = Math.round(Math.min(700, Math.max(380, half - SPLIT.hudS - 520)));
+  SPLIT.bandH = Math.round(Math.min(700, Math.max(380, half - SPLIT.hudS - 440)));
   SPLIT.zoom = SPLIT.bandH / 680;
 }

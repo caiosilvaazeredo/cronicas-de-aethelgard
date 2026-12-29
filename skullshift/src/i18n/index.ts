@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import Phaser from 'phaser';
+import { cssScale } from '../ui/fit';
 
 /**
  * Idiomas do jogo. O texto de origem é o português do Brasil: cada idioma é um dicionário
@@ -36,7 +37,14 @@ const KEY = 'skullshift.lang';
 let current = 'pt-BR';
 let dict: Record<string, string> = {};
 let lower: Record<string, string> = {};
-let molds: Array<[RegExp, string]> = [];
+/** Molde, tradução e o molde em português (os sinais · e — dele importam). `loose`: sem diferenciar maiúsculas. */
+interface Mold {
+  re: RegExp;
+  to: string;
+  pt: string;
+  loose?: RegExp;
+}
+let molds: Mold[] = [];
 const cache = new Map<string, string>();
 /** Textos que apareceram na tela sem tradução (para o verificador de scripts/i18n). */
 export const missing = new Set<string>();
@@ -118,7 +126,7 @@ export async function initI18n(): Promise<void> {
     if (k && k !== pt && dict[k] === undefined) dict[k] = t.trim();
   }
   lower = {};
-  const list: Array<[RegExp, string, number]> = [];
+  const list: Array<Mold & { size: number }> = [];
   for (const [pt, t] of Object.entries(dict)) {
     lower[pt.toLowerCase()] = t;
     if (!/\{\d+\}/.test(pt)) continue;
@@ -135,10 +143,10 @@ export async function initI18n(): Promise<void> {
       })
       .join('');
     // A tradução usa {0}, {1}... na numeração do molde; guardamos a ordem dos grupos.
-    list.push([new RegExp(`^${src}$`), t.replace(/\{(\d+)\}/g, (_, k) => `{${order.indexOf(Number(k))}}`), literal.length]);
+    list.push({ re: new RegExp(`^${src}$`), to: t.replace(/\{(\d+)\}/g, (_, k) => `{${order.indexOf(Number(k))}}`), pt, size: literal.length });
   }
-  list.sort((a, b) => b[2] - a[2]);
-  molds = list.map(([r, t]) => [r, t]);
+  list.sort((a, b) => b.size - a.size);
+  molds = list;
 }
 
 function upper(s: string): string {
@@ -151,6 +159,14 @@ function lookup(s: string): string | undefined {
   const l = lower[s.toLowerCase()];
   if (l !== undefined) return s === s.toUpperCase() && s !== s.toLowerCase() ? upper(l) : l;
   return undefined;
+}
+
+/**
+ * O espaço do molde engoliu um pedaço separado por " · " ou " — " que não é dele ("descrição. · 0/10
+ * fases vencidas"): a ordem da frase sairia trocada. Recusado, tr() corta nesses sinais.
+ */
+function swallows(m: RegExpExecArray, pt: string): boolean {
+  return [' · ', ' — '].some((sep) => !pt.includes(sep) && m.slice(1).some((p) => p?.includes(sep)));
 }
 
 function one(s: string, depth: number): string | undefined {
@@ -172,14 +188,17 @@ function one(s: string, depth: number): string | undefined {
     const mid = lookup(deco[2]);
     if (mid !== undefined) return lead + (deco[1] ?? '') + mid + (deco[3] ?? '') + trail;
   }
-  if (depth < 3)
-    for (const [re, t] of molds) {
-      const m = re.exec(core);
-      if (!m) continue;
-      const allUp = core === core.toUpperCase();
-      const out = t.replace(/\{(\d+)\}/g, (_, k) => tr(m[Number(k) + 1] ?? '', depth + 1));
-      return lead + (allUp ? upper(out) : out) + trail;
-    }
+  if (depth < 3) {
+    const allUp = core === core.toUpperCase();
+    // Tudo em maiúsculas ("JOGADOR 1") também acha o molde escrito normalmente ("Jogador {0}").
+    for (const loose of allUp ? [false, true] : [false])
+      for (const mold of molds) {
+        const m = (loose ? (mold.loose ??= new RegExp(mold.re.source, 'i')) : mold.re).exec(core);
+        if (!m || swallows(m, mold.pt)) continue;
+        const out = mold.to.replace(/\{(\d+)\}/g, (_, k) => tr(m[Number(k) + 1] ?? '', depth + 1));
+        return lead + (allUp ? upper(out) : out) + trail;
+      }
+  }
   return undefined;
 }
 
@@ -248,22 +267,27 @@ export function tr(s: string, depth = 0): string {
 }
 
 /**
- * Gancho: todo Text do Phaser traduz o que recebe. Se a tradução ficar mais larga que o original
- * (alemão, russo...), a fonte encolhe para caber no mesmo espaço; texto com quebra de linha só quebra.
+ * Japonês e chinês não separam palavras com espaço: quebra a linha entre letras. Ficam inteiros a
+ * palavra latina, o número e a [TECLA]; a pontuação vai com a letra de antes e a abertura (「（) com a
+ * de depois. Só um bloco maior que a linha toda é cortado letra a letra.
  */
-/** Japonês e chinês não separam palavras com espaço: quebra a linha por caractere, sem deixar pontuação no começo. */
-const NO_START = /^[、。，．・：；？！」』）〕】〉》”’…ー々ゃゅょっぁぃぅぇぉャュョッァィゥェォ,.!?:;)\]}]/u;
+const NO_START = '、。，．・：；？！」』）〕】〉》”’…ー々ゃゅょっぁぃぅぇぉャュョッァィゥェォ,.!?:;)\\]}';
+const BLOCKS = new RegExp(`[「『（【〈《“‘(]*(?:\\[[^\\]\\n]*\\]|[A-Za-zÀ-ÿ0-9%+\\-/'&]+|[^])[${NO_START}]*`, 'gu');
 function cjkWrap(text: string, obj: Phaser.GameObjects.Text): string[] {
   const max = (obj.style as unknown as { wordWrapWidth: number }).wordWrapWidth;
   const ctx = obj.context;
+  const fits = (s: string) => ctx.measureText(s).width <= max;
   const out: string[] = [];
   for (const para of text.split('\n')) {
     let line = '';
-    for (const ch of [...para]) {
-      if (line && ctx.measureText(line + ch).width > max && !NO_START.test(ch)) {
-        out.push(line);
-        line = ch === ' ' ? '' : ch;
-      } else line += ch;
+    const put = (b: string) => {
+      if (!line || fits(line + b)) return void (line += b);
+      out.push(line);
+      line = b === ' ' ? '' : b;
+    };
+    for (const b of para.match(BLOCKS) ?? []) {
+      if (fits(b)) put(b);
+      else for (const ch of b) put(ch);
     }
     out.push(line);
   }
@@ -271,42 +295,138 @@ function cjkWrap(text: string, obj: Phaser.GameObjects.Text): string[] {
 }
 let CJK = false;
 
+/** Text com o que o encaixe precisa lembrar entre um setText e outro. */
+type Fitted = Phaser.GameObjects.Text & {
+  __noTr?: boolean;
+  /** Letra pedida pela cena, quando a que está na tela (`__fit`) foi encolhida aqui. */
+  __base?: number;
+  __fit?: number;
+  /** Largura da caixa (boxTr), a lista do texto (boxGroup) e a letra que ele teria sozinho. */
+  __box?: number;
+  __group?: Fitted[];
+  __own?: number;
+};
+const fontNow = (t: Fitted): number => parseFloat(String(t.style.fontSize)) || 16;
+
+/** Letra que a cena pediu, mesmo que o encaixe a tenha encolhido. */
+export function baseFont(t: Phaser.GameObjects.Text): number {
+  const f = t as Fitted;
+  const now = fontNow(f);
+  // Se a letra não é mais a que o encaixe pôs, a cena a trocou depois: vale a nova.
+  return f.__base !== undefined && f.__fit === now ? f.__base : now;
+}
+
+function show(t: Fitted, base: number, size: number): void {
+  if (fontNow(t) !== size) t.setFontSize(size);
+  t.__base = size === base ? undefined : base;
+  t.__fit = size === base ? undefined : size;
+}
+
+/** Com a letra cheia na tela, encolhe até caber na caixa. */
+function squeeze(t: Fitted, base: number): void {
+  const box = t.__box!;
+  // Contorno e margem não encolhem com a letra.
+  const fixed = (t.padding.left ?? 0) + (t.padding.right ?? 0) + (t.style.strokeThickness || 0);
+  let size = base;
+  for (let i = 0; i < 3 && t.width > box; i++) {
+    size = Math.max(4, Math.floor(((size * (box - fixed)) / Math.max(1, t.width - fixed)) * 10) / 10);
+    t.setFontSize(size);
+  }
+  show(t, base, size);
+  t.__own = size;
+  if (t.__group) level(t.__group);
+}
+
+/** Lista: todas ficam com a letra da menor. */
+function level(ts: Fitted[]): number {
+  const alive = ts.filter((t) => t.scene && t.__own !== undefined);
+  if (!alive.length) return 0;
+  const min = Math.min(...alive.map((t) => t.__own!));
+  for (const t of alive) show(t, baseFont(t), min);
+  return min;
+}
+
+/**
+ * Prende um texto de UMA linha a uma largura (px do jogo, antes da escala do pai). Vale agora e a
+ * cada setText, em todos os idiomas, e só encolhe se passar. Mudou a letra com setFontSize? Chame de
+ * novo. Não junte com fitInto/setScale no mesmo texto: encolheria duas vezes.
+ */
+export function boxTr<T extends Phaser.GameObjects.Text>(t: T, w: number): T {
+  const f = t as Fitted;
+  const base = baseFont(f);
+  f.__box = w;
+  if (fontNow(f) !== base) f.setFontSize(base);
+  squeeze(f, base);
+  return t;
+}
+
+/** boxTr numa lista: todas ficam com a letra da linha mais apertada. Devolve essa letra. */
+export function boxGroup(ts: Phaser.GameObjects.Text[], w: number): number {
+  const fs = ts as Fitted[];
+  for (const t of fs) {
+    t.__group = undefined;
+    boxTr(t, w);
+  }
+  for (const t of fs) t.__group = fs;
+  return level(fs);
+}
+
+/**
+ * Gancho: todo Text do Phaser traduz o que recebe e, com caixa (boxTr), cabe nela. Sem caixa, se a
+ * tradução ficar mais larga que o original (alemão, russo...), a fonte encolhe para caber no mesmo
+ * espaço, até 11 px na tela; texto com quebra de linha só quebra.
+ */
 export function hookText(): void {
-  if (current === 'pt-BR') return;
   CJK = current === 'ja' || current === 'zh-CN';
-  const proto = Phaser.GameObjects.Text.prototype as unknown as { setText(v: string | string[]): Phaser.GameObjects.Text; __i18n?: boolean };
+  const proto = Phaser.GameObjects.Text.prototype as unknown as {
+    setText(v: string | string[]): Phaser.GameObjects.Text;
+    setWordWrapWidth(w: number | null, advanced?: boolean): Phaser.GameObjects.Text;
+    __i18n?: boolean;
+  };
   if (proto.__i18n) return;
   proto.__i18n = true;
+  type Wrap = { wordWrapWidth?: number | null; wordWrapCallback?: unknown; wordWrapCallbackScope?: unknown };
+  const byLetter = (st: Wrap) => {
+    st.wordWrapCallback = cjkWrap;
+    st.wordWrapCallbackScope = null;
+  };
+  const origWrap = proto.setWordWrapWidth;
+  proto.setWordWrapWidth = function (this: Phaser.GameObjects.Text, w, advanced) {
+    const st = this.style as unknown as Wrap;
+    if (CJK && w && !st.wordWrapCallback) byLetter(st);
+    // Sem largura, a quebra por letra sai junto (ela não teria limite).
+    else if (!w && st.wordWrapCallback === cjkWrap) st.wordWrapCallback = null;
+    return origWrap.call(this, w, advanced);
+  };
   const orig = proto.setText;
   proto.setText = function (this: Phaser.GameObjects.Text, v: string | string[]) {
-    const self = this as Phaser.GameObjects.Text & { __base?: number; __noTr?: boolean };
-    const st = this.style as Phaser.GameObjects.TextStyle & { wordWrapWidth?: number | null; wordWrapCallback?: unknown; wordWrapCallbackScope?: unknown };
-    if (CJK && st.wordWrapWidth && !st.wordWrapCallback) {
-      st.wordWrapCallback = cjkWrap;
-      st.wordWrapCallbackScope = null;
-    }
-    if (self.__noTr) return orig.call(this, v);
+    const self = this as Fitted;
+    const st = this.style as unknown as Wrap;
+    if (CJK && st.wordWrapWidth && !st.wordWrapCallback) byLetter(st);
+    if (current === 'pt-BR' && !self.__box) return orig.call(this, v);
+    if (self.__noTr && !self.__box) return orig.call(this, v);
     const src = Array.isArray(v) ? v.join('\n') : typeof v === 'string' ? v : String(v ?? '');
-    const out = tr(src);
-    if (out === src) {
-      if (self.__base) {
-        this.setFontSize(self.__base);
-        self.__base = undefined;
-      }
-      return orig.call(this, v);
+    const out = self.__noTr ? src : tr(src);
+    const base = baseFont(self);
+    if (self.__box) {
+      // Mesmo texto (placar que se redesenha a todo quadro): já está encaixado.
+      if (out === this.text) return this;
+      if (fontNow(self) !== base) this.setFontSize(base);
+      orig.call(this, out);
+      squeeze(self, base);
+      return this;
     }
-    const style = this.style as Phaser.GameObjects.TextStyle & { wordWrapWidth?: number | null };
-    if (style.wordWrapWidth) return orig.call(this, out);
-    const base = self.__base ?? (parseFloat(String(style.fontSize)) || 16);
-    if (self.__base) this.setFontSize(base);
+    if (out === src || st.wordWrapWidth) {
+      if (out === src) show(self, base, base);
+      return orig.call(this, out === src ? v : out);
+    }
+    if (fontNow(self) !== base) this.setFontSize(base);
     orig.call(this, src);
     const w0 = this.width;
     orig.call(this, out);
     const w1 = this.width;
-    if (w0 > 0 && w1 > w0 * 1.12) {
-      self.__base = base;
-      this.setFontSize(Math.max(base * 0.58, (base * w0 * 1.12) / w1));
-    } else self.__base = undefined;
+    const small = w0 > 0 && w1 > w0 * 1.12;
+    show(self, base, small ? Math.max(base * 0.58, Math.min(base, 11 / cssScale()), (base * w0 * 1.12) / w1) : base);
     return this;
   };
 }

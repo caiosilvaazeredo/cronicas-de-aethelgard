@@ -13,9 +13,13 @@
     <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
     <link rel="manifest" href="./manifest.webmanifest" />
     <style>
+      /* Áreas do aparelho que não são da tela: entalhe, cantos e faixa do gesto (0 no computador). */
+      :root { --st: env(safe-area-inset-top, 0px); --sr: env(safe-area-inset-right, 0px); --sb: env(safe-area-inset-bottom, 0px); --sl: env(safe-area-inset-left, 0px); }
       html, body { margin: 0; height: 100%; background: #0e1a2b; overflow: hidden; }
       body { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
-      #game { width: 100%; height: 100%; }
+      /* O jogo já nasce fora do entalhe. Deitado, usa até embaixo: descontar ali encolheria a letra. */
+      #game { position: fixed; top: var(--st); left: var(--sl); right: var(--sr); bottom: 0; }
+      @media (orientation: portrait) { #game { bottom: var(--sb); } }
       canvas { image-rendering: pixelated; display: block; }
       /* Enquanto o JS baixa: a caveira pulsando (some quando o jogo começa a desenhar). */
       #boot { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; pointer-events: none; }
@@ -85,7 +89,7 @@
           panel: function (kind, detail) {
             if (shown) return;
             var bg = document.createElement('div');
-            bg.style.cssText = css + 'inset:0;background:rgba(8,14,26,.92);display:flex;align-items:center;justify-content:center;padding:16px;pointer-events:auto;touch-action:auto;';
+            bg.style.cssText = css + 'inset:0;background:rgba(8,14,26,.92);display:flex;align-items:center;justify-content:center;padding:max(16px,var(--st)) max(16px,var(--sr)) max(16px,var(--sb)) max(16px,var(--sl));pointer-events:auto;touch-action:auto;';
             var box = document.createElement('div');
             box.style.cssText = 'max-width:420px;width:100%;background:#16304f;border:4px solid #10223a;border-radius:18px;padding:20px;box-shadow:0 8px 0 #0b1830;text-align:center;';
             var h = document.createElement('div');
@@ -116,7 +120,7 @@
             if (H[key]) return;
             H[key] = 1;
             var d = document.createElement('div');
-            d.style.cssText = css + 'left:50%;top:12px;transform:translateX(-50%);max-width:min(560px,calc(100% - 24px));background:#16304f;border:3px solid #10223a;border-radius:14px;padding:12px 40px 12px 16px;font-size:15px;line-height:1.35;box-shadow:0 5px 0 #0b1830;pointer-events:auto;';
+            d.style.cssText = css + 'left:50%;top:max(16px,var(--st));transform:translateX(-50%);max-width:min(560px,calc(100% - 2 * max(16px,var(--sl),var(--sr))));background:#16304f;border:3px solid #10223a;border-radius:14px;padding:12px 40px 12px 16px;font-size:15px;line-height:1.35;box-shadow:0 5px 0 #0b1830;pointer-events:auto;';
             d.textContent = '⚠ ' + t(kind, extra);
             var x = document.createElement('span');
             x.textContent = '✕';

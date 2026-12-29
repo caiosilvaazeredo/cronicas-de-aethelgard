@@ -1,5 +1,12 @@
-import { describe, expect, it } from 'vitest';
-import { atLeast, fitInto, scaleFor } from './fit';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { applyView, VIEW } from '../config';
+import { atLeast, fitInto, readMs, scaledPx, scaleFor, worldPx } from './fit';
+
+const screen = (innerWidth: number, innerHeight: number) => vi.stubGlobal('window', { innerWidth, innerHeight });
+afterEach(() => {
+  vi.unstubAllGlobals();
+  applyView({ portrait: false, h: 720, pad: 0 });
+});
 
 describe('responsividade: contas de tamanho', () => {
   it('escala segue o lado que aperta', () => {
@@ -18,5 +25,29 @@ describe('responsividade: contas de tamanho', () => {
     const o = { width: 200, height: 50, scaleX: 1, setScale(s: number) { this.scaleX = s; } };
     expect(fitInto(o, 100)).toBe(0.5);
     expect(fitInto(o, 400)).toBe(1);
+  });
+  it('letra no mundo conta o zoom da câmera', () => {
+    screen(1280, 720);
+    expect(worldPx(14, 1)).toBe(14);
+    screen(844, 390);
+    expect(worldPx(14, 1) * 0.542).toBeGreaterThanOrEqual(11.9);
+    applyView({ portrait: true, h: 2770, pad: 118 });
+    screen(390, 844);
+    expect(VIEW.h).toBe(2770);
+    expect(worldPx(14, 2.2) * 0.305 * 2.2).toBeGreaterThanOrEqual(11.7);
+  });
+  it('tempo de ler: letra japonesa vale duas, com mínimo e máximo', () => {
+    expect(readMs('oi')).toBe(3000);
+    expect(readMs('a'.repeat(70))).toBe(4200);
+    expect(readMs('あ'.repeat(35))).toBe(4200);
+    expect(readMs('a'.repeat(200))).toBe(5200);
+    expect(readMs('a'.repeat(10), 100, 900, 50)).toBe(500);
+  });
+  it('letra dentro de botão encolhido: 11 px na tela, e a base no computador', () => {
+    screen(1280, 720);
+    expect(scaledPx(26, 0.3)).toBe(26);
+    screen(844, 390);
+    expect(scaledPx(26, 0.7) * 0.7 * 0.542).toBeGreaterThanOrEqual(11);
+    expect(scaledPx(26, 0.1)).toBe(42);
   });
 });

@@ -1,8 +1,13 @@
 import Phaser from 'phaser';
-import { FONT, VIEW, W } from '../config';
+import { FONT, PORTRAIT, VIEW, W } from '../config';
+import { boxTr } from '../i18n';
+import { cssScale } from './fit';
 
-/** Fundo das telas de menu: céu + faixas diagonais de mar nas laterais. */
-export function backdrop(scene: Phaser.Scene, title: string): void {
+/**
+ * Fundo das telas de menu: céu + faixas diagonais de mar nas laterais, e o título.
+ * Devolve a área livre: `top` logo abaixo do título (100 deitado) e `bottom` acima da margem da borda.
+ */
+export function backdrop(scene: Phaser.Scene, title: string): { top: number; bottom: number } {
   const H = scene.scale.height;
   scene.add.image(0, 0, 'sky').setOrigin(0).setDisplaySize(W, H);
   scene.add.rectangle(0, 0, W, H, 0x10223a, 0.35).setOrigin(0);
@@ -21,8 +26,9 @@ export function backdrop(scene: Phaser.Scene, title: string): void {
     g.lineStyle(6, 0x1c6aa3, 0.8);
     for (let y = -40; y < H + 40; y += 28) g.lineBetween(x0, y, x0 + dir * 30, y + 30);
   }
-  scene.add
-    .text(W / 2, VIEW.portrait ? 130 : 56, title, {
+  const y = VIEW.portrait ? Math.max(130, PORTRAIT.topPad + 50) : 56;
+  const t = scene.add
+    .text(W / 2, y, title, {
       fontFamily: FONT,
       fontSize: VIEW.portrait ? '76px' : '52px',
       color: '#fff7dc',
@@ -30,4 +36,6 @@ export function backdrop(scene: Phaser.Scene, title: string): void {
       strokeThickness: 12,
     })
     .setOrigin(0.5);
+  boxTr(t, W - 160);
+  return { top: VIEW.portrait ? Math.round(y + 76) : 100, bottom: Math.round(H - Math.max(20, 8 / cssScale())) };
 }

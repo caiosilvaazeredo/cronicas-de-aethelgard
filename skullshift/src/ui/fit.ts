@@ -1,4 +1,5 @@
-import { VIEW, W, wantsTouchControls } from '../config';
+import type Phaser from 'phaser';
+import { VIEW, W, gameBox, wantsTouchControls } from '../config';
 
 /**
  * Responsividade: o jogo é desenhado em 1280 px de largura e o navegador encolhe tudo para caber na
@@ -15,7 +16,8 @@ export function scaleFor(iw: number, ih: number, viewH: number): number {
 /** Quanto 1 px do jogo mede na tela, em px de CSS (1 fora do navegador). */
 export function cssScale(): number {
   if (typeof window === 'undefined' || !window.innerWidth) return 1;
-  return scaleFor(window.innerWidth, window.innerHeight, VIEW.h);
+  const b = gameBox();
+  return scaleFor(b.w, b.h, VIEW.h);
 }
 
 /** Deitado e pequeno (celular): pouco espaço, letra e botão precisam crescer e o texto encurtar. */
@@ -37,6 +39,18 @@ export function fpx(base: number, min = 12): string {
   return `${legible(base, min)}px`;
 }
 
+/** Letra de um texto do MUNDO (placa, balão): conta a escala da tela e o zoom da câmera. */
+export function worldPx(base: number, zoom: number, min = 12): number {
+  return atLeast(base, min, cssScale() * (zoom || 1));
+}
+
+/** Tempo (ms) para ler um texto JÁ traduzido. Letra japonesa ou chinesa vale por duas. */
+export function readMs(text: string, min = 3000, max = 5200, perChar = 60): number {
+  let n = 0;
+  for (const ch of text) n += /[\u3040-\u30ff\u3400-\u9fff\uf900-\ufaff\uff66-\uff9f]/.test(ch) ? 2 : 1;
+  return Math.round(Math.min(max, Math.max(min, n * perChar)));
+}
+
 /** Lado (px do jogo) de um alvo que o dedo acerta: `min` px de CSS no toque; no mouse, a base. */
 export function tapSize(base: number, min = 40): number {
   return wantsTouchControls() ? atLeast(base, min, cssScale(), 3) : base;
@@ -53,4 +67,35 @@ export function fitInto(o: Fits, w: number, h = Infinity, max = 1): number {
   const s = Math.min(max, w / Math.max(1, o.width), h / Math.max(1, o.height));
   o.setScale(s);
   return s;
+}
+
+type Scaled = Phaser.GameObjects.Container;
+
+/** Escala do objeto na tela do jogo (a dele, ou a de repouso informada, vezes a dos pais). */
+export function restScale(o: Scaled, own = o.scaleY): number {
+  const up = o.parentContainer?.getWorldTransformMatrix().scaleY ?? 1;
+  return Math.abs(own * up);
+}
+
+/** Chama `fn` no primeiro quadro em que `o` já tem escala: ela costuma ser dada depois da criação. */
+export function onFirstRender(o: Scaled, fn: () => void): void {
+  const ev = o.scene.sys.events;
+  const off = () => void ev.off('prerender', run);
+  const run = () => {
+    if (!o.scene) return off();
+    if (restScale(o) < 0.05) return;
+    off();
+    fn();
+  };
+  ev.on('prerender', run);
+  o.once('destroy', off);
+}
+
+/**
+ * Letra (px do jogo) de um texto dentro de algo com escala `s`, para chegar ao olho com `min` px.
+ * No computador em 1280x720 ou mais, devolve a base: o tamanho desenhado é o de referência.
+ */
+export function scaledPx(base: number, s: number, min = 11, max = 1.6): number {
+  const k = cssScale();
+  return k < 0.95 ? Math.ceil(Math.min(base * max, Math.max(base, min / (k * s)))) : base;
 }

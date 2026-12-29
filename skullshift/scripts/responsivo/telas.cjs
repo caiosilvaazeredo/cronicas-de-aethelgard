@@ -4,9 +4,9 @@ const fase = (id, extra = {}) => ({ mode: 'story', devices: KB, fase: id, ...ext
 const ui = "const u=g.scene.getScene('ui');";
 exports.TELAS = {
   menus: [
-    ['titulo', 'menu', {}, null, 4500], ['modos', 'menu', { stage: 'modes' }, null, 4500], ['saves', 'slots', {}],
+    ['titulo', 'menu', {}, null, 4500], ['modos', 'menu', { stage: 'modes' }, null, 4500], ['saves', 'slots', {}], ['saves_cheio', 'slots', {}, "import(window.__real('/src/game/progress.ts')).then((m)=>{const u=m.currentSlot();[1,2,3].forEach((n)=>m.newSlot(n,'normal'));m.useSlot(u);m.setFreePlay(true);s.scene.restart({})})"],
     ['controles', 'controls', { mode: 'story' }], ['controles_vs', 'controls', { mode: 'versus' }],
-    ...[0, 1, 2, 3, 4].map((i) => [`config_${i}`, 'settings', {}, `s.setTab(${i})`]),
+    ...[0, 1, 2, 3, 4, 5].map((i) => [`config_${i}`, 'settings', {}, `s.setTab(${i})`]),
     ['botoes', 'remap', {}], ['idioma', 'language', {}], ['creditos', 'credits', {}, null, 5000],
   ],
   explicacoes: [
@@ -39,7 +39,7 @@ exports.TELAS = {
   modos: [
     ['coop_historia', 'coop', { stage: 'intro', devices: DOIS }, null, 4000], ['coop_dupla', 'coop', { stage: 'team', devices: DOIS }], ['coop_mapa', 'coop', { stage: 'map', devices: DOIS }],
     ['coop_partida', 'game', { mode: 'coop', devices: DOIS, coop: { level: 'coop_1', diff: 'normal' }, fase: 'coop_1' }, null, 5000],
-    ['poderes', 'loadout', { devices: DOIS }], ['online', 'online', {}], ['online_codigo', 'online', {}, 's.join()'],
+    ['poderes', 'loadout', { devices: DOIS }], ['online', 'online', {}], ['online_sala', 'online', {}, "s.hostScreen({code:'K7QX2',onGuest(){},close(){},ready:Promise.resolve()})"], ['online_codigo', 'online', {}, 's.join()'],
     ['oficina', 'maker', {}], ['oficina_criar', 'maker', {}, 's.createDialog()'], ['oficina_codigo', 'maker', {}, 's.codeDialog()'], ['oficina_semfim', 'maker', {}, 's.endlessDialog()'],
     ['editor', 'EDITOR', {}, null, 4000],
   ],

@@ -115,11 +115,11 @@ function medir(toque) {
 
 async function abrir(b, [, w, h, toque, dpr], lang) {
   const c = await b.newContext({ viewport: { width: w, height: h }, hasTouch: toque, isMobile: toque, deviceScaleFactor: dpr });
-  const p = await c.newPage(); p.erros = [];
+  const p = await c.newPage(); p.erros = []; await p.addInitScript(() => { performance.setResourceTimingBufferSize(9000); window.__real = (q) => performance.getEntriesByType('resource').map((e) => e.name).filter((n) => new URL(n).pathname === q).pop() ?? q; });
   p.on('pageerror', (e) => p.erros.push(e.message.slice(0, 160)));
   await p.goto(`${BASE}/?lang=${lang}`);
   await p.waitForFunction(() => window.__skullshift?.scene.isActive('menu'), null, { timeout: 120000 });
-  await p.evaluate(async () => { (await import('/src/game/progress.ts')).setFreePlay(true); (await import('/src/game/music.ts')).stopMusic?.(); window.__L = (await import('/src/game/level.ts')).LEVELS;
+  await p.evaluate(async () => { (await import(window.__real('/src/game/progress.ts'))).setFreePlay(true); (await import(window.__real('/src/game/music.ts'))).stopMusic?.(); window.__L = (await import(window.__real('/src/game/level.ts'))).LEVELS;
     // Sem placa de vídeo o desenho é o que custa: só 1 quadro em 12, e todos na hora da foto.
     const m = window.__skullshift.scene, r0 = m.render; let n = 0; window.__cada = 12;
     m.render = function (r) { if (++n % window.__cada === 0) r0.call(this, r); }; });
@@ -133,8 +133,8 @@ async function mostrar(p, [, cena, dados, depois, espera = 2000]) {
     document.querySelectorAll('.ed,.ed-modal,.mk-modal').forEach((e) => e.remove());
     if (d.fase) { d.level = d.fase === '@placa' ? window.__L.findIndex((l) => l.screens?.[0]?.sign) : d.fase === '@0' ? 0 : window.__L.findIndex((l) => l.id === d.fase); delete d.fase; }
     g.scene.getScenes(false).forEach((s) => (s.scene.isActive() || s.scene.isPaused()) && !['fade', cena].includes(s.scene.key) && s.scene.stop());
-    if (cena === 'dungeon') return import('/src/game/dungeon.ts').then((m) => { if (!m.getRun()) m.startRun('mare', 'map', false); g.scene.start(cena, d); });
-    if (cena === 'EDITOR') return import('/src/editor/editor.ts').then((m) => m.openEditor(g, 0));
+    if (cena === 'dungeon') return import(window.__real('/src/game/dungeon.ts')).then((m) => { if (!m.getRun()) m.startRun('mare', 'map', false); g.scene.start(cena, d); });
+    if (cena === 'EDITOR') return import(window.__real('/src/editor/editor.ts')).then((m) => m.openEditor(g, 0));
     g.scene.start(cena, d);
   }, [cena, dados]);
   await p.waitForTimeout(espera);

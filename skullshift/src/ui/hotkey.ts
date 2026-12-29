@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { FONT } from '../config';
+import { onFirstRender, restScale, scaledPx } from './fit';
 
 /**
  * Tudo nas telas de fora da fase (menu, saves, mapa, vila...) funciona sem clicar: cada botão tem
@@ -94,17 +95,22 @@ export function hotkey(
     const label = m === 'kb' ? (opts.label ?? key) : m === 'pad' && pad !== null ? PAD_LABEL[pad] : null;
     badge.setVisible(!!label);
     if (!label) return;
-    t.setText(label);
-    const bw = Math.max(30, t.width + 14);
+    // Letra de 11 px ou mais na tela, contando a escala do botão; a caixa cresce junto.
+    const px = scaledPx(19, restScale(btn) || 1);
+    t.setFontSize(px).setText(label);
+    const bh = Math.round((30 * px) / 19);
+    const bw = Math.max(bh, t.width + 14);
     // Selo largo ("ENTER", "SELECT") não pode vazar pela esquerda do botão, onde outro painel
     // da tela o cobriria: a borda esquerda dele fica no máximo 8 px para fora do botão.
     badge.x = -w / 2 + Math.max(6, bw / 2 - 8);
     g.clear();
-    g.fillStyle(0x1d1a2b).fillRoundedRect(-bw / 2, -15, bw, 30, 9);
-    g.lineStyle(2, 0xffe066, 0.9).strokeRoundedRect(-bw / 2, -15, bw, 30, 9);
+    g.fillStyle(0x1d1a2b).fillRoundedRect(-bw / 2, -bh / 2, bw, bh, 9);
+    g.lineStyle(2, 0xffe066, 0.9).strokeRoundedRect(-bw / 2, -bh / 2, bw, bh, 9);
   };
   draw();
   watchers.add(draw);
+  onFirstRender(btn, draw);
+  btn.on('refit', draw);
   btn.once('destroy', () => watchers.delete(draw));
   return btn;
 }

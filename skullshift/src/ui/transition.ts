@@ -67,11 +67,21 @@ type Plugin = Phaser.Scenes.ScenePlugin & { key: string; scene: Phaser.Scene };
 
 export const TRANSITION_SCENE = FadeScene;
 
+let changing = false;
+/** Troca de tela em andamento: da cortina fechando até a tela nova desenhar. */
+export function transitioning(): boolean {
+  return changing;
+}
+
 export function installTransitions(game: Phaser.Game): void {
   const proto = Phaser.Scenes.ScenePlugin.prototype as unknown as { start(this: Plugin, key: string | Phaser.Scene, data?: object): Plugin };
   const orig = proto.start;
   /** Troca em andamento: para qual tela vai (pode mudar se ela redirecionar ao abrir). */
   let pending: string | undefined;
+  const setPending = (key: string | undefined) => {
+    pending = key;
+    changing = key !== undefined;
+  };
   let token = 0;
 
   const fadeScene = () => game.scene.getScene('fade') as FadeScene | null;
@@ -84,7 +94,7 @@ export function installTransitions(game: Phaser.Game): void {
       if (my !== token || pending !== key) return void game.events.off(Phaser.Core.Events.POST_RENDER, tick);
       if (++frames < SETTLE_FRAMES) return;
       game.events.off(Phaser.Core.Events.POST_RENDER, tick);
-      pending = undefined;
+      setPending(undefined);
       if (fade.irisOn && fade.iris && fade.curtain.alpha > 0.98) {
         // Íris de caveira abrindo: a tela nova aparece pelo buraco que cresce.
         fade.tweens.add({
@@ -113,14 +123,14 @@ export function installTransitions(game: Phaser.Game): void {
     if (pending) {
       // A tela que está abrindo já manda para outra (redirecionamento): segue com a cortina fechada.
       if (from === pending && fade.curtain.alpha > 0.98) {
-        pending = target;
+        setPending(target);
         orig.call(this, key, data);
         openAfter(target, token);
       }
       // Senão é um segundo pedido no meio da troca (clique duplo): vale o primeiro.
       return this;
     }
-    pending = target;
+    setPending(target);
     const my = ++token;
     const src = this.scene;
     const input = src.input;
@@ -142,7 +152,7 @@ export function installTransitions(game: Phaser.Game): void {
       // Garantia: se algo der errado na criação, a cortina não fica fechada para sempre.
       fade.time.delayedCall(5000, () => {
         if (my !== token || !pending) return;
-        pending = undefined;
+        setPending(undefined);
         fade.plain();
         fade.tweens.add({ targets: curtain, alpha: 0, duration: IN_MS });
       });

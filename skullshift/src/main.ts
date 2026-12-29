@@ -5,7 +5,9 @@ import { DungeonScene } from './scenes/DungeonScene';
 import { CoopScene } from './scenes/CoopScene';
 import { installTransitions, TRANSITION_SCENE } from './ui/transition';
 import Phaser from 'phaser';
-import { GRAVITY, VIEW, W, computeView } from './config';
+import { GRAVITY, VIEW, W, applyView, computeView, gameBox } from './config';
+import { scaleFor } from './ui/fit';
+import { relayoutAll, viewChanged } from './ui/relayout';
 import { PreloadScene } from './scenes/PreloadScene';
 import { LoadingScene } from './scenes/LoadingScene';
 import { ShopScene } from './scenes/ShopScene';
@@ -14,7 +16,6 @@ import { JournalScene } from './scenes/JournalScene';
 import { CreditsScene } from './scenes/CreditsScene';
 import { BootScene } from './scenes/BootScene';
 import { ControlsScene } from './scenes/ControlsScene';
-import type { GameScene } from './scenes/GameScene';
 import { HowToScene } from './scenes/HowToScene';
 import { MenuScene } from './scenes/MenuScene';
 import { OnlineScene } from './scenes/OnlineScene';
@@ -37,7 +38,7 @@ import { hookText, initI18n, langInfo } from './i18n';
 import { sharpenText } from './ui/sharptext';
 import { installHiRes } from './ui/hires';
 
-Object.assign(VIEW, computeView());
+applyView(computeView());
 // Textos em resolução maior e suavizados (sem borrar nem serrilhar).
 sharpenText();
 initPwa();
@@ -91,6 +92,9 @@ let game: Phaser.Game;
 }
 
 function boot(): void {
+  // A janela pode ter mudado enquanto o idioma e a fonte carregavam.
+  applyView(computeView());
+  laid = sizeNow();
   game = new Phaser.Game({
     type: Phaser.AUTO,
     parent: 'game',
@@ -131,27 +135,39 @@ initI18n()
   .finally(boot);
 
 /**
- * Celular girou (ou a janela mudou de formato): troca o tamanho do canvas e reorganiza.
- * Menus são redesenhados; a partida continua, só a câmera e a interface mudam.
+ * Celular girou, a barra do navegador apareceu ou a janela mudou: se a diferença importa, troca o
+ * tamanho do canvas e cada tela se refaz (src/ui/relayout.ts).
  */
 let timer = 0;
+function sizeNow() {
+  const v = computeView();
+  const b = gameBox();
+  return { ...v, k: scaleFor(b.w, b.h, v.h) };
+}
+/** Tamanho em que as telas de agora foram montadas. */
+let laid = sizeNow();
+
+/** Escrevendo num campo da página: o teclado do celular muda a altura, e refazer apagaria o texto. */
+function typing(): boolean {
+  const el = document.activeElement as HTMLInputElement | null;
+  return !!el && (el.isContentEditable || el.matches('textarea, input:not([type=range], [type=checkbox], [type=radio], [type=button], [type=color], [type=file])'));
+}
+function refit(): void {
+  if (!game || typing()) return;
+  if (!game.isRunning) return void (timer = window.setTimeout(refit, 300));
+  const now = sizeNow();
+  if (!viewChanged(laid, now)) return;
+  const done = relayoutAll(game, () => {
+    applyView(now);
+    if (game.scale.height !== VIEW.h) game.scale.setGameSize(W, VIEW.h);
+  });
+  if (done) laid = now;
+  else timer = window.setTimeout(refit, 300);
+}
 function onResize(): void {
   window.clearTimeout(timer);
-  timer = window.setTimeout(() => {
-    if (!game) return;
-    const v = computeView();
-    if (v.portrait === VIEW.portrait && Math.abs(v.h - VIEW.h) < 60) return;
-    Object.assign(VIEW, v);
-    game.scale.setGameSize(W, VIEW.h);
-    for (const s of game.scene.getScenes(true)) {
-      const key = s.scene.key;
-      if (key === 'game') (s as GameScene).relayout();
-      else if (key === 'menu' || key === 'slots' || key === 'settings' || key === 'controls' || key === 'howto' || key === 'map' || key === 'world' || key === 'memory' || key === 'vn' || key === 'language' || key === 'coop') {
-        s.scene.restart((s as unknown as { lastData?: object }).lastData);
-      }
-    }
-  }, 150);
+  timer = window.setTimeout(refit, computeView().portrait === VIEW.portrait ? 400 : 150);
 }
 window.addEventListener('resize', onResize);
 window.addEventListener('orientationchange', onResize);
-
+window.addEventListener('focusout', onResize);

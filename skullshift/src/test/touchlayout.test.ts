@@ -9,12 +9,11 @@ const C = await import('../config');
 const T = await import('../game/touch');
 
 const g = globalThis as unknown as Record<string, unknown> & { document: Record<string, unknown> & { body: Record<string, unknown> } };
-const saved = { w: g.innerWidth, h: g.innerHeight, ce: g.document.createElement, ap: g.document.body.appendChild, view: { ...C.VIEW } };
+const saved = { w: g.innerWidth, h: g.innerHeight, by: g.document.getElementById, view: { ...C.VIEW } };
 afterAll(() => {
   g.innerWidth = saved.w;
   g.innerHeight = saved.h;
-  g.document.createElement = saved.ce;
-  g.document.body.appendChild = saved.ap;
+  g.document.getElementById = saved.by;
   Object.assign(C.VIEW, saved.view);
 });
 
@@ -29,6 +28,7 @@ const DEVICES: Array<[string, number, number, number]> = [
   ['iPad', 768, 1024, 20],
   ['iPad Pro 12.9', 1024, 1366, 24],
   ['Fold aberto', 673, 841, 24],
+  ['dobrável estreito', 344, 882, 0],
   ['janela quase quadrada', 900, 1000, 0],
   ['celular deitado', 844, 390, 0],
   ['notebook', 1366, 768, 0],
@@ -38,10 +38,10 @@ const DEVICES: Array<[string, number, number, number]> = [
 function screen(w: number, h: number, inset: number) {
   g.innerWidth = w;
   g.innerHeight = h;
-  g.document.createElement = () => ({ style: {}, offsetHeight: inset, remove() {} });
-  g.document.body.appendChild = () => undefined;
+  // O CSS já deixa o #game fora do entalhe.
+  g.document.getElementById = () => ({ clientWidth: w, clientHeight: h - inset });
   const v = C.computeView();
-  Object.assign(C.VIEW, v);
+  C.applyView(v);
   return v;
 }
 

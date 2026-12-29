@@ -60,7 +60,7 @@ Mantenha-o atualizado a cada etapa concluída (seção "Estado atual" e "Próxim
 | `src/game/sharkking.ts` | Rei Tubarão-Arpão (arena da maré). |
 | `src/game/princes.ts` | Luta dos Príncipes + acordo. |
 | `src/game/puzzle.ts` | Chave e porta (escadas, molas, blocos de cor, pedras, árvores, ovelhas, placas, portões, **caranguejos**). |
-| `src/game/shmup.ts` | Fases de voo (montaria e poderes conforme o acordo). |
+| `src/game/shmup.ts` | Regras das fases de voo (montaria e poderes conforme o acordo); as partes ficam em `src/game/flight/`. |
 | `src/data/lore.ts` | Capítulos (`CHAPTER_BY_ID`), variantes por acordo (`<id>_bee`), epílogo. |
 | `src/scenes/GameScene.ts` | Junta tudo (fase, inimigos, sistemas, chefes, maré `this.level.waterY`). |
 
@@ -1154,3 +1154,20 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
   revisão (B1: folga real do pulo duplo na investida é ±2–3 quadros, não ±6).
 - Servir cópia congelada: copiar `src scripts tests public vendor index.html` antes de subir o Vite
   (pasta criada depois de iniciar não é servida).
+
+## Voo refeito (dezembro de 2026)
+`ShmupSystem` (`src/game/shmup.ts`) guarda só as regras (rolagem, tiros, vidas) e implementa `FlightWorld`
+(`flight/world.ts`), o contrato que as partes enxergam:
+- **Montaria** (`flight/mount.ts`, `riderpose.ts` = contas, `riderart.ts`/`ridersheets.ts` = desenho): Ossian sentado
+  segue o dorso quadro a quadro. O tiro **nunca** toca `*_attack`; a reação começa no quadro do tiro.
+  `semSombra(scene, key)` dá a folha sem sombra de chão, para quem voa.
+- **Ondas** (`flight/scripts.ts` = roteiro de cada fase, `waves.ts` = formações). Fase sem roteiro usa o gerador
+  antigo. Os tempos conversam com `scenery-math.ts`: mudou um, reveja o outro.
+- **Cenário** (`flight/scenery*.ts`): vento na skyroute, raios na stormflight, pôr do sol na duskflight, palácio na
+  flight, sombra do Diabrete na plane. Respeita `flashes` e `motionFx`.
+- **Chefes** (`flight/boss.ts`, `beeboss.ts` = Rei das Abelhas, `bossart.ts`): 3 partes, aviso de 450 ms ou mais e
+  brecha depois de cada ataque; ficha de geração cancela o padrão em curso. A música muda a cada parte.
+- **Rei das Abelhas** (`flight/kingbee.ts`): folhas `king_bee_*` feitas em código, **sem coroa** (decisão do dono).
+- Capturas: `scripts/voo/capturar.cjs --base URL --saida PASTA --fases a,b --pactos bat,bee --so tiro,fase,chefe`
+  (sirva uma cópia congelada: editar com o Vite aberto recarrega a página).
+- `src/net/match.test.ts` depende de tempo real: com a máquina cheia pode falhar um caso; sozinho passa.

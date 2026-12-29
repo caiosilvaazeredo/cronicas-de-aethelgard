@@ -43,14 +43,11 @@ describe.each(Object.entries(THEMES) as Array<[string, Theme]>)('tema %s', (trac
     expect((COVER[track as keyof typeof COVER] ?? []).filter((id) => !th.levels?.[id])).toEqual([]);
   });
   it('só ocarina, violão e golpe, dentro das regiões', () => {
-    for (const { c } of all)
-      for (const bars of [c.intro, ...c.stages, ...c.alts])
-        for (const b of bars)
-          for (const e of b.events) {
-            if (e.inst === 'ocarina') expect(e.midi).toBeGreaterThanOrEqual(OCA_LO), expect(e.midi).toBeLessThanOrEqual(OCA_HI);
-            if (e.inst === 'guitar') expect(e.midi).toBeGreaterThanOrEqual(GUI_LO), expect(e.midi).toBeLessThanOrEqual(76);
-            expect(e.vel).toBeGreaterThan(0), expect(e.vel).toBeLessThanOrEqual(127);
-          }
+    // Um expect por tema (um por nota estourava o tempo com a máquina cheia).
+    const range: Record<string, [number, number]> = { ocarina: [OCA_LO, OCA_HI], guitar: [GUI_LO, 76], golpe: [-Infinity, Infinity] };
+    const ok = (e: { inst: string; midi: number; vel: number }) => !!range[e.inst] && (e.inst === 'golpe' || (e.midi >= range[e.inst][0] && e.midi <= range[e.inst][1])) && e.vel > 0 && e.vel <= 127;
+    const bad = all.flatMap(({ v, c }) => [c.intro, ...c.stages, ...c.alts].flat().flatMap((b) => b.events.filter((e) => !ok(e)).map((e) => `${v}: ${JSON.stringify(e)}`)));
+    expect(bad).toEqual([]);
   });
   it('a melodia apoia no acorde e não dá saltos impossíveis', () => {
     for (const { v, c } of all) {
@@ -79,10 +76,13 @@ describe.each(Object.entries(THEMES) as Array<[string, Theme]>)('tema %s', (trac
 });
 
 describe('voo: música que cresce', () => {
-  it('quatro etapas em cada fase de voo: decolagem, ondas, auge e chefe', () => {
+  it('etapas de cada voo: decolagem, ondas, auge e chefe (com chefe de verdade, uma por parte da vida)', () => {
     for (const id of COVER.flight!) {
       const f = compile(THEMES.flight, id).stages.map(force);
-      expect(f.length, id).toBe(4);
+      const boss = id === 'flight' || id === 'plane';
+      expect(f.length, id).toBe(boss ? 6 : 4);
+      // A última parte da luta nunca toca mais fraca que a primeira.
+      if (boss) expect(f[5], `${id} ${f.map((n) => n.toFixed(1))}`).toBeGreaterThanOrEqual(f[3]);
       expect(f[2], id).toBeGreaterThan(f[1] * 1.08);
       expect(f[3], id).toBeGreaterThan(f[1] * 1.08);
     }

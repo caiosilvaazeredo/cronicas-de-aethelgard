@@ -79,6 +79,11 @@ Ordem sugerida: 1, 4, 5, 2, 6, 3, 7, 9, 10, 11, 12.
 - [x] Antes de regravar os trailers: rodar a validacao multiagente (skill validar-fases) nas 30 fases dos trailers (lista em clips.cjs/clips2.cjs + treasury) e corrigir os achados bloqueantes. Relatorio em skullshift/validacao/RELATORIO.md (fora do git). Os 92 problemas foram corrigidos (commits d177923 a 6f5f2fe e o do capturador); recaptura em ingles conferida.
 - [x] Bandeira pirata dos mastros presa num mastaréu; plataformas flutuantes viraram tablados de madeira com esteios (woodFloat em level.ts, makeFloatPlank em backdropart.ts). Regra: nunca desenhar chão de terra flutuando.
 
+- [x] Musica de todas as fases refeita com partituras escritas (so ocarina e violao; `src/game/themes/`, guia em
+  `skullshift/docs/musica/GUIA.md`). Medida por script; falta o dono ouvir e dizer o que ajustar.
+- [x] Voo refeito: Ossian montado, tiro sem mordida, Rei das Abelhas novo (sem coroa), roteiro e cenario por fase
+  (ver "Voo refeito" no HANDOFF.md).
+
 ## Continuação automática
 
 Uma tarefa agendada abre uma sessão nova a cada 5 horas com a instrução de ler este arquivo e continuar.

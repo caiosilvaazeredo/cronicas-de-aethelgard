@@ -60,7 +60,7 @@ Mantenha-o atualizado a cada etapa concluída (seção "Estado atual" e "Próxim
 | `src/game/sharkking.ts` | Rei Tubarão-Arpão (arena da maré). |
 | `src/game/princes.ts` | Luta dos Príncipes + acordo. |
 | `src/game/puzzle.ts` | Chave e porta (escadas, molas, blocos de cor, pedras, árvores, ovelhas, placas, portões, **caranguejos**). |
-| `src/game/shmup.ts` | Fases de voo (montaria e poderes conforme o acordo). |
+| `src/game/shmup.ts` | Regras das fases de voo (montaria e poderes conforme o acordo); as partes ficam em `src/game/flight/`. |
 | `src/data/lore.ts` | Capítulos (`CHAPTER_BY_ID`), variantes por acordo (`<id>_bee`), epílogo. |
 | `src/scenes/GameScene.ts` | Junta tudo (fase, inimigos, sistemas, chefes, maré `this.level.waterY`). |
 
@@ -100,12 +100,14 @@ originais (extraídas com PIL do PNG).
   no meio com a troca, anel e faíscas no fim). O corpo real fica com `Fighter.shiftHide`.
 - **Água**: textura `waves` = reflexos retos de pixel (nada de arcos); duas camadas correm devagar em sentidos opostos e cintilam em contratempo; texturas `water_top` (espuma ondulada) e `water_grad` (profundidade) em `BootScene`; camadas e
   brilhos em `Level.water`. **Farol**: `SeaSystem.drawLighthouse` empilha duas `bld_red_tower` + fogueira.
-- **Música** (`music.ts`): só FLAUTA, VIOLÃO e HARPA, com amostras reais (soundfont FluidR3_GM recortada em
-  `public/assets/sf/*-mp3.js`, licença em `sf/LICENSE.txt`; essa pasta VAI para o git) tocadas pela lib `smplr`.
-  Famílias de arranjo: 'storm' (valsa em menor, oom-pah-pah — clima de Song of Storms), 'gerudo' (rasgueado
-  flamenco, cadência andaluza — clima de Gerudo Valley) e 'calm' (dedilhado). Cada fase tem a sua música
-  (`variantOf` pelo id). **Troca sem corte**: um relógio só; `playMusic` agenda a música nova para o próximo
-  compasso e o andamento desliza (nunca reinicia). `jingle`/`duckMusic` só abaixam a música, não param.
+- **Música** (`music.ts` + `score.ts` + `themes/`): só OCARINA e VIOLÃO clássico (amostras FluidR3_GM em
+  `public/assets/sf`, essa pasta VAI para o git), mais a batida na caixa do violão (`golpe`, sintetizada).
+  Nada mais é gerado por família de arranjo: cada área/chefe/voo tem uma **partitura escrita** em `src/game/themes/`
+  (guia em `docs/musica/GUIA.md`). `niveis.ts` diz que fases cada tema cobre; `score.test.ts` é o contrato.
+  A do menu (`themes/menu.ts`) é a aprovada pelo dono: um teste compara nota por nota.
+  **Troca sem corte**: `playMusic` agenda a música nova para o próximo compasso; `setMusicStage` muda a etapa
+  no próximo par de compassos (voo: decolagem, ondas, auge, chefe; chefes: partes da barra, `bossMusicHp`).
+  Medir: `scripts/musica/analisar.mjs`; ouvir fora do jogo: `scripts/musica/gravar.py`.
 - **Defesa**: só no botão (o jogador NÃO defende andando para trás; a IA sim). Contra: toque NOVO de ATAQUE
   no tempo certo (`Fighter.parries`, `attackPressAt`, janela `PARRY_MS` + aprimoramento). Recuar ou defender não conta;
   apertar sem parar (toques a menos de 0,3 s) não abre a janela. Nas fases de tiro, `noteAttack` registra o disparo.
@@ -1158,3 +1160,20 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
   com coop e e2e da campanha online inteira (31/31, 0 divergências). Backlog v1.3 D1–D9 na revisão.
 - Servir cópia congelada: copiar `src scripts tests public vendor index.html` antes de subir o Vite
   (pasta criada depois de iniciar não é servida).
+
+## Voo refeito (dezembro de 2026)
+`ShmupSystem` (`src/game/shmup.ts`) guarda só as regras (rolagem, tiros, vidas) e implementa `FlightWorld`
+(`flight/world.ts`), o contrato que as partes enxergam:
+- **Montaria** (`flight/mount.ts`, `riderpose.ts` = contas, `riderart.ts`/`ridersheets.ts` = desenho): Ossian sentado
+  segue o dorso quadro a quadro. O tiro **nunca** toca `*_attack`; a reação começa no quadro do tiro.
+  `semSombra(scene, key)` dá a folha sem sombra de chão, para quem voa.
+- **Ondas** (`flight/scripts.ts` = roteiro de cada fase, `waves.ts` = formações). Fase sem roteiro usa o gerador
+  antigo. Os tempos conversam com `scenery-math.ts`: mudou um, reveja o outro.
+- **Cenário** (`flight/scenery*.ts`): vento na skyroute, raios na stormflight, pôr do sol na duskflight, palácio na
+  flight, sombra do Diabrete na plane. Respeita `flashes` e `motionFx`.
+- **Chefes** (`flight/boss.ts`, `beeboss.ts` = Rei das Abelhas, `bossart.ts`): 3 partes, aviso de 450 ms ou mais e
+  brecha depois de cada ataque; ficha de geração cancela o padrão em curso. A música muda a cada parte.
+- **Rei das Abelhas** (`flight/kingbee.ts`): folhas `king_bee_*` feitas em código, **sem coroa** (decisão do dono).
+- Capturas: `scripts/voo/capturar.cjs --base URL --saida PASTA --fases a,b --pactos bat,bee --so tiro,fase,chefe`
+  (sirva uma cópia congelada: editar com o Vite aberto recarrega a página).
+- `src/net/match.test.ts` depende de tempo real: com a máquina cheia pode falhar um caso; sozinho passa.

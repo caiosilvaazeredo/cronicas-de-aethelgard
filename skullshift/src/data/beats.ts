@@ -395,7 +395,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Guardam por hábito. Esqueceram o motivo. Não lhes lembres.'],
   ],
   stormflight: [
-    [1, 's', 'Tempestade, chamam isto? Não chove. Só chovem inimigos.'],
+    [1, 's', 'Trovão, raio, chuva. E eu no meio, feito de material condutor.'],
     [2, 'f', 'Trovão longe. Uma vela na janela. "Conta comigo até o trovão passar."'],
     [3, 'x', 'Não olhes para a lua, Ossian. Olha para a frente.'],
   ],

@@ -147,15 +147,6 @@ export const BEE_PRINCE_PALETTE: Record<number, number> = {
   0xdad9bb: 0xf4fbff,
   0xc6b799: 0xbfe9ff,
 };
-/** Rei das Abelhas: magenta e ouro. */
-export const BEE_KING_PALETTE: Record<number, number> = {
-  0xefe054: 0xffd36b,
-  0xb28d5a: 0xb0306a,
-  0x9f866e: 0x7a1e4a,
-  0x6c554b: 0x3a0a24,
-  0xdad9bb: 0xfff1d8,
-  0xc6b799: 0xffb0d0,
-};
 
 /**
  * Folha de NADO feita a partir de uma folha em pé (o Tubarão do pacote só existe andando):

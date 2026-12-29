@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { CHARS, MINO_SCALE, TROLL_SCALE, type CharId } from './characters';
 import { crouchOne } from './crouch';
-import { BAT_KING_PALETTE, BAT_PRINCE_PALETTE, BEE_KING_PALETTE, BEE_PRINCE_PALETTE, MINO_BOSS_PALETTE, SPIDER_QUEEN_PALETTE, recolorSheet, shrinkSheet, swimSheet } from './sheets';
+import { BAT_KING_PALETTE, BAT_PRINCE_PALETTE, BEE_PRINCE_PALETTE, MINO_BOSS_PALETTE, SPIDER_QUEEN_PALETTE, recolorSheet, shrinkSheet, swimSheet } from './sheets';
+import { FOLHAS_REI, folhaRei } from './flight/kingbee';
 import { VARIANTS, variantTextures } from './variants';
 
 /**
@@ -50,7 +51,6 @@ const BOSSES: Record<string, { from: string; pal: Record<number, number>; frame:
   prince_bat: { from: 'bat', pal: BAT_PRINCE_PALETTE, frame: 192, anims: [] },
   king_bat: { from: 'bat', pal: BAT_KING_PALETTE, frame: 192, anims: [] },
   prince_bee: { from: 'bee', pal: BEE_PRINCE_PALETTE, frame: 192, anims: [] },
-  king_bee: { from: 'bee', pal: BEE_KING_PALETTE, frame: 192, anims: [] },
 };
 for (const [name, b] of Object.entries(BOSSES)) {
   if (b.anims.length) continue;
@@ -103,8 +103,23 @@ function groupOf(key: string): Group | null {
       },
     };
   }
-  // Chefes recoloridos (Minotauro Rubro, Aranha-Rainha, príncipes e reis).
-  if ((m = key.match(/^(boss_mino|boss_spider|prince_bat|king_bat|prince_bee|king_bee)_(idle|run|attack)$/))) {
+  // Rei das Abelhas: desenho próprio. Cada folha é um grupo (o mapa só gera a "parado"; as de
+  // luta só nascem quando alguém toca a animação), liberado na troca de fase como os outros.
+  if ((m = key.match(/^king_bee_([a-z]+)$/)) && FOLHAS_REI[m[1]]) {
+    const parte = m[1];
+    const f = FOLHAS_REI[parte];
+    return {
+      id: `boss:${key}`,
+      keys: [key],
+      anims: [key],
+      make: () => {
+        folhaRei(scene!, parte);
+        anim(key, key, f.n, f.fps, f.repete);
+      },
+    };
+  }
+  // Chefes recoloridos (Minotauro Rubro, Aranha-Rainha, príncipes e Rei dos Morcegos).
+  if ((m = key.match(/^(boss_mino|boss_spider|prince_bat|king_bat|prince_bee)_(idle|run|attack)$/))) {
     const name = m[1];
     const b = BOSSES[name];
     const parts = ['idle', 'run', 'attack'];

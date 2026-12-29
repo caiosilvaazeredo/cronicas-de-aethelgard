@@ -71,5 +71,5 @@ export const BRASA: Tweak = {
   },
   intro: ['fosforo'],
   form: ['duelo', 'canto', 'incendio', 'labareda'],
-  stages: [['faisca', 'subida'], ['duelo', 'canto'], ['incendio', 'labareda'], ['diabrete', 'vitoria', 'investida', 'vitoria']],
+  stages: [['faisca', 'subida'], ['duelo', 'canto'], ['incendio', 'labareda'], ['diabrete', 'vitoria'], ['investida', 'vitoria'], ['vitoria', 'investida', 'vitoria']],
 };

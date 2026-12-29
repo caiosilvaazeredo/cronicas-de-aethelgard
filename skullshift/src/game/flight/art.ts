@@ -1,6 +1,48 @@
 import type Phaser from 'phaser';
 import { Px } from '../../ui/pixelart';
 
+/**
+ * Clarões do tiro da montaria, 2 quadros (cheio e vazado), na grade 1× dela: leque na boca do
+ * morcego (`muzzle_bat0/1`, vértice à esquerda) e estrela no ferrão da abelha (`muzzle_bee0/1`).
+ */
+function muzzleArt(scene: Phaser.Scene): void {
+  const ink = 0x1d1a2b;
+  for (let f = 0; f < 2; f++) {
+    const fan = new Px(22, 26);
+    for (let y = 1; y < 25; y++)
+      for (let x = 1; x < 21; x++) {
+        const dx = x;
+        const dy = y - 12.5;
+        const d = Math.hypot(dx, dy);
+        const ang = Math.atan2(dy, dx);
+        if (Math.abs(ang) > 0.68) continue;
+        if (f) {
+          // Vazado: dois arcos, como a onda que acabou de sair.
+          if (d > 16 && d <= 20) fan.set(x, y, d > 18 ? 0xffffff : 0xbfe9ff);
+          else if (d > 8 && d <= 11) fan.set(x, y, 0xbfe9ff);
+          continue;
+        }
+        // Cheio: leque de três pontas com o vértice na boca.
+        const edge = 21 - Math.abs(Math.sin((ang * Math.PI) / 0.56)) * 7;
+        if (d <= edge) fan.set(x, y, d > edge - 3 ? 0x7fb8ff : d > edge - 6 ? 0xbfe9ff : 0xffffff);
+      }
+    fan.outline(ink);
+    fan.toTexture(scene, `muzzle_bat${f}`, 1);
+    const star = new Px(19, 19);
+    for (let y = 1; y < 18; y++)
+      for (let x = 1; x < 18; x++) {
+        const ax = Math.abs(x - 9);
+        const ay = Math.abs(y - 9);
+        // Quatro pontas longas e finas, miolo cheio.
+        const k = Math.sqrt(ax) + Math.sqrt(ay);
+        if (k > 3 || (f && k < 2.1)) continue;
+        star.set(x, y, k < 2.2 ? 0xffffff : 0xffe066);
+      }
+    star.outline(ink);
+    star.toTexture(scene, `muzzle_bee${f}`, 1);
+  }
+}
+
 /** Onda sônica (morcego) e ferrão (abelha), em pixel art. */
 export function makeFlightArt(scene: Phaser.Scene): void {
   if (scene.textures.exists('sonic_wave')) return;
@@ -30,6 +72,7 @@ export function makeFlightArt(scene: Phaser.Scene): void {
     p.outline(ink);
     p.toTexture(scene, `hit_spark${f}`, 3);
   }
+  muzzleArt(scene);
   // Tiros inimigos em pixel art, 2 quadros cada (a cauda tremula), no lugar da faísca genérica.
   // Todos com miolo claro (0xfff2a0) e halo escuro de 2 px (contorno duplo 0x1d1a2b): no céu de
   // brasa e no noturno a cor do tiro some no fundo, o halo e o miolo é que garantem a leitura.

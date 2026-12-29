@@ -208,7 +208,9 @@ function juntarRepeticoes(dir, perfis) {
       for (const r of rs) for (const h of r.causas?.hot ?? []) hot[h.from] = [...(hot[h.from] ?? []), h.n];
       const vidas = rs.map((r) => r.vidasNaArena).filter((v) => v !== null && v !== undefined);
       return [id, {
+        // Mortes (o aceite conta só estas) e feridas do mar (R4-02: tiram vida, não matam), em colunas à parte.
         n: rs.length, mortes, mortesMed: mediana(mortes), mortesMax: Math.max(...mortes),
+        feridas: rs.map((r) => r.feridas ?? 0), feridasMed: mediana(rs.map((r) => r.feridas ?? 0)),
         progressoMed: mediana(rs.map((r) => r.progresso)), causasMed: causas,
         // Trechos de 320 px: mediana de mortes em cada um (0 nas rodadas em que não apareceu).
         hotMed: Object.fromEntries(Object.entries(hot).map(([x, ns]) => [x, mediana([...ns, ...Array(rs.length - ns.length).fill(0)])]).filter(([, n]) => n > 0)),
@@ -217,10 +219,10 @@ function juntarRepeticoes(dir, perfis) {
     }));
   }
   fs.writeFileSync(path.join(dir, 'mediana.json'), JSON.stringify(out, null, 1));
-  const linhas = ['perfil       fase            n  mortes(med/max)  progresso  causas(med)            vidasNaArena'];
+  const linhas = ['perfil       fase            n  mortes(med/max)  feridas(med)  progresso  causas(med)            vidasNaArena'];
   for (const [pf, fases] of Object.entries(out))
     for (const [id, r] of Object.entries(fases)) if (r.n > 1)
-      linhas.push(`${pf.padEnd(12)} ${id.padEnd(15)} ${r.n}  ${String(r.mortesMed).padStart(5)}/${String(r.mortesMax).padEnd(9)} ${String(r.progressoMed).padStart(8)}%  ${JSON.stringify(r.causasMed).padEnd(22)} ${r.vidasNaArena ? r.vidasNaArena.join(',') : ''}`);
+      linhas.push(`${pf.padEnd(12)} ${id.padEnd(15)} ${r.n}  ${String(r.mortesMed).padStart(5)}/${String(r.mortesMax).padEnd(9)} ${String(r.feridasMed).padStart(12)}  ${String(r.progressoMed).padStart(8)}%  ${JSON.stringify(r.causasMed).padEnd(22)} ${r.vidasNaArena ? r.vidasNaArena.join(',') : ''}`);
   fs.writeFileSync(path.join(dir, 'mediana.txt'), linhas.join('\n') + '\n');
   return out;
 }

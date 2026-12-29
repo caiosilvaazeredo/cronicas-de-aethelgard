@@ -92,7 +92,7 @@ let hop;
       const sh = s.shmup;
       const x = sh ? sh.camX : pl.x;
       const alive = sh ? !!sh.alive : pl.alive;
-      return { x, w: s.level.width, alive, deaths: s.deaths, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
+      return { x, w: s.level.width, alive, deaths: s.deaths, wounds: typeof s.wounds === 'number' ? s.wounds : null, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
@@ -227,6 +227,16 @@ let hop;
     guardTurns = 0;
     const seed = lv * 7919 + RODADA;
     rand = mulberry32(seed);
+    // R4-12 (volta 2): nas fases de rei o robô joga a história de verdade (save novo, Padrão, livre
+    // desligado), para o limite de vidas valer e o portão do R4-06 poder devolvê-las. No livre o limite é
+    // infinito e a regra do portão fica desligada.
+    const rei = await p.evaluate(async ([lv, slot]) => {
+      const L = (await import('/src/game/level.ts')).LEVELS[lv];
+      const m = await import('/src/game/progress.ts');
+      if (!L?.boss) { m.setFreePlay(true); return false; }
+      m.setFreePlay(false); m.newSlot(slot, 'normal');
+      return true;
+    }, [lv, Number(process.env.SLOT_REI || 3)]).catch(() => false);
     // Página: Math.random e o RND do Phaser com a mesma semente antes de abrir a fase. O jogo anda em
     // tempo real, então a repetição é parecida, não idêntica (ver PLANO §6: vale a mediana de 3).
     await p.evaluate(([lv, seed, src]) => {
@@ -240,6 +250,9 @@ let hop;
     let maxX = 0, startX = null, lastX = null, stuckFor = 0, maxStuck = 0, st = null;
     // R4-12: vidas na hora em que o portão do rei fecha (limite da dificuldade − mortes até ali).
     let vidasNaArena = null;
+    // Vidas perdidas (s.deaths) e feridas (s.wounds, se o jogo contar à parte) somadas a cada leitura:
+    // o portão do rei e o recomeço da fase zeram o contador do jogo.
+    let perdidas = 0, prevD = 0, feridas = 0, prevW = 0;
     while (Date.now() - t0 < SECS * 1000) {
       st = await state().catch(() => null);
       if (st) {
@@ -248,12 +261,16 @@ let hop;
         if (!st.cut && st.alive && lastX !== null && Math.abs(st.x - lastX) < 2) stuckFor += 1; else stuckFor = 0;
         maxStuck = Math.max(maxStuck, stuckFor);
         lastX = st.x;
-        if (st.arena && vidasNaArena === null)
+        if (st.deaths > prevD) perdidas += st.deaths - prevD;
+        prevD = st.deaths ?? 0;
+        if (st.wounds !== null) { if (st.wounds > prevW) feridas += st.wounds - prevW; prevW = st.wounds; }
+        // Lido na história (fases de rei), logo depois de o portão fechar.
+        if (rei && st.arena && vidasNaArena === null)
           vidasNaArena = await p.evaluate(async (lv) => {
             const m = await import('/src/game/progress.ts');
-            // Livre deixa o limite infinito: lê o limite da dificuldade com o livre desligado por um instante.
-            m.setFreePlay(false); const lim = m.deathLimit(lv); m.setFreePlay(true);
-            return lim - window.__skullshift.scene.getScene('game').deaths;
+            // Vidas usadas = mortes + feridas do mar (R4-02, scene.wounds).
+            const g = window.__skullshift.scene.getScene('game');
+            return m.deathLimit(lv) - g.deaths - (g.wounds ?? 0);
           }, lv).catch(() => null);
         if (st.cut) await kb.press('j'); // passa as falas
         if (process.env.BOT_DEBUG) console.log(Math.round((Date.now() - t0) / 100) / 10, JSON.stringify(st));
@@ -261,6 +278,7 @@ let hop;
       await turn(st);
     }
     for (const k of ['d', 'a', 'Shift', 'q', 's', 'w', 'j']) await kb.up(k).catch(() => {});
+    if (st && st.deaths > prevD) perdidas += st.deaths - prevD;
     const fin = (await state().catch(() => null)) ?? st ?? {};
     const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
     // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
@@ -268,9 +286,13 @@ let hop;
     // R4-12: cada morte [x, y, causa], para os aceites por trecho ("nenhuma morte de água em x < 1280").
     const lista = await p.evaluate((id) => { try { return JSON.parse(localStorage.getItem('skullshift.deaths.v1') || '{}')[id] ?? []; } catch { return []; } }, id).catch(() => []);
     report.push({
-      lv, id, rodada: RODADA, semente: seed, causas, lista, vidasNaArena,
+      lv, id, rodada: RODADA, semente: seed, causas, lista, vidasNaArena, rei,
       progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
-      mortes: fin.deaths ?? 0,
+      // Mortes de verdade: o mapa de mortes do jogo (só grava quando a caveira morre). As feridas do mar
+      // (R4-02) tiram vida mas não matam: vão em `feridas` (s.wounds; sem ele, vidas perdidas − mortes).
+      mortes: lista.length,
+      feridas: prevW || feridas ? feridas : Math.max(0, perdidas - lista.length),
+      vidasPerdidas: perdidas,
       terminou: !!fin.ended,
       travadoMax: maxStuck, // turnos seguidos sem sair do lugar
       forma: fin.char,

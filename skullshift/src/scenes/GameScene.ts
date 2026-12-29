@@ -54,6 +54,14 @@ export function mixColor(a: number, b: number, k: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
+/**
+ * R4-02: o perigo do mar, com `used` vidas já gastas (mortes + feridas), só fere se sobrar vida
+ * depois; na última vida, mata. A ferida conta em `wounds`, nunca em `deaths`.
+ */
+export function hazardOutcome(limit: number, used: number): 'wound' | 'death' {
+  return used + 1 >= limit ? 'death' : 'wound';
+}
+
 export function livesLeft(limit: number, deaths: number): number | null {
   return limit === Infinity ? null : Math.max(0, limit - 1 - deaths);
 }
@@ -341,6 +349,15 @@ export class GameScene extends Phaser.Scene {
   private transitioning = false;
   private checkpointX = 0;
   private deaths = 0;
+  /**
+   * R4-02: feridas do mar (história, Fácil e Padrão). Gastam vida junto com as mortes, mas não são
+   * morte: ficam fora de `deaths`, do mapa de mortes e do `killFighter`. Público para o robô ler.
+   */
+  wounds = 0;
+  /** Vidas gastas na fase: mortes mais feridas. */
+  private get livesUsed(): number {
+    return this.deaths + this.wounds;
+  }
   /** Emissores reaproveitados: faíscas da lava/brasa e folhas (um por lado do vento). */
   private sparkFx?: Phaser.GameObjects.Particles.ParticleEmitter;
   private leafFx: (Phaser.GameObjects.Particles.ParticleEmitter | undefined)[] = [];
@@ -461,6 +478,7 @@ export class GameScene extends Phaser.Scene {
     this.leader = -1;
     // Na luta final as mortes continuam contando de um mundo para o outro.
     this.deaths = data.deaths ?? 0;
+    this.wounds = 0;
     this.ended = false;
     this.coopWon = false;
     this.coopEndRefresh = undefined;
@@ -734,7 +752,7 @@ export class GameScene extends Phaser.Scene {
     if (dRun) this.time.delayedCall(0, () => this.ui?.setHearts(dRun.hearts, dRun.maxHearts));
     else if (this.mode === 'story' && !def.village) {
       const limit = deathLimit(this.levelIndex);
-      this.time.delayedCall(0, () => this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1));
+      this.time.delayedCall(0, () => this.ui?.setLives(livesLeft(limit, this.livesUsed), limit - 1));
     }
     if (def.village) {
       // Placar no topo: inimigos derrotados na arena, cronômetro na corrida.
@@ -1888,8 +1906,11 @@ export class GameScene extends Phaser.Scene {
       .setDepth(D + 1)
       .setAlpha(0);
     // R4-09: o "Tamanho do texto" chega à lembrança (até 125%, para caber na caixa em pé).
+    // A quebra usa a largura que se vê (em pé, a câmera com zoom mostra ~674 px dos 1280), menos a plaquinha.
+    const vis = cam.worldView.width || w / cam.zoom;
+    const wrap = Math.min(820, vis * 0.86 - 32);
     const body = this.add
-      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: textPx(25, 1.25), color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, w * 0.8) }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
+      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: textPx(25, 1.25), color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: wrap }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
       .setOrigin(0.5, 0)
       .setScrollFactor(0)
       .setDepth(D + 1)
@@ -2413,9 +2434,9 @@ export class GameScene extends Phaser.Scene {
     if (!p.alive || p.invulnerable || this.ended) return;
     const def = LEVELS[this.levelIndex];
     const limit = deathLimit(this.levelIndex);
-    if (def.village || def.dungeon || this.makerUid || this.endless || this.deaths + 1 >= limit) return this.killFighter(p, null, 'hazard');
-    this.deaths++;
-    this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1);
+    if (def.village || def.dungeon || this.makerUid || this.endless || hazardOutcome(limit, this.livesUsed) === 'death') return this.killFighter(p, null, 'hazard');
+    this.wounds++;
+    this.ui?.setLives(livesLeft(limit, this.livesUsed), limit - 1);
     const dir = Math.sign(p.x - fromX) || -p.facing || 1;
     p.body.setVelocityY(-340);
     p.knockback(dir, 460);
@@ -2869,10 +2890,11 @@ export class GameScene extends Phaser.Scene {
     // Câmera lenta rápida para o "momento" do sentido.
     this.physics.world.timeScale = 2.5;
     this.anims.globalTimeScale = 0.5;
-    window.setTimeout(() => {
+    // Relógio da cena, não do navegador: no online ele anda pelo passo fixo (não dessincroniza).
+    this.time.delayedCall(280, () => {
       this.physics.world.timeScale = 1;
       this.anims.globalTimeScale = 1;
-    }, 280);
+    });
 
     // Chão seguro mais próximo, para um lado ou para o outro.
     const opts = [-1, 1]
@@ -3720,8 +3742,8 @@ export class GameScene extends Phaser.Scene {
     // Oficina "sem morrer": a primeira morte já perde o desafio (a fase recomeça).
     if (this.makerEvent('death')) return true;
     const limit = deathLimit(this.levelIndex);
-    this.ui?.setLives(livesLeft(limit, this.deaths), limit - 1);
-    if (this.deaths < limit) return false;
+    this.ui?.setLives(livesLeft(limit, this.livesUsed), limit - 1);
+    if (this.livesUsed < limit) return false;
     this.ended = true;
     this.time.delayedCall(delay, () => {
       this.wasted(0, 'A FASE RECOMEÇA', 3000);
@@ -4102,10 +4124,11 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(200, 0.006);
       this.checkpointX = a + 160;
       // R4-06: o rei é o pico (GDD §7). No Fácil e no Padrão, o portão devolve as vidas da antessala.
-      if (getDifficulty() !== 'hard' && !def.dungeon && !this.makerUid && this.deaths > 0) {
+      if (getDifficulty() !== 'hard' && !def.dungeon && !this.makerUid && this.livesUsed > 0) {
         const limit = deathLimit(this.levelIndex);
         if (limit !== Infinity) {
           this.deaths = 0;
+          this.wounds = 0;
           this.ui?.setLives(livesLeft(limit, 0), limit - 1);
           this.popText(p.x, p.feet - 170, tr('+VIDAS'), '#9fffb0');
         }

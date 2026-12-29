@@ -424,7 +424,8 @@ export class OnlineMatch {
   }
 
   onHello(cb: () => void): void {
-    if (this.peerName) cb();
+    // Vale o hello, não o nome: quem usa o nome padrão manda nome vazio (MPV3-01).
+    if (this.gotHello) cb();
     else this.helloCbs.push(cb);
   }
 

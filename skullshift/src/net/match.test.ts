@@ -748,3 +748,18 @@ describe('rodada 3 da multiplayer', () => {
     expect(guest.peerAway).toBe(false);
   });
 });
+
+describe('nome padrão vazio no hello (MPV3-01)', () => {
+  it('onHello inscrito depois do hello é chamado, com os dois nomes vazios', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = new OnlineMatch(a, 0, '', { pingEveryMs: 0 });
+    const guest = new OnlineMatch(b, 1, '', { pingEveryMs: 0 });
+    await wait(20);
+    let h = 0;
+    let g = 0;
+    host.onHello(() => h++);
+    guest.onHello(() => g++);
+    expect([h, g]).toEqual([1, 1]);
+    expect(host.peerName).toBe('');
+  });
+});

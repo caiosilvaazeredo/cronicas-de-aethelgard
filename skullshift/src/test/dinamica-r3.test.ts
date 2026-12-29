@@ -19,8 +19,8 @@ describe('R3-09: Recife c0', () => {
     const segs = reef.screens[0].segments as [number, number, number][];
     expect(segs).toEqual([[0, 8, 1], [9, 5, 1], [16, 4, 1]]);
     // O c1 continua com o chão baixo (h0) que a maré cobre.
-    // R4-04: o degrau h2 do c1 começa um tile antes (vão de 1 tile).
-    expect(reef.screens[1].segments).toEqual([[0, 4, 1], [6, 5, 0], [12, 3, 2], [17, 3, 1]]);
+    // R4-04: vão de 1 tile, h0 curto (6–9) sob a maré e degrau h1 até o h2.
+    expect(reef.screens[1].segments).toEqual([[0, 5, 1], [6, 4, 0], [10, 2, 1], [12, 3, 2], [17, 3, 1]]);
     // Na maré cheia a água fica em 438: o h0 (472) afunda, o h1 (408) fica 30 px acima.
   });
   it('c1 fica com um coral só (R4-04: o do tile 7 saiu)', () => {
@@ -56,8 +56,8 @@ describe('R4-05: Cemitério de Ossos c0 só com a rocha', () => {
     // (Outros passes de level.ts juntam inimigos de forma depois: só os dois primeiros são do c1 escrito.)
     expect(b.screens[1].enemies?.slice(0, 2)).toEqual([[14, 'gnoll_brute'], [16, 'gnoll_hunter']]);
   });
-  it('a rocha do c0 rola a cada 4600 ms; os degraus ficam', () => {
-    expect(b.field?.boulders?.[0]).toEqual([0, 18, 3, -1, 4600]);
-    expect(b.screens[0].segments).toEqual([[0, 8, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]]);
+  it('a rocha do c0 rola a cada 6000 ms e cai no vão antes do começo', () => {
+    expect(b.field?.boulders?.[0]).toEqual([0, 18, 3, -1, 6000]);
+    expect(b.screens[0].segments).toEqual([[0, 7, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]]);
   });
 });

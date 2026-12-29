@@ -47,6 +47,9 @@ async function run(MODE) {
   await pages[1].goto(URL);
   for (const p of pages) await waitFor(p, () => window.__skullshift?.scene.isActive('menu'), null, 240000, 'menu não abriu');
   await pages[0].evaluate(() => localStorage.removeItem('skullshift.netdev'));
+  // NAMES=1: os dois com nome escolhido (contorna o "nome padrão vai vazio" quando ele trava a sala; R3, MPV3-01).
+  if (process.env.NAMES === '1')
+    for (const [i, p] of pages.entries()) await p.evaluate(async (n) => (await import('/src/game/names.ts')).setNameMode(0, 'temp', n), ['Ana', 'Bia'][i]);
   for (const p of pages) await p.evaluate(() => window.__skullshift.scene.getScene('menu').scene.start('online'));
   for (const p of pages) await waitFor(p, () => window.__skullshift.scene.isActive('online'), null, 10000, 'tela online não abriu');
   await sleep(400);
@@ -105,6 +108,7 @@ async function run(MODE) {
   const re = MODE === 'coop' ? /COOP/ : /VERSUS/;
   await waitFor(pages[1], (src) => new RegExp(src).test(window.__skullshift.scene.getScene('online').roomText?.text ?? ''), re.source, 10000, `quem entrou não viu ${MODE.toUpperCase()} na sala`);
   console.log('aba 2 vê:', JSON.stringify(await pages[1].evaluate(() => window.__skullshift.scene.getScene('online').roomText.text)));
+  if (shots) await pages[1].screenshot({ path: `${shots}/lobby-${MODE}-guest-ready.png` });
   if (shots) await pages[0].screenshot({ path: `${shots}/lobby-${MODE}-ready.png` });
 
   // COMEÇAR (ENTER) na aba 1; as duas entram no jogo.
@@ -122,9 +126,13 @@ async function run(MODE) {
   if (MODE === 'coop' && levels.some((l) => l.coop !== chosen.coop)) await fail(`os dois não estão na fase do coop escolhida (${chosen.coop}): ${JSON.stringify(levels)}`);
   if (desyncs.some((d) => d && d.length)) await fail('os jogos ficaram diferentes');
 
-  // A aba 2 fecha: a aba 1 avisa e volta ao menu.
+  // A aba 2 fecha: a aba 1 avisa e volta ao lugar do modo (V2 da R3): Versus → tela online ("a sala acabou"),
+  // coop → mapa do coop.
   await pages[1].close();
-  await waitFor(pages[0], () => window.__skullshift.scene.isActive('menu'), null, 20000, 'quem ficou não voltou ao menu quando o amigo saiu');
+  const dest = MODE === 'coop' ? 'coop' : 'online';
+  await waitFor(pages[0], (k) => window.__skullshift.scene.isActive(k) && !window.__skullshift.scene.isActive('game'), dest, 40000, `quem ficou não voltou a '${dest}' quando o amigo saiu`);
+  if (shots) await pages[0].screenshot({ path: `${shots}/lobby-${MODE}-end.png` });
+  console.log('quem ficou foi para:', dest, '·', JSON.stringify(await status(pages[0]).catch(() => '')));
   if (errs.length) await fail('erros na página');
   console.log(`OK (${MODE}): sala, código, ligação direta, partida e saída`);
   await b.close();

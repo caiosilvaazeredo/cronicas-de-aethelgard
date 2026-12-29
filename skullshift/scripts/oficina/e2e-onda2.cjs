@@ -364,14 +364,13 @@ async function main() {
   await q.evaluate(() => { localStorage.removeItem('skullshift.maker.v1'); localStorage.removeItem('skullshift.maker.endless.v1'); });
   await toHub(q);
   await tabCode(q);
-  // desafio sem fim com 0 baixadas
-  await q.click('.mk-b[data-k="endless"]');
-  await q.waitForSelector('.mk-modal');
-  let et = await q.textContent('.mk-modal');
-  let goDis = await q.locator('.mk-modal .mk-b.go').isDisabled();
-  check(5, 'menos de 3 baixadas: aviso e COMEÇAR desligado', /Faltam 3 fases com prova|Baixe pelo menos 3 fases/.test(et) && goDis, et.slice(0, 160));
+  // MPV3-02 (O3/MOJ3-07): com 0 baixadas a aba não mostra o sem fim; mostra o cartão "Recebeu um código?".
+  const noEndless = (await q.locator('.mk-b[data-k="endless"]').count()) === 0;
+  const pasteCard = await q.locator('[data-k="empty-code"]').textContent().catch(() => '');
+  check(5, '0 baixadas: sem o botão do sem fim e com "Recebeu um código? Cole aqui"', noEndless && /Recebeu um código\? Cole aqui/.test(pasteCard), pasteCard);
   await shot(q, 5, '00_hub_poucas_baixadas');
-  await q.evaluate(() => document.querySelector('.mk-modal')?.remove());
+  let et = '';
+  let goDis = false;
   // baixar a v1 da Praia pelo UI (joga) e voltar
   await pasteCode(q, codes['Praia dos Piratas']);
   await gameReady(q);
@@ -548,21 +547,38 @@ async function main() {
   line = await endlessLine(q);
   const cur2 = await q.evaluate(async () => (await import('/src/maker/endless.ts')).endlessCurrent());
   check(5, 'avança para outra fase sorteada: "♥ 4 · Fase 2"', line === '♥ 4   ·   Fase 2' && cur2 !== cur1, `${line} (${cur1}→${cur2})`);
-  // pausa: PASSAR FASE (−1 VIDA)
-  await q.evaluate(() => window.__skullshift.scene.getScene('ui').openPause());
-  await sleep(500);
-  const rows = await q.evaluate(() => window.__skullshift.scene.getScene('ui').pauseRows.map((r) => r.label));
-  check(5, 'pausa tem "PASSAR FASE (−1 VIDA)" antes de "SAIR PARA A OFICINA"', rows.includes('PASSAR FASE (−1 VIDA)') && rows.indexOf('PASSAR FASE (−1 VIDA)') === rows.indexOf('SAIR PARA A OFICINA') - 1, rows.join(' | '));
+  // MPV3-02 (O2/MOP3-01): sem morrer na fase, pular é de graça; a pausa também tira do sorteio.
+  const pauseRows = async () => {
+    await q.evaluate(() => window.__skullshift.scene.getScene('ui').openPause());
+    await sleep(500);
+    return q.evaluate(() => window.__skullshift.scene.getScene('ui').pauseRows.map((r) => r.label));
+  };
+  const skipBy = (label) => q.evaluate((l) => { const u = window.__skullshift.scene.getScene('ui'); u.pauseRows.find((r) => r.label === l).act(); }, label);
+  const nextLevel = async (u) => {
+    await q.waitForFunction((x) => { const s = window.__skullshift.scene.getScene('game'); return s?.scene.isActive() && s.makerUid !== x && !s.ended && s.players?.length && s.goalSt !== undefined; }, u, { timeout: 60000 });
+    await sleep(1500);
+  };
+  let rows = await pauseRows();
+  const sair = rows.indexOf('SAIR PARA A OFICINA');
+  check(5, 'pausa sem morte: "PASSAR FASE (GRÁTIS)" e "PASSAR E TIRAR DO SORTEIO" antes de "SAIR PARA A OFICINA"', sair > 1 && rows[sair - 2] === 'PASSAR FASE (GRÁTIS)' && rows[sair - 1] === 'PASSAR E TIRAR DO SORTEIO', rows.join(' | '));
   await shot(q, 5, '04_pausa_passar_fase');
-  await q.evaluate(() => { const u = window.__skullshift.scene.getScene('ui'); u.pauseRows.find((r) => r.label === 'PASSAR FASE (−1 VIDA)').act(); });
-  await q.waitForFunction((u) => { const s = window.__skullshift.scene.getScene('game'); return s?.scene.isActive() && s.makerUid !== u && !s.ended && s.players?.length && s.goalSt !== undefined; }, cur2, { timeout: 60000 });
-  await sleep(1500);
+  await skipBy('PASSAR FASE (GRÁTIS)');
+  await nextLevel(cur2);
   line = await endlessLine(q);
-  check(5, 'passar fase: ♥ 3, ainda Fase 2, outra fase', line === '♥ 3   ·   Fase 2', line);
+  const cur3 = await q.evaluate(async () => (await import('/src/maker/endless.ts')).endlessCurrent());
+  check(5, 'passar de graça: ♥ 4, ainda Fase 2, outra fase', line === '♥ 4   ·   Fase 2' && cur3 !== cur2, line);
+  // Uma morte na fase: pular passa a custar 1 vida.
+  await dieHere(q);
+  rows = await pauseRows();
+  check(5, 'depois de 1 morte: "PASSAR FASE (−1 VIDA)"', rows.includes('PASSAR FASE (−1 VIDA)'), rows.join(' | '));
+  await skipBy('PASSAR FASE (−1 VIDA)');
+  await nextLevel(cur3);
+  line = await endlessLine(q);
+  check(5, 'passar fase depois de morrer: ♥ 2, ainda Fase 2, outra fase', line === '♥ 2   ·   Fase 2', line);
   // morre até acabar
-  for (let i = 0; i < 2; i++) await dieHere(q);
+  await dieHere(q);
   line = await endlessLine(q);
-  check(5, '♥ 1 depois de mais duas mortes', /^♥ 1 /.test(line), line);
+  check(5, '♥ 1 depois de mais uma morte', /^♥ 1 /.test(line), line);
   await waitGrace(q);
   await q.evaluate(() => { const s = window.__skullshift.scene.getScene('game'); s.killFighter(s.players[0], null, 'hit'); });
   await sleep(2500);

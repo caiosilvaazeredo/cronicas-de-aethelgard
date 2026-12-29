@@ -159,16 +159,21 @@ async function main() {
     const uid = await store(p, `const lv = m.blankLevel('campo', 'Ponte Curta'); m.putMaker(lv); m.clearMaker(lv.uid, 9000); return lv.uid;`);
     await toHub(p);
     await card(p, 'Ponte Curta').locator('button', { hasText: 'CÓDIGO' }).click();
+    // MPV3-02 (O1): o código curto fica recolhido em "Só neste navegador ▸".
+    await p.waitForSelector('.mk-modal details summary', { timeout: 10000 });
+    check(3, 'código curto recolhido em "Só neste navegador ▸" (fechado de início)', !(await p.$eval('.mk-modal details', (d) => d.open)) && /Só neste navegador/.test(await p.textContent('.mk-modal details summary')));
+    await p.click('.mk-modal details summary');
     await p.waitForSelector('.mk-modal .mk-short .mk-big', { timeout: 10000 }).catch(() => {});
     const sh = await p.evaluate(() => ({ big: document.querySelector('.mk-modal .mk-short .mk-big')?.textContent, txt: document.querySelector('.mk-modal')?.textContent ?? '', long: document.querySelector('.mk-modal textarea')?.value, copy: [...document.querySelectorAll('.mk-modal .mk-short button')].map((x) => x.textContent) }));
     shortCode = sh.big;
     check(3, 'compartilhar mostra o código curto XXX-XXX-XXX (sem 0/O/1/I) e o longo SKS1', /^[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}-[A-HJ-NP-Z2-9]{3}$/.test(sh.big ?? '') && sh.long?.startsWith('SKS1-'), sh.big);
-    check(3, 'rótulo "Código curto", botão ⎘ COPIAR próprio e aviso "só funciona neste navegador"', /Código curto/.test(sh.txt) && sh.copy.some((c) => /COPIAR/.test(c)) && /Este código curto só funciona neste navegador\. Para levar a fase a outro computador, use o código longo\./.test(sh.txt), sh.copy.join(','));
+    check(3, 'botão "Copiar código curto" próprio e aviso "só funciona neste navegador"', sh.copy.some((c) => /Copiar código curto/.test(c)) && /Este código curto só funciona neste navegador\. Para levar a fase a outro computador, use o código longo\./.test(sh.txt), sh.copy.join(','));
     await shot(p, 3, '01_compartilhar');
     await p.evaluate(() => document.querySelector('.mk-modal')?.remove());
     await toHub(p);
     const ct = await card(p, 'Ponte Curta').textContent();
-    check(3, `chip #${shortCode} no cartão`, ct.includes(`#${shortCode}`), ct.replace(/\s+/g, ' ').slice(0, 200));
+    // MPV3-02 (O1): o cartão não mostra mais o código curto (ele não viaja).
+    check(3, `cartão sem o #${shortCode}`, !ct.includes(`#${shortCode}`) && !ct.includes(shortCode), ct.replace(/\s+/g, ' ').slice(0, 200));
     const chipFits = await card(p, 'Ponte Curta').evaluate((c) => c.scrollWidth <= c.clientWidth + 1);
     check(3, 'chip cabe no cartão', chipFits);
     await shot(p, 3, '02_cartao_chip');
@@ -176,6 +181,7 @@ async function main() {
     await store(p, `const l = m.getMaker(a); l.ed.screens[1].segments = [[0, 10, 1]]; m.putMaker(l);`, uid);
     await card(p, 'Ponte Curta').locator('button', { hasText: 'CÓDIGO' }).click();
     await sleep(800);
+    await p.click('.mk-modal details summary').catch(() => {});
     const again = await p.evaluate(() => document.querySelector('.mk-modal .mk-short .mk-big')?.textContent ?? document.querySelector('.mk-modal')?.textContent);
     check(3, 'pedir de novo (depois de editar) devolve o mesmo código curto', again === shortCode || /prova/.test(again ?? ''), `${again}`.slice(0, 80));
     await p.evaluate(() => document.querySelector('.mk-modal')?.remove());
@@ -220,8 +226,9 @@ async function main() {
   // Item 6 — mundos do criador
   // =====================================================================
   if (on(6)) {
-    const U = await store(p, `const o = {}; for (const [n, s] of a) { const lv = m.blankLevel(s, n); m.putMaker(lv); o[n] = lv.uid; } return o;`, [['Mundo Um', 'campo'], ['Mundo Dois', 'bosque'], ['Mundo Tres', 'mina'], ['Mundo Quatro', 'praia']]);
+    const U = await store(p, `const o = {}; for (const [n, s] of a) { const lv = m.blankLevel(s, n); lv.cleared = true; m.putMaker(lv); o[n] = lv.uid; } return o;`, [['Mundo Um', 'campo'], ['Mundo Dois', 'bosque'], ['Mundo Tres', 'mina'], ['Mundo Quatro', 'praia']]);
     const [u1, u2, u3, u4] = ['Mundo Um', 'Mundo Dois', 'Mundo Tres', 'Mundo Quatro'].map((n) => U[n]);
+    const unproven = await store(p, `const lv = m.blankLevel('campo', 'Sem Prova Mundo'); m.putMaker(lv); return lv.uid;`);
     await toHub(p);
     const tabs = await p.$$eval('.mk-tab', (t) => t.map((x) => x.textContent));
     check(6, 'terceira aba "Mundos (0)"', tabs[2] === 'Mundos (0)', tabs.join(' | '));
@@ -232,11 +239,15 @@ async function main() {
     await p.click('[data-k="world-new"]');
     await p.waitForSelector('.mk-modal');
     const dlg = await p.textContent('.mk-modal');
+    // MPV3-02 (O3/MOP3-06): fase sem prova não entra (＋ desligado com a dica).
+    const offAdd = await p.locator(`.mk-modal [data-k="add-${unproven}"]`).evaluate((x) => ({ dis: x.disabled, t: x.title }));
+    check(6, 'fase sem prova: ＋ desligado com "Vença a fase antes de pôr no mundo."', offAdd.dis && offAdd.t === 'Vença a fase antes de pôr no mundo.', JSON.stringify(offAdd));
     check(6, 'NOVO MUNDO abre "Fases do mundo: Mundo 1" com "Escolha até 5 fases…"', /Fases do mundo: Mundo 1/.test(dlg) && /Escolha até 5 fases, na ordem em que serão jogadas\./.test(dlg), dlg.slice(0, 120));
     for (const u of [u1, u2, u3]) { await p.click(`.mk-modal [data-k="add-${u}"]`); await sleep(120); }
     await shot(p, 6, '02_dialogo_fases');
     await p.locator('.mk-modal .mk-b.go').click();
     await sleep(400);
+    await store(p, `m.removeMaker(a);`, unproven);
     const marks = () => p.$$eval('.mk-card .mk-map', (ms) => ms.map((m) => [...m.querySelectorAll('.mk-mk')].map((x) => `${x.className.replace('mk-mk ', '')}:${x.querySelector('i')?.textContent}:${x.disabled ? 'off' : 'on'}`)));
     let mk = await marks();
     check(6, 'mapa do mundo: ▶ 🔒 🔒 (a 2ª fechada)', JSON.stringify(mk[0]) === JSON.stringify(['open:▶:on', 'lock:🔒:off', 'lock:🔒:off']), JSON.stringify(mk));
@@ -913,6 +924,7 @@ async function main() {
     await shot(e, 6, '13_mundos_en');
     await tab(e, 0);
     await card(e, 'Ponte Curta').locator('button', { hasText: /CODE|CÓDIGO/ }).click();
+    await e.click('.mk-modal details summary').catch(() => {});
     await e.waitForSelector('.mk-modal .mk-short .mk-big', { timeout: 10000 }).catch(() => {});
     const enS = await e.textContent('.mk-modal');
     check('en', 'código curto em inglês (sem "Código curto"/"Este código curto")', !/Código curto|Este código curto|navegador/.test(enS), enS.replace(/\s+/g, ' ').slice(-260));

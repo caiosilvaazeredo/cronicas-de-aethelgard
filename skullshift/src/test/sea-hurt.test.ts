@@ -121,3 +121,15 @@ describe('perigos do mar ferem (R4-02)', () => {
     expect(r.causes).toEqual({ hazard: 1, hit: 1 });
   });
 });
+
+describe('ferida não é morte (R4-02, volta 2)', () => {
+  it('a ferida gasta vida (mortes + feridas), mas só a última vira morte', async () => {
+    const { hazardOutcome, livesLeft } = await import('../scenes/GameScene');
+    // Padrão (6): 0 mortes e 4 feridas → ainda fere e sobra 1 vida; com 5 gastas, mata.
+    expect(hazardOutcome(6, 0)).toBe('wound');
+    expect(hazardOutcome(6, 4)).toBe('wound');
+    expect(livesLeft(6, 0 + 5)).toBe(0);
+    expect(hazardOutcome(6, 5)).toBe('death');
+    expect(hazardOutcome(Infinity, 99)).toBe('wound');
+  });
+});

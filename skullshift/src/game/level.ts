@@ -1507,8 +1507,10 @@ export const LEVEL_REEF: LevelDef = {
     // tile antes (1º vão de 1 tile, ~130 px antes do coral) e o tubarão vai para o fim do h1 (tile 19), para o
     // pouso depois do 2º vão não cair em cima dele.
     { segments: [[0, 8, 1], [9, 5, 1], [16, 4, 1]], deco: [[1, 'tree']], enemies: [[19, 'shark_coral']] },
-    // c1 (R4-04): a maré sobre o chão é a regra nova da tela. O degrau h2 começa um tile antes (vão de 1 tile).
-    { segments: [[0, 4, 1], [6, 5, 0], [12, 3, 2], [17, 3, 1]], enemies: [[8, 'lizard_tide'], [18, 'shark_hammer']] },
+    // c1 (R4-04): a maré sobre o chão é a regra nova da tela. O 1º vão tem 1 tile (o h1 vai até o 4); o chão
+    // baixo (h0, coberto na maré cheia) fica só nos tiles 6–9, e um degrau h1 (10–11) leva ao h2 sem vão:
+    // na volta 1 o explorador ainda se afogava no vão do 4–5 e na maré sobre o h0 comprido (x ≈ 1640 e 1760).
+    { segments: [[0, 5, 1], [6, 4, 0], [10, 2, 1], [12, 3, 2], [17, 3, 1]], enemies: [[8, 'lizard_tide'], [18, 'shark_hammer']] },
     { segments: [[0, 3, 1], [5, 4, 0], [11, 3, 2], [16, 4, 0]], floats: [[8, 3, 3]], enemies: [[12, 'shark_coral'], [18, 'lizard_sand']] },
     { segments: [[0, 5, 0], [7, 2, 1], [11, 2, 2], [15, 5, 1]], enemies: [[3, 'lizard_tide'], [18, 'shark_elite']] },
     { segments: [[0, 4, 1], [6, 6, 0], [14, 6, 1]], floats: [[8, 3, 2]], deco: [[18, 'skull_spike']], enemies: [[11, 'shark_hammer'], [17, 'goblin_captain']] },
@@ -1618,8 +1620,9 @@ export const LEVEL_BONEYARD: LevelDef = {
   winText: 'Você atravessou o cemitério!',
   field: {
     boulders: [
-      // c0 (R4-05): rocha mais espaçada (4600 ms), sozinha na tela, para ensinar.
-      [0, 18, 3, -1, 4600],
+      // c0 (R4-05): rocha mais espaçada (6000 ms), sozinha na tela, para ensinar. Ela desce os degraus e cai
+      // no vão de 1 tile (o 7): o começo (h0) fica a salvo, e a rocha se ensina na subida.
+      [0, 18, 3, -1, 6000],
       [1, 3, 3, 1, 3200],
       [2, 18, 3, -1, 3000],
       [3, 18, 1, -1, 2800],
@@ -1628,7 +1631,7 @@ export const LEVEL_BONEYARD: LevelDef = {
   },
   screens: [
     // R4-05: o c0 só tem a rocha (e a placa). O caçador vai para o c1, ao lado do bruto.
-    { segments: [[0, 8, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]], deco: [[2, 'bones'], [5, 'skull_spike']], sign: [3, 'Rocha rolando:\npule ou golpeie!'] },
+    { segments: [[0, 7, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]], deco: [[2, 'bones'], [5, 'skull_spike']], sign: [3, 'Rocha rolando:\npule ou golpeie!'] },
     { segments: [[0, 6, 3], [6, 2, 2], [8, 2, 1], [10, 10, 0]], deco: [[13, 'skull_spike'], [17, 'bones']], enemies: [[14, 'gnoll_brute'], [16, 'gnoll_hunter']] },
     { segments: [[0, 5, 0], [5, 3, 1], [8, 3, 2], [11, 3, 3], [14, 6, 3]], deco: [[2, 'dead_tree']], enemies: [[16, 'gnoll']] },
     { segments: [[0, 4, 3], [6, 4, 2], [12, 8, 1]], deco: [[15, 'bones']], enemies: [[8, 'gnoll_hunter']] },

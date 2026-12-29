@@ -67,13 +67,22 @@ function airSheet(scene: Phaser.Scene, src: string, dst: string, fix?: (d: Uint8
 export function semSombra(scene: Phaser.Scene, key: string): string {
   const dst = `${key}_ceu`;
   if (!scene.textures.exists(dst)) {
-    if (!scene.textures.exists(key)) return key;
+    if (!scene.textures.exists(key)) return composta(scene, key, dst);
     airSheet(scene, key, dst);
   }
   if (!scene.anims.exists(dst) && scene.anims.exists(key)) {
     const a = scene.anims.get(key);
     scene.anims.create({ key: dst, frames: a.frames.map((f) => ({ key: dst, frame: f.textureFrame })), frameRate: a.frameRate, repeat: a.repeat });
   }
+  return dst;
+}
+
+/** Animação feita de várias folhas (`imp_attack`): limpa cada folha e monta a gêmea com elas. */
+function composta(scene: Phaser.Scene, key: string, dst: string): string {
+  if (scene.anims.exists(dst)) return dst;
+  if (!scene.anims.exists(key)) return key;
+  const a = scene.anims.get(key);
+  scene.anims.create({ key: dst, frames: a.frames.map((f) => ({ key: semSombra(scene, f.textureKey), frame: f.textureFrame })), frameRate: a.frameRate, repeat: a.repeat });
   return dst;
 }
 

@@ -1853,8 +1853,10 @@ export class GameScene extends Phaser.Scene {
     if (!p || !p.alive) return;
     // Não fala no meio da entrada do chefe (faixa PERIGO); depois a fila volta a andar.
     if (time < this.bossWarnUntil) return;
-    const [, kind, text] = this.beatQueue.shift()!;
+    const [, kind, text] = this.beatQueue[0];
     const ms = Math.max(2800, text.length * 58);
+    if (this.shmup && !this.shmup.quietFor(kind === 'f' || kind === 'c' ? ms : 2400)) return;
+    this.beatQueue.shift();
     this.beatBusyUntil = time + ms + 900;
     if (kind === 'f' || kind === 'c') {
       if (kind === 'c') markSeen(`crack-${LEVELS[this.levelIndex].id}`);

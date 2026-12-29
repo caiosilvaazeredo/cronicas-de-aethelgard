@@ -114,6 +114,10 @@ export class ShmupSystem implements FlightWorld {
     return this.host.scene;
   }
   /** Onde está a montaria com o cavaleiro (para o balão das falas do voo, R4-07). */
+  /** As falas do voo esperam os avisos do cenário (raios) passarem. */
+  quietFor(ms: number): boolean {
+    return this.scenery.quietFor(ms);
+  }
   riderPos(): { x: number; y: number } {
     return { x: this.x, y: this.y };
   }
@@ -320,7 +324,10 @@ export class ShmupSystem implements FlightWorld {
     }
     const o = s.add.image(x, y, `${kind}0`).setDepth(DEPTH.projectiles);
     if (kind !== 'bloodorb') o.setRotation(a);
-    else s.tweens.add({ targets: o, angle: { from: -12, to: 12 }, duration: 260, yoyo: true, repeat: -1 });
+    else {
+      const wobble = s.tweens.add({ targets: o, angle: { from: -12, to: 12 }, duration: 260, yoyo: true, repeat: -1 });
+      o.once('destroy', () => wobble.remove());
+    }
     this.shots.push({ obj: o, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: kind === 'fireball' || kind === 'coldbolt' ? 10 : 9, enemy: true, anim: kind });
   }
 

@@ -1186,4 +1186,6 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
 - **Rei das Abelhas** (`flight/kingbee.ts`): folhas `king_bee_*` feitas em código, **sem coroa** (decisão do dono).
 - Capturas: `scripts/voo/capturar.cjs --base URL --saida PASTA --fases a,b --pactos bat,bee --so tiro,fase,chefe`
   (sirva uma cópia congelada: editar com o Vite aberto recarrega a página).
+- Falas do voo esperam os raios (`FlightScenery.quietFor`), para nenhum balao cobrir a coluna avisada.
+- `semSombra` tambem aceita animacao de varias folhas (`imp_attack`): limpa cada uma.
 - `src/net/match.test.ts` depende de tempo real: com a máquina cheia pode falhar um caso; sozinho passa.

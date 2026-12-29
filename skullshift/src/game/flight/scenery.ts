@@ -10,6 +10,7 @@ const BACK = DEPTH.clouds + 0.7;
 
 interface Scene1 {
   update(p: number, dt: number, time: number): void;
+  quietFor?(ms: number): boolean;
 }
 
 /**
@@ -27,6 +28,11 @@ export class FlightScenery {
 
   update(time: number, dt: number): void {
     this.act?.update(this.w.progress, dt, time);
+  }
+
+  /** Falso se há (ou vai haver nos próximos `ms`) um aviso de perigo do cenário na tela. */
+  quietFor(ms: number): boolean {
+    return this.act?.quietFor?.(ms) ?? true;
   }
 }
 
@@ -51,6 +57,9 @@ class Storm implements Scene1 {
   private struck = false;
   private next = 0;
   private flash = 0;
+  /** Último progresso visto e quanto ele anda por segundo (para prever o próximo raio). */
+  private seen = 0;
+  private rate = 0;
 
   constructor(private w: FlightWorld) {
     const s = w.scene;
@@ -81,6 +90,8 @@ class Storm implements Scene1 {
 
   update(p: number, dt: number, time: number): void {
     // As nuvens passam devagar e, no fim, sobem: o céu abre.
+    if (dt > 0) this.rate += ((p - this.seen) / dt - this.rate) * Math.min(1, dt * 4);
+    this.seen = p;
     const open = ramp(p, 0.9, 1);
     this.clouds.forEach((c, i) => {
       c.x -= (26 + i * 5) * dt;
@@ -99,6 +110,13 @@ class Storm implements Scene1 {
       this.veil.setAlpha(this.flash * 0.18).setVisible(this.flash > 0);
       if (this.flash === 0) for (const c of this.clouds) c.setTint(STORM_TINT);
     }
+  }
+
+  /** As falas esperam o raio cair: nenhum balão ou lembrança cobre a coluna avisada. */
+  quietFor(ms: number): boolean {
+    if (this.t >= 0) return false;
+    const b = BOLTS[this.next];
+    return !b || b.p - this.seen > (Math.max(0, this.rate) * ms) / 1000;
   }
 
   private warn(aim: (typeof BOLTS)[number]['aim']): void {

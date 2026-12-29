@@ -231,7 +231,7 @@ export class BeeFight {
     else if (p === 'danca') end(this.danca());
     else if (p === 'chuva') {
       // Sobe para o canto e deixa o céu inteiro para o mel.
-      rig.goal = { dx: 150, y: rig.w.top + 125, sway: 10 };
+      rig.goal = { dx: 200, y: rig.w.top + 125, sway: 10 };
       rig.pose('aim');
       end(rain(rig, { waves: rig.diff === 'easy' ? 2 : 3, warn: beeWarn('chuva', stage, rig.diff), every: 1000, speed: 330, gap: 2, kind: 'honey' }));
     } else this.mergulho(0, stage >= 2 ? 2 : 1);

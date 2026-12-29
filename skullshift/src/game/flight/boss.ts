@@ -41,7 +41,7 @@ export function shmupBossHp(boss: 'imp' | 'king', pact: 'bat' | 'bee'): number {
 const BOSSES: Record<'imp' | 'bee' | 'bat', BossDef> = {
   imp: { key: 'imp_idle', scale: 3, hitR: 150, touchR: 90, name: 'DIABRETE GIGANTE', title: 'Senhor dos Céus', color: 0xe05a2a, shot: 0xff7a1a, patterns: 4, pools: [[0, 5], [2, 3], [5, 2, 6, 3]] },
   bee: { key: 'king_bee_idle', scale: 2, hitR: 105, touchR: 63, name: 'REI DAS ABELHAS', title: 'Soberano da Colmeia', color: 0xb0306a, shot: 0xffd36b, patterns: 4 },
-  bat: { key: 'king_bat_idle', scale: 2.3, hitR: 115, touchR: 69, name: 'REI DOS MORCEGOS', title: 'Senhor da Noite Eterna', color: 0xa01e30, shot: 0xff4a5a, patterns: 5, pools: [[0, 1], [5, 3], [4, 5, 2, 6, 3]] },
+  bat: { key: 'king_bat_idle', scale: 2.3, hitR: 115, touchR: 69, name: 'REI DOS MORCEGOS', title: 'Senhor da Noite Eterna', color: 0xa01e30, shot: 0xff4a5a, patterns: 5, pools: [[0, 1], [5, 1, 3], [4, 5, 2, 6, 3]] },
 };
 
 /** Animação de cada pose, da melhor para a que sempre existe (nome sem o prefixo do chefe). */

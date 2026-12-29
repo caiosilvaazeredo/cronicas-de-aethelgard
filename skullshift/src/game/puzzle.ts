@@ -101,6 +101,8 @@ export interface PuzzleHost {
   popText(x: number, y: number, text: string, color: string): void;
   /** Beliscão do caranguejo. */
   killPlayer?(p?: Fighter): void;
+  /** R5-08: se existir (história, Fácil e Padrão), o beliscão fere em vez de matar. */
+  hurtPlayer?(p: Fighter, fromX: number): void;
 }
 
 const topOf = (h: number) => FLOOR_Y - h * TILE;
@@ -772,8 +774,17 @@ export class PuzzleSystem {
         this.crabTakes(c);
         this.host.popText(sp.x, c.floor - 110, 'O CARANGUEJO PEGOU A CHAVE!', '#ff9a8a');
       }
-      // Beliscão.
-      for (const q of ps) if (q.alive && !q.invulnerable && !q.zipping && Math.abs(q.x - sp.x) < 34 && q.feet > c.floor - 40 && q.feet <= c.floor + 6) this.host.killPlayer?.(q);
+      this.crabPinch(c, ps);
+    }
+  }
+
+  /** Beliscão: quem encosta no caranguejo leva (R5-08: fere se o host souber ferir, senão morre). */
+  private crabPinch(c: Crab, ps: Fighter[]): void {
+    const sp = c.sprite;
+    for (const q of ps) {
+      if (!q.alive || q.invulnerable || q.zipping || Math.abs(q.x - sp.x) >= 34 || q.feet <= c.floor - 40 || q.feet > c.floor + 6) continue;
+      if (this.host.hurtPlayer) this.host.hurtPlayer(q, sp.x);
+      else this.host.killPlayer?.(q);
     }
   }
 

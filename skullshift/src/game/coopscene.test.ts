@@ -592,6 +592,57 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
   });
 });
 
+describe("gatilho 'apart' (R5-11, coop_3 c2)", () => {
+  const FICOU = 'Fiquei pra trás! Vai na frente, eu...';
+  const VOLTO = 'Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.';
+  const drain = (dir: CoopDirector, n = 1200) => {
+    for (let i = 0; i < n; i++) {
+      step(dir);
+      dir.updateBeats();
+    }
+  };
+
+  it('na chegada nenhuma das duas sai', () => {
+    const { dir, ps, log, setScreen } = setup('coop_3');
+    setScreen(2);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 6 * 64;
+    drain(dir);
+    const texts = log.speak.map((l) => l[1]);
+    expect(texts).not.toContain(FICOU);
+    expect(texts).not.toContain(VOLTO);
+  });
+
+  it("separados sem forma: a do 'f' sai pela boca de quem ficou, e a do 'x' pela de quem foi na frente", () => {
+    const { dir, ps, log, setScreen } = setup('coop_3');
+    setScreen(2);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 6 * 64;
+    drain(dir);
+    // Bolota (P2) vai na frente, sem forma; Pico (P1) fica.
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 17 * 64;
+    drain(dir, 600);
+    expect(log.speak.filter((l) => l[1] === FICOU)).toEqual([[0, FICOU]]);
+    expect(log.speak.filter((l) => l[1] === VOLTO)).toEqual([[1, VOLTO]]);
+  });
+
+  it('sem separação até sair do cenário, as duas são descartadas', () => {
+    const { dir, ps, log, setScreen } = setup('coop_3');
+    setScreen(2);
+    ps[0].x = 2 * W + 5 * 64;
+    ps[1].x = 2 * W + 6 * 64;
+    drain(dir);
+    setScreen(3);
+    ps[0].x = 3 * W + 5 * 64;
+    ps[1].x = 3 * W + 17 * 64;
+    drain(dir);
+    const texts = log.speak.map((l) => l[1]);
+    expect(texts).not.toContain(FICOU);
+    expect(texts).not.toContain(VOLTO);
+  });
+});
+
 describe('testes v1: kit, chão firme, barra do troll', () => {
   it('S1-3: o kit da dupla não tem picareta nem cambalhota', () => {
     expect(coopKit(['carry', 'flip', 'hammer', 'axe', 'pickaxe'])).toEqual(['carry', 'hammer', 'axe']);

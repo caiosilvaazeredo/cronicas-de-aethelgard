@@ -43,7 +43,7 @@ describe('Empório em ondas (R4-08)', () => {
 
   it('com 0 reis, 3 itens à venda; com 1, 5; com 3, os 7', () => {
     expect(U.kingsBeaten()).toBe(0);
-    expect(open()).toEqual(['cloak', 'goldtooth', 'magnet']);
+    expect(open()).toEqual(['candle', 'cloak', 'magnet']); // R5-10
     P.completeLevel(0); // fase comum não conta
     expect(U.kingsBeaten()).toBe(0);
     P.completeLevel(1);
@@ -58,11 +58,11 @@ describe('Empório em ondas (R4-08)', () => {
   it('comprar item trancado devolve false e não desconta ouro', () => {
     const coins = P.getCoins();
     expect(U.buyUpgrade('reflex')).toBe(false);
-    expect(U.buyUpgrade('candle')).toBe(false);
+    expect(U.buyUpgrade('goldtooth')).toBe(false);
     expect(P.getCoins()).toBe(coins);
     expect(U.buyUpgrade('magnet')).toBe(true);
     P.completeLevel(1);
-    expect(U.buyUpgrade('candle')).toBe(true);
+    expect(U.buyUpgrade('goldtooth')).toBe(true);
   });
 
   it('quem já comprou não perde o item', () => {

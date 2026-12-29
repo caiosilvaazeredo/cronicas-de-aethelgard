@@ -92,7 +92,7 @@ let hop;
       const sh = s.shmup;
       const x = sh ? sh.camX : pl.x;
       const alive = sh ? !!sh.alive : pl.alive;
-      return { x, w: s.level.width, alive, deaths: s.deaths, wounds: typeof s.wounds === 'number' ? s.wounds : null, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
+      return { x, y: Math.round(pl.feet ?? pl.y), w: s.level.width, alive, deaths: s.deaths, wounds: typeof s.wounds === 'number' ? s.wounds : null, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
@@ -253,6 +253,8 @@ let hop;
     // Vidas perdidas (s.deaths) e feridas (s.wounds, se o jogo contar à parte) somadas a cada leitura:
     // o portão do rei e o recomeço da fase zeram o contador do jogo.
     let perdidas = 0, prevD = 0, feridas = 0, prevW = 0;
+    // R5-09: onde cada ferida aconteceu [x, y], como o mapa de mortes (para o ajuste por trecho).
+    const listaFeridas = [];
     while (Date.now() - t0 < SECS * 1000) {
       st = await state().catch(() => null);
       if (st) {
@@ -263,7 +265,13 @@ let hop;
         lastX = st.x;
         if (st.deaths > prevD) perdidas += st.deaths - prevD;
         prevD = st.deaths ?? 0;
-        if (st.wounds !== null) { if (st.wounds > prevW) feridas += st.wounds - prevW; prevW = st.wounds; }
+        if (st.wounds !== null) {
+          if (st.wounds > prevW) {
+            feridas += st.wounds - prevW;
+            for (let k = prevW; k < st.wounds; k++) listaFeridas.push([Math.round(st.x), st.y]);
+          }
+          prevW = st.wounds;
+        }
         // Lido na história (fases de rei), logo depois de o portão fechar.
         if (rei && st.arena && vidasNaArena === null)
           vidasNaArena = await p.evaluate(async (lv) => {
@@ -278,15 +286,20 @@ let hop;
       await turn(st);
     }
     for (const k of ['d', 'a', 'Shift', 'q', 's', 'w', 'j']) await kb.up(k).catch(() => {});
-    if (st && st.deaths > prevD) perdidas += st.deaths - prevD;
     const fin = (await state().catch(() => null)) ?? st ?? {};
+    // R5-09: a última leitura (não a do turno anterior) fecha a conta.
+    if (fin.deaths > prevD) perdidas += fin.deaths - prevD;
+    if (fin.wounds > prevW) { feridas += fin.wounds - prevW; for (let k = prevW; k < fin.wounds; k++) listaFeridas.push([Math.round(fin.x), fin.y]); }
     const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
     // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
     const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
     // R4-12: cada morte [x, y, causa], para os aceites por trecho ("nenhuma morte de água em x < 1280").
     const lista = await p.evaluate((id) => { try { return JSON.parse(localStorage.getItem('skullshift.deaths.v1') || '{}')[id] ?? []; } catch { return []; } }, id).catch(() => []);
+    // R5-09: o portão do rei (R4-06) e o fim da fase zeram `deaths` e `wounds` no jogo; uma morte entre duas
+    // leituras some da soma. Cada morte do mapa e cada ferida gastaram uma vida: a soma não fica abaixo delas.
+    perdidas = Math.max(perdidas, lista.length + feridas);
     report.push({
-      lv, id, rodada: RODADA, semente: seed, causas, lista, vidasNaArena, rei,
+      lv, id, rodada: RODADA, semente: seed, causas, lista, listaFeridas, vidasNaArena, rei,
       progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
       // Mortes de verdade: o mapa de mortes do jogo (só grava quando a caveira morre). As feridas do mar
       // (R4-02) tiram vida mas não matam: vão em `feridas` (s.wounds; sem ele, vidas perdidas − mortes).

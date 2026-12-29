@@ -6,6 +6,8 @@
 // Uso (com o jogo rodando, de preferência uma cópia congelada):
 //   node scripts/qualidade/coletar.cjs --base http://localhost:5175 --saida validacao/qualidade/rodada-1
 //   [--so dados,sensacao,telas,fases,robos] [--fases id1,id2] [--segundos 6] [--repeticoes 3]
+//   [--anterior validacao/qualidade/rodada-N]  (R5-03: compara as fases paradas com a coleta anterior)
+//   Só a comparação, sobre uma coleta pronta: --so comparar --anterior rodada-4 --saida validacao/qualidade/rodada-5
 // Saída (fora do git): dados.json, sensacao.json, capturas/, robos/, erros.txt, resumo.md
 'use strict';
 const { chromium } = require('playwright');
@@ -21,6 +23,13 @@ const SO = arg('so', 'dados,sensacao,telas,fases,robos').split(',');
 // 20 s por fase: com 6 s os robôs só viam o começo de cada fase (rodada 1).
 const SECS = Number(arg('segundos', 20));
 const FASES = arg('fases', null);
+// R5-03: coleta anterior (caminho a partir da raiz, ou só "rodada-N" dentro de validacao/qualidade).
+const ANTERIOR = (() => {
+  const a = arg('anterior', null);
+  if (!a) return null;
+  const d = path.resolve(ROOT, a);
+  return fs.existsSync(d) ? d : path.resolve(ROOT, 'validacao/qualidade', a);
+})();
 fs.mkdirSync(OUT, { recursive: true });
 const erros = [];
 const log = (s) => { console.log(s); fs.appendFileSync(path.join(OUT, 'resumo.md'), s + '\n'); };
@@ -185,6 +194,11 @@ const REPETE = [
   'woods', 'mineentry', 'swampedge', 'gnomeking', 'goblinking', 'lizardking',
   'forgegate', 'chase', 'key3', 'lavatide', 'geysers', 'forgegun', 'obsidian', 'anvil', 'magma', 'volcano',
   'moss', 'cloudcastle',
+  // R5-03: as fases da picareta e as paradas novas da rodada 5
+  'key2', 'key4', 'key5', 'mushrooms',
+  // R5-05 (a Pradaria comparada com a Lagoa), R5-06 e R5-07 (arenas "limpe a área")
+  'lilypads', 'swamptide', 'poisonmarsh', 'fisherman', 'deeplagoon', 'swampgun', 'mangrove', 'lizardvillage',
+  'treetops', 'treasury', 'wingcastle', 'gnomevillage',
 ];
 const REPS = Number(arg('repeticoes', 3));
 const mediana = (a) => { const o = [...a].sort((x, y) => x - y); const n = o.length; return n ? (n % 2 ? o[(n - 1) / 2] : (o[n / 2 - 1] + o[n / 2]) / 2) : null; };
@@ -211,6 +225,9 @@ function juntarRepeticoes(dir, perfis) {
         // Mortes (o aceite conta só estas) e feridas do mar (R4-02: tiram vida, não matam), em colunas à parte.
         n: rs.length, mortes, mortesMed: mediana(mortes), mortesMax: Math.max(...mortes),
         feridas: rs.map((r) => r.feridas ?? 0), feridasMed: mediana(rs.map((r) => r.feridas ?? 0)),
+        // R5-09: vidas gastas (mortes + feridas) por rodada, e onde cada ferida aconteceu.
+        vidasMed: mediana(rs.map((r) => r.mortes + (r.feridas ?? 0))),
+        listaFeridas: rs.map((r) => r.listaFeridas ?? []),
         progressoMed: mediana(rs.map((r) => r.progresso)), causasMed: causas,
         // Trechos de 320 px: mediana de mortes em cada um (0 nas rodadas em que não apareceu).
         hotMed: Object.fromEntries(Object.entries(hot).map(([x, ns]) => [x, mediana([...ns, ...Array(rs.length - ns.length).fill(0)])]).filter(([, n]) => n > 0)),
@@ -219,13 +236,69 @@ function juntarRepeticoes(dir, perfis) {
     }));
   }
   fs.writeFileSync(path.join(dir, 'mediana.json'), JSON.stringify(out, null, 1));
-  const linhas = ['perfil       fase            n  mortes(med/max)  feridas(med)  progresso  causas(med)            vidasNaArena'];
+  const linhas = ['perfil       fase            n  mortes(med/max)  feridas(med)  vidas(med)  progresso  causas(med)            vidasNaArena'];
   for (const [pf, fases] of Object.entries(out))
     for (const [id, r] of Object.entries(fases)) if (r.n > 1)
-      linhas.push(`${pf.padEnd(12)} ${id.padEnd(15)} ${r.n}  ${String(r.mortesMed).padStart(5)}/${String(r.mortesMax).padEnd(9)} ${String(r.feridasMed).padStart(12)}  ${String(r.progressoMed).padStart(8)}%  ${JSON.stringify(r.causasMed).padEnd(22)} ${r.vidasNaArena ? r.vidasNaArena.join(',') : ''}`);
+      linhas.push(`${pf.padEnd(12)} ${id.padEnd(15)} ${r.n}  ${String(r.mortesMed).padStart(5)}/${String(r.mortesMax).padEnd(9)} ${String(r.feridasMed).padStart(12)}  ${String(r.vidasMed).padStart(10)}  ${String(r.progressoMed).padStart(8)}%  ${JSON.stringify(r.causasMed).padEnd(22)} ${r.vidasNaArena ? r.vidasNaArena.join(',') : ''}`);
   fs.writeFileSync(path.join(dir, 'mediana.txt'), linhas.join('\n') + '\n');
   return out;
 }
+// ---------- R5-03: fases novas paradas e quedas grandes, contra a coleta anterior ----------
+const PARADO = (r) => r.travadoMax >= 8 && r.progresso < 15; // a mesma regra do resumo.py
+const lerJson = (f) => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null);
+/** Progresso por perfil e fase: a mediana das repetições, se houver, senão a rodada 0. */
+function progressos(dir, perfis) {
+  const med = lerJson(path.join(dir, 'mediana.json')) ?? {};
+  const out = {};
+  for (const pf of perfis) {
+    out[pf] = {};
+    for (const r of lerJson(path.join(dir, `rel_${pf}.json`)) ?? []) out[pf][r.id] = r.progresso;
+    for (const [id, m] of Object.entries(med[pf] ?? {})) if (m.n > 1) out[pf][id] = m.progressoMed;
+  }
+  return out;
+}
+/** Fases paradas de uma coleta: pelo rel_<perfil>.json (rodada 0) ou, sem ele, pelo resumo.txt. */
+function paradas(dir, perfis) {
+  const st = {};
+  let achou = false;
+  for (const pf of perfis) {
+    const rel = lerJson(path.join(dir, `rel_${pf}.json`));
+    if (!rel) continue;
+    achou = true;
+    for (const r of rel) if (PARADO(r)) (st[r.id] ??= []).push(pf);
+  }
+  if (achou) return st;
+  const txt = fs.existsSync(path.join(dir, 'resumo.txt')) ? fs.readFileSync(path.join(dir, 'resumo.txt'), 'utf8') : '';
+  const bloco = txt.split('POUCO PROGRESSO E PARADO')[1] ?? '';
+  for (const m of bloco.matchAll(/^- (\S+) \[(.*)\]$/gm)) st[m[1]] = m[2].split(',').map((x) => x.trim().replace(/'/g, ''));
+  return st;
+}
+function comparar(dir, perfis) {
+  if (!ANTERIOR) return;
+  const ant = path.join(ANTERIOR, 'robos');
+  const agora = paradas(dir, perfis);
+  const antes = paradas(ant, perfis);
+  const novas = Object.entries(agora).filter(([id]) => !antes[id]).map(([id, ps]) => `${id} [${ps.join(', ')}]`);
+  const pa = progressos(ant, perfis);
+  const pn = progressos(dir, perfis);
+  const quedas = [];
+  for (const pf of perfis) for (const [id, v] of Object.entries(pn[pf])) {
+    const v0 = pa[pf]?.[id];
+    if (v0 !== undefined && v0 - v >= 40) quedas.push(`${id} ${pf} ${v0}→${v}`);
+  }
+  const topo = [`FASES NOVAS PARADAS: ${novas.length ? novas.join('; ') : 'nenhuma'}`,
+    `QUEDA GRANDE: ${quedas.length ? quedas.join('; ') : 'nenhuma'}`,
+    `(comparado com ${path.relative(ROOT, ANTERIOR)})`, ''];
+  const f = path.join(dir, 'resumo.txt');
+  // Rodar de novo troca o topo antigo, sem empilhar.
+  const resto = (fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '').split('\n');
+  while (resto.length && /^(FASES NOVAS PARADAS:|QUEDA GRANDE:|\(comparado com )/.test(resto[0])) resto.shift();
+  while (resto.length && resto[0] === '') resto.shift();
+  fs.writeFileSync(f, topo.join('\n') + '\n' + resto.join('\n'));
+  log(`- comparar: ${topo[0]} | ${quedas.length} quedas grandes (contra ${path.relative(ROOT, ANTERIOR)})`);
+}
+async function compararPronto() { comparar(path.join(OUT, 'robos'), ['agressivo', 'cauteloso', 'explorador']); }
+
 async function robos() {
   const dir = path.join(OUT, 'robos'); fs.mkdirSync(dir, { recursive: true });
   const perfis = ['agressivo', 'cauteloso', 'explorador'];
@@ -242,10 +315,13 @@ async function robos() {
     await Promise.all(perfis.map((pf) => rodar(process.execPath, [path.join(ROOT, 'scripts/bots/bot.cjs'), pf, String(SECS), '0', '0', `${pf}_r${k}`, String(k)], { cwd: dir, env: rep })
       .then((r) => fs.writeFileSync(path.join(dir, `log_${pf}_r${k}.txt`), r.o))));
   juntarRepeticoes(dir, perfis);
+  comparar(dir, perfis);
   log(`- robos: ${perfis.join(', ')} (${SECS} s por fase, ${REPS} rodadas com semente); resumo em robos/resumo.txt, mediana em robos/mediana.txt`);
 }
 
 (async () => {
+  // Só a comparação (--so comparar) não apaga o resumo.md da coleta pronta.
+  if (SO.join() === 'comparar') { await compararPronto(); return; }
   fs.writeFileSync(path.join(OUT, 'resumo.md'), `# Evidências da rodada (${new Date().toISOString()})\n\nBase: ${BASE}\n\n`);
   for (const [k, fn] of [['dados', dados], ['sensacao', sensacao], ['telas', telas], ['fases', fases], ['robos', robos]]) {
     if (!SO.includes(k)) continue;

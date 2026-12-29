@@ -51,7 +51,7 @@ export const UPGRADES: Upgrade[] = [
     name: 'Vela Extra',
     icon: 'torch_item',
     price: 40,
-    after: 1,
+    // R5-10: a Vela Extra chega na 1ª onda (ajuda quem está começando).
     how: 'Uma vida a mais em cada fase antes de ela recomeçar.',
     sign: 'Béé. (Não deixe apagar.)',
   },
@@ -86,6 +86,8 @@ export const UPGRADES: Upgrade[] = [
     name: 'Dente de Ouro',
     icon: 'gold',
     price: 45,
+    // R5-10: o Dente de Ouro vem depois do 1º rei (troca de lugar com a Vela Extra).
+    after: 1,
     how: 'Inimigos derrotados dão o dobro de ouro.',
     sign: 'Béé. (Bom negócio. Para mim.)',
   },

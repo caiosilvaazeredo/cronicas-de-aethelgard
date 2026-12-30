@@ -1,13 +1,28 @@
 import Phaser from 'phaser';
 import { say } from './buttons';
 import { noTr, tr } from '../i18n';
-import { BODY_FONT, DEPTH, FONT } from '../config';
+import { BODY_FONT, DEPTH, FONT, VIEW } from '../config';
 import { textPx } from './settings';
 import { worldPx } from '../ui/fit';
 
 const INK = 0x1d1a2b;
 /** Altura (px de tela) da faixa do alto do HUD que o balão não cobre. */
 const HUD_TOP = 44;
+/**
+ * Canto de cima do HUD de quem joga sozinho (avatar, vidas e RESERVA), em px de tela: o `Hud` preenche e o
+ * balão desvia. Zerado quando não há esse bloco (2 jogadores, sem RESERVA).
+ */
+export const hudCorner = { right: 0, bottom: 0 };
+
+/**
+ * Tira o balão de cima do canto do HUD: desliza para a direita dele ou, sem lugar, desce abaixo dele.
+ * Recebe e devolve o lado esquerdo e o topo do balão, em px do mundo contados do canto da câmera.
+ */
+export function dodgeCorner(left: number, top: number, w: number, viewW: number, right: number, bottom: number): { left: number; top: number } {
+  if (left >= right || top >= bottom) return { left, top };
+  if (right + w <= viewW) return { left: right, top };
+  return { left, top: bottom };
+}
 
 /**
  * Balão de fala em pixel art que segue alguém no mundo: borda escura, fundo creme,
@@ -61,7 +76,7 @@ export class SpeechBubble {
     const panel = scene.add.container(0, 0, [g, body, plate, tag]);
     this.box = scene.add.container(0, 0, [tail, panel]).setDepth(DEPTH.fx + 3).setScale(0.6).setAlpha(0);
     scene.tweens.add({ targets: this.box, scale: 1, alpha: 1, duration: 180, ease: 'Back.easeOut' });
-    this.follow = () => {
+    const place = () => {
       const a = this.anchor();
       this.box.setPosition(Math.round(a.x), Math.round(a.y));
       // O balão não sai da tela: desliza para dentro e o rabicho continua apontando para quem fala.
@@ -95,6 +110,25 @@ export class SpeechBubble {
       const right = a.x + side + w / 2 + 12 <= view.right;
       const px = right ? side : -side;
       panel.x = Math.round(Phaser.Math.Clamp(a.x + px, view.x + half, view.right - half) - a.x);
+    };
+    this.follow = () => {
+      place();
+      const cam = scene.cameras.main;
+      if (!hudCorner.right || cam.y !== 0) return;
+      const view = cam.worldView;
+      const k = view.width / VIEW.w;
+      const x = this.box.x + panel.x;
+      const y = this.box.y + panel.y;
+      // 12 px de folga; o topo do balão conta a plaquinha do nome.
+      const lead = ph / 2 + 2;
+      const l = x + x0 - 12 - view.x;
+      const t = y + y0 - lead - view.y;
+      const to = dodgeCorner(l, t, w + 24, view.width, hudCorner.right * k, hudCorner.bottom * k);
+      if (to.left === l && to.top === t) return;
+      panel.x = Math.round(panel.x + to.left - l);
+      panel.y = Math.round(panel.y + to.top - t);
+      // O rabicho só fica enquanto ainda nasce do balão.
+      if (to.top !== t || Math.abs(panel.x) > w / 2 - 20) tail.setVisible(false);
     };
     this.follow();
     scene.events.on('update', this.follow);

@@ -123,7 +123,7 @@ export class ShopScene extends Phaser.Scene {
   private nameText!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
   /** Botão COMPRAR (R5-12: fica cinza e diz TRANCADO na carta que ainda não chegou). */
-  private buyBtn?: { g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; locked?: boolean };
+  private buyBtn?: { g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; label?: string };
   private sheep!: Phaser.GameObjects.Sprite;
   private ear!: Phaser.GameObjects.Ellipse;
   private merchant!: Phaser.GameObjects.Sprite;
@@ -421,19 +421,19 @@ export class ShopScene extends Phaser.Scene {
     this.buyBtn = { g, t: boxTr(t, w - 24), w };
   }
 
-  /** Repinta o COMPRAR: amarelo à venda, cinza `0x9a8f80` com "TRANCADO" na carta que não chegou. */
-  private paintBuy(locked: boolean): void {
+  /** Repinta o COMPRAR: amarelo à venda, cinza `0x9a8f80` com "TRANCADO" na carta que não chegou ou "COMPRADO". */
+  private paintBuy(label: 'COMPRAR' | 'TRANCADO' | 'COMPRADO'): void {
     const b = this.buyBtn;
-    if (!b || b.locked === locked) return;
-    b.locked = locked;
-    const color = locked ? 0x9a8f80 : 0xffe066;
+    if (!b || b.label === label) return;
+    b.label = label;
+    const color = label !== 'COMPRAR' ? 0x9a8f80 : 0xffe066;
     const h = 58;
     // As mesmas formas do pillButton (contorno, sombra e face).
     b.g.clear();
     b.g.fillStyle(ICON_INK).fillRoundedRect(-b.w / 2 - 4, -h / 2 - 4, b.w + 8, h + 14, 16);
     b.g.fillStyle(Phaser.Display.Color.ValueToColor(color).darken(25).color).fillRoundedRect(-b.w / 2, -h / 2 + 6, b.w, h, 12);
     b.g.fillStyle(color).fillRoundedRect(-b.w / 2, -h / 2, b.w, h, 12);
-    b.t.setText(locked ? tr('TRANCADO') : tr('COMPRAR'));
+    b.t.setText(tr(label));
   }
 
   /** Teclado, controle e o primeiro estado (comum aos dois layouts). */
@@ -501,7 +501,7 @@ export class ShopScene extends Phaser.Scene {
     const wait = hasUpgrade(u.id) ? 0 : kingsToUnlock(u, kings);
     this.nameText.setText(u.name);
     wrapFit(this.howText.setText(this.about(this.sel)), this.howBox[0], this.howBox[1], this.howFont);
-    this.paintBuy(wait > 0);
+    this.paintBuy(hasUpgrade(u.id) ? 'COMPRADO' : wait > 0 ? 'TRANCADO' : 'COMPRAR');
   }
 
   private buy(): void {

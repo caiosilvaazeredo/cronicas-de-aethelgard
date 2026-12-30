@@ -4,6 +4,7 @@ import Phaser from 'phaser';
 import { DEPTH, FONT, H, PORTRAIT, W } from '../config';
 import { Px } from '../ui/pixelart';
 import { boxTr, tr } from '../i18n';
+import { hudCorner } from './speech';
 import { cssScale, fpx, legible, tapSize } from '../ui/fit';
 
 /** bottom: deitado (como o mockup) · top: deitado com botões de toque · portrait: em pé. */
@@ -62,6 +63,7 @@ export class Hud {
     const pad = portrait ? PORTRAIT.topPad : 0;
     const small = compact && style === 'bottom';
     solo = solo && !sp && players.length === 1;
+    hudCorner.right = hudCorner.bottom = 0;
     // Em pé com 1 jogador: retrato, nome e vidas maiores (a metade direita do topo está livre).
     const big = portrait && solo;
     const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : small ? H - 54 : H - 86;
@@ -238,6 +240,12 @@ export class Hud {
     const left = slot.label.x;
     const bx = left + Math.max(slot.label.width, L.x - left + width) + 22 + b.size / 2;
     b.box.setX(L.menuGap && bx + b.size / 2 > W / 2 - 120 ? W / 2 + 150 + b.size / 2 : bx);
+    // No toque deitado, este bloco divide o alto da tela com a ação: o balão de fala desvia dele.
+    if (L.few) {
+      const half = Math.max(b.size, b.tag.visible ? b.tag.width : 0) / 2;
+      hudCorner.right = b.box.x + half;
+      hudCorner.bottom = b.box.y + b.size / 2 + (b.tag.visible && b.tag.y > 0 ? b.tag.height + 4 : 0);
+    }
   }
 
   /** Troca o avatar com uma animação de "pop". */

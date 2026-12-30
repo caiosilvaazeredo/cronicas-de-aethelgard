@@ -638,6 +638,8 @@ export class GameScene extends Phaser.Scene {
             win: (n) => this.storyWin(`${def.winText ?? 'Porta aberta!'}   ·   Presentes: ${n}/3`),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
             killPlayer: () => this.killFighter(this.players[0], null, 'hazard'),
+            // R5-08: como o mar (R4-02), no Fácil e no Padrão da história o beliscão do caranguejo fere.
+            hurtPlayer: this.mode === 'story' && getDifficulty() !== 'hard' ? (p, fromX) => this.hurtByHazard(p, fromX) : undefined,
           },
           def.puzzle,
         );

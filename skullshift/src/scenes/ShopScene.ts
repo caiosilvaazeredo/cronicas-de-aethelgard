@@ -9,11 +9,11 @@ import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { compact, fpx, legible } from '../ui/fit';
 import { innerPx, modeHint, tagPx, wrapFit } from '../ui/boxtext';
-import { boxTr, noTr, tr, trf } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { finishBeasts, queueBeasts } from '../game/lazytex';
 import { makeShopArt } from '../ui/shopart';
 import { Px } from '../ui/pixelart';
+import { boxTr, noTr, tr, trf } from '../i18n';
 
 // Ícones próprios do Empório (Reflexo de Osso e Manto de Nuvem) em pixel art, na grade do `bone`
 // original: contorno escuro, 3 tons por cor e luz de cima à esquerda. Legíveis sobre o creme do
@@ -122,6 +122,8 @@ export class ShopScene extends Phaser.Scene {
   private signText!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
   private howText!: Phaser.GameObjects.Text;
+  /** Botão COMPRAR (R5-12: fica cinza e diz TRANCADO na carta que ainda não chegou). */
+  private buyBtn?: { g: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; locked?: boolean };
   private sheep!: Phaser.GameObjects.Sprite;
   private ear!: Phaser.GameObjects.Ellipse;
   private merchant!: Phaser.GameObjects.Sprite;
@@ -144,6 +146,7 @@ export class ShopScene extends Phaser.Scene {
     this.sel = data.sel ?? 0;
     this.said = data.said ?? '';
     this.cards = [];
+    this.buyBtn = undefined;
     this.prevPad = { l: true, r: true, u: true, d: true, a: true, b: true };
   }
 
@@ -332,7 +335,8 @@ export class ShopScene extends Phaser.Scene {
     const lockText = this.add.text(ix, by, '', { fontFamily: BODY_FONT, fontSize: innerPx(P ? 17 : 15, S), color: '#fff7dc', align: 'center' }).setOrigin(0.5);
     boxTr(lockText, bw - 8);
     const band = this.add.rectangle(ix, by, bw, flat ? 26 : P ? 24 : 22, 0x10223a, 0.82);
-    const lock = this.add.container(0, 0, [band, this.add.image(ix, iy - (P ? 6 : 8), 'icon_lock').setScale(P ? 0.8 : 1), lockText]).setVisible(false);
+    // R5-12: o cadeado sobe e deixa à vista a metade de baixo do ícone apagado.
+    const lock = this.add.container(0, 0, [band, this.add.image(ix, iy - (flat ? 8 : P ? 20 : 30), 'icon_lock').setScale(P ? 0.8 : 1), lockText]).setVisible(false);
     const box = this.add.container(x, cy, [...items, icon, name, tag, lock]).setScale(S);
     frame.setInteractive({ useHandCursor: true }).on('pointerdown', () => (this.sel === i ? this.buy() : this.select(i)));
     this.cards.push({ box, frame, tag, icon, lock, lockText });
@@ -357,7 +361,7 @@ export class ShopScene extends Phaser.Scene {
     this.howFont = legible(18);
     const big = h > 100;
     this.howBox = [w - (big ? 270 : 240), h - 48];
-    hotkey(this, pillButton(this, W / 2 + w / 2 - (big ? 124 : 110), py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(big ? 1.1 : 0.85), 'ENTER', PAD.A);
+    this.keepBuy(hotkey(this, pillButton(this, W / 2 + w / 2 - (big ? 124 : 110), py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(big ? 1.1 : 0.85), 'ENTER', PAD.A), 190);
   }
   private howBox: [number, number] = [760, 52];
   private howFont = 18;
@@ -407,8 +411,29 @@ export class ShopScene extends Phaser.Scene {
     this.add.rectangle(W / 2, py + ph / 2, pw, ph, 0x10223a, 0.92).setStrokeStyle(4, 0xfff7dc, 0.8);
     this.nameText = this.add.text(W / 2 - pw / 2 + 36, py + 26, '', { fontFamily: FONT, fontSize: `${nameH}px`, color: '#ffe066' });
     this.howText.setY(py + 30 + nameH * 1.35);
-    hotkey(this, pillButton(this, W / 2, bottom - 26 - 34 * btn, 'COMPRAR', () => this.buy(), 220, 0xffe066).setScale(btn), 'ENTER', PAD.A);
+    this.keepBuy(hotkey(this, pillButton(this, W / 2, bottom - 26 - 34 * btn, 'COMPRAR', () => this.buy(), 220, 0xffe066).setScale(btn), 'ENTER', PAD.A), 220);
     this.finishCreate();
+  }
+
+  /** Guarda o desenho e o rótulo do botão COMPRAR para trocar a cor e o texto dele em `select`. */
+  private keepBuy(btn: Phaser.GameObjects.Container, w: number): void {
+    const [g, t] = btn.list as [Phaser.GameObjects.Graphics, Phaser.GameObjects.Text];
+    this.buyBtn = { g, t: boxTr(t, w - 24), w };
+  }
+
+  /** Repinta o COMPRAR: amarelo à venda, cinza `0x9a8f80` com "TRANCADO" na carta que não chegou. */
+  private paintBuy(locked: boolean): void {
+    const b = this.buyBtn;
+    if (!b || b.locked === locked) return;
+    b.locked = locked;
+    const color = locked ? 0x9a8f80 : 0xffe066;
+    const h = 58;
+    // As mesmas formas do pillButton (contorno, sombra e face).
+    b.g.clear();
+    b.g.fillStyle(ICON_INK).fillRoundedRect(-b.w / 2 - 4, -h / 2 - 4, b.w + 8, h + 14, 16);
+    b.g.fillStyle(Phaser.Display.Color.ValueToColor(color).darken(25).color).fillRoundedRect(-b.w / 2, -h / 2 + 6, b.w, h, 12);
+    b.g.fillStyle(color).fillRoundedRect(-b.w / 2, -h / 2, b.w, h, 12);
+    b.t.setText(locked ? tr('TRANCADO') : tr('COMPRAR'));
   }
 
   /** Teclado, controle e o primeiro estado (comum aos dois layouts). */
@@ -424,7 +449,10 @@ export class ShopScene extends Phaser.Scene {
     this.input.on('pointerdown', () => (this.idleAt = this.time.now));
     if (this.turned) this.write(this.said);
     else this.say('Ehehe... Bem-vindo, forasteiro. O que vai levar?');
-    this.select(this.sel);
+    // R5-12: o cursor abre na 1ª carta à venda (nem trancada nem comprada); se não houver, na 0.
+    const kings = kingsBeaten();
+    const open = UPGRADES.findIndex((u) => !hasUpgrade(u.id) && kingsToUnlock(u, kings) === 0);
+    this.select(this.lastData.sel ?? Math.max(0, open));
     if (!this.turned) this.cameras.main.fadeIn(250, 14, 26, 43);
   }
 
@@ -466,11 +494,14 @@ export class ShopScene extends Phaser.Scene {
         const n = u.after ?? 0;
         c.lockText.setText(n === 1 ? '1 rei' : `${n} reis`);
       }
-      c.box.setScale((k === this.sel ? 1.08 : 1) * this.cardScale).setDepth(k === this.sel ? 2 : 1);
+      // Em pé as cartas ficam lado a lado com pouca folga: a escolhida cresce só 1,04 (não cobre a vizinha).
+      c.box.setScale((k === this.sel ? (VIEW.portrait ? 1.04 : 1.08) : 1) * this.cardScale).setDepth(k === this.sel ? 2 : 1);
     });
     const u = UPGRADES[this.sel];
+    const wait = hasUpgrade(u.id) ? 0 : kingsToUnlock(u, kings);
     this.nameText.setText(u.name);
     wrapFit(this.howText.setText(this.about(this.sel)), this.howBox[0], this.howBox[1], this.howFont);
+    this.paintBuy(wait > 0);
   }
 
   private buy(): void {

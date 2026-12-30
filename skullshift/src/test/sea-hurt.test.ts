@@ -133,3 +133,32 @@ describe('ferida não é morte (R4-02, volta 2)', () => {
     expect(hazardOutcome(Infinity, 99)).toBe('wound');
   });
 });
+
+describe('beliscão do caranguejo fere (R5-08)', () => {
+  type Pinch = (c: unknown, ps: unknown[]) => void;
+  const pinchWith = async (withHurt: boolean) => {
+    const { PuzzleSystem } = await import('../game/puzzle');
+    const kills: unknown[] = [];
+    const hurts: Array<[unknown, number]> = [];
+    const host = {
+      killPlayer: (p: unknown) => void kills.push(p),
+      hurtPlayer: withHurt ? (p: unknown, fromX: number) => void hurts.push([p, fromX]) : undefined,
+    };
+    const crab = { sprite: { x: 500 }, floor: FLOOR_Y };
+    const hero = { x: 510, feet: FLOOR_Y, alive: true, invulnerable: false, zipping: false };
+    (PuzzleSystem.prototype as unknown as { crabPinch: Pinch }).crabPinch.call({ host }, crab, [hero]);
+    return { kills, hurts, hero };
+  };
+
+  it('com hurtPlayer, o caranguejo chama só ele (e diz de onde veio)', async () => {
+    const { kills, hurts, hero } = await pinchWith(true);
+    expect(kills).toHaveLength(0);
+    expect(hurts).toEqual([[hero, 500]]);
+  });
+
+  it('sem hurtPlayer (coop, Versus, Difícil), chama killPlayer', async () => {
+    const { kills, hurts } = await pinchWith(false);
+    expect(kills).toHaveLength(1);
+    expect(hurts).toHaveLength(0);
+  });
+});

@@ -1,0 +1,17 @@
+{
+  "dono": "qa-roteiro",
+  "item": "R5-11 (coop_3 c2: fala do casulo vira gatilho 'apart')",
+  "nota": "PT-BR é a chave; EN e os outros idiomas ficam para o retext.py do qa-verificador.",
+  "trocas": [
+    {
+      "antigo": "Pico! Fiquei presa no casulo! Vai na frente, eu...",
+      "novo": "Fiquei pra trás! Vai na frente, eu...",
+      "onde": "src/data/coop.ts"
+    },
+    {
+      "antigo": "Cala a boca que eu tô voltando. Regra nova da mina: goblin volta.",
+      "novo": "Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.",
+      "onde": "src/data/coop.ts"
+    }
+  ]
+}

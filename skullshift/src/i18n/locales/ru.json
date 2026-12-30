@@ -3338,5 +3338,11 @@
 "toque de novo para ir": "коснись ещё раз",
 "Encoste nas ovelhas! ◀ ▶ para andar, ▲ para pular.": "Коснись овец! ◀ ▶ — идти, ▲ — прыгать.",
 "Encoste nas ovelhas! ◀ ▶ para andar, PULA para pular.": "Коснись овец! ◀ ▶ — идти, ПРЫГ — прыгать.",
-"Tempo: {0}   ·   Ovelhas: {1}": "Время: {0}   ·   Овцы: {1}"
+"Tempo: {0}   ·   Ovelhas: {1}": "Время: {0}   ·   Овцы: {1}",
+"A chave está no alto da torre. Picareta: encoste na parede e suba 2 blocos de cada vez.": "Ключ на вершине башни. Кирка: прижмись к стене и лезь по 2 блока.",
+"De copa em copa:\nsem correr!": "С кроны на крону:\nне беги!",
+"Derrote todos:\no portão abre.": "Победи всех:\nворота откроются.",
+"TRANCADO": "ЗАКРЫТО",
+"Fiquei pra trás! Vai na frente, eu...": "Я позади! Иди вперёд, я...",
+"Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.": "Молчи, я возвращаюсь. Здесь никого не бросают."
 }

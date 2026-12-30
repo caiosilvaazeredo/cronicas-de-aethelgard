@@ -34,18 +34,20 @@ export const COOP_SPEAKER_NAME: Record<CoopSpeaker, string> = {
  *   'v' = visão de longe: sem balão de personagem; legenda curta no alto da tela enquanto algo
  *         aparece no horizonte (usada uma vez só, em coop_3, para o Xamã e a caveira pequena)
  *   Falante relativo (C1/C5, rodada 4): quem é decide a cena no momento do gatilho.
- *   'x' = quem jogou a forma ('pass') / quem foi na frente ('split' e 'arrive': o de maior x)
- *   'f' = quem pegou a forma ('pass') / quem ficou para trás ('split' e 'arrive')
+ *   'x' = quem jogou a forma ('pass') / quem foi na frente ('split', 'apart' e 'arrive': o de maior x)
+ *   'f' = quem pegou a forma ('pass') / quem ficou para trás ('split', 'apart' e 'arrive')
  * 4º campo opcional, o gatilho (padrão 'arrive'):
  *   'arrive' = quando a câmera chega no cenário (como sempre foi)
  *   'pass'   = depois do primeiro passe pego neste cenário
  *   'split'  = quando os dois estão separados neste cenário (vivos, a COOP_SPLIT_PX ou mais um do outro) e o
  *              da frente está numa forma; o falante é lido na hora da fala
+ *   'apart'  = como 'split', mas sem exigir forma: basta os dois vivos a COOP_SPLIT_PX ou mais um do outro
+ *              (usada em coop_3 c2: um ficou para trás, o outro volta)
  *   Uma fala com gatilho que não aconteceu até a câmera sair do cenário é descartada.
  * Cenários de 0 a 3 (toda fase do coop tem pelo menos 4).
  */
 export type CoopBeatKind = 'p' | 'b' | 'd' | 'v' | 'x' | 'f';
-export type CoopBeatOn = 'arrive' | 'pass' | 'split';
+export type CoopBeatOn = 'arrive' | 'pass' | 'split' | 'apart';
 export type CoopBeat = [screen: number, kind: CoopBeatKind, text: string, on?: CoopBeatOn];
 
 export const COOP_BEAT_SPEAKER: Record<CoopBeatKind, CoopSpeaker | null> = {
@@ -92,8 +94,8 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'p', 'Elo não gosta de nada, é um pedaço de ferro! ...Esfriou mesmo.'],
     [1, 'p', 'Fica com a aranha, tu tá do lado das teias! Não, me devolve! Toma de novo!'],
     [1, 'b', 'Passou, voltou, passou. Três vezes. Eu já estou tonta de ter oito pernas.'],
-    [2, 'b', 'Pico! Fiquei presa no casulo! Vai na frente, eu...'],
-    [2, 'p', 'Cala a boca que eu tô voltando. Regra nova da mina: goblin volta.'],
+    [2, 'f', 'Fiquei pra trás! Vai na frente, eu...', 'apart'],
+    [2, 'x', 'Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.', 'apart'],
     [3, 'v', 'Longe, do outro lado da ilha: uma nuvem roxa baixa. E uma caveira pequena embaixo dela.'],
     [3, 'b', 'Você viu? Lá longe. Alguém de roxo. E um... esqueleto andando?'],
     [3, 'p', 'Não vi nada. Ninguém viu nada. Anda, que o troll fica pra lá.'],

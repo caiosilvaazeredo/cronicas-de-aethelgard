@@ -117,6 +117,10 @@ export class Fighter {
   private climbFromY = 0;
   /** A picareta só marca um novo ponto de partida depois de pisar no chão. */
   private climbArmed = true;
+  /** R5-01: pés no último chão pisado; a picareta conta os 2 blocos a partir do mais baixo dos dois. */
+  private climbGroundFeet = 0;
+  /** R5-01: a picareta já pulou da posição presa; não gruda de novo até pisar no chão. */
+  private climbSpent = false;
   /** A cena diz se há uma parede de poço ao lado (para a aranha grudar sozinha). */
   wallProbe?: (x: number, feet: number) => number;
   /** Superfície da água (a cena define; ausente = sem água em que dê para nadar). */
@@ -698,23 +702,33 @@ export class Fighter {
    */
   private updateClimb(dt: number, grounded: boolean): void {
     const b = this.body;
+    if (grounded) {
+      this.climbArmed = true;
+      this.climbSpent = false;
+      this.climbGroundFeet = this.feet;
+    }
     if (this.climbHop > 0) {
       this.climbHop -= dt;
       return;
     }
-    if (grounded) this.climbArmed = true;
     const wall = b.blocked.left ? -1 : b.blocked.right ? 1 : 0;
     // No chão, o jogador também gruda andando contra a parede (sem precisar pular).
     const push = grounded && this.isPlayer && this.intent.move === wall;
-    if ((!grounded || push) && wall !== 0) {
+    // R5-01: depois do pulo da posição presa, a picareta só gruda de novo depois de pisar no chão.
+    const spent = !this.def.climb && this.climbSpent && !grounded;
+    if ((!grounded || push) && wall !== 0 && !spent) {
       if (this.climbDir === 0 && this.climbArmed) {
         this.climbFromY = this.feet;
         this.climbArmed = false;
       }
-      // R4-11: a picareta (sem a aranha) sobe no máximo 2 blocos; ali fica presa até soltar ou pular.
-      if (!this.def.climb && this.feet <= this.climbFromY - 2 * TILE) {
+      // R4-11/R5-01: a picareta (sem a aranha) sobe no máximo 2 blocos (+12 px para passar a borda de
+      // um degrau de 2) acima do mais baixo entre o chão pisado e o ponto onde cravou: cravar no alto
+      // do pulo duplo não rende mais. Ali fica presa até soltar ou pular.
+      const fromY = Math.max(this.climbFromY, this.climbGroundFeet);
+      if (!this.def.climb && this.feet <= fromY - 2 * TILE - 12) {
         if (this.intent.jump || this.intent.move !== wall) {
           b.setVelocity(-wall * 160, this.intent.jump ? -380 : 0);
+          if (this.intent.jump) this.climbSpent = true;
           this.climbDir = 0;
           this.climbHop = 0.25;
           this.sprite.setAngle(0);

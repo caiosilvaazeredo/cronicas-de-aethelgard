@@ -695,18 +695,19 @@ export class CoopDirector {
   /**
    * Gatilho 'split', lido na hora da fala (S4-11, volta 4): os dois vivos, a COOP_SPLIT_PX ou mais, e o da
    * frente numa forma (sem forma na dupla não há o que passar). Devolve quem está na frente agora.
+   * R5-11: com `needForm = false` é o gatilho 'apart' (a mesma separação, sem exigir forma).
    */
-  private splitAhead(): Pi | undefined {
+  private splitAhead(needForm = true): Pi | undefined {
     const [a, b] = this.fs;
     if (!a.alive || !b.alive || Math.abs(a.x - b.x) < COOP_SPLIT_PX) return undefined;
     const front: Pi = b.x > a.x ? 1 : 0;
     const f = this.fs[front];
-    return f.def.id !== f.baseChar ? front : undefined;
+    return !needForm || f.def.id !== f.baseChar ? front : undefined;
   }
 
   /**
    * No lugar de updateBeats da história: falas da fase na ordem, cada uma no seu gatilho (`CoopBeat[3]`):
-   * 'arrive' quando a câmera chega no cenário; 'pass' e 'split' quando acontecem no próprio cenário (a que
+   * 'arrive' quando a câmera chega no cenário; 'pass', 'split' e 'apart' quando acontecem no próprio cenário (a que
    * não aconteceu até a câmera sair é descartada). Falante relativo: 'x' (quem jogou / foi na frente) e 'f'.
    */
   updateBeats(): void {
@@ -715,16 +716,25 @@ export class CoopDirector {
     this.beats = this.beats.filter((b) => (b[3] ?? 'arrive') === 'arrive' || b[0] >= sc);
     const pass = this.beatOn.screen === sc ? this.beatOn.pass : undefined;
     const split = this.splitAhead();
+    const apart = this.splitAhead(false);
     const i = this.beats.findIndex((b) => {
       const t = b[3] ?? 'arrive';
-      return t === 'arrive' ? b[0] <= sc : b[0] === sc && (t === 'pass' ? pass : split) !== undefined;
+      return t === 'arrive' ? b[0] <= sc : b[0] === sc && (t === 'pass' ? pass : t === 'apart' ? apart : split) !== undefined;
     });
     if (i >= 0) {
       const b = this.beats.splice(i, 1)[0];
       const t = b[3] ?? 'arrive';
       // 'x'/'f': no passe, quem jogou é o outro de quem pegou; na separação e na chegada, quem está na frente.
       const ahead: Pi =
-        t === 'pass' ? other(pass as Pi) : t === 'split' ? (split as Pi) : this.fs[1].x > this.fs[0].x ? 1 : 0;
+        t === 'pass'
+          ? other(pass as Pi)
+          : t === 'split'
+            ? (split as Pi)
+            : t === 'apart'
+              ? (apart as Pi)
+              : this.fs[1].x > this.fs[0].x
+                ? 1
+                : 0;
       const k = b[1];
       const who: CoopSpeakerAt =
         k === 'p' ? 0 : k === 'b' ? 1 : k === 'd' ? 'both' : k === 'x' ? ahead : k === 'f' ? other(ahead) : 'caption';

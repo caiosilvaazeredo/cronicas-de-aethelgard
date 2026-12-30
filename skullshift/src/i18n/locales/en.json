@@ -3340,5 +3340,11 @@
 "toque de novo para ir": "tap again to go",
 "Encoste nas ovelhas! ◀ ▶ para andar, ▲ para pular.": "Touch the sheep! ◀ ▶ to walk, ▲ to jump.",
 "Encoste nas ovelhas! ◀ ▶ para andar, PULA para pular.": "Touch the sheep! ◀ ▶ to walk, JUMP to jump.",
-"Tempo: {0}   ·   Ovelhas: {1}": "Time: {0}   ·   Sheep: {1}"
+"Tempo: {0}   ·   Ovelhas: {1}": "Time: {0}   ·   Sheep: {1}",
+"A chave está no alto da torre. Picareta: encoste na parede e suba 2 blocos de cada vez.": "The key is at the top of the tower. Pickaxe: touch the wall and climb 2 blocks at a time.",
+"De copa em copa:\nsem correr!": "Treetop to treetop:\nno running!",
+"Derrote todos:\no portão abre.": "Defeat them all:\nthe gate opens.",
+"TRANCADO": "LOCKED",
+"Fiquei pra trás! Vai na frente, eu...": "I got left behind! Go on ahead, I...",
+"Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.": "Shut up, I'm coming back. Nobody gets left behind here."
 }

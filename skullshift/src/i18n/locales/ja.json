@@ -3338,5 +3338,11 @@
 "toque de novo para ir": "もう一度タップで進む",
 "Encoste nas ovelhas! ◀ ▶ para andar, ▲ para pular.": "ヒツジにさわろう！◀ ▶で歩く、▲で跳ぶ。",
 "Encoste nas ovelhas! ◀ ▶ para andar, PULA para pular.": "ヒツジにさわろう！◀ ▶で歩く、ジャンプで跳ぶ。",
-"Tempo: {0}   ·   Ovelhas: {1}": "タイム：{0}   ·   ヒツジ：{1}"
+"Tempo: {0}   ·   Ovelhas: {1}": "タイム：{0}   ·   ヒツジ：{1}",
+"A chave está no alto da torre. Picareta: encoste na parede e suba 2 blocos de cada vez.": "鍵は塔のてっぺん。ツルハシ：壁に張りついて2ブロックずつ登ろう。",
+"De copa em copa:\nsem correr!": "木から木へ：\n走らずに！",
+"Derrote todos:\no portão abre.": "全員倒せば\n門が開く。",
+"TRANCADO": "ロック中",
+"Fiquei pra trás! Vai na frente, eu...": "置いていかれた！先に行って、わたし…",
+"Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.": "黙って、今戻る。ここじゃ誰も置いていかない。"
 }

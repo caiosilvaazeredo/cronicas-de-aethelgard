@@ -226,10 +226,10 @@ export class CoopHud {
     this.livesY = style === 'bottom' ? H - 96 : style === 'top' ? 74 : 212 + pad;
     // "De olho em..." embaixo da barra do chefe da UIScene (showBossBar: y 88 deitado, hudH + 56
     // em pé; gomos + marcas I/II/III ocupam ~52 px deitado e ~70 px em pé).
-    this.bossY = this.portrait ? PORTRAIT.hudH + 136 : 146;
+    this.bossY = this.portrait ? PORTRAIT.hudH + 166 : style === 'top' ? 152 : 146;
     // No alto do mundo; com o chefe na tela, desce para baixo do "De olho em...".
     this.waitY = this.portrait ? PORTRAIT.hudH + 130 : style === 'top' ? 200 : 152;
-    this.waitBossDy = this.portrait ? 124 : style === 'top' ? 90 : 60;
+    this.waitBossDy = this.portrait ? 156 : style === 'top' ? 90 : 60;
     const fs = this.portrait ? 1.5 : 1;
 
     this.g = this.add(scene.add.graphics());
@@ -275,7 +275,7 @@ export class CoopHud {
         .setOrigin(0.5, 0)
         .setVisible(false),
     );
-    boxTr(this.bossEye, W - 220);
+    boxTr(this.bossEye, this.portrait ? 600 : W - 220);
     // Escudinhos (arte do coopart; a GameScene já gerou, mas a UIScene pode abrir antes).
     if (!scene.textures.exists('coop_mark_p1')) makeCoopArt(scene);
     const mark = () => this.add(scene.add.image(0, 0, 'coop_mark_p1').setScale(this.portrait ? 1.5 : 1).setVisible(false));
@@ -293,7 +293,7 @@ export class CoopHud {
   private addSeals(style: CoopHudStyle): void {
     if (style === 'split') return;
     const pad = this.portrait ? PORTRAIT.topPad : 0;
-    const [ax, ay, r] = style === 'bottom' ? [92, H - 86, 74] : style === 'top' ? [58, 64, 46] : [104, 130 + pad, 86];
+    const [ax, ay, r] = style === 'bottom' ? [92, H - 86, 74] : style === 'top' ? [74, 64, 46] : [104, 130 + pad, 86];
     for (const i of [0, 1] as Pi[]) {
       const label = passSeal(this.game.devices[i]);
       if (!label) continue;
@@ -485,7 +485,9 @@ export class CoopHud {
     const b = s.boss;
     this.bossEye.setVisible(!!b);
     // Deitado com toque (HUD no alto): as vidas saem de baixo da barra do chefe e vão para baixo do "De olho em...".
-    if (this.style === 'top') this.livesBox.setY(b ? 204 : this.livesY);
+    // Em pé, o título do chefe encosta nelas: vão para a direita do "De olho em...".
+    if (this.style === 'top') this.livesBox.setY(b ? 220 : this.livesY);
+    else if (this.style === 'portrait') this.livesBox.setPosition(b ? 1040 : W / 2 - 45, b ? this.bossY + this.bossEye.height / 2 : this.livesY);
     if (!b) {
       this.eyeMark.setVisible(false);
       return;

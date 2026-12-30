@@ -20,8 +20,8 @@ export class LoadingScene extends Phaser.Scene {
   lastData: Data = {};
   private turned = false;
   private card?: TipCard;
-  /** Quando a barra enche (relógio da cena) e quanto dura inteira. */
-  private endAt = 0;
+  /** Quanto falta para a barra encher (ms). */
+  private left = () => 0;
   private leaving = false;
 
   constructor() {
@@ -36,7 +36,7 @@ export class LoadingScene extends Phaser.Scene {
 
   /** Girou: a mesma dica e o tempo que faltava. */
   keep(): object {
-    return { tip: this.card?.tip, left: Math.max(0, this.endAt - this.time.now) };
+    return { tip: this.card?.tip, left: this.left() };
   }
 
   create(): void {
@@ -85,9 +85,9 @@ export class LoadingScene extends Phaser.Scene {
     this.add.rectangle(W / 2, by, 424, 26, 0x10223a).setStrokeStyle(3, 0xfff7dc, 0.8);
     const full = readMs(this.card.shown, 3200, 4200, 50);
     const ms = this.turned ? Math.min(full, this.lastData.left ?? full) : full;
-    this.endAt = this.time.now + ms;
     const bar = this.add.rectangle(W / 2 - 206, by, 412 * (1 - ms / full), 14, color).setOrigin(0, 0.5);
-    this.tweens.add({ targets: bar, width: 412, duration: ms, ease: this.turned ? 'Sine.easeOut' : 'Sine.easeInOut', onComplete: () => this.go(next, data) });
+    const fill = this.tweens.add({ targets: bar, width: 412, duration: ms, ease: this.turned ? 'Sine.easeOut' : 'Sine.easeInOut', onComplete: () => this.go(next, data) });
+    this.left = () => ms * (1 - fill.progress);
     const hint = this.add
       .text(W / 2, by + (P ? 60 : 40), skipHint(), { fontFamily: BODY_FONT, fontSize: fpx(P ? 30 : 17, 11.3), color: '#9fb4c8' })
       .setOrigin(0.5)

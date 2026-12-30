@@ -66,11 +66,11 @@ export class Hud {
     const big = portrait && solo;
     const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : small ? H - 54 : H - 86;
     const scale = sp ? 0.46 : touchLayout ? 0.36 : big ? 0.86 : portrait ? 0.72 : small ? 0.36 : 0.62;
-    const fontSize = fpx(sp ? 40 : touchLayout ? 28 : portrait ? 54 : small ? 28 : 44, 11.2);
+    const fontSize = fpx(sp ? 40 : touchLayout ? 28 : portrait ? 54 : small ? 28 : 44, 11.4);
     const labelGap = sp ? 80 : touchLayout ? 62 : big ? 122 : portrait ? 112 : small ? 62 : 96;
     // Solo: 26 px deitado, 34 em pé, 22 no toque (e no retrato menor do voo); o nome sobe um pouco.
-    const soloFont = legible(portrait ? 34 : touchLayout || small ? 22 : 26, 11.2);
-    const soloLift = portrait ? 30 : touchLayout || small ? 16 : 20;
+    const soloFont = legible(portrait ? 34 : touchLayout || small ? 22 : 26, 11.4);
+    const soloLift = Math.max(portrait ? 30 : touchLayout || small ? 16 : 20, Math.round(soloFont * 0.75));
     players.forEach((p, i) => {
       if (sp && split && i !== split.only) {
         this.slots.push(undefined);
@@ -106,7 +106,9 @@ export class Hud {
         .setScrollFactor(0)
         .setDepth(DEPTH.hud);
       // Nome comprido não chega ao MENU nem (em pé, com 2 jogadores) à caixa de reserva.
-      if (sp) boxTr(label, W / 2 - 100 - label.x);
+      if (sp) boxTr(label, W / 2 - 115 - label.x);
+      // Coop deitado: sem entrar na barra do chefe, que fica no meio.
+      else if (touchLayout && coop) boxTr(label, 144);
       else if (portrait && !solo) boxTr(label, reserve ? 186 : W / 2 - 120 - (ax + labelGap) * (right ? 0 : 1) - (right ? W - ax + labelGap : 0));
       this.slots.push({ avatar, label, current: p.char, baseScale: scale });
       // Caveiras 3× (5× em pé); a primeira fica com o centro meia caveira depois do nome.
@@ -148,7 +150,7 @@ export class Hud {
         const item = scene.add.image(0, 0, '__DEFAULT').setVisible(false);
         const text = (t: string, color: string, below: boolean) =>
           scene.add
-            .text(0, below ? h + 4 : -h - 4, t, { fontFamily: FONT, fontSize: fpx(portrait ? 20 : 13, 11.2), color, stroke: '#10223a', strokeThickness: 5 })
+            .text(0, below ? h + 4 : -h - 4, t, { fontFamily: FONT, fontSize: fpx(portrait ? 20 : 13, 11.4), color, stroke: '#10223a', strokeThickness: 5 })
             .setOrigin(0.5, below ? 0 : 1);
         const tag = text('RESERVA', '#fff7dc', under);
         const key = text(reserve.labels[i] ?? '', '#ffe066', true).setVisible(false);
@@ -175,7 +177,7 @@ export class Hud {
       .text(sp ? W - 160 : W / 2, sp ? 106 : touchLayout ? 128 : portrait ? 212 + pad : 74, '', {
         fontFamily: FONT,
         // Solo (R4-01): nenhum texto do HUD passa de 30 px.
-        fontSize: fpx(solo ? 30 : 40, 11.2),
+        fontSize: fpx(solo ? 30 : 40, 11.4),
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 8,

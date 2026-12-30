@@ -59,6 +59,8 @@ export class MemoryScene extends Phaser.Scene {
   init(data: { devices?: DeviceId[]; n?: number; area?: string; line?: number; turned?: boolean }): void {
     this.lastData = data;
     this.turned = !!data.turned && (data.line ?? -1) >= 0;
+    // Girar no meio de uma fala deixaria a escrita antiga pendurada.
+    this.typing = undefined;
     this.devices = data.devices ?? ['kb-full'];
     this.n = Phaser.Math.Clamp(data.n ?? 1, 1, MEMORIES.length);
     this.area = data.area;

@@ -122,7 +122,7 @@ async function abrir(b, [, w, h, toque, dpr], lang) {
   await p.evaluate(async () => { (await import(window.__real('/src/game/progress.ts'))).setFreePlay(true); (await import(window.__real('/src/game/music.ts'))).stopMusic?.(); window.__L = (await import(window.__real('/src/game/level.ts'))).LEVELS;
     // Sem placa de vídeo o desenho é o que custa: só 1 quadro em 12, e todos na hora da foto.
     const m = window.__skullshift.scene, r0 = m.render; let n = 0; window.__cada = 12;
-    m.render = function (r) { if (++n % window.__cada === 0) r0.call(this, r); }; });
+    m.render = function (r) { if (++n % window.__cada === 0) r0.call(this, r); else this.isProcessing = false; }; });
   return p;
 }
 async function mostrar(p, [, cena, dados, depois, espera = 2000]) {

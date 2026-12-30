@@ -685,7 +685,7 @@ export class CoopScene extends Phaser.Scene {
     this.dlgText = this.add
       .text(76, boxTop + (P ? 76 : 36), '', { fontFamily: BODY_FONT, fontSize: fpx(P ? 52 : 26), color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
       .setDepth(10);
-    this.dlgArrow = this.add.text(W - 80, boxTop + boxH - 30, '▼', { fontFamily: FONT, fontSize: P ? '36px' : '24px', color: '#ffe066' }).setOrigin(0.5).setDepth(10);
+    this.dlgArrow = this.add.text(W - 80, boxTop + boxH - 30, '▼', { fontFamily: FONT, fontSize: fpx(P ? 36 : 24, TAG), color: '#ffe066' }).setOrigin(0.5).setDepth(10);
     this.tweens.add({ targets: this.dlgArrow, y: this.dlgArrow.y + 8, duration: 420, yoyo: true, repeat: -1 });
     // Retratos: Pico à esquerda, Bolota (ou o troll) à direita; 'dupla' destaca os dois.
     const feet = boxTop + 26;

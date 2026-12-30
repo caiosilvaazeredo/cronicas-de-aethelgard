@@ -334,9 +334,9 @@ export class ShopScene extends Phaser.Scene {
     const bw = flat ? 96 : cw - 10;
     const lockText = this.add.text(ix, by, '', { fontFamily: BODY_FONT, fontSize: innerPx(P ? 17 : 15, S), color: '#fff7dc', align: 'center' }).setOrigin(0.5);
     boxTr(lockText, bw - 8);
-    const band = this.add.rectangle(ix, by, bw, flat ? 26 : P ? 24 : 22, 0x10223a, 0.82);
+    const band = this.add.rectangle(ix, by, bw, flat ? 26 : P ? 29 : 22, 0x10223a, 0.82);
     // R5-12: o cadeado sobe e deixa à vista a metade de baixo do ícone apagado.
-    const lock = this.add.container(0, 0, [band, this.add.image(ix, iy - (flat ? 8 : P ? 20 : 30), 'icon_lock').setScale(P ? 0.8 : 1), lockText]).setVisible(false);
+    const lock = this.add.container(0, 0, [band, this.add.image(ix, iy - (flat ? 8 : P ? 20 : 26), 'icon_lock').setScale(P ? 0.8 : 1), lockText]).setVisible(false);
     const box = this.add.container(x, cy, [...items, icon, name, tag, lock]).setScale(S);
     frame.setInteractive({ useHandCursor: true }).on('pointerdown', () => (this.sel === i ? this.buy() : this.select(i)));
     this.cards.push({ box, frame, tag, icon, lock, lockText });

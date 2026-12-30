@@ -93,7 +93,7 @@ const LANDSCAPE_COOP: Spec[] = [
   ['guard', 232, 560, 34, ''],
   ['jump', 292, 644, 46, ''],
   ['attack', 402, 664, 48, ''],
-  ['pick', 384, 562, 36, ''],
+  ['pick', 364, 567, 42, ''],
   // PASSA (joga a forma): um passo para o meio, longe do ATQ e do PEGA para não sair passe sem querer.
   ['pass', 494, 584, 44, ''],
 ];
@@ -216,7 +216,11 @@ export function touchLayout(
     const top = area?.top ?? portraitPanelTop();
     const h = area?.h ?? VIEW.h - top;
     const half = coop ? [...PORTRAIT_HALF, PORTRAIT_COOP_PASS] : PORTRAIT_HALF;
-    for (const [id, u, v, r] of side === 'full' ? PORTRAIT_FULL : half) {
+    // Na mesa com painel baixo, as duas fileiras da direita se afastam: assim nenhum botão precisa encolher.
+    const low = !!area && h < 560;
+    const ROW: Partial<Record<ButtonId, number>> = { pick: 0.2, jump: 0.2, guard: 0.72, attack: 0.72 };
+    for (const [id, u, v0, r] of side === 'full' ? PORTRAIT_FULL : half) {
+      const v = (low && side === 'full' && ROW[id]) || v0;
       const x = side === 'right' ? W - u * W : u * W;
       specs.push([id, x, top + v * h, r * W]);
     }
@@ -302,7 +306,7 @@ export class TouchPad {
       const label = scene.add
         .text(x, y, text, {
           fontFamily: FONT,
-          fontSize: `${Math.round(text.length > 1 ? Math.max(r * 0.42, legible(20, 11.3)) : r * 0.8)}px`,
+          fontSize: `${Math.round(text.length > 1 ? Math.max(r * 0.42, legible(20, 11.4)) : r * 0.8)}px`,
           color: '#fff7dc',
           stroke: '#10223a',
           strokeThickness: 4,
@@ -311,7 +315,7 @@ export class TouchPad {
         .setDepth(DEPTH.hud + 6)
         .setAlpha(Math.max(0.35, op))
         .setRotation(flip ? Math.PI : 0);
-      if (text.length > 1) boxTr(label, r * 1.75);
+      if (text.length > 1) boxTr(label, r * 1.92);
       this.buttons.push({ id, x, y, r, bg, label, down: false });
       // ▲ só aparece perto de uma escada (showClimb).
       if (id === 'up') {

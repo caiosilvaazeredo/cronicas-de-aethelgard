@@ -75,7 +75,8 @@ export class StoryScene extends Phaser.Scene {
 
   /** Girou o aparelho: volta na mesma fala, com a escolha final aberta se estava. */
   keep(): object {
-    return { line: this.index, chose: this.chose, ending: this.ending, choice: this.choiceBox ? this.choiceSel : undefined };
+    // Com a escolha aberta a última fala já passou: volta nela, senão a cena seguiria para a fase.
+    return { line: Math.min(this.index, this.lines.length - 1), chose: this.chose, ending: this.ending, choice: this.choiceBox ? this.choiceSel : undefined };
   }
 
   init(data: Data): void {

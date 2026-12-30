@@ -124,7 +124,7 @@ export class ControlsScene extends Phaser.Scene {
 
     if (P) {
       hotkey(this, pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.7), 'ESC', PAD.B).setDepth(5);
-      hotkey(this, pillButton(this, W / 2 + 270, HH - 150, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066).setScale(1.7), 'ENTER', PAD.A).setDepth(5);
+      hotkey(this, pillButton(this, W / 2 + 270, HH - 150, 'CONFIRMAR  ▶', () => this.confirm(), 285, 0xffe066).setScale(1.7), 'ENTER', PAD.A).setDepth(5);
     } else {
       hotkey(this, pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230), 'ESC', PAD.B).setDepth(5);
       hotkey(this, pillButton(this, W - 170, 668, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066), 'ENTER', PAD.A).setDepth(5);

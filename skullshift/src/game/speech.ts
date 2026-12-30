@@ -52,7 +52,7 @@ export class SpeechBubble {
     }
     body.setPosition(0, y0 + h - 12);
     // Traduz o nome antes de pôr em maiúsculas (em maiúsculas a chave de tradução não bate).
-    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: `${Math.max(parseFloat(textPx(15)), worldPx(15, cam.zoom, 11))}px`, color: '#ffffff' })).setOrigin(0, 0.5);
+    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: `${Math.max(parseFloat(textPx(15)), worldPx(15, cam.zoom, 11.3))}px`, color: '#ffffff' })).setOrigin(0, 0.5);
     const plate = scene.add.graphics();
     // A plaquinha acompanha a altura do nome (26/22 px com o texto em 100%).
     const ph = Math.max(26, Math.round(tag.height) + 8);

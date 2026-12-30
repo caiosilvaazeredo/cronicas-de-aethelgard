@@ -326,9 +326,9 @@ export class DungeonScene extends Phaser.Scene {
     }
     items.push(g);
     // Corações, ouro e XP numa linha só; as bênçãos embaixo.
-    const tx = rn.maxHearts * 30 * k + 10;
+    const tx = P ? (rn.maxHearts * 30 - 6) * k : rn.maxHearts * 30 * k + 10;
     const ty = -2;
-    items.push(boxTr(this.add.text(tx, ty, `Ouro da run: ${rn.gold}   ·   XP da run: ${rn.xp}`, { fontFamily: FONT, fontSize: tagPx(18 * k), color: '#ffe066', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5), W - tx - (P ? 80 : 60)));
+    items.push(boxTr(this.add.text(tx, ty, `Ouro da run: ${rn.gold}   ·   XP da run: ${rn.xp}`, { fontFamily: FONT, fontSize: tagPx(18 * k), color: '#ffe066', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5), W - tx - (P ? 110 : 60)));
     if (rn.blessings.length) {
       const names: Record<Blessing, string> = { heart: 'Vigor', fury: 'Fúria', luck: 'Sorte' };
       const x = P ? -r * 1.6 : tx;
@@ -634,7 +634,8 @@ export class DungeonScene extends Phaser.Scene {
     const body = this.add.text(W / 2, 0, text, { fontFamily: BODY_FONT, fontSize: `${legible(P ? 40 : 19)}px`, color: '#fff7dc', align: 'center', wordWrap: { width: pw - 80 }, lineSpacing: small ? 2 : 6 }).setOrigin(0.5, 0);
     const head = P ? 150 : 80;
     // Nunca mais alto que a tela: o texto cede antes dos botões.
-    wrapFit(body, pw - 80, HH - 40 - head - 50 - choices.length * step, legible(P ? 40 : 19));
+    // Celular deitado: coluna estreita, que continua inteira se ele for virado com o painel aberto.
+    wrapFit(body, compact() ? 680 : pw - 80, HH - 40 - head - 50 - choices.length * step, legible(P ? 40 : 19));
     const ph = Math.max(P ? 420 : 220, head + body.height + 30 + choices.length * step + (P ? 40 : 20));
     const x = W / 2 - pw / 2;
     const y = HH / 2 - ph / 2;

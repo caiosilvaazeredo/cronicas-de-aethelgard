@@ -383,7 +383,7 @@ export class HowToScene extends Phaser.Scene {
       // Deitado, PEGA e DEF são vizinhos: o nome do PEGA anda um pouco para fora.
       const dx = !P && id === 'pick' ? -letter * 0.8 : 0;
       // Em pé o vizinho é o PULA: o nome do PEGA sobe para a borda do círculo.
-      const dy = P && id === 'pick' ? -r * k * 0.9 : 0;
+      const dy = id === 'pick' ? (P ? -r * k * 0.9 : compact() ? -letter * 0.8 : 0) : 0;
       if (letter) boxTr(this.add.text(cx + dx, cy + dy, NAME[id], { fontFamily: FONT, fontSize: `${letter}px`, color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0.5), 400 * k);
     }
   }
@@ -423,7 +423,7 @@ export class HowToScene extends Phaser.Scene {
       .setOrigin(0, 0.5);
   }
 
-  /** Deitado: 3 colunas de 2, até 2 linhas cada. */
+  /** Deitado: 3 colunas de 2, até 2 linhas cada (3 numa tradução comprida, antes de encolher a letra). */
   private rules(y: number, w: number, h: number): void {
     this.add.graphics().fillStyle(0x10223a, 0.88).fillRoundedRect(W / 2 - w / 2, y - h / 2, w, h, 18);
     const cellW = w / 3;
@@ -434,6 +434,14 @@ export class HowToScene extends Phaser.Scene {
       this.add.container(x + 48, cy, this.ruleIcon(icon));
       return this.ruleText(x + 84, cy, say(text), legible(15));
     });
+    const glue = lang() === 'ja' || lang() === 'zh-CN' ? '' : ' ';
+    if (compact())
+      for (const t of texts)
+        if (t.width > cellW - 94) t.setLineSpacing(-2).setWordWrapWidth(cellW - 94).setText(t.text.replace(/\n/g, glue));
+    for (let f = legible(15); f > 12 && texts.some((t) => t.height > cellH); ) {
+      f--;
+      texts.forEach((t) => t.setFontSize(f));
+    }
     boxGroup(texts, cellW - 94);
   }
 

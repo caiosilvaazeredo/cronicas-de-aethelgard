@@ -163,7 +163,7 @@ export class SettingsScene extends Phaser.Scene {
     this.room = { top: tabY + tabStep * (Math.ceil(TABS.length / 3) - 1) + this.tabH / 2 + 24, bottom: spots[1][1] - half - 24 };
     // Só quem tem teclado ou controle vê a dica, e só a do seu aparelho.
     if (!P)
-      hintFor(boxTr(this.add.text(820, 612, '', { fontFamily: BODY_FONT, fontSize: fpx(15), color: '#fff7dc' }).setOrigin(0.5), 860), {
+      hintFor(boxTr(this.add.text(657, 612, '', { fontFamily: BODY_FONT, fontSize: fpx(15), color: '#fff7dc' }).setOrigin(0.5), 650), {
         kb: '▲ ▼ opção  ·  ◀ ▶ ajustar  ·  Q / E aba  ·  R padrão  ·  Esc voltar',
         pad: '▲ ▼ opção  ·  ◀ ▶ ajustar  ·  LB / RB aba  ·  Y padrão  ·  B voltar',
         touch: '',

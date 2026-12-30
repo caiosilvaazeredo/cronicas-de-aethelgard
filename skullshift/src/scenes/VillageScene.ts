@@ -1075,7 +1075,11 @@ export class VillageScene extends Phaser.Scene {
       // Nome (com as bolinhas do nível ao lado) e descrição, centrados na linha.
       const r = nameSize * 0.3;
       const pipsW = row.pips ? row.pips.max * r * 2.7 + 16 : 0;
-      const name = boxTr(txt(x + 30, 0, row.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: '#10223a' }), textW - pipsW);
+      const name = txt(x + 30, 0, row.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: '#10223a', lineSpacing: -8 });
+      // Nome que encolheria demais ("Desafio do dia · Forja Vulcânica" em 320) quebra em duas linhas em pé.
+      const fit = (textW - pipsW) / name.width;
+      if (P && !pipsW && nameSize * fit * cssScale() < 11) wrapFit(name, textW, nameSize * 2.6, nameSize);
+      else boxTr(name, textW - pipsW);
       const desc = txt(x + 30, 0, row.desc, { fontFamily: BODY_FONT, fontSize: `${descSize}px`, color: '#3a2412', wordWrap: { width: textW } });
       const gap = Phaser.Math.Clamp((rowH - 8 - name.height - desc.height) / 4, 0, 14);
       name.setY(ry + (rowH - name.height - desc.height - gap) / 2);

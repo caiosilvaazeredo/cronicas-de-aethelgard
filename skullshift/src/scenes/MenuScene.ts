@@ -261,10 +261,10 @@ export class MenuScene extends Phaser.Scene {
       const step = Math.max(P ? 140 : 74, apart);
       const y2 = y1 + step;
       // Largura dos botões: a letra precisa de 11 px na tela sem sair deles.
-      const side = P ? 188 : touch ? 216 : 190;
-      const vol = P ? 226 : side;
+      const side = P ? 188 : touch ? 250 : 190;
+      const vol = P ? 258 : side;
       const gap = Math.max(24, 8 / cssScale());
-      const sx0 = P ? gap + (side * 1.75) / 2 : 120;
+      const sx0 = P ? gap + (side * 1.75) / 2 : touch ? 128 : 120;
       // Tela inicial: logo grande respirando + JOGAR.
       if (hasLogo) {
         const lw = P ? 1180 : 700;
@@ -306,11 +306,11 @@ export class MenuScene extends Phaser.Scene {
         hotkey(this, b, key, null, turn);
       };
       if (P) {
-        volBtn('master', W / 2 - 230, y2, 'V');
-        volBtn('music', W / 2 + 230, y2, 'M');
+        volBtn('master', W / 2 - 244, y2, 'V');
+        volBtn('music', W / 2 + 244, y2, 'M');
       } else {
-        volBtn('master', W - 120, y2, 'V');
-        volBtn('music', W - 120, y1 + step * 2, 'M');
+        volBtn('master', W - sx0, y2, 'V');
+        volBtn('music', W - sx0, y1 + step * 2, 'M');
       }
       // Idioma: o botão mostra o nome da língua atual (sem bandeira, sem tradução nem encolher).
       const langBtn = pillButton(this, P ? W / 2 : 180, P ? y1 : y2, '', () => this.scene.start('language'), P ? (W - 4 * gap - side * 3.5) / 1.45 : 330).setScale(P ? 1.45 : 0.85);
@@ -320,12 +320,14 @@ export class MenuScene extends Phaser.Scene {
       // Versão de computador (Steam): botão para fechar o jogo.
       // Celular/navegador: instalar como app (abre sem barra e funciona sem internet).
       // Deitado, quarto da coluna da direita; em pé, no canto de baixo, par do EDITOR.
-      const [ix, iy] = P ? [W - sx0, HH - 110] : [W - 120, y1 + step * 3];
-      if (!isDesktop()) this.installButton(ix, iy, side, P ? 1.75 : 0.85);
-      if (isDesktop()) hotkey(this, pillButton(this, ix, iy, '✕ SAIR', () => quitGame(), side, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
+      const low = P ? 220 : side;
+      const lowX = P ? gap + (low * 1.75) / 2 : sx0;
+      const [ix, iy] = P ? [W - lowX, HH - 110] : [W - sx0, y1 + step * 3];
+      if (!isDesktop()) this.installButton(ix, iy, low, P ? 1.75 : 0.85);
+      if (isDesktop()) hotkey(this, pillButton(this, ix, iy, '✕ SAIR', () => quitGame(), low, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
       // Editor de fases (arrastar e soltar): abre por cima do jogo, carregado só quando pedido.
       const editor = () => void import('../editor/editor').then((m) => m.openEditor(this.game));
-      hotkey(this, pillButton(this, sx0, P ? HH - 110 : y1 + step * 2, '✎ EDITOR', editor, side).setScale(P ? 1.75 : 0.85), 'E', null, editor);
+      hotkey(this, pillButton(this, lowX, P ? HH - 110 : y1 + step * 2, '✎ EDITOR', editor, low).setScale(P ? 1.75 : 0.85), 'E', null, editor);
       // Link com ?editor abre o editor direto (uma vez).
       if (!MenuScene.editorAuto && new URLSearchParams(window.location.search).has('editor')) {
         MenuScene.editorAuto = true;

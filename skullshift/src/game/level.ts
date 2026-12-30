@@ -958,7 +958,7 @@ export const LEVEL_KEY4: LevelDef = {
 export const LEVEL_KEY5: LevelDef = {
   id: 'key5',
   name: 'Torre do Escalador',
-  intro: 'A chave está no alto da torre. Picareta: encoste na parede e suba 2 blocos de cada vez.',
+  intro: 'A chave está no alto da torre. Picareta: encoste na parede e suba 2 blocos por vez.',
   theme: 'cave',
   tiles: 'tiles_forest',
   winText: 'Do alto da torre até a porta!',
@@ -4893,7 +4893,12 @@ export class Level {
     const base = this.signLabel(label, text, parseFloat(textPx(14)));
     this.signXs.push(this.signPlace(x, ground, base.w, false)[0]);
     const { w, h } = this.signLabel(label, text);
-    [x, ground] = this.signPlace(x, ground, w, true);
+    // Versus no toque: a tábua é maior e, na ponta do cenário, saía cortada e por trás do jogador 1.
+    // Vai para o vão entre os dois (só a imagem: signXs, dos segredos, fica como está).
+    const left = Math.floor(x / W) * W;
+    const vs = (this.scene as { mode?: string }).mode === 'versus' && inputMode() === 'touch' && x - left < w / 2 + 8;
+    if (vs && this.groundY(left + 480) === ground) x = left + 480;
+    else [x, ground] = this.signPlace(x, ground, w, true);
     const g = s.add.graphics();
     this.signBoard(g, label, w, h);
     s.add.container(x, ground, [g, label]).setDepth(DEPTH.deco);

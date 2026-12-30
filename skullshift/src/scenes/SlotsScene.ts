@@ -215,10 +215,10 @@ export class SlotsScene extends Phaser.Scene {
       if (wt.width > w / 2 - 30 - left) wt.setScale((w / 2 - 30 - left) / wt.width);
       items.push(wt);
       items.push(medals(left + 200, -20, 380));
-      const dt = this.add.text(left, 28, diff[1], { fontFamily: FONT, fontSize: px(24, 11), color: diff[4] }).setOrigin(0, 0.5);
+      const dt = this.add.text(w / 2 - 30, title.y, diff[1], { fontFamily: FONT, fontSize: px(24, 11), color: diff[4] }).setOrigin(1, 0.5);
       items.push(dt);
-      items.push(this.add.text(dt.x + dt.width + 14, 28, `último jogo: ${date}`, { fontFamily: BODY_FONT, fontSize: px(19, 11), color: '#3c5368' }).setOrigin(0, 0.5));
-      boxTr(items[items.length - 1] as Phaser.GameObjects.Text, w / 2 - 20 - (dt.x + dt.width + 14));
+      items.push(this.add.text(left, 28, `último jogo: ${date}`, { fontFamily: BODY_FONT, fontSize: px(19, 11), color: '#3c5368' }).setOrigin(0, 0.5));
+      boxTr(items[items.length - 1] as Phaser.GameObjects.Text, w / 2 - 20 - left);
       items.push(this.selKey(i, pillButton(this, -140, 104, done >= total ? 'REVER  ▶' : 'CONTINUAR  ▶', () => this.continue(n), 260, 0xffe066), 'ENTER', PAD.A));
       items.push(this.selKey(i, pillButton(this, confirm ? 140 : 180, 104, confirm ? 'APAGAR MESMO?' : 'APAGAR', () => this.erase(i), confirm ? 260 : 180, confirm ? 0xff6b5a : 0xe7eef2), 'DEL', PAD.X));
       return this.add.container(0, 0, items);

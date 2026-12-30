@@ -535,6 +535,8 @@ export class GameScene extends Phaser.Scene {
     if (this.split) computeSplit(VIEW.h);
     this.cameras.main.setZoom(this.viewZoom);
     this.level = new Level(this, def);
+    // A da partida anterior morreu com a cena: guardada, deixaria o jogador 2 sem mundo no JOGAR DE NOVO.
+    this.cam2 = undefined;
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
     // Coop: a RESERVA é o passe da forma (sem caixa).
     this.reserveOn = this.mode !== 'coop' && !def.shmup && !def.finale && !def.undersea && !def.secret;
@@ -544,7 +546,8 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'story' && crack && isDone(crack.dream) && !hasSeen(`crack-${def.id}`)) this.beatsLeft.push([crack.screen, 'c', crack.text]);
     this.beatQueue = [];
     this.beatBusyUntil = 0;
-    this.speakEnd = 0;
+    this.talk = [];
+    this.talkOn = false;
     this.sideBars = [];
     this.flashRedraw = undefined;
     this.beatT0 = this.time.now;
@@ -1042,19 +1045,27 @@ export class GameScene extends Phaser.Scene {
   /** Fala do coop: sobre Pico (0), sobre Bolota (1), entre os dois ou legenda no alto. */
   private coopSpeak(who: CoopSpeakerAt, text: string, ms: number): void {
     if (this.ended) return;
-    // A frase de abertura ainda está sendo lida: a fala espera (só o texto; a partida não para).
-    // A resposta espera a fala atrasada acabar (um balão cobria o outro).
-    const now = this.time.now;
-    const wait = Math.max(2500 - (this.ui?.bannerAge() ?? Infinity), this.speakEnd - now);
-    if (wait > 0) {
-      this.speakEnd = now + wait + ms + 150;
-      return void this.time.delayedCall(wait, () => this.coopSay(who, text, ms));
-    }
-    this.coopSay(who, text, ms);
+    this.talk.push([who, text, ms]);
+    this.nextTalk();
   }
 
-  /** Fim da fala que foi atrasada pela abertura (as seguintes entram na fila). */
-  private speakEnd = 0;
+  /** Falas do coop, uma de cada vez: a próxima só abre depois que a anterior fechou de verdade. */
+  private talk: Array<[CoopSpeakerAt, string, number]> = [];
+  private talkOn = false;
+  private nextTalk(): void {
+    if (this.talkOn || !this.talk.length || this.ended) return;
+    this.talkOn = true;
+    const go = () => {
+      this.talkOn = false;
+      this.nextTalk();
+    };
+    // A frase de abertura ainda está sendo lida: a fala espera (só o texto; a partida não para).
+    const wait = 2500 - (this.ui?.bannerAge() ?? Infinity);
+    if (wait > 0) return void this.time.delayedCall(wait, go);
+    const [who, text, ms] = this.talk.shift()!;
+    this.coopSay(who, text, ms);
+    this.time.delayedCall(ms + 200, go);
+  }
 
   private coopSay(who: CoopSpeakerAt, text: string, ms: number): void {
     if (this.ended) return;

@@ -98,7 +98,7 @@ export function trialBook(): TrialBook {
 import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
-import { PICK_LABEL, PlayerController, emptyIntent, type Controller, type DeviceId } from '../game/controls';
+import { PICK_LABEL, PlayerController, emptyIntent, soloDevices, type Controller, type DeviceId } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
 import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea, type LevelDef } from '../game/level';
 import { loadBld } from '../game/bld';
@@ -448,7 +448,7 @@ export class GameScene extends Phaser.Scene {
     this.replaying = false;
     this.victoryFx = [];
     this.series = this.mode === 'versus' && !data.net ? (data.series ?? newSeries(settings().bestOf)) : undefined;
-    this.devices = data.devices ?? (this.mode === 'story' ? ['kb-full'] : ['kb-left', 'kb-right']);
+    this.devices = data.devices ?? (this.mode === 'story' ? soloDevices(this) : ['kb-left', 'kb-right']);
     this.players = [];
     this.controllers = [];
     this.enemies = [];

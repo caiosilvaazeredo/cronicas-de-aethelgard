@@ -868,7 +868,7 @@ export class DungeonScene extends Phaser.Scene {
 
   private leave(back: 'village' | 'map', area: string): void {
     if (back === 'village' && this.scene.get('village')) this.scene.start('village', {});
-    else this.scene.start('map', { devices: ['kb-full'], area });
+    else this.scene.start('map', { devices: soloDevices(this), area });
   }
 
 }

@@ -281,6 +281,23 @@ describe('controle físico', () => {
     expect(C.soloDevices(f.s)).toEqual(['pad0']);
   });
 
+  it('quem escolheu o aparelho fica com ele ao sair da Vila (antes virava teclado e a fase abria sem botões de toque)', async () => {
+    const C = await load();
+    const f = scene();
+    C.setSoloChoice('touch');
+    expect(C.soloDevices(f.s)).toEqual(['touch']);
+    f.pads[0] = f.pad();
+    expect(C.soloDevices(f.s)).toEqual(['touch']);
+    C.setSoloChoice('pad0');
+    expect(C.soloDevices(f.s)).toEqual(['pad0']);
+    f.pads[0] = undefined;
+    expect(C.soloDevices(f.s)).toEqual(['kb-full']);
+    C.setSoloChoice(undefined);
+    // Nenhuma cena troca de tela com o teclado fixo.
+    const fs = await import('node:fs');
+    for (const n of fs.readdirSync('src/scenes')) expect(fs.readFileSync(`src/scenes/${n}`, 'utf8'), n).not.toMatch(/start\([^\n]*devices: \['kb-full'\]/);
+  });
+
   it('sem controle conectado não quebra e fica parado', async () => {
     const C = await load();
     const f = scene();

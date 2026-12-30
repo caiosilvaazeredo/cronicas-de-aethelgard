@@ -302,7 +302,7 @@ export class VillageScene extends Phaser.Scene {
     const shopSheep = this.add.sprite(520, GY, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.95).setDepth(6).play('sheep_idle');
     this.lookers.push({ spr: shopSheep, flip: false });
     this.label(600, 'EMPÓRIO', 172);
-    this.addSpot(640, 'EMPÓRIO', () => this.scene.start('shop', { devices: ['kb-full'], from: 'village' }));
+    this.addSpot(640, 'EMPÓRIO', () => this.scene.start('shop', { devices: soloDevices(this), from: 'village' }));
 
     // 3) Treinador (nível e XP).
     stand(1000, 'bld_blue_barracks', 240 / 256, 0.75);
@@ -1132,7 +1132,7 @@ export class VillageScene extends Phaser.Scene {
   private dialogNav?: (d: number) => void;
 
   private toWorld(): void {
-    this.scene.start('world', { devices: ['kb-full'] });
+    this.scene.start('world', { devices: soloDevices(this) });
   }
 
   // ---------- movimento ----------

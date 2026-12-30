@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { playMusic, type Track } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, wantsTouchControls } from '../config';
 import { chapterFor } from '../data/lore';
-import type { DeviceId } from '../game/controls';
+import { soloDevices, type DeviceId } from '../game/controls';
 import { currentSlot, getPact, giftsOf, hasPact, hasSecret, isDone, isFreePlay, isSecretDone } from '../game/progress';
 import { LEVELS, type LevelDef } from '../game/level';
 import { bldKeysIn, loadBld, releaseBld } from '../game/bld';
@@ -98,7 +98,7 @@ export class MapScene extends Phaser.Scene {
     this.partying = data.justCompleted !== undefined;
     this.names = [];
     this.lastData = data;
-    this.devices = data.devices ?? ['kb-full'];
+    this.devices = data.devices ?? soloDevices(this);
     const ref = data.justCompleted ?? data.level;
     this.area = (data.area ? areaById(data.area) : undefined) ?? (ref !== undefined ? areaOfLevel(ref) : undefined) ?? AREAS[0];
     const real = this.area.levels.map((id) => LEVELS[levelIndex(id)]).filter(Boolean);

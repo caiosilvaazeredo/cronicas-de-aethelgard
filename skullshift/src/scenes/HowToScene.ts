@@ -1,7 +1,7 @@
 import { completedCount, isFreePlay } from '../game/progress';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W, portraitPanelTop, wantsTouchControls } from '../config';
-import { DEVICES, KEY_LAYOUTS, type DeviceId, type KeyLayout } from '../game/controls';
+import { DEVICES, KEY_LAYOUTS, setSoloChoice, type DeviceId, type KeyLayout } from '../game/controls';
 import { actionKey, say, setButtonDevice, solidArrow } from '../game/buttons';
 import { keyName, merged } from '../game/remap';
 import { settings } from '../game/settings';
@@ -65,6 +65,7 @@ export class HowToScene extends Phaser.Scene {
     this.mode = data.mode;
     // Sem 'devices' (entrada direta, robôs): mostra o teclado inteiro em vez de quebrar.
     this.devices = data.devices?.length ? data.devices : ['kb-full'];
+    if (data.mode === 'story' && data.devices?.length) setSoloChoice(data.devices[0]);
     // Com um jogador só, as regras citam os botões dele; com dois, o nome da ação.
     setButtonDevice(this.devices.length === 1 ? this.devices[0] : undefined);
     // Evita que o botão "confirmar" da tela anterior pule esta tela.

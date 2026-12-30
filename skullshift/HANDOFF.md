@@ -1196,3 +1196,23 @@ HISTORIA, MECANICAS, FASES, ARQUITETURA, TESTES-v1, REVISAO-v1).
 - Falas do voo esperam os raios (`FlightScenery.quietFor`), para nenhum balao cobrir a coluna avisada.
 - `semSombra` tambem aceita animacao de varias folhas (`imp_attack`): limpa cada uma.
 - `src/net/match.test.ts` depende de tempo real: com a máquina cheia pode falhar um caso; sozinho passa.
+- **Ossian de perfil** (`flight/riderart.ts`): cabeça de um olho só, a mesma no morcego e na abelha; abre a boca no grito.
+- **Grito** (`flight/mount.ts`): a carga é uma esfera de som nas garras (azul carregando, dourada pronta). Perto do chefe,
+  `boss.ts` `stun()` cancela o ataque e o deixa tonto (`STUN_MS` 1600): tiro vale o dobro e encostar não fere. A vida dos
+  chefes não mudou.
+
+## Responsividade (rodadas, dezembro de 2026)
+Skill `responsividade-jogo` (15 agentes `resp-*`). Regras em `docs/responsivo/CRITERIOS.md`; rodada em `docs/responsivo/rodadas/N/`.
+- **Medir**: `scripts/responsivo/auditar.cjs` (62 telas, 10 aparelhos, idiomas, `--giro`) em px que o olho vê; `pranchas.py` faz
+  antes e depois. Tela nova: `telas.cjs`.
+- **Tamanho**: `src/ui/fit.ts` (`fpx`, `legible`, `tapSize`, `compact`), `boxtext.ts` (várias linhas numa caixa), `pillscale.ts`
+  (botões), `boxTr` do i18n (uma linha). Número solto de letra ou botão não passa na auditoria.
+- **Girar**: `src/ui/relayout.ts` refaz a cena guardando a escolha. Com prêmio, dado ou "desistir" abertos, espera fechar.
+- **Dicas**: `src/ui/hint.ts` só fala do aparelho em uso (teclado, controle ou toque).
+- **Textos**: placa em 3 linhas de 21 letras (12 em ja e zh-CN); abertura e dica até 84 letras. Testes: `locales.test.ts`,
+  `explicacoes.test.ts`.
+- **Falas do coop**: fila em `GameScene.coopSpeak`, uma por vez.
+- Editor de fases fica de fora: é ferramenta de computador.
+
+## Entrada do jogo (rodadas, dezembro de 2026)
+Skill `entrada-jogo` (12 agentes `ent-*`): título, modos, escolha de controle e como jogar. Regras em `docs/entrada/CRITERIOS.md`.

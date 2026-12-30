@@ -7,7 +7,7 @@ import { ENDING_CHOSEN, ENDING_FREE, ENDING_HOME, canFreeChosen, chapterFor, SPE
 import { completeLevel, hasSeen, markSeen, setEnding, unmarkSeen } from '../game/progress';
 import { areaOfLevel, areaTitle } from '../game/areas';
 import { CHARS } from '../game/characters';
-import type { DeviceId } from '../game/controls';
+import { soloDevices, type DeviceId } from '../game/controls';
 import { LEVELS } from '../game/level';
 import { warmLevel } from '../game/warm';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
@@ -82,7 +82,7 @@ export class StoryScene extends Phaser.Scene {
   init(data: Data): void {
     this.lastData = data;
     this.turned = !!data.turned;
-    this.devices = data.devices ?? ['kb-full'];
+    this.devices = data.devices ?? soloDevices(this);
     // As falas citam os botões de quem joga sozinho.
     setButtonDevice(this.devices.length === 1 ? this.devices[0] : undefined);
     this.level = data.level ?? 0;

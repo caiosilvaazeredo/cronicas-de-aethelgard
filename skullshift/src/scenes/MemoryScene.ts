@@ -3,7 +3,7 @@ import { noTr, tr } from '../i18n';
 import { memoryTheme, playMusic } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { MEMORIES, type Memory } from '../data/lore';
-import type { DeviceId } from '../game/controls';
+import { soloDevices, type DeviceId } from '../game/controls';
 import { markSeen } from '../game/progress';
 import { sfx, textPx } from '../game/settings';
 import { cssScale, legible } from '../ui/fit';
@@ -61,7 +61,7 @@ export class MemoryScene extends Phaser.Scene {
     this.turned = !!data.turned && (data.line ?? -1) >= 0;
     // Girar no meio de uma fala deixaria a escrita antiga pendurada.
     this.typing = undefined;
-    this.devices = data.devices ?? ['kb-full'];
+    this.devices = data.devices ?? soloDevices(this);
     this.n = Phaser.Math.Clamp(data.n ?? 1, 1, MEMORIES.length);
     this.area = data.area;
     this.index = -1;

@@ -7,7 +7,7 @@ import { boxTr, tr } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW } from '../config';
-import type { DeviceId } from '../game/controls';
+import { soloDevices, type DeviceId } from '../game/controls';
 import { FRONT, ensureFront } from '../game/cloudrider';
 import { ALL_AREAS, AREAS, AREA_GOAL, CENTER, PROLOGUE, areaCleared, areaTitle, areaUnlocked, memoryDue, sealsBroken, type AreaDef } from '../game/areas';
 import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel, ngPlus, startNewGamePlus, worldFree } from '../game/progress';
@@ -121,7 +121,7 @@ export class WorldScene extends Phaser.Scene {
   init(data: { devices?: DeviceId[]; area?: string; cleared?: string; region?: 'main' | 'fire'; turned?: boolean }): void {
     this.lastData = data;
     this.turned = !!data.turned;
-    this.devices = data.devices ?? ['kb-full'];
+    this.devices = data.devices ?? soloDevices(this);
     this.region = data.region ?? (ALL_AREAS.find((a) => a.id === data.area)?.region === 'fire' ? 'fire' : 'main');
     this.list = this.region === 'fire' ? [...ALL_AREAS.filter((a) => a.region === 'fire'), LINK_BACK] : [...ALL_AREAS.filter((a) => !a.region), LINK_FIRE];
     const i = this.list.findIndex((a) => a.id === data.area);

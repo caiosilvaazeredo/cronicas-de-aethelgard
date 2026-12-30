@@ -288,7 +288,18 @@ export const GUARD_LABEL: Record<DeviceId, string> = {
   cpu: '',
 };
 
-/** Dispositivo de quem joga sozinho fora do menu de controles (dungeon, jogos da vila). */
+let soloChoice: DeviceId | undefined;
+/** Guarda o que a pessoa escolheu na tela de controles da história (vale até fechar o jogo). */
+export function setSoloChoice(d: DeviceId | undefined): void {
+  soloChoice = d;
+}
+
+/**
+ * Dispositivo de quem joga sozinho quando a tela não o recebeu (volta da Vila, dungeon, jogos da vila): o
+ * escolhido no menu de controles ou, sem escolha (ou com o controle desligado), o que estiver à mão. Nunca
+ * escreva 'kb-full' fixo ao trocar de cena: no celular a fase abria sem os botões de toque.
+ */
 export function soloDevices(scene: Phaser.Scene): DeviceId[] {
+  if (soloChoice && (padOrdinal(soloChoice) === null || connectedPads(scene).length > 0)) return [soloChoice];
   return [connectedPads(scene).length > 0 ? 'pad0' : wantsTouchControls() ? 'touch' : 'kb-full'];
 }

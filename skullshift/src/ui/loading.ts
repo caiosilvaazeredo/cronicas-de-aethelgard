@@ -1,7 +1,12 @@
 import Phaser from 'phaser';
-import { BODY_FONT, FONT } from '../config';
+import { BODY_FONT, FONT, VIEW, wantsTouchControls } from '../config';
 import { CHARS, type CharId } from '../game/characters';
 import { tipsFor, type Tip } from '../data/tips';
+import { actionKey, buttonize, say } from '../game/buttons';
+import type { DeviceId } from '../game/controls';
+import { noTr, trf } from '../i18n';
+import { fpx, readMs } from './fit';
+import { inputMode } from './hotkey';
 
 /**
  * Cenas curtinhas das telas de carregamento: a caveira correndo, fugindo, se transformando,
@@ -192,7 +197,9 @@ export function loadingVignette(
     }
     case 'flight': {
       // Os dois Príncipes cruzando o céu; a caveira olha de baixo.
-      for (const [id, dy, delay] of [['bat', -150, 0], ['bee', -100, 700]] as [CharId, number, number][]) {
+      // Deitado voam mais baixo: em cima fica o nome da fase.
+      const up = VIEW.portrait ? [-150, -100] : [-100, -70];
+      for (const [id, dy, delay] of [['bat', up[0], 0], ['bee', up[1], 700]] as [CharId, number, number][]) {
         const f = add(actor(scene, id, left - 80, ground + dy, 'run', scale * 0.9));
         tw({ targets: f, x: right + 80, duration: dur, delay, repeat: -1 });
         tw({ targets: f, y: f.y - 18, duration: 420, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
@@ -254,31 +261,69 @@ export function loadingVignette(
   };
 }
 
-/** Cartão com dica/curiosidade/boato, trocando sozinho a cada alguns segundos. */
-export function tipCard(scene: Phaser.Scene, cx: number, cy: number, width: number, area?: string, size = 1): { next(): void; destroy(): void } {
+/** Texto da dica para quem está jogando: os botões do controle dele e, no toque, a frase do toque. */
+export function tipText(t: Tip, device?: DeviceId): string {
+  const mode = inputMode();
+  const touch = device ? device === 'touch' || device === 'gesture' : mode === 'touch';
+  if (touch && t.touch) return say(t.touch);
+  if (!t.text.includes('{0}')) return say(t.text);
+  return buttonize(trf(t.text, actionKey(device ?? (mode === 'pad' ? 'pad0' : 'kb-full'), 'reserve') || 'R'));
+}
+
+/** Como pular uma tela que segue sozinha, no aparelho de quem lê. */
+export function skipHint(): string {
+  const m = inputMode();
+  return m === 'pad' ? 'qualquer botão para pular' : m === 'touch' || wantsTouchControls() ? 'toque para pular' : 'qualquer tecla para pular';
+}
+
+export interface TipCard {
+  /** A dica que está na tela, e o texto dela como aparece. */
+  tip: Tip;
+  shown: string;
+  next(): void;
+  destroy(): void;
+}
+
+/**
+ * Cartão com dica/curiosidade/boato, trocando sozinho quando deu tempo de ler. `opts.hold`: fica numa só.
+ * O cartão cresce com o texto (letra de 12 px reais em tela pequena).
+ */
+export function tipCard(scene: Phaser.Scene, cx: number, cy: number, width: number, area?: string, size = 1, opts: { device?: DeviceId; tip?: Tip; hold?: boolean } = {}): TipCard {
   const tips = tipsFor(area);
+  if (opts.tip) tips.unshift(opts.tip);
   let i = 0;
   const h = 120 * size;
   const bg = scene.add.rectangle(cx, cy, width, h, 0x10223a, 0.85).setStrokeStyle(4 * size, 0xfff7dc, 0.8);
-  const chip = scene.add.text(cx - width / 2 + 18 * size, cy - h / 2, '', { fontFamily: FONT, fontSize: `${20 * size}px`, color: '#10223a', padding: { x: 12 * size, y: 4 * size } }).setOrigin(0, 0.5);
-  const text = scene.add
-    .text(cx, cy + 8 * size, '', { fontFamily: BODY_FONT, fontSize: `${23 * size}px`, color: '#fff7dc', align: 'center', wordWrap: { width: width - 60 * size } })
-    .setOrigin(0.5);
+  const chip = scene.add.text(cx - width / 2 + 18 * size, cy - h / 2, '', { fontFamily: FONT, fontSize: fpx(20 * size, 11.3), color: '#10223a', padding: { x: 12 * size, y: 4 * size } }).setOrigin(0, 0.5);
+  const text = noTr(
+    scene.add.text(cx, cy, '', { fontFamily: BODY_FONT, fontSize: fpx(23 * size), color: '#fff7dc', align: 'center', wordWrap: { width: width - 60 * size } }),
+  ).setOrigin(0.5);
   const COLORS: Record<Tip['kind'], string> = { DICA: '#ffe066', CURIOSIDADE: '#9fe8ff', BOATO: '#d8b8ff' };
-  const show = () => {
-    const t = tips[i % tips.length];
-    chip.setText(t.kind).setBackgroundColor(COLORS[t.kind]);
-    text.setText(t.text).setAlpha(0);
-    scene.tweens.add({ targets: text, alpha: 1, duration: 300 });
-    i++;
-  };
-  show();
-  const timer = scene.time.addEvent({ delay: 4200, loop: true, callback: show });
-  return {
-    next: show,
+  let timer: Phaser.Time.TimerEvent | undefined;
+  const card: TipCard = {
+    tip: tips[0],
+    shown: '',
+    next: () => {
+      const t = (card.tip = tips[i % tips.length]);
+      card.shown = tipText(t, opts.device);
+      chip.setText(t.kind).setBackgroundColor(COLORS[t.kind]);
+      text.setText(card.shown).setAlpha(0);
+      // A etiqueta fica no alto, por cima da borda: o texto mora no que sobra abaixo dela.
+      const pad = chip.height / 2;
+      const hh = Math.max(h, text.height + pad + 28 * size);
+      bg.setSize(width, hh).setOrigin(0.5);
+      chip.setY(cy - hh / 2);
+      text.setY(cy + Math.max(8 * size, pad / 2));
+      scene.tweens.add({ targets: text, alpha: 1, duration: 300 });
+      i++;
+      timer?.remove();
+      if (!opts.hold) timer = scene.time.delayedCall(readMs(card.shown, 4200, 5200), card.next);
+    },
     destroy: () => {
-      timer.remove();
+      timer?.remove();
       [bg, chip, text].forEach((o) => o.destroy());
     },
   };
+  card.next();
+  return card;
 }

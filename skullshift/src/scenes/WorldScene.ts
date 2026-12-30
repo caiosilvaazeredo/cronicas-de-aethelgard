@@ -3,7 +3,7 @@ import { sfx } from '../game/settings';
 import { seat } from '../game/foot';
 import Phaser from 'phaser';
 import { Px } from '../ui/pixelart';
-import { tr } from '../i18n';
+import { boxTr, tr } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { playMusic } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW } from '../config';
@@ -14,6 +14,8 @@ import { currentSlot, getEnding, hasSeen, isDone, isFreePlay, getCoins, getLevel
 import { MEMORIES } from '../data/lore';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { compact, cssScale, legible, worldPx } from '../ui/fit';
+import { topRow, wrapFit } from '../ui/boxtext';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
 import { nextStoryLevel, warmLevel } from '../game/warm';
@@ -95,6 +97,10 @@ export class WorldScene extends Phaser.Scene {
   private info!: Phaser.GameObjects.Text;
   private uiCam?: Phaser.Cameras.Scene2D.Camera;
   private busy = false;
+  /** Aberta de novo por um giro da tela: sem clarão de entrada. */
+  private turned = false;
+  /** Caixa e letra do resumo da área (px do jogo). */
+  private infoBox: [number, number, number] = [860, 60, 17];
   private prevPad = { l: true, r: true, u: true, d: true, a: true, b: true, x: true, y: true };
   lastData: { devices?: DeviceId[]; area?: string; cleared?: string; region?: 'main' | 'fire' } = {};
   /** Qual mapa: o continente ou as Terras de Fogo (à parte, como no Super Mario World). */
@@ -106,8 +112,15 @@ export class WorldScene extends Phaser.Scene {
     super('world');
   }
 
-  init(data: { devices?: DeviceId[]; area?: string; cleared?: string; region?: 'main' | 'fire' }): void {
+  /** Girou a tela: a mesma área; o selo partido não se repete. */
+  keep(): object | null {
+    if (this.busy) return null;
+    return { area: this.list[this.sel].id, region: this.region, cleared: undefined };
+  }
+
+  init(data: { devices?: DeviceId[]; area?: string; cleared?: string; region?: 'main' | 'fire'; turned?: boolean }): void {
     this.lastData = data;
+    this.turned = !!data.turned;
     this.devices = data.devices ?? ['kb-full'];
     this.region = data.region ?? (ALL_AREAS.find((a) => a.id === data.area)?.region === 'fire' ? 'fire' : 'main');
     this.list = this.region === 'fire' ? [...ALL_AREAS.filter((a) => a.region === 'fire'), LINK_BACK] : [...ALL_AREAS.filter((a) => !a.region), LINK_FIRE];
@@ -147,9 +160,9 @@ export class WorldScene extends Phaser.Scene {
     cam.setBackgroundColor('#39b5fd');
     const P = VIEW.portrait;
     if (P) {
-      // Mapa entre o cabeçalho e o painel de baixo (~680 px para informação e botões).
+      // Mapa entre o cabeçalho e o painel de baixo (informação, botões e a dica).
       const top = 250 + PORTRAIT.topPad;
-      const band = Math.max(MH, this.scale.height - top - 680);
+      const band = Math.max(MH, this.scale.height - top - this.panelNeed());
       const zoom = Phaser.Math.Clamp(band / MH, 1, 1.8);
       cam.setViewport(0, top, MW, MH * zoom).setZoom(zoom);
     }
@@ -162,7 +175,7 @@ export class WorldScene extends Phaser.Scene {
       this.drawShop();
       this.drawGloom();
     } else {
-      this.cameras.main.fadeIn(400, 200, 54, 26);
+      if (!this.turned) this.cameras.main.fadeIn(400, 200, 54, 26);
       // Trilhas pontilhadas (como no Super Mario World): passagem → Forja → Céu de Brasa.
       const g = this.add.graphics().setDepth(4.2);
       const forja = this.list.find((a) => a.id === 'forja')!;
@@ -181,7 +194,8 @@ export class WorldScene extends Phaser.Scene {
       trail(forja.pos, ceu.pos, 0);
     }
 
-    this.ring = this.add.graphics().setDepth(18);
+    // Abaixo da placa com o nome (11): o anel não risca a área escolhida.
+    this.ring = this.add.graphics().setDepth(10.5);
     this.hero = this.add.sprite(0, 0, 'skull_idle').play('skull_idle').setScale(0.6).setDepth(20);
     const [hx, hy] = this.anchor(this.list[this.sel]);
     this.hero.setPosition(hx, hy);
@@ -246,26 +260,49 @@ export class WorldScene extends Phaser.Scene {
 
   private createLandscapeUI(): void {
     const fix = <T extends Phaser.GameObjects.Components.ScrollFactor>(o: T): T => o.setScrollFactor(0);
-    fix(
+    // Celular: botões maiores numa linha só, com rótulos curtos, e o painel mais alto.
+    const small = compact();
+    const head = fix(
       this.add
-        .text(MW / 2, 30, this.header(), { fontFamily: FONT, fontSize: '28px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 })
+        .text(MW / 2, small ? 40 : 30, this.header(), { fontFamily: FONT, fontSize: small ? `${legible(22)}px` : '28px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9, align: 'center' })
         .setOrigin(0.5)
         .setDepth(30),
     );
+    // Entre o MENU e os botões da direita, sem passar por baixo deles.
+    const [l, r] = small ? [212, 766] : [200, 940];
+    if (small) wrapFit(head, r - l, 74, legible(22)).setX((l + r) / 2);
+    else {
+      boxTr(head, r - l);
+      head.setX(Math.min(MW / 2, r - head.width / 2));
+    }
+    const ph = small ? 114 : 100;
+    const py = MH - (small ? 6 : 12) - ph;
     const g = fix(this.add.graphics().setDepth(29));
-    g.fillStyle(0x10223a, 0.92).fillRoundedRect(20, MH - 112, 900, 100, 16);
-    g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(20, MH - 112, 900, 100, 16);
-    this.infoTitle = fix(this.add.text(40, MH - 100, '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' }).setDepth(30));
-    this.info = fix(this.add.text(40, MH - 66, '', { fontFamily: BODY_FONT, fontSize: '17px', color: '#fff7dc', wordWrap: { width: 860 }, lineSpacing: 2 }).setDepth(30));
-    fix(hotkey(this, pillButton(this, MW - 170, MH - 62, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30), 'ENTER', PAD.A));
-    fix(hotkey(this, pillButton(this, 100, 36, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 170).setScale(0.75).setDepth(30), 'ESC', PAD.B));
+    g.fillStyle(0x10223a, 0.92).fillRoundedRect(20, py, 900, ph, 16);
+    g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(20, py, 900, ph, 16);
+    this.infoTitle = fix(this.add.text(40, py + (small ? 6 : 12), '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' }).setDepth(30));
+    boxTr(this.infoTitle, 860);
+    this.infoBox = [860, small ? 72 : 52, legible(17)];
+    this.info = fix(this.add.text(40, py + (small ? 36 : 46), '', { fontFamily: BODY_FONT, fontSize: `${this.infoBox[2]}px`, color: '#fff7dc', wordWrap: { width: 860 }, lineSpacing: 2 }).setDepth(30));
+    fix(hotkey(this, pillButton(this, MW - 170, MH - 62, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(small ? 1.15 : 1).setDepth(30), 'ENTER', PAD.A));
+    fix(hotkey(this, pillButton(this, small ? 108 : 100, small ? topRow(42) : 36, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 170).setScale(small ? 1.1 : 0.75).setDepth(30), 'ESC', PAD.B));
     // Vila dos Ossos (tecla B, botão Y) e diário (tecla L, botão X).
-    fix(hotkey(this, pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30), 'B', PAD.Y));
-    // Botões em escala 0,75: corpo de y-25 a y+29 e a etiqueta da tecla sobe até y-35. Com 68 px
-    // entre um e outro, a etiqueta de baixo não encosta no botão de cima.
-    fix(hotkey(this, pillButton(this, MW - 170, 104, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
-    const ng = this.newGamePlusButton(MW - 170, 172, 0.75);
+    if (small) {
+      fix(hotkey(this, pillButton(this, MW - 140, topRow(42), `VILA · ${getCoins()}`, () => this.village(), 230, 0xffd84a).setScale(1.1).setDepth(30), 'B', PAD.Y));
+      fix(hotkey(this, pillButton(this, MW - 390, topRow(42), 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(1.1).setDepth(30), 'L', PAD.X));
+    } else {
+      fix(hotkey(this, pillButton(this, MW - 170, 36, `VILA · ${getCoins()} ouro`, () => this.village(), 400, 0xffd84a).setScale(0.75).setDepth(30), 'B', PAD.Y));
+      // Botões em escala 0,75: corpo de y-25 a y+29 e a etiqueta da tecla sobe até y-35. Com 68 px
+      // entre um e outro, a etiqueta de baixo não encosta no botão de cima.
+      fix(hotkey(this, pillButton(this, MW - 170, 104, 'DIÁRIO', () => this.journal(), 200, 0xd9b478).setScale(0.75).setDepth(30), 'L', PAD.X));
+    }
+    const ng = this.newGamePlusButton(small ? MW - 180 : MW - 170, small ? 132 : 172, small ? 1 : 0.75);
     if (ng) fix(ng.setDepth(30));
+  }
+
+  /** Em pé: quanto o painel, os botões e a dica precisam embaixo do mapa. */
+  private panelNeed(): number {
+    return Math.max(680, 640 + legible(32) * 2.5);
   }
 
   /**
@@ -343,29 +380,35 @@ export class WorldScene extends Phaser.Scene {
     const first = this.children.list.length;
     const top = PORTRAIT.topPad;
     this.add.rectangle(0, 0, MW, 250 + top, 0x10223a).setOrigin(0);
-    const head = this.add.text(MW / 2, 185 + top, this.header(), { fontFamily: FONT, fontSize: '54px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5);
-    if (head.width > MW - 60) head.setScale((MW - 60) / head.width);
-    // Três botões no alto sem se sobrepor: MENU, DIÁRIO e VILA (com o ouro).
-    hotkey(this, pillButton(this, 160, 80 + top, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 200).setScale(1.25), 'ESC', PAD.B);
-    hotkey(this, pillButton(this, 470, 80 + top, 'DIÁRIO', () => this.journal(), 220, 0xd9b478).setScale(1.25), 'L', PAD.X);
-    hotkey(this, pillButton(this, MW - 280, 80 + top, `VILA · ${getCoins()}`, () => this.village(), 400, 0xffd84a).setScale(1.25), 'B', PAD.Y);
-    this.newGamePlusButton(MW / 2, 300 + top, 1.2)?.setDepth(30);
+    // Três botões no alto numa linha: MENU, DIÁRIO e VILA (com o ouro). No celular, do tamanho do dedo.
+    const b = cssScale() < 0.4 ? 2 : 1.4;
+    const by0 = 80 + top;
+    boxTr(this.add.text(MW / 2, by0 + 34 * b + 46, this.header(), { fontFamily: FONT, fontSize: '54px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5), MW - 60);
+    hotkey(this, pillButton(this, 24 + 80 * b, by0, '◀ MENU', () => this.scene.start('menu', { stage: 'modes' }), 160).setScale(b), 'ESC', PAD.B);
+    hotkey(this, pillButton(this, 24 + 160 * b + 30 + 90 * b, by0, 'DIÁRIO', () => this.journal(), 180, 0xd9b478).setScale(b), 'L', PAD.X);
+    hotkey(this, pillButton(this, MW - 24 - 120 * b, by0, `VILA · ${getCoins()}`, () => this.village(), 240, 0xffd84a).setScale(b), 'B', PAD.Y);
+    this.newGamePlusButton(MW / 2, 320 + top, b * 0.85)?.setDepth(30);
     const mapBottom = this.cameras.main.y + this.cameras.main.height;
     this.add.rectangle(0, mapBottom, MW, H - mapBottom, 0x10223a).setOrigin(0);
     // A sobra de altura vira espaço entre o mapa, o painel e os botões.
-    const spare = Math.max(0, H - mapBottom - 680);
+    const spare = Math.max(0, H - mapBottom - this.panelNeed());
     const py = mapBottom + 30 + spare * 0.25;
     const ph = 340;
     const g = this.add.graphics();
     g.fillStyle(0x1b3a78, 1).fillRoundedRect(40, py, MW - 80, ph, 22);
     g.lineStyle(4, 0xfff7dc, 0.8).strokeRoundedRect(40, py, MW - 80, ph, 22);
-    this.infoTitle = this.add.text(76, py + 26, '', { fontFamily: FONT, fontSize: '46px', color: '#ffe066' });
-    this.info = this.add.text(76, py + 96, '', { fontFamily: BODY_FONT, fontSize: '34px', color: '#fff7dc', wordWrap: { width: MW - 160 }, lineSpacing: 6 });
+    this.infoTitle = this.add.text(76, py + 26, '', { fontFamily: FONT, fontSize: `${legible(46)}px`, color: '#ffe066' });
+    boxTr(this.infoTitle, MW - 152);
+    this.infoBox = [MW - 152, ph - 112, legible(34)];
+    this.info = this.add.text(76, py + 96, '', { fontFamily: BODY_FONT, fontSize: `${this.infoBox[2]}px`, color: '#fff7dc', wordWrap: { width: MW - 160 }, lineSpacing: 6 });
     const by = py + ph + 100 + spare * 0.3;
-    pillButton(this, 150, by, '◀', () => this.cycle(-1), 140, 0xbfe9ff).setScale(1.7);
-    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.7), 'ENTER', PAD.A);
-    pillButton(this, MW - 150, by, '▶', () => this.cycle(1), 140, 0xbfe9ff).setScale(1.7);
-    this.add.text(MW / 2, by + 125, 'Toque numa área para escolher · toque de novo para entrar', { fontFamily: BODY_FONT, fontSize: '32px', color: '#bfd0e0', align: 'center', wordWrap: { width: MW - 80 } }).setOrigin(0.5, 0);
+    // Do tamanho do dedo: quanto mais estreito o aparelho, maior a escala (e a pílula nasce mais curta).
+    const e = Math.min(2.4, Math.max(1.7, 42 / 68 / cssScale()));
+    const aw = Math.min(140, 250 / e);
+    pillButton(this, 30 + (aw * e) / 2, by, '◀', () => this.cycle(-1), aw, 0xbfe9ff).setScale(e);
+    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), Math.min(300, 600 / e), 0xffe066).setScale(e), 'ENTER', PAD.A);
+    pillButton(this, MW - 30 - (aw * e) / 2, by, '▶', () => this.cycle(1), aw, 0xbfe9ff).setScale(e);
+    this.add.text(MW / 2, by + 125, 'Toque numa área para escolher · toque de novo para entrar', { fontFamily: BODY_FONT, fontSize: `${legible(32)}px`, color: '#bfd0e0', align: 'center', wordWrap: { width: MW - 80 } }).setOrigin(0.5, 0);
     this.cameras.main.ignore(this.children.list.slice(first));
   }
 
@@ -409,6 +452,11 @@ export class WorldScene extends Phaser.Scene {
     return `${isFreePlay() ? 'MODO LIVRE' : `SAVE ${currentSlot()}`} · NÍVEL ${getLevel()} · FRAGMENTOS ${sealsBroken()}/${n}${ng}`;
   }
 
+  private tell(text: string): void {
+    const [w, h, size] = this.infoBox;
+    wrapFit(this.info.setText(text), w, h, size);
+  }
+
   private select(i: number, instant = false): void {
     this.sel = i;
     const a = this.list[i];
@@ -424,14 +472,14 @@ export class WorldScene extends Phaser.Scene {
     const done = a.levels.filter((id) => isDone(id)).length;
     if (!open) {
       this.infoTitle.setText('???');
-      this.info.setText(this.lockedHint(a));
+      this.tell(this.lockedHint(a));
     } else if (isLink(a)) {
       this.infoTitle.setText(a.name.toUpperCase());
-      this.info.setText(a.blurb);
+      this.tell(a.blurb);
     } else {
       const status = areaCleared(a) ? 'Fragmento da coroa recuperado!' : `${done}/${a.levels.length} fases vencidas (meta: ${AREA_GOAL} fases)`;
       this.infoTitle.setText(`${t.name.toUpperCase()} · ${t.king.toUpperCase()}`);
-      this.info.setText(`${a.blurb}  ·  ${a === CENTER ? `${done}/${a.levels.length} fases` : status}`);
+      this.tell(`${a.blurb}  ·  ${a === CENTER ? `${done}/${a.levels.length} fases` : status}`);
     }
     const [x, y] = this.anchor(a);
     if (instant) this.hero.setPosition(x, y);
@@ -499,7 +547,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (!areaUnlocked(a) || a.levels.length === 0) {
       this.cameras.main.shake(160, 0.004);
-      if (areaUnlocked(a)) this.info.setText(`${a.blurb}  ·  As fases desta área ainda estão sendo construídas.`);
+      if (areaUnlocked(a)) this.tell(`${a.blurb}  ·  As fases desta área ainda estão sendo construídas.`);
       return;
     }
     this.busy = true;
@@ -836,10 +884,16 @@ export class WorldScene extends Phaser.Scene {
     // Plaquinha com o nome.
     const t = areaTitle(a);
     const label = open ? t.name.toUpperCase() : '???';
-    const txt = this.add.text(x, y + (a === CENTER ? 76 : a === PROLOGUE ? 40 : 66), label, { fontFamily: FONT, fontSize: '17px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5).setDepth(12);
+    const small = VIEW.portrait || compact();
+    // A letra conta a escala da tela e o zoom do mapa; em pé, nome comprido quebra em duas linhas.
+    const px = worldPx(17, this.cameras.main.zoom, 11.3);
+    const txt = this.add.text(x, y + (a === CENTER ? 76 : a === PROLOGUE ? 40 : 66), label, { fontFamily: FONT, fontSize: `${px}px`, color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center', lineSpacing: -6 }).setOrigin(0.5).setDepth(12);
+    if (VIEW.portrait && px > 20) wrapFit(txt, 240, 90, px);
+    const ph = small ? Math.round(txt.height + 4) : 30;
+    if (small) txt.y += Math.max(0, (ph - 30) / 2 - 4);
     const plate = this.add.graphics().setDepth(11);
-    plate.fillStyle(INK, 1).fillRoundedRect(txt.x - txt.width / 2 - 12, txt.y - 15, txt.width + 24, 30, 10);
-    plate.fillStyle(open ? t.color : 0x5f6872, 1).fillRoundedRect(txt.x - txt.width / 2 - 9, txt.y - 12, txt.width + 18, 24, 8);
+    plate.fillStyle(INK, 1).fillRoundedRect(txt.x - txt.width / 2 - 12, txt.y - ph / 2, txt.width + 24, ph, 10);
+    plate.fillStyle(open ? t.color : 0x5f6872, 1).fillRoundedRect(txt.x - txt.width / 2 - 9, txt.y - ph / 2 + 3, txt.width + 18, ph - 6, 8);
     // Fragmento (selo) já recuperado: estrelinha dourada ao lado do nome.
     if (areaCleared(a) && a !== CENTER) {
       const st = this.add.image(txt.x + txt.width / 2 + 22, txt.y, 'spark').setTint(0xffe066).setScale(0.55).setDepth(12);

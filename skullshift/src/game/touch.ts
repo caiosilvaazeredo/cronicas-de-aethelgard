@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { settings } from './settings';
 import { DEPTH, FONT, VIEW, W, portraitPanelTop } from '../config';
+import { boxTr } from '../i18n';
+import { legible } from '../ui/fit';
 
 type ButtonId = 'left' | 'right' | 'crouch' | 'jump' | 'guard' | 'attack' | 'pick' | 'stick' | 'up' | 'pass';
 
@@ -70,30 +72,30 @@ const LANDSCAPE_FULL: Spec[] = [
   ['pick', 880, 650, 46, ''],
   ['up', 160, 500, 44, ''],
 ];
+/** Versus: tudo abaixo do chão (topo de cada botão >= 510), longe dos lutadores. */
 const LANDSCAPE_HALF: Spec[] = [
-  ['left', 58, 610, 46, ''],
-  ['right', 178, 610, 46, ''],
-  ['crouch', 118, 682, 32, ''],
-  ['guard', 58, 500, 40, ''],
-  ['jump', 178, 500, 40, ''],
-  ['attack', 294, 600, 54, ''],
-  ['pick', 294, 484, 40, ''],
+  ['left', 56, 660, 44, ''],
+  ['right', 160, 660, 44, ''],
+  ['crouch', 108, 560, 42, ''],
+  ['guard', 212, 560, 42, ''],
+  ['jump', 264, 660, 46, ''],
+  ['attack', 374, 660, 50, ''],
+  ['pick', 316, 560, 42, ''],
 ];
 /**
  * Deitado, coop: a dupla anda junta no chão (pés ~472) e a câmera mostra os dois, muitas vezes perto
- * das bordas. Os botões ficam abaixo do chão (topo de cada um ≥ ~520) e mais abertos para o meio,
- * em vez de subir até a altura dos personagens como no versus.
+ * das bordas. Os botões ficam abaixo do chão (topo de cada um ≥ ~520) e mais abertos para o meio.
  */
 const LANDSCAPE_COOP: Spec[] = [
   ['left', 56, 662, 42, ''],
   ['right', 164, 662, 42, ''],
-  ['crouch', 110, 592, 28, ''],
-  ['guard', 232, 560, 32, ''],
+  ['crouch', 110, 584, 34, ''],
+  ['guard', 232, 560, 34, ''],
   ['jump', 292, 644, 46, ''],
   ['attack', 402, 664, 48, ''],
-  ['pick', 384, 562, 34, ''],
+  ['pick', 384, 562, 36, ''],
   // PASSA (joga a forma): um passo para o meio, longe do ATQ e do PEGA para não sair passe sem querer.
-  ['pass', 494, 584, 32, ''],
+  ['pass', 494, 584, 44, ''],
 ];
 
 /** Em pé: frações da área do painel (x da largura, y da altura; raio da largura). */
@@ -108,16 +110,16 @@ const PORTRAIT_FULL: Spec[] = [
   ['up', 0.25, 0.14, 0.075, ''],
 ];
 /** Em pé, coop: o PASSA entra na metade de cada jogador, embaixo, entre o ▼ e o ATQ. */
-const PORTRAIT_COOP_PASS: Spec = ['pass', 0.38, 0.86, 0.05, ''];
+const PORTRAIT_COOP_PASS: Spec = ['pass', 0.38, 0.86, 0.07, ''];
 /** Em pé, versus: cada jogador usa metade da largura (P2 espelhado). */
 const PORTRAIT_HALF: Spec[] = [
   ['left', 0.09, 0.6, 0.065, ''],
   ['right', 0.25, 0.6, 0.065, ''],
   ['crouch', 0.17, 0.84, 0.055, ''],
-  ['guard', 0.1, 0.33, 0.055, ''],
-  ['jump', 0.25, 0.33, 0.055, ''],
+  ['guard', 0.1, 0.33, 0.065, ''],
+  ['jump', 0.25, 0.33, 0.065, ''],
   ['attack', 0.4, 0.52, 0.075, ''],
-  ['pick', 0.4, 0.18, 0.05, ''],
+  ['pick', 0.4, 0.18, 0.07, ''],
 ];
 
 /** Vila e minijogos: só andar, pular e usar (mesmo visual das fases). */
@@ -300,13 +302,16 @@ export class TouchPad {
       const label = scene.add
         .text(x, y, text, {
           fontFamily: FONT,
-          fontSize: text.length > 1 ? `${Math.round(r * 0.42)}px` : `${Math.round(r * 0.8)}px`,
+          fontSize: `${Math.round(text.length > 1 ? Math.max(r * 0.42, legible(20, 11.3)) : r * 0.8)}px`,
           color: '#fff7dc',
+          stroke: '#10223a',
+          strokeThickness: 4,
         })
         .setOrigin(0.5)
         .setDepth(DEPTH.hud + 6)
         .setAlpha(Math.max(0.35, op))
         .setRotation(flip ? Math.PI : 0);
+      if (text.length > 1) boxTr(label, r * 1.75);
       this.buttons.push({ id, x, y, r, bg, label, down: false });
       // ▲ só aparece perto de uma escada (showClimb).
       if (id === 'up') {

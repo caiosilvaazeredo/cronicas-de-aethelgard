@@ -24,28 +24,28 @@ export const ABILITIES: Ability[] = [
     name: 'Mãos de Osso',
     icon: 'key_item',
     after: 'shore',
-    how: 'PEGAR levanta chaves, ovelhas e outros objetos sobre a cabeça. PEGAR de novo solta; ATACAR arremessa.',
+    how: 'PEGAR levanta chaves e ovelhas; de novo, solta. ATACAR arremessa.',
   },
   {
     id: 'flip',
     name: 'Cambalhota e Parada de Mão',
     icon: 'tool_sword',
     after: 'key1',
-    how: 'Agachado, aperte PULAR: salto de parada de mão (bem mais alto). Correndo, vire para o outro lado e pule: cambalhota para trás (também mais alta).',
+    how: 'Agachado + PULAR: salto bem alto. Correndo, vire e pule: cambalhota.',
   },
   {
     id: 'hammer',
     name: 'Martelo',
     icon: 'tool_hammer',
     after: 'chase',
-    how: 'No ar, segure ▼ e aperte ATACAR: martelada no chão. Quebra pedras de ouro rachadas e atordoa quem estiver perto.',
+    how: 'No ar, ▼ + ATACAR: martelada que quebra pedra de ouro.',
   },
   {
     id: 'axe',
     name: 'Machado',
     icon: 'tool_axe',
     after: 'gun1',
-    how: 'ATACAR perto de uma árvore a derruba para o lado em que você olha: ela vira uma ponte.',
+    how: 'ATACAR derruba a árvore para onde você olha: ela vira ponte.',
   },
   {
     id: 'pickaxe',
@@ -53,7 +53,7 @@ export const ABILITIES: Ability[] = [
     icon: 'tool_pickaxe',
     after: 'key4',
     // R4-11: a picareta sobe só 2 blocos; o paredão alto continua sendo da aranha.
-    how: 'Crava na parede e sobe um pouco (2 blocos).',
+    how: 'No ar, encoste na parede: você sobe 2 blocos.',
   },
 ];
 

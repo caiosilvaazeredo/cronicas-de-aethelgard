@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { say } from './buttons';
 import { noTr, tr } from '../i18n';
 import { BODY_FONT, DEPTH, FONT } from '../config';
-import { textPx, textScale } from './settings';
+import { textPx } from './settings';
+import { worldPx } from '../ui/fit';
 
 const INK = 0x1d1a2b;
 /** Altura (px de tela) da faixa do alto do HUD que o balão não cobre. */
@@ -25,9 +26,13 @@ export class SpeechBubble {
     /** Fala "de longe" (o Xamã fora de cena): balão no canto de cima, sem rabicho. */
     private far = false,
   ) {
-    // Tamanho do texto (aba AJUDA): com 100% continua 17 px e largura 300.
+    // Tamanho do texto (aba AJUDA): com 100% no computador, 17 px e largura 300. Em tela pequena a letra
+    // cresce até 12 px reais (escala e zoom contados) e o balão alarga junto, até 90% do que a câmera mostra.
+    const cam = scene.cameras.main;
+    const size = Math.max(parseFloat(textPx(17)), worldPx(17, cam.zoom));
+    const wrap = Math.round(Math.min((300 * size) / 17, (cam.width / cam.zoom) * 0.9 - 28));
     const body = noTr(
-      scene.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: textPx(17), color: '#1d1a2b', lineSpacing: 4, wordWrap: { width: Math.round(300 * textScale()) } }),
+      scene.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: `${size}px`, color: '#1d1a2b', lineSpacing: 4, wordWrap: { width: wrap } }),
     )
       .setText(say(text))
       .setOrigin(0.5, 1);
@@ -47,7 +52,7 @@ export class SpeechBubble {
     }
     body.setPosition(0, y0 + h - 12);
     // Traduz o nome antes de pôr em maiúsculas (em maiúsculas a chave de tradução não bate).
-    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: textPx(15), color: '#ffffff' })).setOrigin(0, 0.5);
+    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: `${Math.max(parseFloat(textPx(15)), worldPx(15, cam.zoom, 11))}px`, color: '#ffffff' })).setOrigin(0, 0.5);
     const plate = scene.add.graphics();
     // A plaquinha acompanha a altura do nome (26/22 px com o texto em 100%).
     const ph = Math.max(26, Math.round(tag.height) + 8);

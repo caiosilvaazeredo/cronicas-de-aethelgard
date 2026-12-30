@@ -26,7 +26,7 @@ const SHARE_BIG = 1900;
  * e jogar as fases que os amigos mandarem. A tela é um painel por cima do fundo de menu.
  */
 const CSS = `
-.mk{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:18px 16px 28px;color:#10223a;font:16px/1.35 'Matcha Style',system-ui,sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(16,34,58,.15),rgba(16,34,58,.65))}
+.mk{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;overflow:auto;padding:max(18px,var(--st)) max(16px,var(--sr)) max(28px,var(--sb)) max(16px,var(--sl));color:#10223a;font:16px/1.35 'Matcha Style',system-ui,sans-serif;background:radial-gradient(ellipse at 50% 0%,rgba(16,34,58,.15),rgba(16,34,58,.65))}
 .mk *{box-sizing:border-box}
 .mk h1{margin:0;font:400 46px/1 'Anak Manja PT',system-ui,sans-serif;color:#fff7dc;-webkit-text-stroke:2px #10223a;paint-order:stroke;text-shadow:0 4px 0 #10223a;letter-spacing:.02em;text-align:center}
 .mk .sub{color:#fff7dc;text-shadow:0 2px 0 #10223a;margin:6px 0 14px;text-align:center}
@@ -49,9 +49,10 @@ const CSS = `
 .mk-chip.ok{background:#b8f0a0}.mk-chip.no{background:#ffd08a}.mk-chip.dl{background:#c8d8ff}
 .mk-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto}
 .mk-empty{color:#fff7dc;text-shadow:0 2px 0 #10223a;font-size:20px;margin:30px;text-align:center}
-.mk-modal{position:fixed;inset:0;z-index:9001;background:rgba(8,16,30,.7);display:flex;align-items:center;justify-content:center;padding:16px;font:16px/1.35 'Matcha Style',system-ui,sans-serif}
+.mk-modal{position:fixed;inset:0;z-index:9001;background:rgba(8,16,30,.7);display:flex;align-items:center;justify-content:center;padding:max(16px,var(--st)) max(16px,var(--sr)) max(16px,var(--sb)) max(16px,var(--sl));font:16px/1.35 'Matcha Style',system-ui,sans-serif}
 .mk-modal,.mk-modal *{box-sizing:border-box}
-.mk-modal>div{background:#fff7dc;border:5px solid #10223a;border-radius:22px;box-shadow:0 6px 0 #10223a;padding:18px;width:min(640px,100%);max-height:92vh;overflow:auto;color:#10223a}
+.mk-modal>div{background:#fff7dc;border:5px solid #10223a;border-radius:22px;box-shadow:0 6px 0 #10223a;padding:18px;width:min(640px,100%);max-height:92vh;max-height:min(92dvh,calc(var(--vvh,100dvh) - 12px));overflow:auto;color:#10223a}
+.mk-modal>div>.mk-row:last-child{position:sticky;bottom:-18px;z-index:1;background:#fff7dc;margin:6px 0 -18px;padding:8px 0 18px}
 .mk-modal h2{margin:0 0 10px;font:400 30px/1.1 'Anak Manja PT',system-ui,sans-serif}
 .mk-modal input,.mk-modal textarea{width:100%;font:16px 'Matcha Style',system-ui,sans-serif;border:3px solid #10223a;border-radius:12px;padding:9px 11px;background:#fff;color:#10223a}
 .mk-modal textarea{font:12px monospace;min-height:110px}
@@ -105,14 +106,35 @@ const CSS = `
 .mk-row.share{flex-direction:row-reverse;justify-content:flex-start}
 .mk-modal details{margin:10px 0 4px;border:2px dashed #10223a;border-radius:12px;padding:6px 10px;background:rgba(255,255,255,.5)}
 .mk-modal summary{cursor:pointer;font:400 17px/1.2 'Anak Manja PT',system-ui,sans-serif}
+@media (max-aspect-ratio:8/5),(min-aspect-ratio:2/1){.mk{background:radial-gradient(ellipse at 50% 0%,rgba(16,34,58,.15),rgba(16,34,58,.65)),linear-gradient(#46a088,#2f6283 45%,#17243f 85%) #17243f}}
 @media (max-width:560px){.mk h1{font-size:34px}.mk-styles{grid-template-columns:repeat(2,1fr)}
-.mk{padding:10px 8px 20px}.mk h1{font-size:28px}.mk .sub{font-size:13px;margin:4px 0 8px}
-.mk-bar{flex-wrap:nowrap;gap:6px;margin-bottom:8px}.mk-bar .mk-b{font-size:13px;padding:7px 9px 5px;border-width:3px;box-shadow:0 3px 0 #10223a;white-space:nowrap}
-.mk-tabs{margin-bottom:8px;gap:4px}.mk-tab{font-size:13px;padding:6px 8px 4px;white-space:nowrap}
+.mk{padding:max(10px,var(--st)) max(16px,var(--sr)) max(20px,var(--sb)) max(16px,var(--sl))}.mk h1{font-size:28px}.mk .sub{font-size:13px;margin:4px 0 8px}
+.mk-bar,.mk-tabs{gap:6px;margin-bottom:8px;width:100%;flex-wrap:wrap;justify-content:center}.mk-bar .mk-b{flex:1 1 40%;font-size:15px;padding:7px 9px 5px;border-width:3px;box-shadow:0 3px 0 #10223a}.mk-bar .mk-b.go{flex-basis:100%}
+.mk-tab{flex:1 1 26%;font-size:13px;padding:6px 4px 4px;min-width:min-content}
 .mk-filter{margin-bottom:8px;gap:4px}.mk-ft{font-size:13px;padding:4px 9px}
 .mk-ftog{display:inline-block}.mk-tags:not(.open) .mk-ft:not(.mk-ftog){display:none}
 .mk-row.share{flex-direction:column;align-items:stretch}}
+@media (pointer:coarse){.mk-b,.mk-b.sm,.mk-tab,.mk-ft{min-height:40px}.mk-ft{padding-left:13px;padding-right:13px}.mk-filter{gap:8px}
+.mk-ic{width:40px;height:40px}.mk-rate{flex-wrap:wrap}.mk-acts{gap:8px}.mk-modal summary{padding:9px 0}}
+@media (max-height:480px) and (min-aspect-ratio:1/1){.mk-modal{padding-top:max(8px,var(--st));padding-bottom:max(8px,var(--sb))}.mk-modal>div{padding-top:12px}.mk-modal h2{font-size:22px;margin-bottom:6px}.mk-note{margin:5px 0}
+.mk-styles{grid-template-columns:repeat(5,1fr);gap:6px;margin:6px 0}.mk-st{font-size:13px}.mk-st .sw{height:28px}.mk h1{font-size:34px}.mk .sub{margin:4px 0 8px}}
 `;
+
+/** No toque, focar um campo abre o teclado por cima da janela que acabou de aparecer. */
+const coarse = (): boolean => window.matchMedia?.('(pointer: coarse)').matches ?? false;
+
+/** Põe a janela aberta na área visível (o teclado do celular cobre a página sem encolhê-la). */
+function fitModal(): void {
+  const m = document.querySelector<HTMLElement>('.mk-modal');
+  const vv = window.visualViewport;
+  if (!m || !vv) return;
+  const covered = window.innerHeight - vv.height > 60;
+  m.style.top = covered ? `${vv.offsetTop}px` : '';
+  m.style.bottom = covered ? 'auto' : '';
+  m.style.height = covered ? `${vv.height}px` : '';
+  if (covered) m.style.setProperty('--vvh', `${vv.height}px`);
+  else m.style.removeProperty('--vvh');
+}
 
 export class MakerScene extends Phaser.Scene {
   private root?: HTMLDivElement;
@@ -171,6 +193,10 @@ export class MakerScene extends Phaser.Scene {
       else this.toMenu();
     };
     window.addEventListener('keydown', esc);
+    // Teclado do celular aberto: a janela fica na parte que sobra da tela.
+    const vv = window.visualViewport;
+    vv?.addEventListener('resize', fitModal);
+    vv?.addEventListener('scroll', fitModal);
     // Editor aberto por cima (pausa a cena): o painel some; ao voltar, reaparece.
     this.events.on('pause', () => this.root && (this.root.style.display = 'none'));
     this.events.on('resume', () => {
@@ -180,10 +206,18 @@ export class MakerScene extends Phaser.Scene {
     });
     this.events.once('shutdown', () => {
       window.removeEventListener('keydown', esc);
+      vv?.removeEventListener('resize', fitModal);
+      vv?.removeEventListener('scroll', fitModal);
       document.querySelector('.mk-modal')?.remove();
       this.root?.remove();
       this.root = undefined;
     });
+  }
+
+  /** Girou ou mudou a janela: só o fundo se refaz. O painel é HTML e se ajeita sozinho, sem perder o que foi digitado. */
+  relayout(): void {
+    this.children.removeAll(true);
+    backdrop(this, '');
   }
 
   private toMenu(): void {
@@ -885,6 +919,7 @@ export class MakerScene extends Phaser.Scene {
     box.addEventListener('input', () => (typed = true));
     m.addEventListener('pointerdown', (e) => e.target === m && !typed && m.remove());
     document.body.appendChild(m);
+    fitModal();
     return box;
   }
 
@@ -938,6 +973,7 @@ export class MakerScene extends Phaser.Scene {
       void this.edit(lv);
     }, 'go sm');
     b.appendChild(row);
+    if (coarse()) return;
     name.focus();
     name.select();
   }

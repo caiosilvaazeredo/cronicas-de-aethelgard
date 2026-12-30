@@ -1,0 +1,34 @@
+[
+ {
+  "antigo": "P1: W/S escolhe, E marca  ·  P2: ↑/↓ escolhe, . marca  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca",
+  "novo": "P1: W/S e E  ·  P2: ▲/▼ e .  ·  Enter: lutar"
+ },
+ {
+  "antigo": "P1: W/S escolhe, E marca  ·  D: nível da CPU  ·  T: modo teste  ·  R: rodadas  ·  Enter: lutar  ·  toque marca",
+  "novo": "P1: W/S e E  ·  D: nível da CPU  ·  Enter: lutar"
+ },
+ {
+  "antigo": null,
+  "novo": "▲▼ escolhe  ·  A marca  ·  Y: modo teste  ·  X: rodadas  ·  START: lutar"
+ },
+ {
+  "antigo": null,
+  "novo": "Toque para marcar até {0}"
+ },
+ {
+  "antigo": "P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade",
+  "novo": "P1: A/D troca o controle  ·  P2: ◀/▶ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade"
+ },
+ {
+  "antigo": "Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem",
+  "novo": "◀ ▶ troca o controle  ·  ⇄ troca quem é quem"
+ },
+ {
+  "antigo": null,
+  "novo": "Goblin · lança curta, veloz"
+ },
+ {
+  "antigo": null,
+  "novo": "Gnoma · atira de longe"
+ }
+]

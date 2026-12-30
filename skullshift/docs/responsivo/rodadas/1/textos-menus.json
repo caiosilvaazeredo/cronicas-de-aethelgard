@@ -1,0 +1,146 @@
+[
+ {
+  "antigo": "Enter · Espaço · botão A · toque",
+  "novo": "Enter: jogar"
+ },
+ {
+  "antigo": null,
+  "novo": "A: jogar"
+ },
+ {
+  "antigo": "Na próxima tela, cada jogador escolhe teclado, controle ou toque.",
+  "novo": "Recupere os fragmentos da coroa, fase por fase."
+ },
+ {
+  "antigo": "P1 = azul  ·  P2 = vermelho. Os dois começam como esqueleto.",
+  "novo": "Um contra o outro. Quem derruba o rival avança até o lado dele."
+ },
+ {
+  "antigo": "DEFESA no botão (Q, K, B). ATAQUE bem na hora do golpe: CONTRA! Sobre o item de outro personagem, aperte PEGAR para se transformar.",
+  "novo": "Dois sentinelas, uma dupla. Um depende do outro."
+ },
+ {
+  "antigo": null,
+  "novo": "Crie uma sala e mande o código para um amigo."
+ },
+ {
+  "antigo": null,
+  "novo": "Todas as fases abertas, para treinar."
+ },
+ {
+  "antigo": null,
+  "novo": "Jogue e crie fases curtas."
+ },
+ {
+  "antigo": null,
+  "novo": "Monte fases completas. Melhor no computador."
+ },
+ {
+  "antigo": null,
+  "novo": "Som, tela, controles e acessibilidade."
+ },
+ {
+  "antigo": "Cronômetro e o fantasma do seu recorde na fase; medalhas pelo tempo.",
+  "novo": "Cronômetro e fantasma do recorde."
+ },
+ {
+  "antigo": "Balão sarcástico na primeira vez em cada forma.",
+  "novo": "Balão sarcástico a cada forma nova."
+ },
+ {
+  "antigo": "Intensidade do tremor em impactos e explosões.",
+  "novo": "Força do tremor em golpes e explosões."
+ },
+ {
+  "antigo": "Vibração curta no celular ao acertar, levar dano e pegar itens.",
+  "novo": "Vibra ao acertar, levar dano e pegar itens."
+ },
+ {
+  "antigo": "Troca de tela só escurecendo, sem as transições temáticas.",
+  "novo": "Troca de tela só escurecendo."
+ },
+ {
+  "antigo": "Botões de toque: tamanho",
+  "novo": "Botões: tamanho"
+ },
+ {
+  "antigo": "Botões de toque: opacidade",
+  "novo": "Botões: opacidade"
+ },
+ {
+  "antigo": "Falas e lembranças maiores.",
+  "novo": "Falas, placas e lembranças maiores."
+ },
+ {
+  "antigo": "↑ ↓ opção  ·  ← → ajustar  ·  Q / E (LB / RB) aba  ·  R / Y padrão  ·  Esc / B voltar",
+  "novo": "▲ ▼ opção  ·  ◀ ▶ ajustar  ·  Q / E aba  ·  R padrão  ·  Esc voltar"
+ },
+ {
+  "antigo": null,
+  "novo": "▲ ▼ opção  ·  ◀ ▶ ajustar  ·  LB / RB aba  ·  Y padrão  ·  B voltar"
+ },
+ {
+  "antigo": "◀ ▶ escolher  ·  Enter / A: jogar  ·  1 / 3: fácil / difícil  ·  Delete / X: apagar  ·  Esc / B: voltar",
+  "novo": "◀ ▶ escolher  ·  Enter: jogar  ·  1 / 3: fácil / difícil  ·  Delete: apagar  ·  Esc: voltar"
+ },
+ {
+  "antigo": null,
+  "novo": "◀ ▶ escolher  ·  A: jogar  ·  X / Y: fácil / difícil  ·  X: apagar  ·  B: voltar"
+ },
+ {
+  "antigo": "10 vidas · perigos do mar ferem",
+  "novo": "10 vidas"
+ },
+ {
+  "antigo": "6 vidas · perigos do mar ferem",
+  "novo": "6 vidas"
+ },
+ {
+  "antigo": null,
+  "novo": "Escolha a dificuldade:"
+ },
+ {
+  "antigo": null,
+  "novo": "Conecte um teclado ou controle"
+ },
+ {
+  "antigo": "Controle não aparece? Conecte e aperte qualquer botão nele.  ·  Nome: ◀ ▶ ou ✎ (teclas N / M, botão X)",
+  "novo": "Controle não aparece? Aperte um botão nele."
+ },
+ {
+  "antigo": null,
+  "novo": "Toque em ◀ ▶ para trocar. ✎ muda o nome."
+ },
+ {
+  "antigo": "↑ ↓ ação  ·  Enter trocar  ·  Q / E (LB / RB) teclado ou controle  ·  R padrão  ·  Esc voltar",
+  "novo": "▲ ▼ ação  ·  Enter trocar  ·  Q / E teclado ou controle  ·  R padrão  ·  Esc voltar"
+ },
+ {
+  "antigo": null,
+  "novo": "▲ ▼ ação  ·  A trocar  ·  LB / RB teclado ou controle  ·  Y padrão  ·  B voltar"
+ },
+ {
+  "antigo": "qualquer tecla ou toque para pular",
+  "novo": "Qualquer tecla para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "Qualquer botão para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "Toque para pular"
+ },
+ {
+  "antigo": "segure para acelerar · Esc para pular",
+  "novo": "Segure para acelerar · Esc para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "Segure para acelerar · B para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "Segure para acelerar"
+ }
+]

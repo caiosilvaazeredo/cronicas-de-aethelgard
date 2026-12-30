@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BODY_FONT, FONT, VIEW, W } from '../config';
+import { BODY_FONT, FONT, VIEW, W, wantsTouchControls } from '../config';
 import { LEVELS, versusLevels } from '../game/level';
 import { nameMode, playerName } from '../game/names';
 import { sfx } from '../game/settings';
@@ -13,6 +13,7 @@ import { COOP_DIFF_NAME, COOP_DIFFS } from './CoopScene';
 import { backdrop } from '../ui/backdrop';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { cssScale, fitInto, legible, tapSize } from '../ui/fit';
 import { delayFor, LEVEL_MISMATCH, OnlineMatch, type CoopStart, type MatchMode, type RoomChoice, type StartMode } from '../net/match';
 import { bindOnline, currentOnline, unbindOnline } from '../net/online';
 import { CODE_ALPHABET, createRoom, joinRoom, RoomError, type HostRoom, type Room } from '../net/room';
@@ -30,6 +31,7 @@ export function takeInvite(): string | null {
 }
 
 type Stage = 'home' | 'host' | 'join';
+const TITLE = 'ONLINE · AMIGÁVEL';
 const CODE_LEN = 5;
 const KEYS = [...CODE_ALPHABET.split(''), '⌫', 'OK'];
 /** No celular em pé tudo fica maior (a tela é estreita e alta). */
@@ -76,6 +78,8 @@ export class OnlineScene extends Phaser.Scene {
   /** Título da tela de entrar (muda quando o convidado liga). */
   private title?: Phaser.GameObjects.Text;
   private grid: Phaser.GameObjects.Text[] = [];
+  /** Áreas de toque das letras e o fundo delas (somem quando o convidado liga). */
+  private keys: Array<Phaser.GameObjects.Zone | Phaser.GameObjects.Graphics> = [];
   private gridSel = 0;
   private level = versusLevels()[0];
   private levelText?: Phaser.GameObjects.Text;
@@ -87,6 +91,7 @@ export class OnlineScene extends Phaser.Scene {
   private row: Row = 'mode';
   private modeTexts: Phaser.GameObjects.Text[] = [];
   private diffText?: Phaser.GameObjects.Text;
+  private diffZones: Phaser.GameObjects.Zone[] = [];
   private arrows: Partial<Record<Row, Phaser.GameObjects.Text[]>> = {};
   private invite?: Phaser.GameObjects.Container;
   /** Convidado: o que quem criou a sala escolheu. */
@@ -94,6 +99,13 @@ export class OnlineScene extends Phaser.Scene {
   /** Convidado: "VOCÊ: BOLOTA (vermelho)" (V6). */
   private youText?: Phaser.GameObjects.Text;
   private roomShown = false;
+  /** O que está na linha de status (o giro do aparelho escreve de novo). */
+  private said: [string, string] = ['', '#fff7dc'];
+  /** Sala na tela de quem criou, e se o amigo já pode começar (o COMEÇAR no lugar do CONVIDAR). */
+  private hosted?: HostRoom;
+  private canStart = false;
+  /** Convidado: a última escolha recebida de quem criou. */
+  private choice?: RoomChoice;
   private room?: Room;
   private match?: OnlineMatch;
   private delay = 4;
@@ -135,7 +147,7 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   create(): void {
-    backdrop(this, 'ONLINE · AMIGÁVEL');
+    backdrop(this, TITLE);
     this.events.once('shutdown', () => {
       // Saiu sem começar a partida: fecha a sala e a conexão.
       if (!currentOnline()) {
@@ -157,10 +169,40 @@ export class OnlineScene extends Phaser.Scene {
     }
   }
 
+  /**
+   * Girou: refaz o fundo e a etapa atual no lugar. Nunca restart(): o shutdown fecha a sala. A sala, a
+   * conexão, o código, as escolhas e o texto de status continuam; os ouvintes de teclado são os mesmos.
+   */
+  relayout(): void {
+    const { stage, said, code, gridSel, hosted, canStart, choice } = this;
+    const joined = !!this.roomText;
+    this.clear();
+    this.children.removeAll(true);
+    backdrop(this, TITLE);
+    if (stage === 'host' && hosted) {
+      this.hostScreen(hosted);
+      if (canStart) this.showStart();
+    } else if (stage === 'join') {
+      this.join();
+      this.code = code;
+      this.gridSel = gridSel;
+      this.refreshCode();
+      this.drawGrid();
+      if (joined) this.joined();
+      if (joined && choice) this.onRoom(choice);
+    } else this.home();
+    this.say(...said);
+  }
+
   private clear(): void {
-    this.ui.forEach((o) => o.destroy());
+    this.ui.forEach((o) => {
+      this.tweens.killTweensOf(o);
+      o.destroy();
+    });
     this.ui = [];
     this.grid = [];
+    this.keys = [];
+    this.diffZones = [];
     this.status = undefined;
     this.codeText = undefined;
     this.title = undefined;
@@ -176,7 +218,7 @@ export class OnlineScene extends Phaser.Scene {
 
   private text(x: number, y: number, s: string, size: number, color = '#fff7dc', font = FONT): Phaser.GameObjects.Text {
     const t = this.add
-      .text(x, y, s, { fontFamily: font, fontSize: `${size * K()}px`, color, stroke: '#1d1a2b', strokeThickness: font === FONT ? 8 * K() : 0, align: 'center', wordWrap: { width: W - 160 } })
+      .text(x, y, s, { fontFamily: font, fontSize: legible(size * K()), color, stroke: '#1d1a2b', strokeThickness: font === FONT ? 8 * K() : 0, align: 'center', wordWrap: { width: W - 160 } })
       .setOrigin(0.5);
     this.ui.push(t);
     return t;
@@ -193,12 +235,29 @@ export class OnlineScene extends Phaser.Scene {
     return this.scale.height;
   }
 
+  /** Centro da tela; em pé, a altura que põe a primeira linha (460 acima dele) a ~22% do alto. */
+  private get mid(): number {
+    return VIEW.portrait ? Math.round(this.H * 0.22) + 460 : this.H / 2;
+  }
+
+  /** Área de toque invisível, do tamanho do dedo (o desenho por cima dela não muda). */
+  private tap(x: number, y: number, w: number, h: number, act: () => void): Phaser.GameObjects.Zone {
+    const z = this.add.zone(x, y, w, h).setInteractive({ useHandCursor: true }).on('pointerdown', act);
+    this.ui.push(z);
+    return z;
+  }
+
+  private addStatus(y: number, s: string, size: number, color: string): void {
+    this.said = [s, color];
+    this.status = this.text(W / 2, y, s, size, color, BODY_FONT);
+  }
+
   // ---------- telas ----------
 
   private home(): void {
     this.stage = 'home';
     this.clear();
-    const mid = this.H / 2;
+    const mid = this.mid;
     this.text(W / 2, mid - (VIEW.portrait ? 420 : 170), 'Jogue com um amigo pela internet: Versus ou Coop.', 30, '#fff7dc', BODY_FONT);
     this.text(W / 2, mid - (VIEW.portrait ? 270 : 125), 'Sem ranking: partidas amigáveis, os dois com as mesmas habilidades.', 22, '#bfe9ff', BODY_FONT);
     const gap = 90 * K();
@@ -211,7 +270,7 @@ export class OnlineScene extends Phaser.Scene {
     this.button(W / 2, mid - 20 * K() + gap, 'ENTRAR COM CÓDIGO', ready ? () => void this.time.delayedCall(0, () => this.join()) : off, 'E', PAD.A, 360, ready ? undefined : 0x8a96a3);
     if (!ready) this.ui.slice(-2).forEach((b) => (b as Phaser.GameObjects.Container).setAlpha(0.55));
     this.button(W / 2, mid - 20 * K() + gap * 2, '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
-    this.status = this.text(W / 2, mid + gap * 3, '', 24, '#ffb3a8', BODY_FONT);
+    this.addStatus(mid + gap * 3, '', 24, '#ffb3a8');
     if (!ready)
       this.say(
         this.from === 'coop'
@@ -248,6 +307,8 @@ export class OnlineScene extends Phaser.Scene {
     const match = this.match;
     this.room = undefined;
     this.match = undefined;
+    this.choice = undefined;
+    this.canStart = false;
     this.busy = false;
     if (room && 'stop' in room) (room as HostRoom).stop();
     void room?.close().catch(() => {});
@@ -284,12 +345,8 @@ export class OnlineScene extends Phaser.Scene {
       this.say(trf('{0} entrou · ping {1} ms', peerLabel(this.match!), Math.round(rtt)), '#b6f0a0');
       // V7: as fases do coop que o amigo já liberou também valem nesta sala.
       if (this.match!.peerCoopDone.length) this.refreshLevel();
-      // O convite já não serve: o COMEÇAR fica no lugar dele.
-      this.invite?.destroy();
-      this.invite = undefined;
       this.sendRoom();
-      const go = this.button(W / 2, this.inviteY(), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
-      this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });
+      this.showStart();
     } catch (e) {
       if (!stale()) this.fail(e);
     } finally {
@@ -297,52 +354,83 @@ export class OnlineScene extends Phaser.Scene {
     }
   }
 
+  /** Amigo ligado: o convite já não serve, e o COMEÇAR fica no lugar dele. */
+  private showStart(): void {
+    this.canStart = true;
+    this.invite?.destroy();
+    this.invite = undefined;
+    const go = this.button(this.inviteX(), this.inviteY(), 'COMEÇAR  ▶', () => this.begin(), 'ENTER', PAD.A, 300, 0xffe066);
+    this.tweens.add({ targets: go, scale: go.scale * 1.06, duration: 500, yoyo: true, repeat: -1 });
+  }
+
+  /** Celular deitado: as três linhas da sala com 40 px cada pedem os dois botões lado a lado. */
+  private get tight(): boolean {
+    return !VIEW.portrait && this.rowGap > 56;
+  }
+
+  /** Distância entre as linhas da sala (e altura do alvo de cada uma). */
+  private get rowGap(): number {
+    const base = 50 * K();
+    return tapSize(base, 40);
+  }
+
   private hostScreen(room: HostRoom): void {
     this.stage = 'host';
+    this.hosted = room;
+    this.canStart = false;
     this.clear();
-    const mid = this.H / 2;
-    this.text(W / 2, mid - 230 * K(), 'Código da sala', 30);
-    this.text(W / 2, mid - 150 * K(), room.code.split('').join(' '), 96, '#ffe066');
-    this.text(W / 2, mid - 70 * K(), 'Passe este código para o seu amigo.', 24, '#fff7dc', BODY_FONT);
+    const mid = this.mid;
+    const { tight, rowGap } = this;
+    const top = tight ? [120, 184, 250] : [-230, -150, -70].map((d) => mid + d * K());
+    this.text(W / 2, top[0], 'Código da sala', tight ? 26 : 30);
+    this.text(W / 2, top[1], room.code.split('').join(' '), tight ? 76 : 96, '#ffe066');
+    this.text(W / 2, top[2], 'Passe este código para o seu amigo.', 24, '#fff7dc', BODY_FONT);
     // Modo, fase e dificuldade (só quem criou escolhe): ↑/↓ escolhe a linha e ◀ ▶ muda, no teclado e
     // no controle (LB/RB mudam sempre a fase); no toque, as setas de cada linha e as palavras do modo.
-    const rowY = (r: Row) => mid + (r === 'mode' ? -20 : r === 'level' ? 30 : 80) * K();
+    const row0 = tight ? 306 : mid - 20 * K() + (rowGap - 50 * K()) / 2;
+    const rowY = (r: Row) => row0 + (r === 'mode' ? 0 : r === 'level' ? 1 : 2) * rowGap;
+    const touch = wantsTouchControls();
     // Setas pela largura útil (sem a borda em zigue-zague): todas na mesma coluna, com margem da borda
     // em pé e deitado; deitado ficam mais perto do meio (330), como antes.
     for (const r of ['mode', 'level', 'diff'] as Row[]) {
       this.arrows[r] = [-1, 1].map((dir) => {
         const t = this.text(W / 2, rowY(r), dir < 0 ? '◀' : '▶', 40, '#ffe066');
         const ax = Math.min(VIEW.portrait ? Infinity : 330, W / 2 - EDGE - 24 * K() - t.displayWidth / 2);
-        return t
-          .setX(W / 2 + dir * ax)
-          .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => {
-            this.row = r;
-            this.shift(dir);
-          });
+        t.setX(W / 2 + dir * ax);
+        const z = this.tap(t.x, t.y, touch ? Math.max(rowGap, t.width) : t.width, touch ? rowGap : Math.min(rowGap, t.height), () => {
+          if (r === 'diff' && this.mode !== 'coop') return;
+          this.row = r;
+          this.shift(dir);
+        });
+        if (r === 'diff') this.diffZones.push(z);
+        return t;
       });
     }
-    this.modeTexts = (['versus', 'coop'] as MatchMode[]).map((m, i) =>
-      this.text(W / 2 + (i === 0 ? -1 : 1) * 110 * K(), rowY('mode'), m === 'versus' ? 'VERSUS' : 'COOP', 28)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
-          this.row = 'mode';
-          this.setMode(m);
-        }),
-    );
+    this.modeTexts = (['versus', 'coop'] as MatchMode[]).map((m, i) => {
+      const t = this.text(W / 2 + (i === 0 ? -1 : 1) * 110 * K(), rowY('mode'), m === 'versus' ? 'VERSUS' : 'COOP', 28);
+      this.tap(t.x, t.y, touch ? 200 * K() : t.width + 28, touch ? rowGap : t.height + 4, () => {
+        this.row = 'mode';
+        this.setMode(m);
+      });
+      return t;
+    });
     this.levelText = this.text(W / 2, rowY('level'), '', 28, '#bfe9ff');
     this.diffText = noTr(this.text(W / 2, rowY('diff'), '', 24, '#d8b8ff'));
     this.refreshLevel();
-    this.status = this.text(W / 2, mid + 130 * K(), 'esperando o amigo…', 26, '#fff7dc', BODY_FONT);
+    this.addStatus(tight ? 542 : row0 + rowGap * 2 + (VIEW.portrait ? 150 : 50), 'esperando o amigo…', tight ? 24 : 26, '#fff7dc');
     // Convidar: manda o link (WhatsApp etc. pelo menu de compartilhar do aparelho) ou copia.
     const url = inviteUrl(location.href, room.code);
-    this.invite = this.button(W / 2, this.inviteY(), 'CONVIDAR  ↗', () => void this.share(url), 'I', PAD.Y, 300, 0xb6f0a0);
-    this.button(W / 2, this.H - (VIEW.portrait ? 160 : 70), 'CANCELAR', () => this.back(), 'ESC', PAD.B, 240);
+    this.invite = this.button(this.inviteX(), this.inviteY(), 'CONVIDAR  ↗', () => void this.share(url), 'I', PAD.Y, 300, 0xb6f0a0);
+    this.button(tight ? W / 2 - 200 : W / 2, this.H - (VIEW.portrait ? 160 : 70), 'CANCELAR', () => this.back(), 'ESC', PAD.B, 240);
   }
 
   /** Altura do CONVIDAR (e do COMEÇAR, que entra no lugar dele quando o amigo chega). */
   private inviteY(): number {
-    return this.H - (VIEW.portrait ? 160 : 70) - 90 * K();
+    return this.H - (VIEW.portrait ? 160 : 70) - (this.tight ? 0 : 90 * K());
+  }
+
+  private inviteX(): number {
+    return this.tight ? W / 2 + 200 : W / 2;
   }
 
   private async share(url: string): Promise<void> {
@@ -419,6 +507,8 @@ export class OnlineScene extends Phaser.Scene {
       noTr(this.levelText!).setText(byPeer ? `${coopLevelLabel(this.coopLevel)}  ${trf('(liberada por {0})', peerLabel(this.match!))}` : coopLevelLabel(this.coopLevel));
     }
     else this.levelText?.setText(trf('FASE {0} · {1}', this.level + 1, LEVELS[this.level].name));
+    // O nome da fase fica entre as setas (em pé, em até 2 linhas) e dentro da linha dele.
+    if (this.levelText) this.fitRow(this.levelText);
     this.diffText?.setText(coop ? trf('{0}  ·  {1} vidas da dupla', tr(COOP_DIFF_NAME[this.diff]), LIVES[this.diff]) : '');
     this.modeTexts.forEach((t, i) => {
       const on = (i === 0) === !coop;
@@ -427,11 +517,17 @@ export class OnlineScene extends Phaser.Scene {
         .setBackgroundColor(on ? '#ffe066' : 'rgba(0,0,0,0)')
         .setPadding(14, 2, 14, 2);
     });
+    this.diffZones.forEach((z) => z.setVisible(coop));
     for (const [r, list] of Object.entries(this.arrows) as Array<[Row, Phaser.GameObjects.Text[]]>) {
       const shown = r !== 'diff' || coop;
       list.forEach((a) => a.setVisible(shown).setColor(r === this.row ? '#ffe066' : DIM));
     }
     this.sendRoom();
+  }
+
+  private fitRow(t: Phaser.GameObjects.Text): void {
+    const room = 2 * (this.arrows.level![1].x - W / 2) - (wantsTouchControls() ? this.rowGap : 60);
+    if (cssScale() < 0.95) fitInto(t.setScale(1), room, this.rowGap - 4);
   }
 
   private roomChoice(): StartMode & { level?: number } {
@@ -447,6 +543,7 @@ export class OnlineScene extends Phaser.Scene {
 
   /** Convidado: mostra o modo e a fase que quem criou a sala escolheu. */
   private onRoom(c: RoomChoice): void {
+    this.choice = c;
     if (!this.roomText?.scene) return;
     const m = this.match;
     // V6: quem é quem. No coop, quem entrou é a Bolota; no Versus, o P2 (vermelho).
@@ -477,13 +574,14 @@ export class OnlineScene extends Phaser.Scene {
     this.stage = 'join';
     this.clear();
     this.code = '';
-    const mid = this.H / 2;
+    const mid = this.mid;
     this.title = this.text(W / 2, mid - 240 * K(), 'Digite o código da sala do amigo', 30);
     this.codeText = this.text(W / 2, mid - 160 * K(), '', 84, '#ffe066');
     // Grade de letras (controle e toque); no teclado, é só digitar.
     const cw = VIEW.portrait ? 160 : 92;
     const COLS = cols();
-    const rh = 78 * K();
+    const rh = VIEW.portrait ? 160 : 78;
+    const touch = wantsTouchControls();
     const rows = Math.ceil(KEYS.length / COLS);
     const top = mid - 50 * K();
     KEYS.forEach((k, i) => {
@@ -491,17 +589,26 @@ export class OnlineScene extends Phaser.Scene {
       const row = Math.floor(i / COLS);
       const n = Math.min(COLS, KEYS.length - row * COLS);
       const x = W / 2 + (col - (n - 1) / 2) * cw;
-      const t = this.text(x, top + row * rh, k, k === 'OK' ? 34 : 40, '#fff7dc')
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => {
+      const y = top + row * rh;
+      // No toque, cada letra tem uma tecla de fundo: mostra que é botão e até onde vai o alvo.
+      if (touch) {
+        const g = this.add.graphics();
+        g.fillStyle(0x10223a, 0.5).fillRoundedRect(x - cw / 2 + 4, y - rh / 2 + 4, cw - 8, rh - 8, 12);
+        this.ui.push(g);
+        this.keys.push(g);
+      }
+      const t = this.text(x, y, k, k === 'OK' ? 34 : 40, '#fff7dc');
+      this.keys.push(
+        this.tap(x, y, cw, rh, () => {
           this.gridSel = i;
           this.press(k);
-        });
+        }),
+      );
       this.grid.push(t);
     });
     this.gridSel = 0;
     this.drawGrid();
-    this.status = this.text(W / 2, top + rows * rh + 10 * K(), '', 24, '#ffb3a8', BODY_FONT);
+    this.addStatus(top + rows * rh + 10 * K(), '', 24, '#ffb3a8');
     this.button(W / 2, this.H - (VIEW.portrait ? 160 : 60), '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
     this.refreshCode();
   }
@@ -512,8 +619,9 @@ export class OnlineScene extends Phaser.Scene {
    */
   private joined(): void {
     if (this.stage !== 'join') return;
-    this.grid.forEach((t) => t.setVisible(false).disableInteractive());
-    const mid = this.H / 2;
+    this.grid.forEach((t) => t.setVisible(false));
+    this.keys.forEach((k) => k.setVisible(false).disableInteractive());
+    const mid = this.mid;
     this.title?.setText('Ligado à sala do amigo').setColor('#b6f0a0');
     this.status?.setY(mid - 30 * K());
     this.roomText = this.text(W / 2, mid + 50 * K(), 'quem criou a sala escolhe o modo e a fase…', 24, '#bfe9ff', BODY_FONT);
@@ -642,6 +750,7 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   private say(s: string, color = '#fff7dc'): void {
+    this.said = [s, color];
     this.status?.setText(s).setColor(color);
   }
 

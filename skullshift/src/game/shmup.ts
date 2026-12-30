@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { playFx } from './fx';
-import { DEPTH, FONT } from '../config';
-import type { Intent } from './controls';
+import { DEPTH, FONT, VIEW } from '../config';
+import type { DeviceId, Intent } from './controls';
+import { say } from './buttons';
+import { readMs, worldPx } from '../ui/fit';
 import { settings, sfx } from './settings';
 import { setMusicStage } from './music';
 import { makeFlightArt, type ShotKind } from './flight/art';
@@ -10,7 +12,7 @@ import { FlightScenery } from './flight/scenery';
 import { FlightMount } from './flight/mount';
 import { FlightSquad, type Foe } from './flight/waves';
 import { SCROLL, type FlightWorld, type Shot } from './flight/world';
-import { noTr, tr } from '../i18n';
+import { noTr } from '../i18n';
 import type { BossBar } from './boss';
 
 export { BOSS_DASH_WINDUP, shmupBossHp } from './flight/boss';
@@ -48,6 +50,8 @@ export interface ShmupHost {
   density?: number;
   /** Céu de Brasa: a tropa é a da brasa (abelhas de brasa e diabretes), não a do Reino das Asas. */
   ember?: boolean;
+  /** Controle de quem joga (a dica cita os botões dele). */
+  device?: DeviceId;
   /** Id da fase. */
   level?: string;
 }
@@ -457,31 +461,46 @@ export class ShmupSystem implements FlightWorld {
     playFx(s, 'fx_boom1', x, y, 0.9);
   }
 
-  /** Dica no começo da fase. */
-  hint(): void {
-    const s = this.host.scene;
-    // Espera o título e a frase de abertura saírem da tela (antes ficava por cima deles).
-    s.time.delayedCall(3700, () => this.showHint());
+  /** Dica no começo da fase, `wait` ms depois (quando a frase de abertura já saiu). */
+  hint(wait: number): void {
+    this.host.scene.time.delayedCall(wait, () => this.showHint());
   }
 
   private showHint(): void {
     const s = this.host.scene;
-    const key = this.mount.screech
-      ? '↑ ↓ ← →  voar  ·  segure ATACAR (TIRO) para atirar  ·  PEGAR / DEFENDER (GRITO): grito sônico'
-      : '↑ ↓ ← →  voar  ·  segure ATACAR (ou TIRO) para atirar';
-    // Linhas curtas numa plaquinha escura no canto: não atravessa a tela por cima dos
-    // inimigos e dos castelos, e some sozinha.
-    const lines = tr(key).split(/\s+·\s+/).join('\n');
-    const t = noTr(s.add.text(0, 0, lines, { fontFamily: FONT, fontSize: '18px', color: '#fff7dc', align: 'left', lineSpacing: 6, backgroundColor: '#10223acc', padding: { x: 14, y: 10 } }))
+    const cam = s.cameras.main;
+    const d = this.host.device;
+    // Uma frase por controle, com os botões que a pessoa tem; a terceira só se a montaria grita.
+    const keys = d === 'touch' ? ['Manche: voar', 'Segure TIRO: atirar', 'GRITO: grito sônico'] : d === 'gesture' ? ['Arraste: voar', 'Segundo dedo: atirar'] : ['Setas ou manche: voar', 'Segure ATACAR: atirar', 'PEGAR: grito sônico'];
+    const text = keys.slice(0, this.mount.screech ? 3 : 2).map((k) => say(k)).join('\n');
+    // Plaquinha escura num canto: não atravessa a tela por cima dos inimigos e some sozinha.
+    const t = noTr(s.add.text(0, 0, '', { fontFamily: FONT, color: '#fff7dc', align: 'left', lineSpacing: 6, backgroundColor: '#10223acc', padding: { x: 14, y: 10 } }))
       .setOrigin(0, 0)
-      .setDepth(DEPTH.hud - 1);
-    // Canto de cima à esquerda (deitado, bem no alto: não encosta na cabeça do cavaleiro): os inimigos entram pela direita e o retrato do HUD fica embaixo.
-    // Com o chefe na tela, a dica sai: o lugar é da barra de vida.
-    const place = () => t.active && t.setVisible(!this.boss).setPosition(this.camX - this.host.halfView() + 24, this.host.top + (this.host.halfView() > 500 ? -56 : 56));
+      .setDepth(DEPTH.hud - 1)
+      .setText(text);
+    // O lugar depende do aparelho (e muda se ele girar): em pé, no pé da faixa do mundo; deitado no toque, o
+    // HUD fica no alto, então embaixo do retrato e das vidas; no computador, bem no alto. Os inimigos entram
+    // pela direita. Com o chefe na tela, a dica sai: o lugar é da barra de vida.
+    // Se a montaria voa para cima da plaquinha, ela desliza para o outro lugar livre.
+    let size = 0;
+    let slot = 0;
+    let dx = 0;
+    const place = () => {
+      if (!t.active) return;
+      const px = worldPx(18, cam.zoom);
+      if (px !== size) t.setFontSize((size = px));
+      const y = VIEW.portrait ? cam.scrollY + cam.height / 2 + cam.height / cam.zoom / 2 - t.height - 14 : d === 'touch' ? 156 : this.host.top - 56 + slot * 48;
+      const left = this.camX - this.host.halfView() + 24;
+      const far = Math.min(440, this.host.halfView() * 2 - t.width - 48);
+      const x = left + slot * far;
+      if (this.x > x - 80 && this.x < x + t.width + 80 && this.y > y - 85 && this.y < y + t.height + 85) slot = 1 - slot;
+      dx = t.alpha < 0.05 ? slot * far : dx + (slot * far - dx) * 0.2;
+      t.setVisible(!this.boss).setPosition(left + dx, y);
+    };
     place();
     t.setAlpha(0);
     s.tweens.add({ targets: t, alpha: 1, duration: 250 });
-    s.tweens.add({ targets: t, alpha: 0, delay: 5200, duration: 600, onComplete: () => t.destroy() });
+    s.tweens.add({ targets: t, alpha: 0, delay: readMs(text, 4500), duration: 600, onComplete: () => t.destroy() });
     s.events.on('update', place);
     t.once('destroy', () => s.events.off('update', place));
   }

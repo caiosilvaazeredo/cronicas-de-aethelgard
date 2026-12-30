@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { playMusic, type Track } from '../game/music';
-import { BODY_FONT, FONT, PORTRAIT, VIEW } from '../config';
+import { BODY_FONT, FONT, PORTRAIT, VIEW, wantsTouchControls } from '../config';
 import { chapterFor } from '../data/lore';
 import type { DeviceId } from '../game/controls';
 import { currentSlot, getPact, giftsOf, hasPact, hasSecret, isDone, isFreePlay, isSecretDone } from '../game/progress';
@@ -14,6 +14,9 @@ import { getLevel, isDungeonDone } from '../game/progress';
 import { unlockedBy } from '../game/abilities';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { compact, cssScale, fpx, legible, readMs, worldPx } from '../ui/fit';
+import { innerPx, onInputMode, topRow, wrapFit } from '../ui/boxtext';
+import { boxTr, noTr, tr, trf } from '../i18n';
 import { makeCrabArt } from '../game/crabart';
 import { bakeGfx } from '../game/bake';
 import { Culler, cullArea } from '../game/cull';
@@ -72,13 +75,28 @@ export class MapScene extends Phaser.Scene {
   private infoTitle!: Phaser.GameObjects.Text;
   private nodes: Phaser.GameObjects.Container[] = [];
   private prevPad = { u: false, d: false, l: false, r: false, a: true, b: true };
-  lastData: { devices?: DeviceId[]; justCompleted?: number; area?: string; level?: number } = {};
+  lastData: { devices?: DeviceId[]; justCompleted?: number; area?: string; level?: number; bonus?: boolean } = {};
+  /** Comemorando a fase vencida: girar a tela espera acabar. */
+  private partying = false;
+  /** Caixa e letra do resumo da fase (px do jogo). */
+  private infoBox: [number, number, number] = [720, 48, 18];
+  /** Celular: só a fase atual e as vizinhas mostram o nome. */
+  private nearOnly = false;
+  private names: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super('map');
   }
 
-  init(data: { devices?: DeviceId[]; justCompleted?: number; area?: string; level?: number }): void {
+  /** Girou a tela: a mesma fase (ou área bônus); a comemoração não se repete. */
+  keep(): object | null {
+    if (this.walking || this.popupOpen || this.partying) return null;
+    return { area: this.area.id, level: this.levelAt(this.current), justCompleted: undefined, bonus: !!this.atBonus };
+  }
+
+  init(data: { devices?: DeviceId[]; justCompleted?: number; area?: string; level?: number; bonus?: boolean }): void {
+    this.partying = data.justCompleted !== undefined;
+    this.names = [];
     this.lastData = data;
     this.devices = data.devices ?? ['kb-full'];
     const ref = data.justCompleted ?? data.level;
@@ -136,7 +154,7 @@ export class MapScene extends Phaser.Scene {
     if (P) {
       const H = cam.height;
       const top = 250 + PORTRAIT.topPad;
-      const band = Math.max(MH, H - top - 820);
+      const band = Math.max(MH, H - top - this.panelNeed());
       const zoom = Phaser.Math.Clamp(band / MH, 1, 2.2);
       cam.setViewport(0, top, MW, MH * zoom).setZoom(zoom);
       cam.setBounds(0, 0, this.WORLD_W, MH);
@@ -150,6 +168,11 @@ export class MapScene extends Phaser.Scene {
     this.heroAura = this.add.image(0, 0, 'aura').setTint(0x2f86e0).setScale(0.7).setAlpha(0.8).setDepth(19);
     this.hero = this.add.sprite(0, 0, 'skull_idle').play('skull_idle').setScale(0.75).setDepth(20);
     this.placeHero(this.PATH[this.NODE_AT[this.current]]);
+    if (this.lastData.bonus) {
+      this.atBonus = this.bonusHere();
+      if (this.atBonus) this.placeHero([this.atBonus.x, this.atBonus.y]);
+      this.refreshBonusArrows();
+    }
     cam.startFollow(this.hero, true, 0.1, 0.1);
     cam.centerOn(this.hero.x, MH / 2);
     const worldObjs = [...this.children.list];
@@ -161,23 +184,36 @@ export class MapScene extends Phaser.Scene {
       return o;
     };
 
-    this.add
-      .text(MW / 2, 40, this.headerText(), { fontFamily: FONT, fontSize: '42px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 })
+    // Celular: botões maiores numa linha só, com o título entre eles, e o painel mais alto.
+    const small = compact();
+    const hasDungeon = this.area !== CENTER && this.area !== PROLOGUE;
+    const title = noTr(this.add.text(MW / 2, 40, '', { fontFamily: FONT, fontSize: '42px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }))
+      .setText(this.headerText())
       .setOrigin(0.5)
       .setDepth(30)
       .setScrollFactor(0)
       .setY(40 + offY);
+    if (small) boxTr(title.setX(hasDungeon ? 612 : MW / 2), 740);
+    else boxTr(title, 840);
+    const ph = small ? 122 : 100;
+    const py = MH - 18 - ph;
     const g = ui(this.add.graphics().setDepth(29));
-    g.fillStyle(0x10223a, 0.9).fillRoundedRect(30, MH - 118, 760, 100, 16);
-    g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(30, MH - 118, 760, 100, 16);
-    this.infoTitle = ui(this.add.text(52, MH - 100, '', { fontFamily: FONT, fontSize: '26px', color: '#ffe066' }).setDepth(30));
-    this.info = ui(
-      this.add.text(52, MH - 64, '', { fontFamily: BODY_FONT, fontSize: '18px', color: '#fff7dc', wordWrap: { width: 720 } }).setDepth(30),
-    );
-    ui(hotkey(this, pillButton(this, MW - 170, MH - 70 + offY, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setDepth(30), 'ENTER', PAD.A)).y -= offY;
-    ui(hotkey(this, pillButton(this, 110, 40 + offY, '◀ MUNDO', () => this.toWorld(), 170).setScale(0.75).setDepth(30), 'ESC', PAD.B)).y -= offY;
+    g.fillStyle(0x10223a, 0.9).fillRoundedRect(30, py, 760, ph, 16);
+    g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(30, py, 760, ph, 16);
+    this.infoTitle = ui(this.add.text(52, py + (small ? 10 : 18), '', { fontFamily: FONT, fontSize: '26px', color: '#ffe066' }).setDepth(30));
+    boxTr(this.infoTitle, 716);
+    this.infoBox = [716, small ? 74 : 50, legible(18)];
+    this.info = noTr(ui(
+      this.add.text(52, py + (small ? 44 : 54), '', { fontFamily: BODY_FONT, fontSize: `${this.infoBox[2]}px`, color: '#fff7dc', wordWrap: { width: 716 } }).setDepth(30),
+    ));
+    ui(hotkey(this, pillButton(this, MW - 170, MH - 70 + offY, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(small ? 1.15 : 1).setDepth(30), 'ENTER', PAD.A)).y -= offY;
+    ui(hotkey(this, pillButton(this, small ? 112 : 110, (small ? topRow(40) : 40) + offY, '◀ MUNDO', () => this.toWorld(), 170).setScale(small ? 1.1 : 0.75).setDepth(30), 'ESC', PAD.B)).y -= offY;
     // Dungeon da área: tecla M (masmorra) ou botão Y.
-    if (this.area !== CENTER && this.area !== PROLOGUE) ui(hotkey(this, pillButton(this, MW - 170, 100 + offY, this.dungeonLabel(), () => this.enterDungeon(), 330, 0xc8a8ff).setScale(0.75).setDepth(30), 'M', PAD.Y, () => this.enterDungeon())).y -= offY;
+    if (hasDungeon) ui(hotkey(this, pillButton(this, small ? MW - 152 : MW - 170, (small ? topRow(40) : 100) + offY, this.dungeonLabel(), () => this.enterDungeon(), small ? 256 : 330, 0xc8a8ff).setScale(small ? 1.1 : 0.75).setDepth(30), 'M', PAD.Y, () => this.enterDungeon())).y -= offY;
+    // No toque, o gesto aparece no começo e some; no teclado e no controle os botões já mostram as teclas.
+    const how = ui(this.add.text(MW / 2, 108, 'Toque numa fase para ir até ela', { fontFamily: BODY_FONT, fontSize: fpx(20), color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5).setDepth(30));
+    onInputMode(this, (m) => how.scene && how.setVisible(m === 'touch'));
+    this.time.delayedCall(readMs(how.text) + 1000, () => this.tweens.add({ targets: how, alpha: 0, duration: 400, onComplete: () => how.setVisible(false).setScale(0) }));
     this.updateInfo();
 
     const kb = this.input.keyboard!;
@@ -199,6 +235,7 @@ export class MapScene extends Phaser.Scene {
   private afterCompletion(): void {
     const done = this.lastData.justCompleted;
     if (done === undefined) return;
+    const over = () => (this.partying = false);
     const pos = this.MAIN.findIndex((l) => l && levelIndex(l.id) === done);
     if (this.justCleared) {
       this.time.delayedCall(400, () =>
@@ -210,12 +247,17 @@ export class MapScene extends Phaser.Scene {
       );
       return;
     }
-    if (pos < 0 || this.unlocked <= pos) return void this.showAbilities(unlockedBy(done), () => undefined);
+    if (pos < 0 || this.unlocked <= pos) return void this.showAbilities(unlockedBy(done), over);
     const node = this.nodes[this.unlocked];
     this.cameras.main.flash(200, 255, 247, 220);
     this.tweens.add({ targets: node, scale: { from: 1.6, to: 1 }, duration: 600, ease: 'Back.easeOut' });
     this.burst(node.x, node.y);
-    this.time.delayedCall(500, () => this.showAbilities(unlockedBy(done), () => this.walkTo(this.unlocked)));
+    this.time.delayedCall(500, () => this.showAbilities(unlockedBy(done), () => (over(), this.walkTo(this.unlocked))));
+  }
+
+  /** Em pé: quanto o painel, os botões e a dica precisam embaixo do mapa. */
+  private panelNeed(): number {
+    return 640 + legible(32);
   }
 
   /** Câmera da interface (só em pé): os objetos do mundo não aparecem nela. */
@@ -230,23 +272,33 @@ export class MapScene extends Phaser.Scene {
     const first = this.children.list.length;
     const top = PORTRAIT.topPad;
     this.add.rectangle(0, 0, MW, 250 + top, 0x10223a).setOrigin(0);
-    this.add.text(MW / 2, 175 + top, this.headerText(), { fontFamily: FONT, fontSize: '52px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5);
-    hotkey(this, pillButton(this, 150, 80 + top, '◀ MUNDO', () => this.toWorld(), 200).setScale(1.1), 'ESC', PAD.B);
-    if (this.area !== CENTER && this.area !== PROLOGUE) hotkey(this, pillButton(this, MW - 250, 80 + top, this.dungeonLabel(), () => this.enterDungeon(), 360, 0xc8a8ff).setScale(1.1), 'M', PAD.Y, () => this.enterDungeon());
+    // Os dois botões do alto do tamanho do dedo, e o título embaixo deles.
+    const b = cssScale() < 0.4 ? 2.1 : 1.4;
+    const by0 = 80 + top;
+    boxTr(noTr(this.add.text(MW / 2, by0 + 34 * b + 46, '', { fontFamily: FONT, fontSize: '54px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5)).setText(this.headerText()), MW - 60);
+    hotkey(this, pillButton(this, 24 + 100 * b, by0, '◀ MUNDO', () => this.toWorld(), 200).setScale(b), 'ESC', PAD.B);
+    if (this.area !== CENTER && this.area !== PROLOGUE) hotkey(this, pillButton(this, MW - 24 - 150 * b, by0, this.dungeonLabel(), () => this.enterDungeon(), 300, 0xc8a8ff).setScale(b), 'M', PAD.Y, () => this.enterDungeon());
     const mapBottom = this.cameras.main.y + this.cameras.main.height;
     this.add.rectangle(0, mapBottom, MW, H - mapBottom, 0x10223a).setOrigin(0);
+    // A sobra de altura vira espaço entre o mapa, o painel e os botões.
+    const spare = Math.max(0, H - mapBottom - this.panelNeed());
+    const ph = 340;
+    const py = mapBottom + 30 + spare * 0.25;
     const g = this.add.graphics();
-    g.fillStyle(0x1b3a78, 1).fillRoundedRect(40, mapBottom + 30, MW - 80, 240, 22);
-    g.lineStyle(4, 0xfff7dc, 0.8).strokeRoundedRect(40, mapBottom + 30, MW - 80, 240, 22);
-    this.infoTitle = this.add.text(76, mapBottom + 56, '', { fontFamily: FONT, fontSize: '42px', color: '#ffe066' });
-    this.info = this.add.text(76, mapBottom + 120, '', { fontFamily: BODY_FONT, fontSize: '30px', color: '#fff7dc', wordWrap: { width: MW - 160 }, lineSpacing: 6 });
-    const by = mapBottom + 400;
-    pillButton(this, 190, by, '◀', () => this.step(-1), 200, 0xbfe9ff).setScale(1.6);
-    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), 300, 0xffe066).setScale(1.6), 'ENTER', PAD.A);
-    pillButton(this, MW - 190, by, '▶', () => this.step(1), 200, 0xbfe9ff).setScale(1.6);
-    this.add
-      .text(MW / 2, by + 130, 'Arraste o mapa para os lados · toque 2× numa fase para correr até ela', { fontFamily: BODY_FONT, fontSize: '26px', color: '#bfd0e0' })
-      .setOrigin(0.5);
+    g.fillStyle(0x1b3a78, 1).fillRoundedRect(40, py, MW - 80, ph, 22);
+    g.lineStyle(4, 0xfff7dc, 0.8).strokeRoundedRect(40, py, MW - 80, ph, 22);
+    this.infoTitle = this.add.text(76, py + 26, '', { fontFamily: FONT, fontSize: `${legible(46)}px`, color: '#ffe066' });
+    boxTr(this.infoTitle, MW - 152);
+    this.infoBox = [MW - 152, ph - 112, legible(34)];
+    this.info = noTr(this.add.text(76, py + 96, '', { fontFamily: BODY_FONT, fontSize: `${this.infoBox[2]}px`, color: '#fff7dc', wordWrap: { width: MW - 152 }, lineSpacing: 6 }));
+    const by = py + ph + 100 + spare * 0.3;
+    // Do tamanho do dedo: quanto mais estreito o aparelho, maior a escala (e a pílula nasce mais curta).
+    const e = Math.min(2.4, Math.max(1.7, 42 / 68 / cssScale()));
+    const aw = Math.min(160, 250 / e);
+    pillButton(this, 30 + (aw * e) / 2, by, '◀', () => this.step(-1), aw, 0xbfe9ff).setScale(e);
+    hotkey(this, pillButton(this, MW / 2, by, 'ENTRAR', () => this.enter(), Math.min(300, 600 / e), 0xffe066).setScale(e), 'ENTER', PAD.A);
+    pillButton(this, MW - 30 - (aw * e) / 2, by, '▶', () => this.step(1), aw, 0xbfe9ff).setScale(e);
+    boxTr(this.add.text(MW / 2, by + 125 + spare * 0.15, 'Toque numa fase para ir até ela', { fontFamily: BODY_FONT, fontSize: `${legible(32)}px`, color: '#bfd0e0' }).setOrigin(0.5), MW - 60);
     this.cameras.main.ignore(this.children.list.slice(first));
     this.updateInfo();
 
@@ -640,6 +692,20 @@ export class MapScene extends Phaser.Scene {
 
   /** Medalhão de cada fase: dourado; concluída com ✓, liberada pulsando, trancada com cadeado. */
   private drawNodes(): void {
+    const zoom = this.cameras.main.zoom;
+    const k = cssScale() * zoom;
+    this.nearOnly = compact() || (VIEW.portrait && cssScale() < 0.4);
+    // Em tela pequena o medalhão cresce com o número, e a área de toque chega a 40 px.
+    const num = Math.min(28, worldPx(18, zoom, 11.3));
+    const f = this.nearOnly ? num / 18 : 1;
+    const hit = wantsTouchControls() ? Phaser.Math.Clamp(Math.ceil(40.5 / k), 70, 190) : 70;
+    const nameStyle = (color: string): Phaser.Types.GameObjects.Text.TextStyle => ({ fontFamily: FONT, fontSize: `${worldPx(16, zoom, 11.3)}px`, color, stroke: '#10223a', strokeThickness: 6, align: 'center', lineSpacing: -6, wordWrap: this.nearOnly ? { width: 280 } : undefined });
+    /** Nome embaixo do medalhão (cresce para baixo se quebrar em duas linhas). */
+    const caption = (y: number, text: string, color: string) => {
+      const t = this.add.text(0, y, text, nameStyle(color)).setOrigin(0.5);
+      if (this.nearOnly) t.setOrigin(0.5, 0).setY(y - 10 + 30 * (f - 1));
+      return t;
+    };
     this.NODE_AT.forEach((pi, i) => {
       const [x, y] = this.PATH[pi];
       const lv = this.MAIN[i];
@@ -651,6 +717,7 @@ export class MapScene extends Phaser.Scene {
       g.fillStyle(locked ? 0x8a95a3 : 0xd8a530, 1).fillCircle(0, 0, 26);
       g.fillStyle(locked ? 0x5f6872 : 0xffe066, 1).fillCircle(0, -2, 20);
       g.fillStyle(locked ? 0x3b4450 : cleared ? 0x58b947 : 0x2f86e0, 1).fillCircle(0, 0, 14);
+      g.setScale(f);
       const items: Phaser.GameObjects.GameObject[] = [g];
       if (locked) {
         // Cadeado em pixels.
@@ -658,23 +725,21 @@ export class MapScene extends Phaser.Scene {
         g.lineStyle(4, INK, 1).strokeRect(-6, -11, 12, 10);
         g.fillStyle(0xcfd6dc, 1).fillRect(-7, 0, 14, 10);
       } else {
-        items.push(this.add.text(0, 0, cleared ? '✓' : String(i + 1), { fontFamily: FONT, fontSize: '18px', color: '#ffffff' }).setOrigin(0.5));
+        items.push(this.add.text(0, 0, cleared ? '✓' : String(i + 1), { fontFamily: FONT, fontSize: `${num}px`, color: '#ffffff' }).setOrigin(0.5));
       }
-      items.push(
-        this.add
-          .text(0, 44, chapterFor(this.levelAt(i)).title.toUpperCase(), { fontFamily: FONT, fontSize: '16px', color: locked ? '#c9d1d8' : '#fff7dc', stroke: '#10223a', strokeThickness: 6 })
-          .setOrigin(0.5),
-      );
+      const name = caption(44, chapterFor(this.levelAt(i)).title.toUpperCase(), locked ? '#c9d1d8' : '#fff7dc');
+      this.names[i] = name;
+      items.push(name);
       // Fases de chave: os 3 presentes (aceso = já pego).
       if (lv.puzzle && !locked) {
         const got = giftsOf(lv.id);
-        ['meat', 'wood', 'gold'].forEach((tex, k) => items.push(this.add.image(-22 + k * 22, 66, tex).setScale(k === 2 ? 0.2 : 0.32).setAlpha(got.includes(k) ? 1 : 0.25)));
+        ['meat', 'wood', 'gold'].forEach((tex, k) => items.push(this.add.image(-22 + k * 22, this.nearOnly ? -30 * f - 14 : 66, tex).setScale(k === 2 ? 0.2 : 0.32).setAlpha(got.includes(k) ? 1 : 0.25)));
       }
-      const node = this.add.container(x, y, items).setDepth(10).setSize(70, 70);
+      const node = this.add.container(x, y, items).setDepth(10).setSize(hit, hit);
       // Selo de área: o rei espera atrás de correntes roxas até a dungeon cair.
       const sealed = kingSealed(this.area, i) && i === this.unlocked + 1 && this.sealAhead();
       if (sealed) {
-        const ring = this.add.graphics();
+        const ring = this.add.graphics().setScale(f);
         ring.lineStyle(6, 0x10223a, 1).strokeCircle(0, 0, 38);
         ring.lineStyle(3, 0xb48aff, 1).strokeCircle(0, 0, 38);
         for (let k = 0; k < 8; k++) ring.fillStyle(0xb48aff, 1).fillCircle(Math.cos((k / 8) * Math.PI * 2) * 38, Math.sin((k / 8) * Math.PI * 2) * 38, 4);
@@ -692,6 +757,7 @@ export class MapScene extends Phaser.Scene {
       if (!locked && !cleared) this.tweens.add({ targets: node, scale: 1.12, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.nodes.push(node);
     });
+    this.showNames(this.current);
     // Áreas bônus desta área (Árvore Oca, Curral Esquecido...): aparecem depois de uma fase,
     // ligadas a ela por uma trilha dourada, com o desenho do lugar no mapa.
     LEVELS.forEach((lv, idx) => {
@@ -711,7 +777,7 @@ export class MapScene extends Phaser.Scene {
       }
       const mark = this.add.image(x, y + 30, bn.landmark).setOrigin(0.5, 1).setScale(bn.scale).setDepth(8);
       const done = isSecretDone(lv.id);
-      const t = this.add.text(0, 50, done ? `${lv.name.toUpperCase()} ✓` : `${lv.name.toUpperCase()} · BÔNUS`, { fontFamily: FONT, fontSize: '16px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5);
+      const t = caption(50, done ? `${lv.name.toUpperCase()} ✓` : `${lv.name.toUpperCase()} · BÔNUS`, '#ffd84a');
       const node = this.add.container(x, y, [t]).setDepth(10).setSize(130, 130);
       this.tweens.add({ targets: mark, scaleY: bn.scale * 1.04, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       node.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
@@ -728,6 +794,7 @@ export class MapScene extends Phaser.Scene {
         .setVisible(false)
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => this.goBonus());
+      if (hit > 70) (arrow.input!.hitArea as Phaser.Geom.Rectangle).setTo((arrow.width - hit) / 2, (arrow.height - hit) / 2, hit, hit);
       this.tweens.add({ targets: arrow, y: arrow.y + (up ? -8 : 8), duration: 450, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
       this.bonusSpots.push({ hi, x, y, idx, up, name: lv.name, arrow });
     });
@@ -751,15 +818,21 @@ export class MapScene extends Phaser.Scene {
       g.fillStyle(0x8a8478, 1).fillCircle(0, 0, 26);
       g.fillStyle(0xd8d0c0, 1).fillCircle(0, -2, 20);
       g.fillStyle(0x2a2a2a, 1).fillCircle(0, 0, 14);
-      const t = this.add.text(0, 44, chapterFor(sec).title.toUpperCase(), { fontFamily: FONT, fontSize: '16px', color: '#d8d0c0', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5);
-      const q = this.add.text(0, 0, '?', { fontFamily: FONT, fontSize: '20px', color: '#ffffff' }).setOrigin(0.5);
-      const node = this.add.container(x, y, [g, q, t]).setDepth(10).setSize(70, 70);
+      const t = caption(44, chapterFor(sec).title.toUpperCase(), '#d8d0c0');
+      const q = this.add.text(0, 0, '?', { fontFamily: FONT, fontSize: `${Math.max(20, num)}px`, color: '#ffffff' }).setOrigin(0.5);
+      g.setScale(f);
+      const node = this.add.container(x, y, [g, q, t]).setDepth(10).setSize(hit, hit);
       node.setInteractive({ useHandCursor: true }).on('pointerdown', () => {
         if (this.walking) return;
         this.scene.start(isFreePlay() ? 'game' : 'vn', { mode: 'story', devices: this.devices, level: sec });
       });
       this.tweens.add({ targets: node, angle: { from: -4, to: 4 }, duration: 500, yoyo: true, repeat: -1 });
     }
+  }
+
+  /** No celular, o nome só na fase `at` e nas vizinhas: com a letra de ler, todas não cabem. */
+  private showNames(at: number): void {
+    if (this.nearOnly) this.names.forEach((t, i) => t.setVisible(Math.abs(i - at) <= 1));
   }
 
   /** Concluiu uma fase que libera habilidade: painel "NOVA HABILIDADE!" antes de andar. */
@@ -777,6 +850,7 @@ export class MapScene extends Phaser.Scene {
     const cam = this.cameras.main;
     const W2 = cam.width;
     const H2 = cam.height;
+    const full = this.uiCam ? 1.8 : compact() ? 1.35 : 1;
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W2 * 2, H2 * 2, 0x07040c, 0.7).setInteractive()];
     const g = this.add.graphics();
     g.fillStyle(INK, 1).fillRoundedRect(-330, -170, 660, 340, 26);
@@ -788,14 +862,14 @@ export class MapScene extends Phaser.Scene {
     items.push(icon);
     this.tweens.add({ targets: icon, angle: { from: -10, to: 10 }, duration: 600, yoyo: true, repeat: -1 });
     items.push(this.add.text(-140, -70, a.name.toUpperCase(), { fontFamily: FONT, fontSize: '28px', color: '#fff7dc' }));
-    items.push(this.add.text(-140, -28, a.how, { fontFamily: BODY_FONT, fontSize: '19px', color: '#bfd0e0', wordWrap: { width: 440 }, lineSpacing: 4 }));
+    items.push(wrapFit(this.add.text(-140, -32, a.how, { fontFamily: BODY_FONT, color: '#bfd0e0', lineSpacing: 2 }), 440, 118, parseFloat(innerPx(19, full, 12))));
     const ok = pillButton(this, 0, 120, 'ENTENDI', () => close(), 200, 0xffe066);
     items.push(ok);
     const box = this.uiCam
-      ? this.add.container(MW / 2, this.scale.height / 2, items).setDepth(60).setScale(1.5 * 0.6).setAlpha(0)
-      : this.add.container(cam.scrollX + W2 / 2, cam.scrollY + H2 / 2, items).setDepth(60).setScale(0.6).setAlpha(0);
+      ? this.add.container(MW / 2, this.scale.height / 2, items).setDepth(60).setScale(full * 0.6).setAlpha(0)
+      : this.add.container(cam.scrollX + W2 / 2, cam.scrollY + H2 / 2, items).setDepth(60).setScale(full * 0.6).setAlpha(0);
     if (this.uiCam) cam.ignore(box);
-    this.tweens.add({ targets: box, scale: this.uiCam ? 1.5 : 1, alpha: 1, duration: 260, ease: 'Back.easeOut' });
+    this.tweens.add({ targets: box, scale: full, alpha: 1, duration: 260, ease: 'Back.easeOut' });
     if (!this.uiCam) this.burst(box.x, box.y - 120);
     const kb = this.input.keyboard!;
     const close = () => {
@@ -940,6 +1014,7 @@ export class MapScene extends Phaser.Scene {
         this.walkTween = undefined;
         this.hero.anims.timeScale = 1;
         this.current = to;
+        this.showNames(to);
         warmLevel(this, this.levelAt(this.current));
         this.hero.play('skull_idle');
         this.updateInfo();
@@ -963,7 +1038,8 @@ export class MapScene extends Phaser.Scene {
 
   private headerText(): string {
     const t = areaTitle(this.area);
-    return `${t.name.toUpperCase()}${isFreePlay() ? ' · LIVRE' : ` · SAVE ${currentSlot()}`}`;
+    // Traduzido em pedaços: " · LIVRE" é uma chave com o sinal, e tr() no texto inteiro a cortaria.
+    return `${tr(t.name).toUpperCase()}${isFreePlay() ? tr(' · LIVRE') : trf(' · SAVE {0}', currentSlot())}`;
   }
 
   private toWorld(): void {
@@ -971,19 +1047,25 @@ export class MapScene extends Phaser.Scene {
     this.scene.start('world', { devices: this.devices, area: this.area.id });
   }
 
+  /** Escreve o resumo (já traduzido), encolhendo se passar da caixa. */
+  private tell(text: string): void {
+    const [w, h, size] = this.infoBox;
+    wrapFit(this.info.setText(text), w, h, size);
+  }
+
+  /** O resumo só fala da fase: as teclas já estão nos botões. */
   private updateInfo(): void {
     if (this.atBonus) {
       this.infoTitle.setText(`${this.atBonus.name.toUpperCase()} · BÔNUS`);
-      this.info.setText(`Área bônus: chave, porta e 3 presentes que valem ouro.   ${this.atBonus.up ? '▼' : '▲'} voltar · Enter / A / toque: entrar`);
+      this.tell(tr('Área bônus: chave, porta e 3 presentes que valem ouro.'));
       return;
     }
     const ch = chapterFor(this.levelAt(this.current));
     this.infoTitle.setText(`FASE ${this.current + 1}/${this.MAIN.length} · ${ch.title.toUpperCase()}`);
+    const blurb = tr(ch.blurb);
     const bn = this.bonusHere();
-    if (bn) this.info.setText(`${ch.blurb}   ${bn.up ? '▲' : '▼'} ${bn.name} · ◀ ▶ escolher · Enter / A / toque: entrar · Esc: mundo`);
-    else this.info.setText(`${ch.blurb}   ◀ ▶ escolher · Enter / A / toque: entrar · Esc: mundo`);
-    if (this.current === this.unlocked && this.sealAhead())
-      this.info.setText(`${ch.blurb}   O rei está selado: limpe a DUNGEON desta área para enfrentá-lo.`);
+    if (this.current === this.unlocked && this.sealAhead()) this.tell(trf('{0}   O rei está selado: limpe a DUNGEON desta área para enfrentá-lo.', blurb));
+    else this.tell(bn ? `${blurb}   ${bn.up ? '▲' : '▼'} ${tr(bn.name)}` : blurb);
   }
 
   /** A próxima fase é a do rei e ele ainda está selado (a dungeon da área não foi limpa). */
@@ -1001,7 +1083,7 @@ export class MapScene extends Phaser.Scene {
   private sealedKing(): void {
     this.cameras.main.shake(160, 0.004);
     this.infoTitle.setText('SELO DO REI');
-    this.info.setText(`Correntes roxas prendem o caminho. Limpe a DUNGEON desta área (nível sugerido ${recommendedLevel(this.area)}, o seu é ${getLevel()}) e o selo se abre.`);
+    this.tell(trf('Correntes roxas prendem o caminho. Limpe a DUNGEON desta área (nível sugerido {0}, o seu é {1}) e o selo se abre.', recommendedLevel(this.area), getLevel()));
   }
 
   private enterDungeon(): void {

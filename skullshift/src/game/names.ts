@@ -82,10 +82,10 @@ export function askName(title: string, initial: string): Promise<string | null> 
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.style.cssText =
-      'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(7,4,12,.6);padding:16px;';
+      'position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;background:rgba(7,4,12,.6);box-sizing:border-box;padding:max(16px,var(--st)) max(16px,var(--sr)) max(16px,var(--sb)) max(16px,var(--sl));';
     const box = document.createElement('div');
     box.style.cssText =
-      'background:#10223a;border:4px solid #fff7dc;border-radius:16px;padding:18px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px;font-family:"Matcha Style","Anak Manja PT",sans-serif;color:#fff7dc;';
+      'background:#10223a;border:4px solid #fff7dc;border-radius:16px;box-sizing:border-box;padding:18px;width:min(420px,100%);display:flex;flex-direction:column;gap:12px;font-family:"Matcha Style","Anak Manja PT",sans-serif;color:#fff7dc;';
     const h = document.createElement('div');
     h.textContent = title;
     h.style.cssText = 'font-family:"Anak Manja PT",sans-serif;font-size:22px;color:#ffe066;';
@@ -99,7 +99,7 @@ export function askName(title: string, initial: string): Promise<string | null> 
     const mk = (label: string, bg: string) => {
       const b = document.createElement('button');
       b.textContent = label;
-      b.style.cssText = `font-family:"Anak Manja PT",sans-serif;font-size:18px;padding:8px 16px;border-radius:10px;border:3px solid #1d1a2b;background:${bg};color:#10223a;cursor:pointer;`;
+      b.style.cssText = `font-family:"Anak Manja PT",sans-serif;font-size:18px;min-height:44px;padding:8px 16px;border-radius:10px;border:3px solid #1d1a2b;background:${bg};color:#10223a;cursor:pointer;`;
       return b;
     };
     const cancel = mk('CANCELAR', '#e7eef2');
@@ -110,6 +110,7 @@ export function askName(title: string, initial: string): Promise<string | null> 
     document.body.append(wrap);
     const done = (v: string | null) => {
       wrap.remove();
+      vv?.removeEventListener('resize', fit);
       resolve(cleanName(v) || null);
     };
     ok.onclick = () => done(input.value);
@@ -119,6 +120,15 @@ export function askName(title: string, initial: string): Promise<string | null> 
       if (e.key === 'Enter') done(input.value);
       if (e.key === 'Escape') done(null);
     };
+    // O teclado do celular cobre a página sem encolhê-la: a caixa fica no meio da parte que sobra.
+    const vv = window.visualViewport;
+    const fit = () => {
+      const covered = !!vv && window.innerHeight - vv.height > 60;
+      wrap.style.top = covered ? `${vv.offsetTop}px` : '0';
+      wrap.style.bottom = covered ? 'auto' : '0';
+      wrap.style.height = covered ? `${vv.height}px` : 'auto';
+    };
+    vv?.addEventListener('resize', fit);
     input.onkeyup = (e) => e.stopPropagation();
     setTimeout(() => input.focus(), 30);
   });

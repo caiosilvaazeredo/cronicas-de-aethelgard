@@ -1,9 +1,11 @@
 import { drawMountains } from '../ui/props';
 import Phaser from 'phaser';
-import { langInfo, noTr, tr } from '../i18n';
+import { boxTr, langInfo, noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
 import { playMusic } from '../game/music';
-import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
+import { BODY_FONT, FONT, PORTRAIT, VIEW, W, wantsTouchControls } from '../config';
+import { cssScale, fpx, tapSize } from '../ui/fit';
+import { hintFor } from '../ui/hint';
 import { hotkey, PAD } from '../ui/hotkey';
 import { pillButton } from '../ui/devices';
 import { isDesktop, quitGame, steamPresence } from '../game/platform';
@@ -19,22 +21,26 @@ import { takeInvite } from './OnlineScene';
 import { takeLevelLink } from '../maker/link';
 
 const OPTIONS = [
-  { label: 'HISTÓRIA  ·  1 jogador', mode: 'story' },
-  { label: 'VERSUS  ·  2 jogadores', mode: 'versus' },
-  { label: 'COOP  ·  2 jogadores', mode: 'coop' },
-  { label: 'ONLINE  ·  com um amigo', mode: 'online' },
-  { label: 'LIVRE  ·  testes', mode: 'free' },
-  { label: 'OFICINA DE FASES', mode: 'maker' },
-  { label: 'EDITOR DE FASES', mode: 'editor' },
-  { label: 'CONFIGURAÇÕES', mode: 'settings' },
+  { label: 'HISTÓRIA  ·  1 jogador', mode: 'story', help: 'Recupere os fragmentos da coroa, fase por fase.' },
+  { label: 'VERSUS  ·  2 jogadores', mode: 'versus', help: 'Um contra o outro. Quem derruba o rival avança até o lado dele.' },
+  { label: 'COOP  ·  2 jogadores', mode: 'coop', help: 'Dois sentinelas, uma dupla. Um depende do outro.' },
+  { label: 'ONLINE  ·  com um amigo', mode: 'online', help: 'Crie uma sala e mande o código para um amigo.' },
+  { label: 'LIVRE  ·  testes', mode: 'free', help: 'Todas as fases abertas, para treinar.' },
+  { label: 'OFICINA DE FASES', mode: 'maker', help: 'Jogue e crie fases curtas.' },
+  { label: 'EDITOR DE FASES', mode: 'editor', help: 'Monte fases completas. Melhor no computador.' },
+  { label: 'CONFIGURAÇÕES', mode: 'settings', help: 'Som, tela, controles e acessibilidade.' },
 ] as const;
-/** Espaço entre as opções (deitado / em pé). */
+/** Espaço entre as opções na lista do computador. */
 const OPT_GAP = 36;
-const OPT_GAP_P = 90;
+/** No toque deitado: opções por coluna. */
+const GRID_ROWS = 4;
 
 export class MenuScene extends Phaser.Scene {
   private index = 0;
   private texts: Phaser.GameObjects.Text[] = [];
+  /** Fundo das opções em botões (toque e em pé); vazio na lista do computador. */
+  private cards: Phaser.GameObjects.Rectangle[] = [];
+  private help?: Phaser.GameObjects.Text;
   private prevPad = { up: false, down: false, ok: true, back: true };
   /** Tela inicial (logo + JOGAR) ou escolha de modo. */
   private stage: 'title' | 'modes' = 'title';
@@ -44,7 +50,10 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** Dados para recriar a cena quando o celular gira. */
-  lastData: { stage?: 'title' | 'modes'; level?: number } = {};
+  lastData: { stage?: 'title' | 'modes'; level?: number; index?: number } = {};
+  keep(): object {
+    return { stage: this.stage, level: this.level, index: this.index };
+  }
   /** Fase escolhida (0, 1, 2). */
   private level = 0;
   private prevLR = { l: false, r: false };
@@ -54,10 +63,11 @@ export class MenuScene extends Phaser.Scene {
   /** Veio dos créditos com o segredo ("ovelha"): a ovelha entra logo. */
   private munchNow = false;
 
-  init(data: { stage?: 'title' | 'modes'; level?: number; munch?: boolean }): void {
+  init(data: { stage?: 'title' | 'modes'; level?: number; index?: number; munch?: boolean }): void {
     this.munchNow = !!data.munch;
     this.lastData = { stage: data.stage, level: data.level };
     this.level = data.level ?? this.level;
+    this.index = data.index ?? this.index;
     this.stage = data.stage ?? 'title';
     this.prevPad = { up: false, down: false, ok: true, back: true };
   }
@@ -102,6 +112,7 @@ export class MenuScene extends Phaser.Scene {
       this.events.once('shutdown', registerOffline);
     } else registerOffline();
     this.texts = [];
+    this.cards = [];
     this.levelRow = [];
     this.setupMunch();
     if (this.munchNow) {
@@ -242,10 +253,22 @@ export class MenuScene extends Phaser.Scene {
     });
     const hasLogo = this.textures.exists('logo');
     if (this.stage === 'title') {
+      // Botões do topo: em pé maiores e abaixo da folga do topo (entalhe/câmera do celular); no toque,
+      // as áreas de 40 px ficam a 8 px uma da outra.
+      const touch = wantsTouchControls();
+      const apart = touch ? 48 / cssScale() : 0;
+      const y1 = P ? 110 + PORTRAIT.topPad : touch ? Math.max(50, 28 / cssScale()) : 50;
+      const step = Math.max(P ? 140 : 74, apart);
+      const y2 = y1 + step;
+      // Largura dos botões: a letra precisa de 11 px na tela sem sair deles.
+      const side = P ? 188 : touch ? 216 : 190;
+      const vol = P ? 226 : side;
+      const gap = Math.max(24, 8 / cssScale());
+      const sx0 = P ? gap + (side * 1.75) / 2 : 120;
       // Tela inicial: logo grande respirando + JOGAR.
       if (hasLogo) {
         const lw = P ? 1180 : 700;
-        const logo = this.add.image(W / 2, P ? Math.round(HH * 0.24) : 196, 'logo').setDisplaySize(lw, (lw * 640) / 1200);
+        const logo = this.add.image(W / 2, P ? Math.max(y2 + 400, Math.round(HH * 0.24)) : 196, 'logo').setDisplaySize(lw, (lw * 640) / 1200);
         const sc = logo.scale;
         logo.setScale(0);
         this.tweens.add({ targets: logo, scale: sc, duration: 700, ease: 'Back.easeOut' });
@@ -253,16 +276,14 @@ export class MenuScene extends Phaser.Scene {
       } else {
         // Em pé, longe dos botões de volume; deitado, cabe entre o botão do idioma e o Xamã.
         this.add
-          .text(P ? W / 2 : W / 2 - 4, P ? Math.max(500, Math.round(HH * 0.22)) : 180, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : '82px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
+          .text(P ? W / 2 : W / 2 - 4, P ? Math.max(500, y2 + 190, Math.round(HH * 0.22)) : 180, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : '82px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
           .setOrigin(0.5);
       }
       const play = pillButton(this, W / 2, P ? (gy + 140 + HH) / 2 - 60 : 618, 'JOGAR', () => this.toModes(), 300, 0xffe066).setScale(P ? 2.5 : 1.3);
-      // Em pé: botões do topo maiores, abaixo da folga do topo (entalhe/câmera do celular).
-      const tp = P ? PORTRAIT.topPad : 0;
       // Engrenagem: configurações direto da tela inicial.
       hotkey(this, play, 'ENTER', PAD.A);
       // Sem clicar: cada botão tem tecla e botão do controle (o selo no canto mostra qual).
-      hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 110 + tp : 50, '⚙ AJUSTES', () => this.scene.start('settings', { from: 'title' }), 190).setScale(P ? 1.75 : 0.85), 'O', PAD.Y, () => this.scene.start('settings', { from: 'title' }));
+      hotkey(this, pillButton(this, W - sx0, y1, '⚙ AJUSTES', () => this.scene.start('settings', { from: 'title' }), side).setScale(P ? 1.75 : 0.85), 'O', PAD.Y, () => this.scene.start('settings', { from: 'title' }));
       // Volume e música direto da tela inicial: cada toque sobe 20% (depois do máximo, volta ao mudo).
       // Teclado: V e M. O ajuste fino continua em AJUSTES.
       const levels = [0, 2, 4, 6, 8, 10];
@@ -271,10 +292,9 @@ export class MenuScene extends Phaser.Scene {
         return `${tr(k === 'master' ? 'VOLUME' : 'MÚSICA')} ${v === 0 ? tr('MUDO') : `${v * 10}%`}`;
       };
       const volBtn = (k: 'master' | 'music', x: number, y: number, key: string) => {
-        const b = pillButton(this, x, y, '', () => turn(), 190).setScale(P ? 1.45 : 0.85);
+        const b = pillButton(this, x, y, '', () => turn(), vol).setScale(P ? 1.75 : 0.85);
         const t = noTr(b.list[1] as Phaser.GameObjects.Text);
-        // Texto longo (outros idiomas) encolhe para caber no botão.
-        const show = () => t.setScale(1).setText(label(k)).setScale(Math.min(1, 168 / Math.max(1, t.width)));
+        const show = () => t.setText(label(k));
         show();
         const turn = () => {
           const v = settings()[k];
@@ -286,110 +306,135 @@ export class MenuScene extends Phaser.Scene {
         hotkey(this, b, key, null, turn);
       };
       if (P) {
-        volBtn('master', W / 2 - 200, 250 + tp, 'V');
-        volBtn('music', W / 2 + 200, 250 + tp, 'M');
+        volBtn('master', W / 2 - 230, y2, 'V');
+        volBtn('music', W / 2 + 230, y2, 'M');
       } else {
-        volBtn('master', W - 120, 124, 'V');
-        volBtn('music', W - 120, 198, 'M');
+        volBtn('master', W - 120, y2, 'V');
+        volBtn('music', W - 120, y1 + step * 2, 'M');
       }
       // Idioma: o botão mostra o nome da língua atual (sem bandeira, sem tradução nem encolher).
-      const langBtn = pillButton(this, P ? W / 2 : 180, P ? 110 + tp : 124, '', () => this.scene.start('language'), 330).setScale(P ? 1.45 : 0.85);
+      const langBtn = pillButton(this, P ? W / 2 : 180, P ? y1 : y2, '', () => this.scene.start('language'), P ? (W - 4 * gap - side * 3.5) / 1.45 : 330).setScale(P ? 1.45 : 0.85);
       // Em maiúsculas: a fonte do título não tem minúsculas ("Deutsch" saía miúdo, na fonte de reserva).
-      const langT = noTr(langBtn.list[1] as Phaser.GameObjects.Text).setText(langInfo().name.toUpperCase());
-      if (langT.width > 300) langT.setScale(300 / langT.width);
+      noTr(langBtn.list[1] as Phaser.GameObjects.Text).setText((P ? langInfo().name.replace('Brasil', 'BR').replace('Portugal', 'PT') : langInfo().name).toUpperCase());
       hotkey(this, langBtn, 'L', PAD.X, () => this.scene.start('language'));
       // Versão de computador (Steam): botão para fechar o jogo.
       // Celular/navegador: instalar como app (abre sem barra e funciona sem internet).
-      if (!isDesktop()) this.installButton(P ? W - 190 : W - 120, P ? 250 + tp : 124, P ? 1.75 : 0.85);
-      if (isDesktop()) hotkey(this, pillButton(this, P ? W - 190 : W - 120, P ? 250 + tp : 124, '✕ SAIR', () => quitGame(), 190, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
+      // Deitado, quarto da coluna da direita; em pé, no canto de baixo, par do EDITOR.
+      const [ix, iy] = P ? [W - sx0, HH - 110] : [W - 120, y1 + step * 3];
+      if (!isDesktop()) this.installButton(ix, iy, side, P ? 1.75 : 0.85);
+      if (isDesktop()) hotkey(this, pillButton(this, ix, iy, '✕ SAIR', () => quitGame(), side, 0xe7eef2).setScale(P ? 1.75 : 0.85), 'Q', PAD.SELECT, () => quitGame());
       // Editor de fases (arrastar e soltar): abre por cima do jogo, carregado só quando pedido.
       const editor = () => void import('../editor/editor').then((m) => m.openEditor(this.game));
-      hotkey(this, pillButton(this, P ? 190 : 120, P ? HH - 110 : 198, '✎ EDITOR', editor, 190).setScale(P ? 1.75 : 0.85), 'E', null, editor);
+      hotkey(this, pillButton(this, sx0, P ? HH - 110 : y1 + step * 2, '✎ EDITOR', editor, side).setScale(P ? 1.75 : 0.85), 'E', null, editor);
       // Link com ?editor abre o editor direto (uma vez).
       if (!MenuScene.editorAuto && new URLSearchParams(window.location.search).has('editor')) {
         MenuScene.editorAuto = true;
         this.time.delayedCall(300, editor);
       }
       const credits = () => this.scene.start('credits', { next: 'menu', data: {} });
-      hotkey(this, pillButton(this, P ? 190 : 120, P ? 110 + tp : 50, 'CRÉDITOS', credits, 190).setScale(P ? 1.75 : 0.85), 'C', PAD.LB, credits);
+      hotkey(this, pillButton(this, sx0, y1, 'CRÉDITOS', credits, side).setScale(P ? 1.75 : 0.85), 'C', PAD.LB, credits);
       this.tweens.add({ targets: play, scale: play.scale * 1.06, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      // Tela quase quadrada: não sobra altura entre JOGAR e o EDITOR (canto de baixo), então a dica vai
-      // para o lado dele.
+      // Tela quase quadrada: não sobra altura entre JOGAR e os cantos de baixo, então a dica vai entre eles.
       const tight = P && (gy + 140 + HH) / 2 + 130 > HH - 230;
-      this.add
-        .text(tight ? (380 + W) / 2 : W / 2, tight ? HH - 110 : P ? (gy + 140 + HH) / 2 + 130 : 690, 'Enter · Espaço · botão A · toque', {
-          fontFamily: BODY_FONT,
-          fontSize: P ? '40px' : '18px',
-          color: '#0b2236',
-        })
-        .setOrigin(0.5);
+      hintFor(
+        this.add
+          .text(W / 2, tight ? HH - 110 : P ? (gy + 140 + HH) / 2 + 130 : 690, '', { fontFamily: BODY_FONT, fontSize: P ? fpx(40) : fpx(18), color: '#0b2236' })
+          .setOrigin(0.5),
+        { kb: 'Enter: jogar', pad: 'A: jogar', touch: '' },
+      );
       const kb = this.input.keyboard!;
       for (const k of ['ENTER', 'SPACE', 'F']) kb.on(`keydown-${k}`, () => this.toModes());
       return;
     }
 
+    // Computador deitado: a lista. No toque e em pé: botões com fundo, do tamanho do dedo.
+    const touch = wantsTouchControls();
+    const cards = P || touch;
+    const n = OPTIONS.length;
+    const step = P ? Math.min(Math.max(100, tapSize(90, 50)), (HH - 860) / n) : touch ? 92 : OPT_GAP;
+    // Em pé: uma coluna; o que sobra de altura desce a lista para perto do polegar.
+    const spare = P ? Phaser.Math.Clamp((HH - 860 - n * step) / 2, 0, 300) : 0;
+    const top = 520 + spare;
+    const spot = (i: number): [number, number] => {
+      if (P) return [W / 2, top + (i + 0.5) * step];
+      if (touch) return [W / 2 + (i < GRID_ROWS ? -300 : 300), 250 + (i % GRID_ROWS) * step];
+      return [W / 2, 256 + i * step];
+    };
+    const small = !P && touch;
     if (hasLogo) {
-      const lw = P ? 900 : 360;
-      this.add.image(W / 2, P ? 320 : 112, 'logo').setDisplaySize(lw, (lw * 640) / 1200);
+      const lw = P ? 700 : small ? 320 : 360;
+      this.add.image(W / 2, P ? 330 + spare * 0.6 : small ? 98 : 112, 'logo').setDisplaySize(lw, (lw * 640) / 1200);
     } else {
       this.add
-        .text(W / 2, P ? 400 : 140, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : '96px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
+        .text(W / 2, P ? 410 + spare * 0.6 : small ? 90 : 140, 'SKULLSHIFT', { fontFamily: FONT, fontSize: P ? '128px' : small ? '80px' : '96px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 14 })
         .setOrigin(0.5);
     }
+    // Escolhe ao SOLTAR sobre a mesma opção: dá para arrastar para fora e desistir.
+    let held = -1;
+    const press = (o: Phaser.GameObjects.GameObject, i: number) =>
+      o
+        .on('pointerover', () => this.select(i))
+        .on('pointerdown', () => {
+          held = i;
+          this.select(i);
+        })
+        .on('pointerup', () => held === i && this.start(i));
+    this.input.on('pointerup', () => (held = -1));
+    const cw = P ? 1040 : 560;
+    const ch = P ? step - 14 : 80;
     OPTIONS.forEach((o, i) => {
+      const [x, y] = spot(i);
+      if (cards) {
+        const bg = this.add.rectangle(x, y, cw, ch, 0x10223a, 0.85).setStrokeStyle(4, 0xfff7dc);
+        // A área de toque vai até a do vizinho, sem sobrepor.
+        const area = P ? step : ch;
+        bg.setInteractive({ hitArea: new Phaser.Geom.Rectangle(0, (ch - area) / 2, cw, area), hitAreaCallback: Phaser.Geom.Rectangle.Contains, useHandCursor: true });
+        press(bg, i);
+        this.cards.push(bg);
+      }
       const t = this.add
-        .text(W / 2, P ? 630 + i * OPT_GAP_P : 256 + i * OPT_GAP, o.label, {
+        .text(x, y, o.label, {
           fontFamily: FONT,
-          fontSize: P ? '68px' : '36px',
+          fontSize: P ? `${Math.round(Math.min(62, ch * 0.6))}px` : '36px',
           color: '#fff7dc',
           stroke: '#10223a',
-          strokeThickness: P ? 12 : 8,
+          strokeThickness: P ? 10 : 8,
         })
-        .setOrigin(0.5)
-        .setPadding(P ? 24 : 8)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerover', () => this.select(i))
-        .on('pointerdown', () => this.start(i));
+        .setOrigin(0.5);
+      if (cards) boxTr(t, cw - 40);
+      else press(t.setPadding(8).setInteractive({ useHandCursor: true }), i);
       this.texts.push(t);
     });
 
-    // Escolha da fase: ◀ FASE 1 · ILHAS DA MARÉ ▶
-    // Logo abaixo da última opção (8 opções desde o COOP).
-    const ly = P ? 630 + OPTIONS.length * OPT_GAP_P - 20 : 256 + OPTIONS.length * OPT_GAP - 6;
+    // Escolha da fase: ◀ FASE 1 · ILHAS DA MARÉ ▶, logo abaixo da última opção.
+    const tap = tapSize(56);
+    const last = spot(cards && !P ? GRID_ROWS - 1 : n - 1)[1];
+    const ly = cards ? last + (P ? step : ch) / 2 + 8 + tap / 2 : last + 30;
     this.levelText = this.add
-      .text(W / 2, ly, '', { fontFamily: FONT, fontSize: P ? '44px' : '26px', color: '#bfe9ff', stroke: '#10223a', strokeThickness: P ? 10 : 7 })
+      .text(W / 2, ly, '', { fontFamily: FONT, fontSize: P ? fpx(44) : '26px', color: '#bfe9ff', stroke: '#10223a', strokeThickness: P ? 10 : 7 })
       .setOrigin(0.5);
-    this.levelRow = [this.levelText!];
+    boxTr(this.levelText, W - 400);
+    this.levelRow = [this.levelText];
     for (const dir of [-1, 1]) {
       const arrow = this.add
-        .text(W / 2 + dir * (P ? 520 : 330), ly, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: P ? '56px' : '34px', color: '#ffe066', stroke: '#10223a', strokeThickness: 8 })
-        .setOrigin(0.5)
-        .setPadding(16)
+        .text(0, ly, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: P ? '56px' : '34px', color: '#ffe066', stroke: '#10223a', strokeThickness: 8 })
+        .setOrigin(0.5);
+      arrow
+        .setPadding({ x: Math.max(16, Math.ceil((tap - arrow.width) / 2)), y: touch ? Math.max(0, Math.ceil((tap - arrow.height) / 2)) : 16 })
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => this.shift(dir));
       this.levelRow.push(arrow);
     }
     this.setLevel(this.level);
 
-    this.add
-      .text(
-        W / 2,
-        P ? (gy + 140 + HH) / 2 : H - 100,
-        [
-          'Na próxima tela, cada jogador escolhe teclado, controle ou toque.',
-          'P1 = azul  ·  P2 = vermelho. Os dois começam como esqueleto.',
-          'DEFESA no botão (Q, K, B). ATAQUE bem na hora do golpe: CONTRA! Sobre o item de outro personagem, aperte PEGAR para se transformar.',
-        ].join('\n'),
-        {
-          fontFamily: BODY_FONT,
-          fontSize: P ? '42px' : '19px',
-          color: '#0b2236',
-          align: 'center',
-          lineSpacing: P ? 16 : 8,
-          wordWrap: { width: P ? W - 80 : 1240 },
-        },
-      )
-      .setOrigin(0.5);
+    // Uma frase só: a da opção marcada.
+    this.help = this.add
+      .text(W / 2, cards ? ly + tap / 2 + (spare > 0 ? 24 : 8) : 612, '', { fontFamily: BODY_FONT, fontSize: P ? fpx(42) : fpx(19), color: '#0b2236', align: 'center', wordWrap: { width: W - 100 } })
+      .setOrigin(0.5, 0);
+
+    // Sem teclado nem controle, só este botão leva de volta ao título.
+    const toTitle = () => this.scene.restart({ stage: 'title' });
+    if (touch) hotkey(this, pillButton(this, P ? 190 : 120, P ? 110 + PORTRAIT.topPad : 50, '◀  VOLTAR', toTitle, 190).setScale(P ? 1.75 : 1), 'ESC', PAD.B);
 
     const kb = this.input.keyboard!;
     kb.on('keydown-UP', () => this.select(this.index - 1));
@@ -598,16 +643,22 @@ export class MenuScene extends Phaser.Scene {
     this.index = Phaser.Math.Wrap(i, 0, OPTIONS.length);
     // Versus: escolhe a fase aqui. História: escolhe a dificuldade (a fase vem do mapa).
     this.refreshRow();
+    this.help?.setText(OPTIONS[this.index].help);
+    this.cards.forEach((c, j) => (j === this.index ? c.setFillStyle(0x2f4fb8, 0.95).setStrokeStyle(6, 0xffe066) : c.setFillStyle(0x10223a, 0.85).setStrokeStyle(4, 0xfff7dc)));
     this.texts.forEach((t, j) => {
       const on = j === this.index;
+      if (this.cards.length) return void t.setColor(on ? '#ffe066' : '#fff7dc');
       t.setColor(on ? '#ffe066' : '#fff7dc').setScale(on ? 1.08 : 1);
       t.setText((on ? '▶  ' : '') + OPTIONS[j].label + (on ? '  ◀' : ''));
     });
   }
 
-  /** ◀ ▶: troca a fase (só no versus). */
+  /** ◀ ▶: troca a fase no versus; na grade do toque, nas outras opções, muda de coluna. */
   private shift(dir: number): void {
-    if (this.index !== 1) return;
+    if (this.index !== 1) {
+      if (this.cards.length && !VIEW.portrait) this.select(this.index + dir * GRID_ROWS);
+      return;
+    }
     // Casas assombradas são quebra-cabeças do modo história: não entram no versus.
     const ok = versusLevels();
     const at = Math.max(0, ok.indexOf(this.level));
@@ -627,7 +678,7 @@ export class MenuScene extends Phaser.Scene {
     const name = LEVELS[this.level].name.toUpperCase();
     this.levelText.setText(`FASE ${this.level + 1} · ${name}`).setColor('#bfe9ff');
     // Setas afastadas o bastante para o texto mais longo.
-    const half = this.levelText.width / 2 + (VIEW.portrait ? 60 : 40);
+    const half = this.levelText.width / 2 + (wantsTouchControls() ? tapSize(56) / 2 + 12 : VIEW.portrait ? 60 : 40);
     this.levelRow.slice(1).forEach((a, k) => a.setX(W / 2 + (k === 0 ? -1 : 1) * half));
   }
 
@@ -677,7 +728,7 @@ export class MenuScene extends Phaser.Scene {
   }
 
   /** Botão "INSTALAR": aparece quando o navegador oferece instalar (ou no iPhone, com a dica). */
-  private installButton(x: number, y: number, sc: number): void {
+  private installButton(x: number, y: number, w: number, sc: number): void {
     let btn: Phaser.GameObjects.Container | undefined;
     const draw = () => {
       btn?.destroy();
@@ -688,7 +739,7 @@ export class MenuScene extends Phaser.Scene {
         if (canInstall()) void install();
         else this.iosTip();
       };
-      btn = hotkey(this, pillButton(this, x, y, '⬇ INSTALAR', go, 190, 0x9be37a).setScale(sc), 'I', PAD.RB, go);
+      btn = hotkey(this, pillButton(this, x, y, '⬇ INSTALAR', go, w, 0x9be37a).setScale(sc), 'I', PAD.RB, go).setDepth(10);
     };
     draw();
     const off = onInstallChange(draw);
@@ -700,7 +751,7 @@ export class MenuScene extends Phaser.Scene {
     const t = this.add
       .text(W / 2, this.scale.height / 2, 'Para instalar: toque em Compartilhar\ne depois em "Adicionar à Tela de Início".', {
         fontFamily: BODY_FONT,
-        fontSize: P ? '40px' : '24px',
+        fontSize: P ? fpx(40) : '24px',
         color: '#fff7dc',
         align: 'center',
         backgroundColor: '#10223ae6',

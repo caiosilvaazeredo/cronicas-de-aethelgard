@@ -34,7 +34,7 @@ export const UPGRADES: Upgrade[] = [
     icon: 'skull_avatar',
     price: 60,
     after: 1,
-    how: 'Transformado, o golpe que te mataria só desfaz a transformação: você volta a ser a caveira e continua de pé.',
+    how: 'Transformado, o golpe fatal só desfaz a forma: você volta a ser a caveira.',
     sign: 'Béé. (Cai a pele, fica o osso.)',
   },
   {
@@ -43,7 +43,7 @@ export const UPGRADES: Upgrade[] = [
     icon: 'tool_sword',
     price: 70,
     after: 3,
-    how: 'O golpe de espada rebate QUALQUER projétil que encostar nela: ossos, arpões, bolotas, fogo... e ele volta para quem atirou.',
+    how: 'A espada rebate todo tiro que tocar nela: ele volta para quem atirou.',
     sign: 'Béé. (Bata no que voa.)',
   },
   {

@@ -130,7 +130,7 @@ const GROUND: Record<string, [string, string]> = {
 // ------------------------------------------------------------------
 
 const CSS = `
-.ed{--bg:#1e1e1e;--pn:#2b2b2b;--pn2:#323232;--ln:#3c3c3c;--tx:#dcdcdc;--mut:#9a9a9a;--ac:#2f7bf5;position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:46px 232px minmax(0,1fr) 300px;grid-template-rows:32px 42px minmax(0,1fr) 28px;grid-template-areas:"menu menu menu menu" "opt opt opt opt" "strip lib center dock" "bot bot bot bot";background:var(--bg);color:var(--tx);font:13px/1.35 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
+.ed{--bg:#1e1e1e;--pn:#2b2b2b;--pn2:#323232;--ln:#3c3c3c;--tx:#dcdcdc;--mut:#9a9a9a;--ac:#2f7bf5;position:fixed;inset:0;z-index:99999;display:grid;grid-template-columns:46px 232px minmax(0,1fr) 300px;grid-template-rows:32px 42px minmax(0,1fr) 28px;grid-template-areas:"menu menu menu menu" "opt opt opt opt" "strip lib center dock" "bot bot bot bot";padding:var(--st) var(--sr) var(--sb) var(--sl);background:var(--bg);color:var(--tx);font:13px/1.35 Inter,system-ui,-apple-system,Segoe UI,Roboto,sans-serif;user-select:none;-webkit-user-select:none}
 .ed.nolib{grid-template-columns:46px 0 minmax(0,1fr) 300px}.ed.nolib .ed-lib{display:none}
 .ed *{box-sizing:border-box}
 .ed button,.ed select,.ed input,.ed textarea{font:inherit;color:inherit}
@@ -314,7 +314,23 @@ const CSS = `
  .ed-btn{padding:3px 7px;font-size:12px}
  .ed-btn .tx{display:none}
  .ed-lvl{max-width:46vw}
-}`;
+ .ed-top{padding-right:0}.ed-tools{padding-right:0}
+ .ed-top>.ed-btn:last-child,.ed-tools>.ed-btn.go{position:sticky;right:0;z-index:2;flex:none;min-width:40px;border-radius:0;box-shadow:-8px 0 8px rgba(0,0,0,.35)}
+ .ed-top>.ed-btn:last-child{background:#262626}
+}
+@media (max-width:820px) and (max-height:480px){
+ .ed,.ed.nolib{grid-template-columns:200px minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr);grid-template-areas:"menu menu" "opt opt" "lib strip" "lib center"}
+ .ed.nolib{grid-template-columns:0 minmax(0,1fr)}
+ .ed-bot{display:none}.ed-lib{border-top:0;border-right:1px solid #1a1a1a}
+ .ed-doc{display:none}.ed-mini{height:34px}
+}
+@media (pointer:coarse){
+ .ed-btn,.ed-mb{min-height:36px}.ed-btn.tb,.ed-lfoot .ed-btn.tb{flex:none;min-width:36px;height:36px}
+ .ed-top>*,.ed-tools>*{flex-shrink:0}.ed-title{flex-shrink:1}
+ .ed{grid-template-rows:38px 42px minmax(0,1fr) 28px}
+}
+@media (pointer:coarse) and (max-width:820px){.ed{grid-template-rows:auto auto auto minmax(0,1fr) 150px auto}.ed-dd{top:calc(40px + var(--st))}}
+@media (pointer:coarse) and (max-width:820px) and (max-height:480px){.ed,.ed.nolib{grid-template-rows:auto auto auto minmax(0,1fr)}}`;
 
 // ------------------------------------------------------------------
 // Editor

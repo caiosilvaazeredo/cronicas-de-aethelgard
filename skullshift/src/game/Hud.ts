@@ -3,7 +3,8 @@ import { variantTexture } from './variants';
 import Phaser from 'phaser';
 import { DEPTH, FONT, H, PORTRAIT, W } from '../config';
 import { Px } from '../ui/pixelart';
-import { tr } from '../i18n';
+import { boxTr, tr } from '../i18n';
+import { cssScale, fpx, legible, tapSize } from '../ui/fit';
 
 /** bottom: deitado (como o mockup) · top: deitado com botões de toque · portrait: em pé. */
 export type HudStyle = 'bottom' | 'top' | 'portrait' | 'split';
@@ -27,9 +28,9 @@ export class Hud {
   private centeredGo = false;
   private discs: Phaser.GameObjects.Image[] = [];
   /** Caixa de reserva de cada jogador (como no Mario): moldura + item guardado. */
-  private boxes: Array<{ box: Phaser.GameObjects.Container; item: Phaser.GameObjects.Image; key: Phaser.GameObjects.Text; size: number; hole: number; kind?: ItemId } | undefined> = [];
+  private boxes: Array<{ box: Phaser.GameObjects.Container; item: Phaser.GameObjects.Image; key: Phaser.GameObjects.Text; tag: Phaser.GameObjects.Text; hint?: Phaser.GameObjects.Graphics; size: number; hole: number; kind?: ItemId } | undefined> = [];
   /** Solo (R4-01): onde começa a fileira de vidas, embaixo do nome e encostada ao disco. */
-  private lives?: { x: number; y: number; s: number; step: number; font: number; menuGap: boolean };
+  private lives?: { x: number; y: number; s: number; step: number; font: number; menuGap: boolean; few: boolean };
 
   constructor(
     private scene: Phaser.Scene,
@@ -60,25 +61,29 @@ export class Hud {
     this.centeredGo = portrait;
     const pad = portrait ? PORTRAIT.topPad : 0;
     const small = compact && style === 'bottom';
-    const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : small ? H - 54 : H - 86;
-    const scale = sp ? 0.46 : touchLayout ? 0.36 : portrait ? 0.72 : small ? 0.36 : 0.62;
-    const fontSize = sp ? '40px' : touchLayout ? '28px' : portrait ? '54px' : small ? '28px' : '44px';
-    const labelGap = sp ? 80 : touchLayout ? 62 : portrait ? 112 : small ? 62 : 96;
     solo = solo && !sp && players.length === 1;
-    // Solo: 26 px deitado, 30 em pé, 22 no toque (e no retrato menor do voo); o nome sobe um pouco.
-    const soloFont = portrait ? 30 : touchLayout || small ? 22 : 26;
-    const soloLift = portrait ? 26 : touchLayout || small ? 16 : 20;
+    // Em pé com 1 jogador: retrato, nome e vidas maiores (a metade direita do topo está livre).
+    const big = portrait && solo;
+    const y = sp ? 70 : touchLayout ? 64 : portrait ? 130 + pad : small ? H - 54 : H - 86;
+    const scale = sp ? 0.46 : touchLayout ? 0.36 : big ? 0.86 : portrait ? 0.72 : small ? 0.36 : 0.62;
+    const fontSize = fpx(sp ? 40 : touchLayout ? 28 : portrait ? 54 : small ? 28 : 44, 11.2);
+    const labelGap = sp ? 80 : touchLayout ? 62 : big ? 122 : portrait ? 112 : small ? 62 : 96;
+    // Solo: 26 px deitado, 34 em pé, 22 no toque (e no retrato menor do voo); o nome sobe um pouco.
+    const soloFont = legible(portrait ? 34 : touchLayout || small ? 22 : 26, 11.2);
+    const soloLift = portrait ? 30 : touchLayout || small ? 16 : 20;
     players.forEach((p, i) => {
       if (sp && split && i !== split.only) {
         this.slots.push(undefined);
         return;
       }
       const right = i === 1 && !sp;
-      const ax = sp ? 90 : right ? W - (touchLayout || small ? 58 : portrait ? 104 : 92) : touchLayout || small ? 58 : portrait ? 104 : 92;
+      // No toque deitado o disco fica a 8 px da borda na tela.
+      const edge = touchLayout ? 74 : small ? 58 : big ? 116 : portrait ? 104 : 92;
+      const ax = sp ? 90 : right ? W - edge : edge;
       // Disco de pixel na cor do jogador atrás do avatar (escala inteira pelo tamanho de antes);
       // pulsa trocando o quadro para o tom claro, sem alfa.
-      const r = sp ? 56 : touchLayout || small ? 46 : portrait ? 86 : 74;
-      const ds = r >= 80 ? 5 : r >= 70 ? 4 : 3;
+      const r = sp ? 56 : touchLayout || small ? 46 : big ? 103 : portrait ? 86 : 74;
+      const ds = r >= 100 ? 6 : r >= 80 ? 5 : r >= 70 ? 4 : 3;
       const disc = scene.add.image(ax, y, discTexture(scene, p.color, ds), 0).setScrollFactor(0).setDepth(DEPTH.hud);
       this.discs.push(disc);
       let lit = false;
@@ -100,9 +105,12 @@ export class Hud {
         .setOrigin(right ? 1 : 0, 0.5)
         .setScrollFactor(0)
         .setDepth(DEPTH.hud);
+      // Nome comprido não chega ao MENU nem (em pé, com 2 jogadores) à caixa de reserva.
+      if (sp) boxTr(label, W / 2 - 100 - label.x);
+      else if (portrait && !solo) boxTr(label, reserve ? 186 : W / 2 - 120 - (ax + labelGap) * (right ? 0 : 1) - (right ? W - ax + labelGap : 0));
       this.slots.push({ avatar, label, current: p.char, baseScale: scale });
-      // Caveiras 3× (4× em pé), como as de sempre; a primeira fica com o centro meia caveira depois do nome.
-      if (solo) this.lives = { x: ax + labelGap + (portrait ? 22 : 17), y: y + soloLift, s: portrait ? 4 : 3, step: portrait ? 46 : 38, font: soloFont, menuGap: portrait };
+      // Caveiras 3× (5× em pé); a primeira fica com o centro meia caveira depois do nome.
+      if (solo) this.lives = { x: ax + labelGap + (portrait ? 27 : 17), y: y + soloLift, s: portrait ? 5 : 3, step: portrait ? 54 : 38, font: soloFont, menuGap: portrait, few: touchLayout };
     });
 
     // Indicador de cenários (o do meio é o central).
@@ -120,42 +128,54 @@ export class Hud {
 
     // Caixa de reserva: uma moldura de madeira (como as placas do jogo) logo depois do nome de
     // cada jogador, na mesma faixa do avatar — nunca no meio da tela (onde ficam os pontos e o MENU).
-    if (reserve && !sp) {
-      const rs = portrait ? 5 : touchLayout || small ? 3 : 4;
+    if (reserve) {
+      const rs = sp ? 6 : portrait ? (this.lives ? 7 : 6) : touchLayout ? 5 : small ? 3 : 4;
       const size = 18 * rs;
+      // HUD no alto da tela: a etiqueta vai embaixo da caixa (em cima sairia da tela).
+      const under = touchLayout || portrait;
       players.forEach((p, i) => {
         const slot = this.slots[i];
         if (!slot) return;
-        const right = i === 1;
+        const right = i === 1 && !sp;
         const gap = 22 + size / 2;
-        let bx = right ? slot.label.x - slot.label.width - gap : slot.label.x + slot.label.width + gap;
-        // Em pé o MENU fica no meio do topo: a caixa não pode encostar nele.
-        // Em pé o nome ocupa a esquerda e o MENU o meio: a caixa vai entre o MENU e as vidas.
-        if (portrait && !this.lives) bx = W / 2 + 150 + size / 2 + (right ? size + 30 : 0);
+        // Dividido: entre o MENU (no meio) e os pontos dos cenários.
+        const bx = sp ? 860 : right ? slot.label.x - slot.label.width - gap : slot.label.x + slot.label.width + gap;
         // Solo: no meio do bloco (nome em cima, vidas embaixo); `placeLives` a empurra depois das vidas.
         const by = this.lives ? y : slot.label.y;
         // Moldura de madeira em pixel (18×18 de arte), faixa na cor do jogador embaixo.
         const g = scene.add.image(0, 0, reserveTexture(scene, p.color, rs));
         const h = size / 2;
         const item = scene.add.image(0, 0, '__DEFAULT').setVisible(false);
-        const tag = scene.add
-          .text(0, -h - 4, 'RESERVA', { fontFamily: FONT, fontSize: portrait ? '20px' : '13px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
-          .setOrigin(0.5, 1);
-        const key = scene.add
-          .text(0, h + 4, reserve.labels[i] ?? '', { fontFamily: FONT, fontSize: portrait ? '20px' : '13px', color: '#ffe066', stroke: '#10223a', strokeThickness: 5 })
-          .setOrigin(0.5, 0)
-          .setVisible(false);
-        const box = scene.add.container(bx, by, [g, item, tag, key]).setScrollFactor(0).setDepth(DEPTH.hud).setSize(size, size);
+        const text = (t: string, color: string, below: boolean) =>
+          scene.add
+            .text(0, below ? h + 4 : -h - 4, t, { fontFamily: FONT, fontSize: fpx(portrait ? 20 : 13, 11.2), color, stroke: '#10223a', strokeThickness: 5 })
+            .setOrigin(0.5, below ? 0 : 1);
+        const tag = text('RESERVA', '#fff7dc', under);
+        const key = text(reserve.labels[i] ?? '', '#ffe066', true).setVisible(false);
+        const list: Phaser.GameObjects.GameObject[] = [g, item, tag, key];
+        let hint: Phaser.GameObjects.Graphics | undefined;
+        if (under) boxTr(tag, size + (portrait && this.lives ? 120 : 40));
+        // Não coube em 11 px (ou não há lugar): um desenho dentro da caixa vazia no lugar da palavra.
+        if (sp || (under && parseFloat(String(tag.style.fontSize)) * cssScale() < 10.9)) {
+          tag.setVisible(false);
+          hint = reserveHint(scene, rs);
+          list.push(hint);
+        }
+        const box = scene.add.container(bx, by, list).setScrollFactor(0).setDepth(DEPTH.hud).setSize(size, size);
         box.setInteractive({ useHandCursor: true }).on('pointerdown', () => reserve.drop(i));
-        this.boxes[i] = { box, item, key, size, hole: 10 * rs };
+        // Alvo do dedo maior que o desenho; no dividido, na altura da faixa (140 px).
+        const tw = tapSize(size, 44);
+        const th = sp ? Math.min(148, tw) : tw;
+        (box.input!.hitArea as Phaser.Geom.Rectangle).setTo((size - tw) / 2, (size - th) / 2, tw, th);
+        this.boxes[i] = { box, item, key, tag, hint, size, hole: 10 * rs };
       });
     }
 
     this.goText = scene.add
-      .text(sp ? W - 160 : W / 2, sp ? 106 : touchLayout ? 128 : portrait ? 206 + pad : 74, '', {
+      .text(sp ? W - 160 : W / 2, sp ? 106 : touchLayout ? 128 : portrait ? 212 + pad : 74, '', {
         fontFamily: FONT,
         // Solo (R4-01): nenhum texto do HUD passa de 30 px.
-        fontSize: solo ? '30px' : '40px',
+        fontSize: fpx(solo ? 30 : 40, 11.2),
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 8,
@@ -197,9 +217,10 @@ export class Hud {
 
   /**
    * Solo (R4-01): onde pôr a fileira de vidas (centro da 1ª caveira, escala, passo e fonte do "x ∞").
+   * `few`: pouco lugar até a barra do chefe, mais de 3 vidas viram "caveira x N".
    * Fora do solo, undefined (as vidas ficam no canto de cima, como antes).
    */
-  livesSpot(): { x: number; y: number; s: number; step: number; font: number } | undefined {
+  livesSpot(): { x: number; y: number; s: number; step: number; font: number; few: boolean } | undefined {
     return this.lives;
   }
 
@@ -214,7 +235,7 @@ export class Hud {
     if (!L || !b || !slot) return;
     const left = slot.label.x;
     const bx = left + Math.max(slot.label.width, L.x - left + width) + 22 + b.size / 2;
-    b.box.setX(L.menuGap && bx + b.size / 2 > W / 2 - 96 ? W / 2 + 150 + b.size / 2 : bx);
+    b.box.setX(L.menuGap && bx + b.size / 2 > W / 2 - 120 ? W / 2 + 150 + b.size / 2 : bx);
   }
 
   /** Troca o avatar com uma animação de "pop". */
@@ -236,7 +257,11 @@ export class Hud {
     const b = this.boxes[player];
     if (!b || b.kind === kind) return;
     b.kind = kind;
-    b.key.setVisible(!!kind && !!b.key.text);
+    const keyOn = !!kind && !!b.key.text;
+    b.key.setVisible(keyOn);
+    // Com as duas embaixo da caixa, a tecla toma o lugar da palavra enquanto há item.
+    if (b.tag.originY === 0 && !b.hint) b.tag.setVisible(!keyOn);
+    b.hint?.setVisible(!kind);
     if (!kind) {
       b.item.setVisible(false);
       return;
@@ -365,6 +390,20 @@ function dotTexture(scene: Phaser.Scene, big: boolean, on: number | undefined, s
   if (on !== undefined) p.set(k + 1, k + 1, on === 0xfff7dc ? 0xffffff : mix(on, 0xffffff, 0.45));
   p.toTexture(scene, key, s);
   return key;
+}
+
+/** Desenho da caixa vazia quando a palavra RESERVA não cabe: seta que guarda numa bandeja. */
+function reserveHint(scene: Phaser.Scene, s: number): Phaser.GameObjects.Graphics {
+  const g = scene.add.graphics().fillStyle(0xfff7dc, 0.75);
+  const px = (x: number, y: number, w: number, h: number) => g.fillRect(x * s, y * s, w * s, h * s);
+  px(-0.5, -4, 1, 3);
+  px(-2.5, -1, 5, 1);
+  px(-1.5, 0, 3, 1);
+  px(-0.5, 1, 1, 1);
+  px(-4, 1, 1, 3);
+  px(3, 1, 1, 3);
+  px(-4, 3, 8, 1);
+  return g;
 }
 
 /**

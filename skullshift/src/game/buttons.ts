@@ -33,7 +33,7 @@ const WORDS: Record<string, Record<Act, string[]>> = {
 const KEYS: Partial<Record<DeviceId, Record<KeyedAct, string>>> = {
   'kb-full': { jump: 'ESPAÇO', attack: 'F', guard: 'Q', pick: 'E', reserve: 'R' },
   'kb-left': { jump: 'ESPAÇO', attack: 'F', guard: 'Q', pick: 'E', reserve: 'R' },
-  'kb-right': { jump: '↑', attack: 'ENTER', guard: 'SHIFT', pick: '.', reserve: ',' },
+  'kb-right': { jump: '▲', attack: 'ENTER', guard: 'SHIFT', pick: '.', reserve: ',' },
   pad0: { jump: 'A', attack: 'X', guard: 'B', pick: 'Y', reserve: 'SELECT' },
   pad1: { jump: 'A', attack: 'X', guard: 'B', pick: 'Y', reserve: 'SELECT' },
   touch: { jump: 'PULA', attack: 'ATQ', guard: 'DEF', pick: 'PEGA', reserve: 'PASSA' },
@@ -49,8 +49,11 @@ export function actionKey(device: DeviceId | undefined, act: KeyedAct): string {
   const pad = device === 'pad0' || device === 'pad1';
   const custom = (pad ? settings().pad : settings().keys?.[device!]) as Partial<Record<KeyedAct, number[]>> | undefined;
   const c = custom?.[act]?.[0];
-  return tr(c === undefined ? keys[act] : pad ? (PAD_NAME[c] ?? `#${c}`) : keyName(c));
+  return tr(c === undefined ? keys[act] : pad ? (PAD_NAME[c] ?? `#${c}`) : solidArrow(keyName(c)));
 }
+
+/** As setas finas ←↑→↓ não existem na fonte do jogo: nas telas entram as cheias. */
+export const solidArrow = (s: string): string => s.replace(/[←↑→↓]/g, (a) => '◀▲▶▼'['←↑→↓'.indexOf(a)]);
 
 let active: DeviceId | undefined;
 

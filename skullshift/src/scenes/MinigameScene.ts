@@ -8,6 +8,9 @@ import { countPlay, dailyFactor } from '../game/villagegames';
 import { sfx } from '../game/settings';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { compact, fpx, readMs } from '../ui/fit';
+import { modeHint } from '../ui/boxtext';
+import { boxTr } from '../i18n';
 import { levelUpBanner } from '../ui/levelup';
 
 const INK = 0x10223a;
@@ -29,9 +32,29 @@ export class MinigameScene extends Phaser.Scene {
     super('minigame');
   }
 
-  init(data: { kind?: Kind }): void {
+  lastData: { kind?: Kind; score?: number; left?: number; x?: number } = {};
+  /** Segundos que faltam, onde a caveira começa e se alguém já andou (a instrução some). */
+  private left = 40;
+  private hero?: Phaser.GameObjects.Sprite;
+  private how?: Phaser.GameObjects.Text;
+  private top = 0;
+
+  /** Girou a tela: o mesmo tempo e as mesmas ovelhas. Com o prêmio na tela, espera (não paga de novo). */
+  keep(): object | null {
+    if (this.done) return null;
+    return { kind: this.kind, score: this.score, left: this.left, x: (this.hero?.x ?? this.fw / 2) / this.fw };
+  }
+
+  /** Largura do pasto (menor em pé). */
+  private fw = W;
+
+  init(data: { kind?: Kind; score?: number; left?: number; x?: number }): void {
+    this.lastData = data;
     this.kind = data.kind ?? 'sheep';
-    this.score = 0;
+    this.score = data.score ?? 0;
+    this.left = data.left ?? 40;
+    this.hero = undefined;
+    this.how = undefined;
     this.done = false;
     this.uiCam = undefined;
     this.uiMode = true;
@@ -69,11 +92,6 @@ export class MinigameScene extends Phaser.Scene {
     }
   }
 
-  /** Topo da área do jogo em pé (abaixo do título e das instruções). */
-  private get playTop(): number {
-    return 470 + PORTRAIT.topPad;
-  }
-
   create(): void {
     this.HH = this.scale.height;
     const P = VIEW.portrait;
@@ -83,16 +101,41 @@ export class MinigameScene extends Phaser.Scene {
     if (camMode) this.uiCam = this.cameras.add(0, 0, W, this.HH);
     this.world(() => this.add.image(0, 0, 'sky').setOrigin(0).setScrollFactor(0).setDisplaySize(W, this.HH));
     const tp = P ? PORTRAIT.topPad : 0;
-    if (camMode) this.add.rectangle(0, 0, W, this.playTop, INK).setOrigin(0);
     const titles: Record<Kind, string> = { sheep: 'PEGA-OVELHA' };
-    this.add.text(W / 2, P ? 230 + tp : 40, titles[this.kind], { fontFamily: FONT, fontSize: P ? '84px' : '34px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5).setDepth(50);
+    this.add.text(W / 2, P ? 230 + tp : 33, titles[this.kind], { fontFamily: FONT, fontSize: P ? '84px' : '34px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0.5).setDepth(50);
+    const small = compact();
     this.info = this.add
-      .text(W / 2, P ? 300 + tp : 84, '', { fontFamily: FONT, fontSize: P ? '44px' : '20px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: W - 80 } })
-      .setOrigin(0.5, P ? 0 : 0.5)
+      .text(W / 2, P ? 290 + tp : 62, '', { fontFamily: FONT, fontSize: P ? fpx(48) : fpx(20), color: '#ffe066', stroke: '#10223a', strokeThickness: 6 })
+      .setOrigin(0.5, 0)
       .setDepth(50);
-    hotkey(this, pillButton(this, P ? 180 : 100, P ? 110 + tp : 36, '◀ VILA', () => this.scene.start('village', { from: 'sheep' }), 170).setScale(P ? 1.8 : 0.75).setDepth(50), 'ESC', PAD.B, () => this.scene.start('village', { from: 'sheep' }), { padOnly: true });
+    boxTr(this.info, W - 80);
+    this.showInfo();
+    // A instrução é outra linha: some depois de lida ou no primeiro passo, e ficam só tempo e ovelhas.
+    const y = this.info.y + this.info.height + (P ? 12 : 2);
+    this.how = this.add
+      .text(W / 2, y, '', { fontFamily: FONT, fontSize: P ? fpx(42) : fpx(18), color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: W - 80 } })
+      .setOrigin(0.5, 0)
+      .setDepth(50);
+    const keys = 'Encoste nas ovelhas! ◀ ▶ para andar, ▲ para pular.';
+    modeHint(this.how, { kb: keys, pad: keys, touch: 'Encoste nas ovelhas! ◀ ▶ para andar, PULA para pular.' });
+    // Em pé o cenário começa depois do texto, com a altura medida (muda com o idioma).
+    this.top = Math.round(y + this.how.height + 24);
+    if (camMode) this.add.rectangle(0, 0, W, this.top, INK).setOrigin(0);
+    if (this.lastData.left !== undefined) this.hideHow();
+    else this.time.delayedCall(readMs(this.how.text) + 1500, () => this.hideHow());
+    hotkey(this, pillButton(this, P ? 180 : small ? 112 : 100, P ? 110 + tp : small ? 44 : 36, '◀ VILA', () => this.scene.start('village', { from: 'sheep' }), 170).setScale(P ? 1.8 : small ? 1.1 : 0.75).setDepth(50), 'ESC', PAD.B, () => this.scene.start('village', { from: 'sheep' }), { padOnly: true });
     this.input.keyboard?.on('keydown-ESC', () => this.scene.start('village', { from: 'sheep' }));
     this.world(() => this.sheep());
+  }
+
+  private showInfo(): void {
+    this.info.setText(`Tempo: ${this.left}   ·   Ovelhas: ${this.score}`);
+  }
+
+  private hideHow(): void {
+    const t = this.how;
+    this.how = undefined;
+    if (t?.scene) this.tweens.add({ targets: t, alpha: 0, duration: 300, onComplete: () => t.destroy() });
   }
 
   // ---------- ovelhas ----------
@@ -101,13 +144,13 @@ export class MinigameScene extends Phaser.Scene {
     const HH = this.HH;
     const P = VIEW.portrait;
     // Em pé o pasto é mais estreito (a tela também é): as ovelhas não somem longe da câmera.
-    const FW = P ? 760 : W;
+    const FW = (this.fw = P ? 760 : W);
     const gy = P ? 576 : HH * 0.8;
     const cam = this.cameras.main;
     let pad: TouchPad | undefined;
     if (P) {
       // Em pé: a câmera segue a caveira (como nas fases) e os botões ficam no painel de baixo.
-      const top = this.playTop;
+      const top = this.top;
       const panel = portraitPanelTop();
       const h = panel - top;
       const zoom = Math.min(h / 440, W / 460);
@@ -133,11 +176,10 @@ export class MinigameScene extends Phaser.Scene {
     }
     // Em pé a câmera já dá o zoom: tudo no tamanho normal.
     const K = 1;
-    const hero = this.add.sprite(FW / 2, gy, 'skull_idle').setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(K).play('skull_idle').setDepth(5);
+    const hero = (this.hero = this.add.sprite(FW * (this.lastData.x ?? 0.5), gy, 'skull_idle')).setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(K).play('skull_idle').setDepth(5);
     if (P) cam.startFollow(hero, true, 0.15, 0.15);
     let vy = 0;
     let ground = true;
-    let left = 40;
     let target: number | null = null;
     const flock: Array<{ s: Phaser.GameObjects.Sprite; v: number; vy: number; until: number }> = [];
     const addSheep = () => {
@@ -167,8 +209,8 @@ export class MinigameScene extends Phaser.Scene {
       delay: 1000,
       loop: true,
       callback: () => {
-        left--;
-        if (left <= 0) {
+        this.left--;
+        if (this.left <= 0) {
           clock.remove();
           this.finish(this.score, `Ovelhas pegas: ${this.score}`);
         }
@@ -236,11 +278,8 @@ export class MinigameScene extends Phaser.Scene {
           });
         }
       }
-      this.info.setText(
-        pad
-          ? `Tempo: ${left}   ·   Ovelhas: ${this.score}\nEncoste nas ovelhas! ◀ ▶ para andar, PULA para pular (ou toque no pasto).`
-          : `Tempo: ${left}   ·   Ovelhas: ${this.score}\nEncoste nas ovelhas! Setas para andar, ↑/Espaço pula (ou toque no pasto).`,
-      );
+      if (move || !ground) this.hideHow();
+      this.showInfo();
     });
   }
 
@@ -277,8 +316,9 @@ export class MinigameScene extends Phaser.Scene {
     const ups = addXp(xp);
     const P = VIEW.portrait;
     const HH = this.HH;
-    const pw = P ? W - 120 : 640;
-    const ph = P ? 680 : 330;
+    const small = compact();
+    const pw = P ? W - 120 : small ? 800 : 640;
+    const ph = P ? 680 : small ? 350 : 330;
     const g = this.add.graphics().setDepth(60);
     g.fillStyle(0x000000, 0.5).fillRect(0, 0, W, HH);
     g.fillStyle(INK, 1).fillRoundedRect(W / 2 - pw / 2 - 6, HH / 2 - ph / 2 - 6, pw + 12, ph + 12, 22);
@@ -286,7 +326,7 @@ export class MinigameScene extends Phaser.Scene {
     const note = k < 1 ? `\n(Recompensa reduzida: você já jogou ${plays}x hoje.)` : '';
     this.add.text(W / 2, HH / 2 - ph / 2 + 50, 'FIM DE JOGO!', { fontFamily: FONT, fontSize: P ? '76px' : '32px', color: '#7a3ad0' }).setOrigin(0.5).setDepth(61);
     this.add
-      .text(W / 2, HH / 2 - ph / 2 + (P ? 150 : 90), `${summary}\nOuro: +${gold}   ·   XP: +${xp}${note}`, { fontFamily: BODY_FONT, fontSize: P ? '46px' : '20px', color: '#10223a', align: 'center', wordWrap: { width: pw - 60 } })
+      .text(W / 2, HH / 2 - ph / 2 + (P ? 150 : 90), `${summary}\nOuro: +${gold}   ·   XP: +${xp}${note}`, { fontFamily: BODY_FONT, fontSize: P ? fpx(46) : fpx(20), color: '#10223a', align: 'center', wordWrap: { width: pw - 60 } })
       .setOrigin(0.5, 0)
       .setDepth(61);
     const again = () => this.scene.restart({ kind: this.kind });

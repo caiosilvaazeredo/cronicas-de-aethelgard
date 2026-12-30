@@ -1,5 +1,5 @@
 import { flyCoins, rollNumber } from '../ui/juice';
-import { noTr, tr, trf } from '../i18n';
+import { boxTr, noTr, tr, trf } from '../i18n';
 import { say } from '../game/buttons';
 import { endRun, getRun } from '../game/dungeon';
 import Phaser from 'phaser';
@@ -7,14 +7,15 @@ import { bossMusicHp, setMusicIntensity } from '../game/music';
 import { currentOnline, leaveOnline, onlinePeerName } from '../net/online';
 import { pingBand } from '../net/match';
 import { RESERVE_LABEL } from '../game/controls';
-import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W } from '../config';
+import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W, wantsTouchControls } from '../config';
 import { Hud } from '../game/Hud';
 import { Px } from '../ui/pixelart';
 import { LEVELS } from '../game/level';
 import { endlessHideCurrent, endlessSkipCost } from '../maker/endless';
 import { TouchPad } from '../game/touch';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
-import { hotkey, PAD } from '../ui/hotkey';
+import { hotkey, inputMode, PAD } from '../ui/hotkey';
+import { cssScale, fpx, legible, readMs, tapSize } from '../ui/fit';
 import { sfx } from '../game/settings';
 import { getPact } from '../game/progress';
 import type { GameScene } from './GameScene';
@@ -29,10 +30,32 @@ export interface VictoryInfo {
   series?: Series;
 }
 
+/** O que `GameScene.relayout()` guarda da interface ao girar o aparelho e devolve no `launch`. */
+export interface UiKeep {
+  paused: boolean;
+  confirm: boolean;
+  pauseSel: number;
+  /** A ui estava pausada sob as configurações. */
+  under: boolean;
+}
+
+/** Último estado que a fase mandou mostrar: sobrevive ao giro, zera na partida nova. */
+interface UiMemo {
+  lives?: [number | null, number];
+  hearts?: [number, number];
+  bar?: { args: [string, string, number, number]; hp?: number };
+  bar2?: { args: [string, string, number]; hp?: number };
+  fail?: [string, string, boolean];
+  choice?: { title: string; options: string[]; done: (i: number) => void };
+  info?: string;
+  sign?: { text: string; until: number };
+  banner?: { text: string; ms: number; sub?: string; at: number; end: number };
+}
+
 /**
  * Camada de interface da partida, desenhada por cima do mundo e sem o zoom da câmera:
  * HUD, botões de toque, botão de menu, faixas e a parte de tela da animação de vitória.
- * É recriada quando o celular gira (o estado vem do GameScene).
+ * É recriada quando o celular gira: o estado vem do GameScene, de `memo` e do `keep` (turnKeep).
  */
 type HudLike = Pick<Hud, 'setChar' | 'setScreen' | 'setGo' | 'setVisible' | 'setReserve'> & Partial<Pick<Hud, 'livesSpot' | 'placeLives'>>;
 
@@ -48,7 +71,26 @@ export class UIScene extends Phaser.Scene {
     super('ui');
   }
 
-  init(data: { game: GameScene }): void {
+  private memo: UiMemo = {};
+  private kept?: UiKeep;
+  /** Refazendo a tela depois do giro: sem animação, som nem música. */
+  private quiet = false;
+
+  /** Sem `keep`, partida nova (a cena é a mesma instância): tudo zera. Com ele, o `create` reaplica. */
+  init(data: { game: GameScene; keep?: UiKeep }): void {
+    this.kept = data.keep;
+    if (!data.keep) this.memo = {};
+    this.quiet = false;
+    this.photo = undefined;
+    this.livesBox = undefined;
+    this.bossBox = undefined;
+    this.bossBox2 = undefined;
+    this.bossCells = [];
+    this.bossCells2 = [];
+    this.chooseBox = undefined;
+    this.chooseRows = [];
+    this.bannerTexts = [];
+    this.signFaces = [];
     this.infoText = undefined;
     this.goalText = undefined;
     this.prevHearts = undefined;
@@ -58,6 +100,51 @@ export class UIScene extends Phaser.Scene {
     this.pads = [];
     this.hud = undefined;
     this.coopHud = undefined;
+  }
+
+  /** Antes do giro: fecha a foto (zoom, filtro e câmera voltam) e diz como a pausa estava. */
+  turnKeep(): UiKeep {
+    this.quiet = true;
+    this.closePhoto();
+    this.quiet = false;
+    return { paused: !!this.pauseBox, confirm: this.pauseConfirm, pauseSel: this.pauseSel, under: this.scene.isPaused() };
+  }
+
+  /** Fim do `create()` depois de um giro: repõe o que a fase tinha mandado mostrar. */
+  private restore(): void {
+    const k = this.kept;
+    const m = this.memo;
+    this.kept = undefined;
+    if (!k) return;
+    this.quiet = true;
+    const now = this.time.now;
+    if (m.hearts) this.setHearts(...m.hearts);
+    else if (m.lives) this.setLives(...m.lives);
+    if (m.bar) {
+      const { args, hp } = m.bar;
+      this.showBossBar(...args);
+      if (hp !== undefined) this.setBossHp(hp);
+    }
+    if (m.bar2) {
+      const { args, hp } = m.bar2;
+      this.showBossBar2(...args);
+      if (hp !== undefined) this.setBossHp2(hp);
+    }
+    if (m.info !== undefined) this.setVillageInfo(m.info);
+    if (m.banner && now < m.banner.end) {
+      const { text, ms, sub, at } = m.banner;
+      this.banner(text, ms, sub, now - at);
+    }
+    if (m.sign && m.sign.until > now) this.signText(m.sign.text, m.sign.until - now);
+    if (m.fail) this.showGoalFail(m.fail[0], m.fail[1], 0, m.fail[2]);
+    if (m.choice) this.openChoice(m.choice.title, m.choice.options, this.chooseSel);
+    if (k.paused) {
+      this.openPause(k.confirm);
+      this.selectPause(k.pauseSel);
+    }
+    this.quiet = false;
+    // Com as configurações por cima, a ui espera pausada: o `resume('ui')` delas a acorda.
+    if (k.under) this.events.once(Phaser.Scenes.Events.CREATE, () => this.scene.pause());
   }
 
   /** Modo coop: o HUD da dupla por cima do Hud de sempre. */
@@ -99,19 +186,21 @@ export class UIScene extends Phaser.Scene {
     this.add.rectangle(0, half - 3, W, 6, 0xfff7dc, 0.6).setOrigin(0).setDepth(DEPTH.hud);
     const players = g.players.map((p, i) => ({ name: p.label, char: p.def.id, color: PLAYER_TINT[i] }));
     const coop = (g.mode as string) === 'coop';
-    const h1 = new Hud(this, players, g.level.screenCount, 'split', { only: 0, x: 0, y: half, rotation: 0 }, undefined, false, coop);
-    const h2 = new Hud(this, players, g.level.screenCount, 'split', { only: 1, x: W, y: half, rotation: Math.PI }, undefined, false, coop);
+    const reserve = g.reserveOn ? { labels: ['', ''], drop: (i: number) => g.dropReserve(i) } : undefined;
+    const h1 = new Hud(this, players, g.level.screenCount, 'split', { only: 0, x: 0, y: half, rotation: 0 }, reserve, false, coop);
+    const h2 = new Hud(this, players, g.level.screenCount, 'split', { only: 1, x: W, y: half, rotation: Math.PI }, reserve, false, coop);
     this.hud = {
       setChar: (pl, c) => (h1.setChar(pl, c), h2.setChar(pl, c)),
       setScreen: (n, c) => (h1.setScreen(n, c), h2.setScreen(n, c)),
       setGo: (d, c) => (h1.setGo(d, c), h2.setGo(d, c)),
       setVisible: (v) => (h1.setVisible(v), h2.setVisible(v)),
-      setReserve: () => undefined,
+      setReserve: (pl, k) => (h1.setReserve(pl, k), h2.setReserve(pl, k)),
     };
+    g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     const area = { top: panelTop, h: VIEW.h - panelTop };
     this.pads = [new TouchPad(this, 'full', PLAYER_TINT[0], area, false), new TouchPad(this, 'full', PLAYER_TINT[1], area, true)];
     this.menuButton = pillButton(this, W / 2, half, 'MENU', () => this.togglePause(), 120)
-      .setScale(1)
+      .setScale(1.5)
       .setDepth(DEPTH.hud + 4)
       .setAlpha(0.9);
   }
@@ -135,12 +224,12 @@ export class UIScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-P', () => this.togglePause());
     kb.on('keydown', (e: KeyboardEvent) => this.photo?.ready && this.photoKey(e.keyCode));
-    this.photo = undefined;
     const g = this.g;
     if (g.split) {
       this.createSplit();
       this.addCoopHud('split');
       this.hud?.setScreen(g.screen, g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
+      this.restore();
       if (g.victoryInfo) this.showVictory(g.victoryInfo, true);
       return;
     }
@@ -158,7 +247,7 @@ export class UIScene extends Phaser.Scene {
         this.add
           .text(W / 2, top + (VIEW.h - top) / 2, 'Escolha "Toque na tela"\nna tela de controles\npara jogar pelo celular', {
             fontFamily: BODY_FONT,
-            fontSize: '40px',
+            fontSize: fpx(40),
             color: '#9fb4c8',
             align: 'center',
           })
@@ -187,17 +276,31 @@ export class UIScene extends Phaser.Scene {
     const flight = g.mode === 'story' && !!LEVELS[g.levelIndex]?.shmup;
     this.pads = g.devices.map((d, i) => (d === 'touch' ? new TouchPad(this, sides[i], PLAYER_TINT[i], undefined, false, flight, flight && getPact() === 'bat') : undefined));
 
-    const menuY = VIEW.portrait ? 120 + PORTRAIT.topPad : 720 - 34;
-    this.menuButton = pillButton(this, W / 2, menuY, 'MENU', () => this.togglePause(), 120)
-      .setScale(VIEW.portrait ? 1.2 : 0.7)
+    // No toque o MENU é o único jeito de pausar: 40 px ou mais, a 8 px da borda de baixo.
+    const coop = (g.mode as string) === 'coop';
+    const menuY = VIEW.portrait ? (coop ? 112 : 120) + PORTRAIT.topPad : anyTouch ? 666 : 720 - 34;
+    this.menuButton = pillButton(this, W / 2, menuY, 'MENU', () => this.togglePause(), VIEW.portrait ? 144 : 120)
+      .setScale(VIEW.portrait ? (coop ? 1.3 : 1.6) : anyTouch ? 0.95 : 0.7)
       .setDepth(DEPTH.hud + 4)
       .setAlpha(0.9);
 
+    this.restore();
     if (g.victoryInfo) this.showVictory(g.victoryInfo, true);
   }
 
-  banner(text: string, ms: number, sub?: string): void {
-    this.mirrored(() => this.bannerFace(text, ms, sub));
+  /** `age`: ms que a faixa já ficou na tela (só ao refazer a tela depois do giro). */
+  banner(text: string, ms: number, sub?: string, age = 0): void {
+    // A frase fica o tempo de ler (contrato C9: quem espera por ela faz a mesma conta).
+    const hold = sub ? Math.max(ms + 1400, readMs(say(sub))) : ms;
+    const at = this.time.now - age;
+    this.memo.banner = { text, ms, sub, at, end: at + hold };
+    this.mirrored(() => this.bannerFace(text, ms - age, sub, hold - age));
+  }
+
+  /** Ms desde a última faixa de abertura; Infinity se não há faixa na tela. */
+  bannerAge(): number {
+    const b = this.memo.banner;
+    return b && this.time.now < b.end ? this.time.now - b.at : Infinity;
   }
 
   /**
@@ -205,6 +308,8 @@ export class UIScene extends Phaser.Scene {
    * frase de abertura, no alto do mundo; some em `ms`. Uma placa nova tira a anterior.
    */
   signText(text: string, ms: number): void {
+    this.memo.sign = { text, until: this.time.now + ms };
+    this.clearBanner();
     this.signFaces.forEach((f) => f.active && f.destroy());
     this.signFaces = [];
     this.mirrored(() => {
@@ -213,7 +318,8 @@ export class UIScene extends Phaser.Scene {
       const t = noTr(
         this.add.text(W / 2, this.worldMidY - (P ? 175 : 192), text, {
           fontFamily: BODY_FONT,
-          fontSize: P ? '40px' : '26px',
+          fontSize: fpx(P ? 40 : 26),
+          wordWrap: { width: maxW },
           color: '#fff7dc',
           stroke: '#10223a',
           strokeThickness: 6,
@@ -225,9 +331,10 @@ export class UIScene extends Phaser.Scene {
         .setOrigin(0.5, 0)
         .setDepth(DEPTH.hud)
         .setAlpha(0);
-      if (t.width > maxW) t.setWordWrapWidth(Math.min(maxW, Math.ceil(t.width / 2) + 60));
+      balance(t, maxW);
       this.signFaces.push(t);
-      this.tweens.add({ targets: t, alpha: 1, duration: 180 });
+      if (this.quiet) t.setAlpha(1);
+      else this.tweens.add({ targets: t, alpha: 1, duration: 180 });
       this.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 300, onComplete: () => t.destroy() });
     });
   }
@@ -239,6 +346,7 @@ export class UIScene extends Phaser.Scene {
 
   /** Apaga o banner de uma vez: uma cena com balões vai começar e o texto não pode ficar por cima. */
   clearBanner(): void {
+    this.memo.banner = undefined;
     for (const t of this.bannerTexts) {
       if (!t.active) continue;
       this.tweens.killTweensOf(t);
@@ -247,22 +355,53 @@ export class UIScene extends Phaser.Scene {
     this.bannerTexts = [];
   }
 
-  private bannerFace(text: string, ms: number, sub?: string): void {
-    const maxW = VIEW.portrait ? W - 120 : 1000;
+  private bannerFace(text: string, ms: number, sub?: string, hold = ms): void {
+    const P = VIEW.portrait;
+    const maxW = P ? W - 120 : 1000;
     // Deitado com a barra do chefe no alto (y 88, marcas I/II/III até ~148): a faixa desce para o vão
     // entre a barra e os balões de fala do alto do mundo (topo em ~262), em uma linha só cada: título
     // em 40 px (centro ~174, de ~150 a ~198) e frase logo abaixo (de 210 a ~242). Em pé a faixa já fica
     // bem abaixo da barra; sem chefe, o lugar de sempre.
-    const low = !VIEW.portrait && !!this.bossBox;
-    const titleDy = VIEW.portrait ? 240 : low ? 186 : 230;
-    const subDy = VIEW.portrait ? 175 : low ? 150 : 192;
+    const low = !P && !!this.bossBox;
+    // Em pé no voo o herói começa na altura da faixa: ela sobe para o alto do mundo.
+    const high = P && !this.g.split && !!LEVELS[this.g.levelIndex]?.shmup;
+    // Toque deitado: o HUD está no alto; a faixa passa por baixo da caixa RESERVA.
+    const under = !P && !low && this.g.devices.includes('touch');
+    const titleY = high ? PORTRAIT.hudH + (this.bossBox ? 260 : 90) : this.worldMidY - (P ? 240 : low || under ? 186 : 230);
+    let subY = this.worldMidY - (P ? 175 : low ? 150 : under ? 148 : 192);
+    this.bannerTexts = this.bannerTexts.filter((b) => b.active);
+    const t = this.add
+      .text(W / 2, titleY, text, {
+        fontFamily: FONT,
+        fontSize: P ? '70px' : low ? '40px' : '46px',
+        color: '#fff7dc',
+        stroke: '#10223a',
+        strokeThickness: low ? 8 : 10,
+        align: 'center',
+      })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud);
+    // Título comprido ("Área 3 — Nome longo"): quebra no travessão em vez de encolher (em inglês,
+    // alemão e russo ele passava da largura). A segunda linha cresce para cima, longe da frase.
+    // Com a barra do chefe, a segunda linha subiria sobre as marcas I/II/III: encolhe em vez disso.
+    if (!low && t.width > W - 160 && text.includes(' — ')) {
+      t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(titleY + 32 + (P ? 8 : 0));
+    }
+    if (t.width > W - 60) t.setScale((W - 60) / t.width);
+    if (high) {
+      // No alto do mundo cresce para baixo, e a frase vem depois da altura real do título.
+      t.setOrigin(0.5, 0).setY(titleY - 50);
+      subY = t.y + t.displayHeight + 6;
+    }
     if (sub) {
-      // Frase de abertura (a narrativa da fase), embaixo do nome.
+      // Frase de abertura (a narrativa da fase), embaixo do nome. A largura vai no estilo, na criação:
+      // assim a frase traduzida quebra a linha em vez de encolher.
       const st = noTr(this.add
-        .text(W / 2, this.worldMidY - subDy, '', {
+        .text(W / 2, subY, '', {
           fontFamily: BODY_FONT,
           // Em pé a tela é estreita e o texto fica minúsculo: letra maior.
-          fontSize: VIEW.portrait ? '40px' : '24px',
+          fontSize: fpx(P ? 40 : 24),
+          ...(low ? {} : { wordWrap: { width: maxW } }),
           color: '#ffffff',
           stroke: '#10223a',
           strokeThickness: 6,
@@ -279,29 +418,12 @@ export class UIScene extends Phaser.Scene {
       // a segunda linha (desceria sobre o balão de fala): a frase encolhe numa linha só.
       if (low) {
         if (st.width > W - 80) st.setScale((W - 80) / st.width);
-      } else if (st.width > maxW) st.setWordWrapWidth(Math.min(maxW, Math.ceil(st.width / 2) + 60));
+      } else balance(st, maxW);
       this.bannerTexts.push(st);
-      this.tweens.add({ targets: st, alpha: 0, delay: ms + 1400, duration: 300, onComplete: () => st.destroy() });
+      this.tweens.add({ targets: st, alpha: 0, delay: hold, duration: 300, onComplete: () => st.destroy() });
     }
-    const t = this.add
-      .text(W / 2, this.worldMidY - titleDy, text, {
-        fontFamily: FONT,
-        fontSize: VIEW.portrait ? '70px' : low ? '40px' : '46px',
-        color: '#fff7dc',
-        stroke: '#10223a',
-        strokeThickness: low ? 8 : 10,
-        align: 'center',
-      })
-      .setOrigin(0.5)
-      .setDepth(DEPTH.hud);
-    // Título comprido ("Área 3 — Nome longo"): quebra no travessão em vez de encolher (em inglês,
-    // alemão e russo ele passava da largura). A segunda linha cresce para cima, longe da frase.
-    // Com a barra do chefe, a segunda linha subiria sobre as marcas I/II/III: encolhe em vez disso.
-    if (!low && t.width > W - 160 && text.includes(' — ')) {
-      t.setText(t.text.replace(' — ', '\n')).setOrigin(0.5, 1).setY(this.worldMidY - titleDy + 32 + (VIEW.portrait ? 8 : 0));
-    }
-    if (t.width > W - 60) t.setScale((W - 60) / t.width);
-    this.bannerTexts = this.bannerTexts.filter((b) => b.active);
+    // Girou depois que o título já tinha saído: só a frase volta.
+    if (ms <= 0) return void t.destroy();
     this.bannerTexts.push(t);
     this.tweens.add({ targets: t, alpha: 0, delay: ms, duration: 400, onComplete: () => t.destroy() });
   }
@@ -312,11 +434,11 @@ export class UIScene extends Phaser.Scene {
     const right = pi === 1 && !this.g.split;
     const y = this.g.split ? VIEW.h / 2 + SPLIT.hudS + 50 : VIEW.portrait ? PORTRAIT.hudH + 50 : 128;
     const x = right ? W - 24 : 24;
-    const label = this.add.text(0, 0, 'SENTIDO ARANHA', { fontFamily: FONT, fontSize: VIEW.portrait ? '24px' : '14px', color: '#ffffff' }).setOrigin(right ? 1 : 0, 0.5);
+    const label = this.add.text(0, 0, 'SENTIDO ARANHA', { fontFamily: FONT, fontSize: fpx(VIEW.portrait ? 24 : 14, 11.2), color: '#ffffff' }).setOrigin(right ? 1 : 0, 0.5);
     const icon = this.add.image(0, 0, 'spider_avatar').setScale(VIEW.portrait ? 0.2 : 0.12);
     const iw = icon.displayWidth;
     const w = label.width + iw + 26;
-    const h = VIEW.portrait ? 48 : 30;
+    const h = Math.max(VIEW.portrait ? 48 : 30, label.height + 6);
     const g = this.add.graphics();
     const x0 = right ? -w : 0;
     g.fillStyle(0xc81e1e, 0.95).fillRoundedRect(x0, -h / 2, w, h, 8);
@@ -377,7 +499,7 @@ export class UIScene extends Phaser.Scene {
       this.goalText = noTr(
         this.add.text(W / 2, P ? PORTRAIT.hudH + 36 : 58, '', {
           fontFamily: FONT,
-          fontSize: P ? '36px' : '22px',
+          fontSize: fpx(P ? 36 : 22, 11.2),
           color: '#ffe066',
           stroke: '#10223a',
           strokeThickness: P ? 8 : 6,
@@ -402,16 +524,23 @@ export class UIScene extends Phaser.Scene {
    * como no fim do desafio sem fim).
    */
   showGoalFail(title: string, reason: string, hold: number, noAgain = false): void {
+    if (hold <= 0) this.memo.fail = [title, reason, noAgain];
     const g = this.g;
     const P = VIEW.portrait;
     const y = P ? PORTRAIT.hudH + PORTRAIT.worldH / 2 : VIEW.h / 2 - 40;
-    const band = this.add.rectangle(0, 0, W + 40, P ? 260 : 190, 0x000000, 0.7);
     const head = noTr(this.add.text(0, P ? -60 : -44, title, { fontFamily: FONT, fontSize: P ? '58px' : '54px', color: '#d6262b', stroke: '#1a0507', strokeThickness: 8 })).setOrigin(0.5);
     if (head.width > W - 60) head.setScale((W - 60) / head.width);
-    const why = noTr(this.add.text(0, P ? 40 : 30, reason, { fontFamily: BODY_FONT, fontSize: P ? '34px' : '26px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center' })).setOrigin(0.5);
-    if (why.width > W - 60) why.setScale((W - 60) / why.width);
-    const c = this.add.container(W / 2, y, [band, head, why]).setDepth(DEPTH.hud + 8).setAlpha(0);
-    this.tweens.add({ targets: c, alpha: 1, duration: 200 });
+    const why = noTr(this.add.text(0, P ? 40 : 30, reason, { fontFamily: BODY_FONT, fontSize: fpx(P ? 34 : 26), color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: W - 100 } })).setOrigin(0.5);
+    // A faixa tem a altura do texto: o motivo pode quebrar em várias linhas.
+    const inner = head.displayHeight + 10 + why.height;
+    const bandH = Math.max(P ? 260 : 190, inner + 44);
+    if (inner > (P ? 190 : 140)) {
+      head.setY(-inner / 2 + head.displayHeight / 2);
+      why.setY(inner / 2 - why.height / 2);
+    }
+    const band = this.add.rectangle(0, 0, W + 40, bandH, 0x000000, 0.7);
+    const c = this.add.container(W / 2, y, [band, head, why]).setDepth(DEPTH.hud + 8).setAlpha(this.quiet ? 1 : 0);
+    if (!this.quiet) this.tweens.add({ targets: c, alpha: 1, duration: 200 });
     if (hold > 0) {
       this.tweens.add({ targets: c, alpha: 0, delay: hold, duration: 300, onComplete: () => c.destroy() });
       return;
@@ -420,8 +549,7 @@ export class UIScene extends Phaser.Scene {
     this.menuButton?.setVisible(false);
     this.pads.forEach((p) => p?.setVisible(false));
     this.goalText?.setVisible(false);
-    const by = P ? PORTRAIT.hudH + PORTRAIT.worldH + 200 : 640;
-    const sc = P ? 1.5 : 1;
+    const { sc, y0: by, step } = endButtons(noAgain ? 1 : 2);
     const again = () => g.restartMatch();
     const back = () => g.leaveMaker();
     if (noAgain) {
@@ -433,7 +561,7 @@ export class UIScene extends Phaser.Scene {
     hotkey(this, pillButton(this, P ? W / 2 : W / 2 - 170, by, 'JOGAR DE NOVO', again, 280, 0xffe066), 'R', PAD.A, again, { padOnly: true })
       .setScale(sc)
       .setDepth(DEPTH.hud + 9);
-    hotkey(this, pillButton(this, P ? W / 2 : W / 2 + 170, P ? by + 150 : by, 'MENU', back, 200), 'ENTER', PAD.B, back, { padOnly: true })
+    hotkey(this, pillButton(this, P ? W / 2 : W / 2 + 170, P ? by + step : by, 'MENU', back, 200), 'ENTER', PAD.B, back, { padOnly: true })
       .setScale(sc)
       .setDepth(DEPTH.hud + 9);
   }
@@ -442,7 +570,9 @@ export class UIScene extends Phaser.Scene {
 
   private pauseBox?: Phaser.GameObjects.Container;
   private pauseSel = 0;
-  private pauseRows: Array<{ label: string; act: () => void; t?: Phaser.GameObjects.Text; bg?: Phaser.GameObjects.Graphics }> = [];
+  /** A pausa aberta é a pergunta SIM/NÃO do online. */
+  private pauseConfirm = false;
+  private pauseRows: Array<{ label: string; act: () => void; late?: boolean; t?: Phaser.GameObjects.Text; bg?: Phaser.GameObjects.Graphics }> = [];
   private prevPausePad = { u: true, d: true, a: true, b: true, s: true };
 
   get paused(): boolean {
@@ -462,12 +592,16 @@ export class UIScene extends Phaser.Scene {
   openPause(confirmLeave = false): void {
     const g = this.g;
     if (this.pauseBox || g.ended) return;
-    // Online: a partida não para (o amigo continua jogando); só abre o menu.
-    if (!g.net) g.scene.pause();
-    // MP R3 V2 (d): o amigo vê a faixa "saiu da tela" enquanto o menu está aberto.
-    else currentOnline()?.away(true);
-    setMusicIntensity('calm');
-    sfx('select');
+    this.pauseConfirm = confirmLeave;
+    // Reaberta depois do giro: a fase já está parada e a música, calma.
+    if (!this.quiet) {
+      // Online: a partida não para (o amigo continua jogando); só abre o menu.
+      if (!g.net) g.scene.pause();
+      // MP R3 V2 (d): o amigo vê a faixa "saiu da tela" enquanto o menu está aberto.
+      else currentOnline()?.away(true);
+      setMusicIntensity('calm');
+      sfx('select');
+    }
     const P = VIEW.portrait;
     const H = this.scale.height;
     const story = g.mode === 'story';
@@ -482,8 +616,8 @@ export class UIScene extends Phaser.Scene {
         },
       },
       { label: 'MODO FOTO', act: () => this.openPhoto() },
-      { label: 'REINICIAR FASE', act: () => g.restartMatch() },
-      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
+      { label: 'REINICIAR FASE', late: true, act: () => g.restartMatch() },
+      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', late: true, act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
     // MP R3 O2: desafio sem fim: pular é grátis ou custa uma vida (`endlessSkipCost`), e dá para
     // pular tirando a fase do sorteio (antes de sair).
@@ -492,25 +626,26 @@ export class UIScene extends Phaser.Scene {
       this.pauseRows.splice(
         this.pauseRows.length - 1,
         0,
-        { label: skip, act: () => (this.closePause(), g.endlessSkipLevel()) },
-        { label: 'PASSAR E TIRAR DO SORTEIO', act: () => (this.closePause(), endlessHideCurrent(), g.endlessSkipLevel()) },
+        { label: skip, late: true, act: () => (this.closePause(), g.endlessSkipLevel()) },
+        { label: 'PASSAR E TIRAR DO SORTEIO', late: true, act: () => (this.closePause(), endlessHideCurrent(), g.endlessSkipLevel()) },
       );
     }
     // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo, depois de um SIM (MP R3 V2 c).
-    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', act: () => this.reopenPause(true) }];
+    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', late: true, act: () => this.reopenPause(true) }];
     if (g.net && confirmLeave)
       this.pauseRows = [
         { label: 'NÃO', act: () => this.reopenPause(false) },
-        { label: 'SIM', act: () => leaveOnline(g) },
+        { label: 'SIM', late: true, act: () => leaveOnline(g) },
       ];
     const last = this.pauseRows.length - 1;
     // Jogo da vila: sair volta para a vila (sem prêmio).
-    if (!g.net && LEVELS[g.levelIndex]?.village) this.pauseRows[last] = { label: '◀ VILA', act: () => g.scene.start('village', {}) };
+    if (!g.net && LEVELS[g.levelIndex]?.village) this.pauseRows[last] = { label: '◀ VILA', late: true, act: () => g.scene.start('village', {}) };
     // Sala de dungeon: sair é desistir da dungeon (perde o que a run juntou).
     const run = LEVELS[g.levelIndex]?.dungeon ? getRun() : undefined;
     if (run && !g.net) {
       this.pauseRows[last] = {
         label: 'DESISTIR DA DUNGEON',
+        late: true,
         act: () => {
           const back = run.from;
           const area = run.area;
@@ -520,9 +655,11 @@ export class UIScene extends Phaser.Scene {
       };
     }
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W * 2, H * 3, 0x07040c, 0.65).setInteractive()];
-    const pw = P ? 760 : 520;
-    const rh = P ? 110 : 74;
-    const ph = this.pauseRows.length * rh + (P ? 200 : 140);
+    const pw = P ? 1080 : 520;
+    // Linha de 44 px no dedo; deitado, o quanto couber (o desafio sem fim tem 7).
+    const rows = this.pauseRows.length;
+    const rh = Math.min(tapSize(P ? 98 : 62, 44) + 12, P ? Infinity : Math.max(74, Math.floor((700 - 130) / rows)));
+    const ph = rows * rh + (P ? 200 : 140);
     const panel = this.add.graphics();
     panel.fillStyle(0x1d1a2b, 1).fillRoundedRect(-pw / 2 - 6, -ph / 2 - 6, pw + 12, ph + 12, 26);
     panel.fillStyle(0x10223a, 0.97).fillRoundedRect(-pw / 2, -ph / 2, pw, ph, 22);
@@ -530,23 +667,28 @@ export class UIScene extends Phaser.Scene {
     items.push(panel);
     // MP R3 V2 (b): online o jogo não para, e o título diz isso (letra menor para caber no painel).
     const title = !g.net ? 'PAUSA' : confirmLeave ? 'SAIR DA PARTIDA?' : 'MENU — A PARTIDA CONTINUA';
-    const titleSize = !g.net ? (P ? '64px' : '46px') : P ? '44px' : '30px';
-    items.push(this.add.text(0, -ph / 2 + (P ? 70 : 48), title, { fontFamily: FONT, fontSize: titleSize, color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 10 }).setOrigin(0.5));
+    const titleSize = !g.net ? (P ? '64px' : '46px') : fpx(P ? 44 : 30);
+    items.push(boxTr(this.add.text(0, -ph / 2 + (P ? 70 : 48), title, { fontFamily: FONT, fontSize: titleSize, color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 10 }).setOrigin(0.5), pw - 50));
+    let touched = -1;
     this.pauseRows.forEach((r, i) => {
       const y = -ph / 2 + (P ? 170 : 116) + i * rh + rh / 2;
       const bg = this.add.graphics();
-      const t = this.add.text(0, y, r.label, { fontFamily: FONT, fontSize: P ? '40px' : '28px', color: '#fff7dc' }).setOrigin(0.5);
+      const t = this.add.text(0, y, r.label, { fontFamily: FONT, fontSize: fpx(P ? 40 : 28, 14), color: '#fff7dc' }).setOrigin(0.5);
+      boxTr(t, pw - 90);
       const z = this.add
         .zone(0, y, pw - 60, rh - 12)
         .setInteractive({ useHandCursor: true })
         .on('pointerover', () => this.selectPause(i))
-        .on('pointerdown', () => r.act());
+        // Reiniciar e sair só ao soltar, e só se o toque começou nesta linha: o dedo que escorrega não perde a fase.
+        .on('pointerdown', () => ((touched = i), !r.late && r.act()))
+        .on('pointerup', () => touched === i && ((touched = -1), r.late && r.act()));
       r.t = t;
       r.bg = bg;
       bg.setData('y', y).setData('w', pw - 60).setData('h', rh - 12);
       items.push(bg, t, z);
     });
-    const cy = P ? PORTRAIT.hudH + PORTRAIT.worldH / 2 : 360;
+    // Em pé no meio do mundo, sem subir para fora da tela com muitas linhas.
+    const cy = P ? Math.max(PORTRAIT.hudH + PORTRAIT.worldH / 2, ph / 2 + 30) : 360;
     this.pauseBox = this.add.container(W / 2, cy, items).setDepth(DEPTH.hud + 20);
     this.pauseSel = 0;
     this.prevPausePad = { u: true, d: true, a: true, b: true, s: true };
@@ -609,7 +751,7 @@ export class UIScene extends Phaser.Scene {
     const waiting = stage !== 'ok';
     if (waiting && !this.waitText) {
       this.waitText = this.add
-        .text(W / 2, VIEW.portrait ? PORTRAIT.hudH + 60 : 120, '', { fontFamily: FONT, fontSize: '30px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8, align: 'center' })
+        .text(W / 2, VIEW.portrait ? PORTRAIT.hudH + 60 : 120, '', { fontFamily: FONT, fontSize: fpx(30), color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8, align: 'center', wordWrap: { width: W - 80 } })
         .setOrigin(0.5)
         .setDepth(DEPTH.hud + 30);
     }
@@ -653,7 +795,7 @@ export class UIScene extends Phaser.Scene {
     if (!this.pingText?.active) {
       this.pingText = noTr(
         this.add
-          .text(W - 16, (VIEW.portrait ? PORTRAIT.hudH : 0) + 12, '', { fontFamily: FONT, fontSize: '22px', color: '#7be07b', stroke: '#10223a', strokeThickness: 5 })
+          .text(W - 16, (VIEW.portrait ? PORTRAIT.hudH : 0) + 12, '', { fontFamily: FONT, fontSize: fpx(22, 11.2), color: '#7be07b', stroke: '#10223a', strokeThickness: 5 })
           .setOrigin(1, 0)
           .setDepth(DEPTH.hud + 2),
       );
@@ -673,12 +815,15 @@ export class UIScene extends Phaser.Scene {
     }
     if (this.waitAsk) return;
     const g = this.g;
-    const y = (VIEW.portrait ? PORTRAIT.hudH + 60 : 120) + 70;
+    const P = VIEW.portrait;
+    const sc = P ? Math.min(2, tapSize(58, 44) / 58) : 1;
+    const dx = 150 * (P ? Math.max(1, sc * 0.95) : 1);
+    const y = (P ? PORTRAIT.hudH + 60 : 120) + (P ? 60 + 50 * sc : 70);
     const wait = () => g.net?.keepWaiting();
     const quit = () => leaveOnline(g);
     this.waitAsk = [
-      hotkey(this, pillButton(this, W / 2 - 150, y, 'ESPERAR', wait, 240, 0xffe066), 'ENTER', PAD.A, wait).setDepth(DEPTH.hud + 31),
-      hotkey(this, pillButton(this, W / 2 + 150, y, 'ENCERRAR', quit, 240), 'BACKSPACE', PAD.B, quit).setDepth(DEPTH.hud + 31),
+      hotkey(this, pillButton(this, W / 2 - dx, y, 'ESPERAR', wait, 240, 0xffe066), 'ENTER', PAD.A, wait).setScale(sc).setDepth(DEPTH.hud + 31),
+      hotkey(this, pillButton(this, W / 2 + dx, y, 'ENCERRAR', quit, 240), 'BACKSPACE', PAD.B, quit).setScale(sc).setDepth(DEPTH.hud + 31),
     ];
   }
 
@@ -734,6 +879,9 @@ export class UIScene extends Phaser.Scene {
     ready: boolean;
   };
 
+  /** Acima desta linha o dedo arrasta a câmera; abaixo ficam os botões. */
+  private photoEdge = 0;
+
   private static FILTERS = ['NORMAL', 'SÉPIA', 'PRETO E BRANCO', 'POLAROID', 'KODACHROME', 'NOITE'];
 
   openPhoto(): void {
@@ -743,33 +891,43 @@ export class UIScene extends Phaser.Scene {
     const H = this.scale.height;
     const hidden = this.children.list.filter((o) => (o as unknown as Phaser.GameObjects.Components.Visible).visible);
     for (const o of hidden) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
-    const s = P ? 1.6 : 1;
-    const by = H - (P ? 90 : 44);
-    const label = noTr(this.add.text(W / 2, P ? 60 : 30, '', { fontFamily: FONT, fontSize: `${P ? 40 : 24}px`, color: '#ffe066', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5));
+    // Botões de 44 px no dedo. Deitado, uma fileira; em pé, duas: na largura de um celular elas não cabem juntas.
+    const s = tapSize(58, 44) / 58;
+    const edge = 8 / cssScale();
+    const by = P ? H - edge * 2 - 39 * s : H - (s > 1 ? edge + 39 * s : 44);
+    const label = noTr(this.add.text(W / 2, P ? Math.max(60, PORTRAIT.topPad * 0.6) : 30, '', { fontFamily: FONT, fontSize: fpx(P ? 40 : 24), color: '#ffe066', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5));
     const items: Phaser.GameObjects.GameObject[] = [label];
-    if (!P)
-      items.push(
-        this.add
-          .text(W / 2, by - 44, 'setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar', { fontFamily: BODY_FONT, fontSize: '15px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 5 })
-          .setOrigin(0.5),
-      );
-    const bw = P ? 190 : 150;
-    const btns: Array<[string, () => void]> = [
-      ['−', () => this.photoZoom(-1)],
-      ['+', () => this.photoZoom(1)],
-      ['FILTRO', () => this.photoFilter()],
-      ['SALVAR FOTO', () => this.photoShoot()],
-      ['◀ VOLTAR', () => this.closePhoto()],
+    const btns: Array<[string, () => void, number]> = [
+      ['−', () => this.photoZoom(-1), 67.5],
+      ['+', () => this.photoZoom(1), 67.5],
+      ['FILTRO', () => this.photoFilter(), 150],
+      ['SALVAR FOTO', () => this.photoShoot(), 210],
+      ['◀ VOLTAR', () => this.closePhoto(), 150],
     ];
-    const ws = btns.map(([t]) => (t.length < 2 ? bw * 0.45 : t.length > 8 ? bw * 1.4 : bw));
-    const gap = P ? 24 : 14;
-    const total = ws.reduce((a, b) => a + b * s, 0) + gap * (ws.length - 1);
-    let x = W / 2 - total / 2;
-    btns.forEach(([t, f], i) => {
-      const w = ws[i] * s;
-      items.push(pillButton(this, x + w / 2, by, t, f, ws[i], i === 3 ? 0xffe066 : 0xe7eef2).setScale(s));
-      x += w + gap;
+    const rows = P ? [btns.slice(3), btns.slice(0, 3)] : [btns];
+    const gap = Math.max(14, edge);
+    const pitch = 72 * s + edge;
+    rows.forEach((row, k) => {
+      const sc = s * Math.min(1.2, (W - 2 * edge - 12 - gap * (row.length - 1)) / row.reduce((a, b) => a + b[2] * s, 0));
+      const fit = P ? sc / s : 1;
+      const total = row.reduce((a, b) => a + b[2] * s * fit, 0) + gap * (row.length - 1);
+      let x = W / 2 - total / 2;
+      for (const [t, f, w0] of row) {
+        const w = w0 * s * fit;
+        items.push(pillButton(this, x + w / 2, by - k * pitch, t, f, w0 * fit, t === 'SALVAR FOTO' ? 0xffe066 : 0xe7eef2).setScale(s));
+        x += w + gap;
+      }
     });
+    const topY = by - (rows.length - 1) * pitch;
+    this.photoEdge = s > 1 || P ? topY - 42 * s : H - 100;
+    // Teclas para quem tem teclado; no toque, o gesto.
+    const keysOn = !wantsTouchControls() || inputMode() === 'kb';
+    const help = keysOn ? 'setas / WASD mover  ·  + / − zoom  ·  F filtro  ·  H esconder  ·  Enter salvar  ·  Esc voltar' : 'Arraste para mover';
+    items.push(
+      this.add
+        .text(W / 2, s > 1 || P ? this.photoEdge : by - 44, help, { fontFamily: BODY_FONT, fontSize: fpx(keysOn ? 15 : P ? 34 : 24), color: '#fff7dc', stroke: '#10223a', strokeThickness: 5, align: 'center', wordWrap: { width: W - 60 } })
+        .setOrigin(0.5, s > 1 || P ? 1 : 0.5),
+    );
     const ui = this.add.container(0, 0, items).setDepth(DEPTH.hud + 40);
     const kb = this.input.keyboard!;
     const keys = kb.addKeys('LEFT,RIGHT,UP,DOWN,A,D,W,S', false) as Record<string, Phaser.Input.Keyboard.Key>;
@@ -859,7 +1017,7 @@ export class UIScene extends Phaser.Scene {
     p.ui.destroy();
     for (const o of p.hidden) if (o.active) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(true);
     this.photo = undefined;
-    sfx('select');
+    if (!this.quiet) sfx('select');
   }
 
   private photoTick(): void {
@@ -888,7 +1046,7 @@ export class UIScene extends Phaser.Scene {
       p.pad = st;
     }
     const ptr = this.input.activePointer;
-    if (ptr.isDown && ptr.y < this.scale.height - (VIEW.portrait ? 180 : 100)) {
+    if (ptr.isDown && ptr.y < this.photoEdge) {
       p.cam.scrollX -= (ptr.x - ptr.prevPosition.x) / p.cam.zoom;
       p.cam.scrollY -= (ptr.y - ptr.prevPosition.y) / p.cam.zoom;
     }
@@ -920,6 +1078,7 @@ export class UIScene extends Phaser.Scene {
    * acaba, ela racha com um clarão.
    */
   showBossBar(name: string, title: string, color: number, parts = 3): void {
+    this.memo.bar = { args: [name, title, color, parts] };
     this.bossBox?.destroy();
     this.bossCells = [];
     this.bossParts = parts;
@@ -954,24 +1113,27 @@ export class UIScene extends Phaser.Scene {
       for (let k = 0; k < parts; k++) {
         const cx = (xOf(k * per) + xOf((k + 1) * per - 1) + cw) / 2;
         items.push(
-          noTr(this.add.text(cx, ch + 10, ['I', 'II', 'III', 'IV'][k] ?? `${k + 1}`, { fontFamily: FONT, fontSize: P ? '22px' : '17px', color: '#d8ccff', stroke: '#1d1a2b', strokeThickness: 4 }).setOrigin(0.5, 0)),
+          noTr(this.add.text(cx, ch + 10, ['I', 'II', 'III', 'IV'][k] ?? `${k + 1}`, { fontFamily: FONT, fontSize: fpx(P ? 22 : 17, 11.2), color: '#d8ccff', stroke: '#1d1a2b', strokeThickness: 4 }).setOrigin(0.5, 0)),
         );
       }
-    items.push(
-      this.add
-        .text(-w / 2, -14, `${name}  ·  ${title}`, { fontFamily: FONT, fontSize: P ? '28px' : '20px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 6 })
-        .setOrigin(0, 1),
-    );
-    const y = P ? PORTRAIT.topPad + PORTRAIT.hudH + 56 : 88;
-    this.bossBox = this.add.container(W / 2, y, items).setDepth(DEPTH.hud + 3).setAlpha(0);
-    this.tweens.add({ targets: this.bossBox, alpha: 1, duration: 250 });
+    const label = this.add
+      .text(-w / 2, -14, `${name}  ·  ${title}`, { fontFamily: FONT, fontSize: fpx(P ? 28 : 20, 11.2), color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 6 })
+      .setOrigin(0, 1);
+    items.push(bossName(label, name, P ? (W + w) / 2 - 20 : w));
+    const y = P ? PORTRAIT.hudH + 56 : 88;
+    // Toque deitado: o HUD está no alto, à esquerda; a barra vai para a direita da RESERVA.
+    this.bossX = W / 2 + (!P && this.g.devices.includes('touch') ? 90 : 0);
+    this.bossBox = this.add.container(this.bossX, y, items).setDepth(DEPTH.hud + 3).setAlpha(this.quiet ? 1 : 0);
+    if (!this.quiet) this.tweens.add({ targets: this.bossBox, alpha: 1, duration: 250 });
   }
 
+  private bossX = W / 2;
   private bossParts = 3;
   private bossColor = 0xffffff;
   private bossLastOn = -1;
 
   setBossHp(frac: number): void {
+    if (this.memo.bar) this.memo.bar.hp = frac;
     const n = this.bossCells.length;
     if (!n) return;
     const on = Math.max(0, Math.ceil(frac * n - 1e-6));
@@ -990,7 +1152,7 @@ export class UIScene extends Phaser.Scene {
         this.tweens.add({ targets: ghost, alpha: 0, y: c.y + 14, duration: 520, delay: (i - k * per) * 18, onComplete: () => ghost.destroy() });
       }
       const box = this.bossBox;
-      this.tweens.add({ targets: box, x: { from: W / 2 - 8, to: W / 2 }, duration: 260, ease: 'Bounce.easeOut' });
+      this.tweens.add({ targets: box, x: { from: this.bossX - 8, to: this.bossX }, duration: 260, ease: 'Bounce.easeOut' });
     }
     // Última parte: os gomos que sobram ficam vermelhos.
     const low = on <= per && on > 0;
@@ -998,6 +1160,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   hideBossBar(): void {
+    this.memo.bar = undefined;
     const b = this.bossBox;
     if (!b) return;
     this.tweens.add({ targets: b, alpha: 0, duration: 600, delay: 900, onComplete: () => b.destroy() });
@@ -1010,6 +1173,7 @@ export class UIScene extends Phaser.Scene {
 
   /** Segunda barra (um chefe que entra no meio da luta), logo abaixo da primeira. */
   showBossBar2(name: string, title: string, color: number): void {
+    this.memo.bar2 = { args: [name, title, color] };
     this.bossBox2?.destroy();
     this.bossCells2 = [];
     const P = VIEW.portrait;
@@ -1028,21 +1192,27 @@ export class UIScene extends Phaser.Scene {
       items.push(cell);
     }
     items.push(
-      this.add
-        .text(w / 2 + 12, hh / 2, `${name}  ·  ${title}`, { fontFamily: FONT, fontSize: P ? '24px' : '16px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 5 })
-        .setOrigin(0, 0.5),
+      bossName(
+        this.add
+          .text(w / 2 + 12, hh / 2, `${name}  ·  ${title}`, { fontFamily: FONT, fontSize: fpx(P ? 24 : 16, 11.2), color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 5 })
+          .setOrigin(0, 0.5),
+        name,
+        W / 2 + (P ? 120 : 110) - w / 2 - 32,
+      ),
     );
-    const y = P ? PORTRAIT.topPad + PORTRAIT.hudH + 150 : 158;
-    this.bossBox2 = this.add.container(W / 2 - (P ? 120 : 110), y, items).setDepth(DEPTH.hud + 3).setAlpha(0);
-    this.tweens.add({ targets: this.bossBox2, alpha: 1, duration: 300 });
+    const y = P ? PORTRAIT.hudH + 150 : 158;
+    this.bossBox2 = this.add.container(W / 2 - (P ? 120 : 110), y, items).setDepth(DEPTH.hud + 3).setAlpha(this.quiet ? 1 : 0);
+    if (!this.quiet) this.tweens.add({ targets: this.bossBox2, alpha: 1, duration: 300 });
   }
 
   setBossHp2(frac: number): void {
+    if (this.memo.bar2) this.memo.bar2.hp = frac;
     const on = Math.ceil(frac * this.bossCells2.length);
     this.bossCells2.forEach((c, i) => c.setVisible(i < on));
   }
 
   hideBossBar2(): void {
+    this.memo.bar2 = undefined;
     const b = this.bossBox2;
     if (!b) return;
     this.tweens.add({ targets: b, alpha: 0, duration: 400, onComplete: () => b.destroy() });
@@ -1053,16 +1223,22 @@ export class UIScene extends Phaser.Scene {
   private chooseRows: { bg: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; h: number; y: number }[] = [];
   private chooseSel = 0;
   private chooseAt = 0;
-  private chooseDone?: (i: number) => void;
   private prevChoosePad = { u: true, d: true, a: true };
 
   /** Escolha no meio da história (o jogo fica parado esperando): teclado, controle ou toque. */
   choose(title: string, options: string[]): Promise<number> {
+    return new Promise((done) => {
+      this.memo.choice = { title, options, done };
+      this.openChoice(title, options, 0);
+    });
+  }
+
+  private openChoice(title: string, options: string[], sel: number): void {
     this.chooseBox?.destroy();
     const P = VIEW.portrait;
     const H = this.scale.height;
-    const pw = P ? 900 : 760;
-    const rh = P ? 120 : 84;
+    const pw = P ? 1080 : 760;
+    const rh = tapSize(P ? 106 : 70, 44) + 14;
     const ph = options.length * rh + (P ? 230 : 170);
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W * 2, H * 3, 0x07040c, 0.55).setInteractive()];
     const panel = this.add.graphics();
@@ -1072,12 +1248,12 @@ export class UIScene extends Phaser.Scene {
     items.push(panel);
     items.push(
       this.add
-        .text(0, -ph / 2 + (P ? 64 : 46), title, { fontFamily: FONT, fontSize: P ? '40px' : '30px', color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 8, align: 'center', wordWrap: { width: pw - 60 } })
+        .text(0, -ph / 2 + (P ? 64 : 46), title, { fontFamily: FONT, fontSize: fpx(P ? 40 : 30), color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 8, align: 'center', wordWrap: { width: pw - 60 } })
         .setOrigin(0.5),
     );
     items.push(
       this.add
-        .text(0, ph / 2 - (P ? 40 : 30), 'Escolha com cuidado: isso muda as fases de voo.', { fontFamily: FONT, fontSize: P ? '24px' : '17px', color: '#bfe9ff' })
+        .text(0, ph / 2 - (P ? 40 : 30), 'Escolha com cuidado: isso muda as fases de voo.', { fontFamily: FONT, fontSize: fpx(P ? 24 : 17), color: '#bfe9ff', align: 'center', wordWrap: { width: pw - 40 } })
         .setOrigin(0.5),
     );
     this.chooseRows = [];
@@ -1086,7 +1262,7 @@ export class UIScene extends Phaser.Scene {
       const w = pw - 60;
       const h = rh - 14;
       const bg = this.add.graphics();
-      const t = this.add.text(0, y, label, { fontFamily: FONT, fontSize: P ? '32px' : '23px', color: '#fff7dc', align: 'center', wordWrap: { width: w - 30 } }).setOrigin(0.5);
+      const t = this.add.text(0, y, label, { fontFamily: FONT, fontSize: fpx(P ? 32 : 23), color: '#fff7dc', align: 'center', wordWrap: { width: w - 30 } }).setOrigin(0.5);
       const z = this.add
         .zone(0, y, w, h)
         .setInteractive({ useHandCursor: true })
@@ -1099,13 +1275,12 @@ export class UIScene extends Phaser.Scene {
       items.push(bg, t, z);
     });
     const cy = P ? PORTRAIT.hudH + PORTRAIT.worldH / 2 : 360;
-    this.chooseBox = this.add.container(W / 2, cy, items).setDepth(DEPTH.hud + 18).setScale(0.8).setAlpha(0);
-    this.tweens.add({ targets: this.chooseBox, scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
+    this.chooseBox = this.add.container(W / 2, cy, items).setDepth(DEPTH.hud + 18);
+    if (!this.quiet) this.tweens.add({ targets: this.chooseBox.setScale(0.8).setAlpha(0), scale: 1, alpha: 1, duration: 220, ease: 'Back.easeOut' });
     this.chooseAt = this.time.now;
     this.prevChoosePad = { u: true, d: true, a: true };
-    this.selectChoice(0);
-    sfx('select');
-    return new Promise((r) => (this.chooseDone = r));
+    this.selectChoice(sel);
+    if (!this.quiet) sfx('select');
   }
 
   private selectChoice(i: number): void {
@@ -1127,8 +1302,8 @@ export class UIScene extends Phaser.Scene {
     this.chooseBox = undefined;
     sfx('select');
     this.tweens.add({ targets: box, alpha: 0, scale: 0.9, duration: 180, onComplete: () => box.destroy() });
-    const done = this.chooseDone;
-    this.chooseDone = undefined;
+    const done = this.memo.choice?.done;
+    this.memo.choice = undefined;
     done?.(this.chooseSel);
   }
 
@@ -1145,7 +1320,7 @@ export class UIScene extends Phaser.Scene {
     const disc = this.add.circle(0, 0, P ? 56 : 42, c).setStrokeStyle(P ? 8 : 6, 0x10223a);
     const shine = this.add.circle(-12, -12, P ? 14 : 10, 0xffffff, 0.6);
     const star = this.add.text(0, 2, '★', { fontFamily: FONT, fontSize: P ? '60px' : '44px', color: '#10223a' }).setOrigin(0.5);
-    const ribbon = this.add.text(0, P ? 86 : 64, kind === 'gold' ? 'OURO' : kind === 'silver' ? 'PRATA' : 'BRONZE', { fontFamily: FONT, fontSize: P ? '32px' : '22px', color, stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5);
+    const ribbon = this.add.text(0, P ? 86 : 64, kind === 'gold' ? 'OURO' : kind === 'silver' ? 'PRATA' : 'BRONZE', { fontFamily: FONT, fontSize: fpx(P ? 32 : 22, 11.2), color, stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5);
     const m = this.add.container(x, -120, [disc, shine, star, ribbon]).setDepth(DEPTH.hud + 6);
     this.tweens.add({ targets: m, y, duration: 700, ease: 'Bounce.easeOut' });
     this.tweens.add({ targets: [disc, shine, star], scaleX: { from: 0.1, to: 1 }, duration: 260, repeat: 3, yoyo: false });
@@ -1153,10 +1328,11 @@ export class UIScene extends Phaser.Scene {
   }
 
   setVillageInfo(text: string): void {
+    this.memo.info = text;
     if (!this.infoText) {
       const P = VIEW.portrait;
       this.infoText = this.add
-        .text(W - (P ? 40 : 30), P ? PORTRAIT.topPad + 62 : 30, '', { fontFamily: FONT, fontSize: P ? '46px' : '26px', color: '#ffe066', stroke: '#10223a', strokeThickness: P ? 9 : 6 })
+        .text(W - (P ? 40 : 30), P ? PORTRAIT.topPad + 62 : 30, '', { fontFamily: FONT, fontSize: fpx(P ? 46 : 26, 11.2), color: '#ffe066', stroke: '#10223a', strokeThickness: P ? 9 : 6 })
         .setOrigin(1, 0.5)
         .setDepth(DEPTH.hud + 2);
       noTr(this.infoText);
@@ -1169,6 +1345,7 @@ export class UIScene extends Phaser.Scene {
    * fileira fica embaixo do "OSSIAN", encostada ao disco, e com mais de 5 vira "caveira x N".
    */
   setLives(left: number | null, max: number): void {
+    this.memo.lives = [left, max];
     this.livesBox?.destroy();
     const P = VIEW.portrait;
     const items: Phaser.GameObjects.GameObject[] = [];
@@ -1176,7 +1353,7 @@ export class UIScene extends Phaser.Scene {
     const spot = this.hud?.livesSpot?.();
     // Caveiras de pixel 3× (4× em pé), na escala inteira do resto do HUD; vazias em cinza (sem alfa).
     const s = spot?.s ?? (P ? 4 : 3);
-    const font = spot ? `${spot.font}px` : P ? '34px' : '24px';
+    const font = spot ? `${spot.font}px` : fpx(P ? 34 : 24, 11.2);
     const half = (11 * s) / 2;
     const count = (t: string) => this.add.text(half + 6, 0, t, { fontFamily: FONT, fontSize: font, color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5);
     let width = half;
@@ -1186,7 +1363,7 @@ export class UIScene extends Phaser.Scene {
       if (!spot) t.setX(P ? 30 : 24);
       items.push(t);
       width = t.x + t.width;
-    } else if (spot && max > 5) {
+    } else if (spot && max > (spot.few ? 3 : 5)) {
       // Fácil (muitas vidas): uma caveira e o número, para o bloco não chegar no MENU.
       items.push(this.add.image(0, 0, left > 0 ? 'life_skull' : 'life_skull_off').setScale(s / 3));
       const t = noTr(count(`x ${left}`));
@@ -1205,7 +1382,7 @@ export class UIScene extends Phaser.Scene {
     const y = spot ? spot.y : P ? PORTRAIT.topPad + 60 : 30;
     this.livesBox = this.add.container(x, y, items).setDepth(DEPTH.hud + 2);
     this.hud?.placeLives?.(width);
-    if (left !== null && left < max) this.tweens.add({ targets: this.livesBox, scale: { from: 1.25, to: 1 }, duration: 300, ease: 'Back.easeOut' });
+    if (!this.quiet && left !== null && left < max) this.tweens.add({ targets: this.livesBox, scale: { from: 1.25, to: 1 }, duration: 300, ease: 'Back.easeOut' });
   }
 
   /** Corações da dungeon (no lugar das vidas): cheios, vazios e um tremor quando cai um. */
@@ -1229,7 +1406,7 @@ export class UIScene extends Phaser.Scene {
     const P = VIEW.portrait;
     if (!this.coinBox) {
       const icon = this.add.image(0, 0, 'gold').setScale(P ? 0.55 : 0.4);
-      this.coinText = noTr(this.add.text(P ? 34 : 24, 0, '', { fontFamily: FONT, fontSize: P ? '40px' : '28px', color: '#ffd84a', stroke: '#10223a', strokeThickness: P ? 8 : 6 }).setOrigin(0, 0.5));
+      this.coinText = noTr(this.add.text(P ? 34 : 24, 0, '', { fontFamily: FONT, fontSize: fpx(P ? 40 : 28, 11.2), color: '#ffd84a', stroke: '#10223a', strokeThickness: P ? 8 : 6 }).setOrigin(0, 0.5));
       this.coinBox = this.add.container(tx, ty, [icon, this.coinText]).setDepth(DEPTH.hud + 2).setAlpha(0);
       this.coinShown = Math.max(0, total - n);
       this.coinText.setText(String(this.coinShown));
@@ -1250,6 +1427,7 @@ export class UIScene extends Phaser.Scene {
   }
 
   setHearts(left: number, max: number): void {
+    this.memo.hearts = [left, max];
     this.livesBox?.destroy();
     const P = VIEW.portrait;
     const k = P ? 1.4 : 1;
@@ -1277,7 +1455,7 @@ export class UIScene extends Phaser.Scene {
         this.tweens.add({ targets: piece, y: y + 160, x: piece.x + (i % 2 ? 30 : -30), angle: i % 2 ? 80 : -80, alpha: 0, duration: 700, ease: 'Quad.easeIn', onComplete: () => piece.destroy() });
       }
       this.tweens.add({ targets: this.livesBox, x: { from: x - 6, to: x }, duration: 260, ease: 'Elastic.easeOut' });
-    } else this.tweens.add({ targets: this.livesBox, scale: { from: 1.2, to: 1 }, duration: 300, ease: 'Back.easeOut' });
+    } else if (!this.quiet) this.tweens.add({ targets: this.livesBox, scale: { from: 1.2, to: 1 }, duration: 300, ease: 'Back.easeOut' });
     this.prevHearts = left;
   }
 
@@ -1326,8 +1504,12 @@ export class UIScene extends Phaser.Scene {
 
     // Botões: deitado, embaixo da tela; em pé, no painel de baixo (maiores).
     const split = g.split;
-    const by = split ? VIEW.h / 2 + SPLIT.hudS + SPLIT.bandH + 110 : VIEW.portrait ? PORTRAIT.hudH + PORTRAIT.worldH + 200 : 640;
-    const sc = split ? 1.15 : VIEW.portrait ? 1.5 : 1;
+    const replay = !!g.replay && g.mode === 'versus';
+    const end = endButtons(replay ? 3 : 2);
+    // Dividido: JOGAR DE NOVO e MENU lado a lado e o REPLAY embaixo, no meio do painel de cada um.
+    const panel = VIEW.h / 2 + SPLIT.hudS + SPLIT.bandH;
+    const sc = split ? 2 : end.sc;
+    const by = split ? (panel + VIEW.h) / 2 - (replay ? 92 : 0) : end.y0;
     this.time.delayedCall(d(1200), () => {
       this.mirrored(() => {
         const next = g.hasNextLevel;
@@ -1349,21 +1531,21 @@ export class UIScene extends Phaser.Scene {
           // O amigo saiu depois do fim: o resultado fica, só a revanche some.
           online.onPeerLeft(() => againBtn?.active && againBtn.setVisible(false));
         }
-        againBtn = hotkey(this, pillButton(this, side ? W / 2 - 170 : W / 2, by, online ? 'REVANCHE' : next && g.worldHasNext ? 'PRÓXIMA FASE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
+        againBtn = hotkey(this, pillButton(this, side ? W / 2 - (split ? 212 : 170) : W / 2, by, online ? 'REVANCHE' : next && g.worldHasNext ? 'PRÓXIMA FASE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
         if (online?.peerLeft) againBtn.setVisible(false);
         // MP R3 V6: o amigo pediu a revanche antes.
         online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', onlinePeerName())))));
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
-        if (g.replay && g.mode === 'versus') {
-          const rx = side ? W - 150 : W / 2;
-          const ry2 = side ? by : Math.min(by + 300, VIEW.h - 90);
+        if (replay) {
+          const rx = side && !split ? W - 150 : W / 2;
+          const ry2 = split ? by + 184 : side ? by : by + end.step * 2;
           hotkey(this, pillButton(this, rx, ry2, 'REPLAY ⟲', () => g.playReplay(), 200, 0x9fe8ff), 'V', PAD.Y, () => g.playReplay())
-            .setScale(sc * (side ? 0.8 : 1))
+            .setScale(sc * (side && !split ? 0.8 : 1))
             .setDepth(DEPTH.hud + 4);
         }
-        hotkey(this, pillButton(this, side ? W / 2 + 170 : W / 2, side ? by : by + 150, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
+        hotkey(this, pillButton(this, side ? W / 2 + (split ? 292 : 170) : W / 2, side ? by : by + end.step, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
       });
@@ -1374,7 +1556,8 @@ export class UIScene extends Phaser.Scene {
   private seriesTable(s: Series, top: number, d: (ms: number) => number): void {
     const g = this.g;
     const P = VIEW.portrait;
-    const rowH = P ? 44 : 24;
+    const fs = legible(P ? 30 : 17, 11.2);
+    const rowH = Math.max(P ? 44 : 24, Math.round(fs * 1.3));
     const colX = [W / 2 + (P ? 150 : 120), W / 2 + (P ? 330 : 250)];
     const labelX = W / 2 - (P ? 390 : 300);
     const rows = statRows(s);
@@ -1382,7 +1565,6 @@ export class UIScene extends Phaser.Scene {
     box.fillStyle(0x10223a, 0.82).fillRoundedRect(labelX - 30, top - rowH * 0.8, colX[1] - labelX + 110, rowH * (rows.length + 1) + 14, 14);
     const objs: Phaser.GameObjects.GameObject[] = [box];
     const style = (size: number, color: string) => ({ fontFamily: FONT, fontSize: `${size}px`, color, stroke: '#10223a', strokeThickness: 5 });
-    const fs = P ? 30 : 17;
     g.players.forEach((_, i) => objs.push(this.add.text(colX[i], top, `P${i + 1}`, style(fs, Phaser.Display.Color.IntegerToColor(PLAYER_TINT[i]).rgba)).setOrigin(0.5)));
     rows.forEach((r, k) => {
       const y = top + rowH * (k + 1);
@@ -1431,7 +1613,7 @@ export class UIScene extends Phaser.Scene {
     const sub = this.add
       .text(W / 2, ry + 122, v.sub, {
         fontFamily: FONT,
-        fontSize: '26px',
+        fontSize: fpx(26),
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 6,
@@ -1446,6 +1628,40 @@ export class UIScene extends Phaser.Scene {
     if (v.series && champion(v.series) >= 0 && !g.split) this.seriesTable(v.series, ry + (VIEW.portrait ? 200 : 172), d);
 
   }
+}
+
+/** Texto em várias linhas equilibradas: a menor largura que não aumenta o número de linhas. */
+function balance(t: Phaser.GameObjects.Text, maxW: number): void {
+  const lines = () => t.getWrappedText().length;
+  t.setWordWrapWidth(maxW);
+  const n = lines();
+  if (n < 2) return;
+  let [lo, hi] = [maxW / (n + 1), maxW];
+  for (let i = 0; i < 6; i++) {
+    const mid = (lo + hi) / 2;
+    t.setWordWrapWidth(mid);
+    if (lines() > n) lo = mid;
+    else hi = mid;
+  }
+  t.setWordWrapWidth(Math.min(maxW, Math.ceil(hi) + 8));
+}
+
+/** Nome e título do chefe em `w`; se a letra ficasse abaixo de 11 px na tela, só o nome. */
+function bossName(t: Phaser.GameObjects.Text, name: string, w: number): Phaser.GameObjects.Text {
+  const base = parseFloat(String(t.style.fontSize));
+  boxTr(t, w);
+  const px = parseFloat(String(t.style.fontSize));
+  if (px < base && px * cssScale() < 10.9) t.setText(name);
+  return t;
+}
+
+/** Botões do fim da fase: deitado, uma fileira em y 640; em pé, `n` fileiras de 44 px no painel de baixo. */
+function endButtons(n: number): { sc: number; y0: number; step: number } {
+  if (!VIEW.portrait) return { sc: 1, y0: 640, step: 0 };
+  const sc = Phaser.Math.Clamp(tapSize(58, 44) / 58, 1.5, 2.4);
+  const step = 72 * sc + 8 / cssScale();
+  const top = PORTRAIT.hudH + PORTRAIT.worldH;
+  return { sc, step, y0: top + Math.min(200, (VIEW.h - top - (n - 1) * step) / 2) };
 }
 
 const LIFE_INK = 0x1d1a2b;

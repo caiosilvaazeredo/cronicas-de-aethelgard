@@ -6,6 +6,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import './setup-node';
 vi.mock('phaser', async () => await import('./phaser-stub'));
+// O encaixe do rótulo mede o texto de verdade; aqui só interessa a leitura dos dedos.
+vi.mock('../i18n', async (real) => ({ ...(await real<object>()), boxTr: (t: unknown) => t }));
 
 type Fn = (e: unknown) => void;
 const listeners: Record<string, Fn[]> = {};

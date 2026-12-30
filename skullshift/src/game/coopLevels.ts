@@ -38,7 +38,7 @@ export type CoopLevelKey = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
 export const COOP_LEVEL_1: LevelDef = {
   id: 'coop_1',
   name: 'A Toca da Fronteira',
-  intro: 'Dois sentinelas, uma toca. Passem a forma, sirvam de degrau e não deixem ninguém para trás.',
+  intro: 'Dois sentinelas, uma toca. Passem a forma, sirvam de degrau e não larguem ninguém.',
   theme: 'cave',
   tiles: 'tiles_mine',
   winText: 'A toca ficou para trás. Juntos.',
@@ -49,14 +49,14 @@ export const COOP_LEVEL_1: LevelDef = {
       floats: [[4, 3, 3.5]],
       deco: [[1, 'goblin_hut'], [8, 'rock1'], [18, 'gnome_hut']],
       enemies: [[16, 'snake']],
-      sign: [6, 'Andem juntos: a tela só\navança com os DOIS\nna borda.'],
+      sign: [6, 'A tela só anda com\nos DOIS na borda.'],
     },
     // 1 · SHŌ: o paredão (h5) só a aranha sobe. Quem sobe passa a aranha para baixo; o outro sobe.
     {
       segments: [[0, 9, 0], [9, 4, 5], [13, 7, 0]],
       deco: [[2, 'stump'], [16, 'rock2']],
       enemies: [[5, 'spider_jumper']],
-      sign: [2, 'Derrube o bicho, vire ele.\nPASSE joga a forma: tecla\nsob o retrato ou PASSA.'],
+      sign: [2, 'Derrotou? Vire ele.\nPasse a forma: tecla\nsob o retrato.'],
     },
     // 2 · SHŌ: o degrau. Um sobe na cabeça do outro; lá em cima a alavanca acende a escada azul
     // para quem ficou. Paredão h3,5 (degrau com folga). Alternativa lenta: escada no fundo + galhos (floats h4).
@@ -67,7 +67,7 @@ export const COOP_LEVEL_1: LevelDef = {
       enemies: [[17, 'torchgob_miner']],
       // A placa fica no alto do paredão (tile 11, longe da alavanca do 15): no tile 3 a escada do tile 1 e o balão
       // de fala de quem entra tapavam a 1ª palavra (VIS-18). Lá em cima nada a cobre e ela se lê de baixo.
-      sign: [11, 'Um sobe na cabeça do outro.\nLá em cima, a alavanca\nacende a escada.'],
+      sign: [11, 'Suba na cabeça do\noutro: a alavanca\nacende a escada.'],
     },
     // 3 · TEN: o poço. Pilares baixos, vãos curtos, aranhas penduradas: cair vira osso-balão e o
     // parceiro levanta. Presente no alto do vão do meio (degrau em cima de um pilar).
@@ -77,7 +77,7 @@ export const COOP_LEVEL_1: LevelDef = {
       hangers: [8, 12],
       deco: [[1, 'bones'], [18, 'crystal']],
       enemies: [[17, 'spider_web']],
-      sign: [2, 'Caiu? Vira osso-balão.\nSegure ATACAR perto\ndele para levantar.'],
+      sign: [2, 'Caiu? Vira balão.\nSegure ATACAR perto\ndele e ele volta.'],
     },
     // 4 · KETSU: a porta da dupla. Portão alto; uma placa de cada lado. A placa rápida fica embaixo
     // de uma aranha pendurada; a segura fica longe. Chave e porta depois do portão. O galho do presente
@@ -146,7 +146,7 @@ export const COOP_LEVEL_2: LevelDef = {
       floats: [[15, 2, 4.5]],
       deco: [[1, 'tree'], [7, 'bush'], [18, 'tree']],
       // A placa diz onde está a de pressão (VIS-19: a de latão some na areia); as placas 9 e 13 ficam a 2 tiles do portão.
-      sign: [6, 'A placa do chão abre\no portão: um segura,\no outro passa. Depois\ntroquem.'],
+      sign: [6, 'Um pisa na placa, o\noutro passa. Depois,\ntroquem.'],
     },
     // 1 · SHŌ: os caixotes. Na maré alta o caixote (topo a 82 px do chão) dá o degrau até o paredão (h4,75:
     // 222 px acima do caixote); na baixa, não. Lá em cima a alavanca acende a escada azul (só serve na maré
@@ -156,7 +156,7 @@ export const COOP_LEVEL_2: LevelDef = {
       floats: [[0, 3, 5], [4, 2, 5], [8, 2, 5], [11, 2, 5]],
       deco: [[3, 'barrel'], [19, 'pirate_tower']],
       enemies: [[18, 'goblin_pirate']],
-      sign: [3, 'Maré alta: o caixote\nsobe. Um sobe no outro.'],
+      sign: [3, 'Maré alta: suba no\ncaixote. Um sobe\nno outro.'],
     },
     // 2 · SHŌ: o vau fundo. O lagarto nada; quem nada para no 2º caixote e passa a forma para quem
     // está no 1º. v1.2: o vão entre os caixotes é de 10 tiles (640 px): o pique + pulo duplo leva o centro a
@@ -169,7 +169,7 @@ export const COOP_LEVEL_2: LevelDef = {
       deco: [[1, 'rock2'], [19, 'fish_hut']],
       enemies: [[2, 'lizard_tide']],
       // v1.2: não há caixote no meio; o vão de 10 tiles só se vence com o passe (N23).
-      sign: [1, 'Ninguém pula o vão: o\nLAGARTO nada ao caixote\nde lá e PASSA a forma.'],
+      sign: [1, 'Vão largo: o LAGARTO\nnada até lá e PASSA\na forma.'],
     },
     // 3 · TEN: a comporta. A placa rápida fica no fundo do vau e a maré cobre; a seca fica longe.
     // O lagarto do cenário 2 segura a placa debaixo d'água (a forma do vau vale aqui).
@@ -177,7 +177,7 @@ export const COOP_LEVEL_2: LevelDef = {
       segments: [[0, 4, 1], [4, 8, 0], [12, 8, 1]],
       deco: [[2, 'stump'], [19, 'house']],
       enemies: [[18, 'goblin_pirate']],
-      sign: [2, 'A maré cobre a placa\ndo fundo. A seca fica\naqui, longe do portão.'],
+      sign: [2, 'A maré cobre a placa\ndo fundo. Use a seca,\naqui em cima.'],
     },
     // 4 · KETSU: a outra margem. Calmo: chave, porta e o presente do alto.
     {
@@ -251,7 +251,7 @@ export const COOP_LEVEL_3: LevelDef = {
       hangers: [15],
       deco: [[1, 'tree'], [10, 'bush'], [18, 'dead_tree']],
       enemies: [[9, 'spider']],
-      sign: [3, 'A aranha vai trocar\nde mão muitas vezes.\nPassem rápido.'],
+      sign: [3, 'Passem a aranha de\num para o outro, bem\nrápido.'],
     },
     // 1 · SHŌ: três paredões (h5) seguidos, vales de 3 tiles com aranhas penduradas. Cada paredão: um
     // sobe de aranha e passa para baixo. Passou, voltou, passou.
@@ -269,7 +269,7 @@ export const COOP_LEVEL_3: LevelDef = {
       floats: [[0, 3, 4], [5, 2, 4], [9, 2, 4]],
       deco: [[17, 'old_tree']],
       enemies: [[16, 'spider_jumper']],
-      sign: [3, 'Ficou alguém embaixo?\nVOLTE: a alavanca do\ngalho acende a escada.'],
+      sign: [3, 'Alguém embaixo? Volte\ne use a alavanca do\ngalho.'],
     },
     // 3 · (respiro) A colina: pontes de teia que afundam; a visão de longe (figura roxa e caveira pequena).
     {
@@ -284,7 +284,7 @@ export const COOP_LEVEL_3: LevelDef = {
       segments: [[0, 20, 0]],
       floats: [[2, 2, 3.5]],
       deco: [[1, 'dead_tree'], [19, 'tree']],
-      sign: [6, 'PORTA DA DUPLA.\nO casulo balança:\nolhe antes de pisar.'],
+      sign: [6, 'PORTA DA DUPLA.\nOlhe o casulo antes\nde pisar.'],
     },
   ],
   puzzle: {
@@ -343,7 +343,7 @@ export const COOP_LEVEL_BOSS: LevelDef = {
       floats: [[6, 2, 2]],
       deco: [[3, 'dead_tree'], [10, 'bones'], [16, 'stump']],
       enemies: [[13, 'gnoll_hunter']],
-      sign: [8, 'O troll defende a FRENTE.\nUm chama a atenção,\no outro bate nas costas.'],
+      sign: [8, 'O troll defende a\nFRENTE. Um distrai,\no outro bate atrás.'],
     },
     // 1 · A arena (o troll entra pela direita, de frente para a dupla).
     COOP_BOSS_ARENA,

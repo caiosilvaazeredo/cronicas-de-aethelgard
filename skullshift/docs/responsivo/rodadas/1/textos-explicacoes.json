@@ -1,0 +1,614 @@
+[
+ {
+  "antigo": "ATAQUE na hora\ndo golpe: CONTRA!",
+  "novo": "ATACAR na hora\ndo golpe: CONTRA!"
+ },
+ {
+  "antigo": "CORRA!\n2× na direção e segure\n+ pulo duplo",
+  "novo": "CORRA! 2× na direção\ne segure. No fim,\npulo duplo."
+ },
+ {
+  "antigo": "A CASA ENGANA.\nSiga sempre a LUA.\n(PEGAR: entrar)",
+  "novo": "A CASA ENGANA.\nSiga a LUA.\nPEGAR: entrar."
+ },
+ {
+  "antigo": "A SAÍDA ESTÁ TRANCADA.\nAche a CHAVE.",
+  "novo": "PORTA TRANCADA.\nAche a CHAVE."
+ },
+ {
+  "antigo": "GOLPEIE A ALAVANCA.\nA ponte some rápido!",
+  "novo": "Golpeie a ALAVANCA:\na ponte dura pouco!"
+ },
+ {
+  "antigo": "A porta só abre com\nas 3 VELAS GRANDES acesas.",
+  "novo": "Acenda as 3 VELAS\nGRANDES e a porta\nabre."
+ },
+ {
+  "antigo": "VENTO! Entre na corrente\ne segure PULAR\npara planar.",
+  "novo": "Entre no VENTO: sobe.\nSegure PULAR: plana."
+ },
+ {
+  "antigo": "Entre no vento para subir.\nSegure PULAR para planar.",
+  "novo": "Entre no VENTO: sobe.\nSegure PULAR: plana."
+ },
+ {
+  "antigo": "PEGAR levanta a chave.\nLeve até a PORTA.\n↑ sobe a escada.",
+  "novo": "PEGAR: levanta a\nchave. Leve à PORTA.\n▲ sobe a escada."
+ },
+ {
+  "antigo": "Com a chave não dá\npara pulo duplo:\npise na MOITA ROSA.",
+  "novo": "Com a chave não há\npulo duplo: pise na\nMOITA ROSA."
+ },
+ {
+  "antigo": "Agachado + PULAR:\nparada de mão\n(salto mais alto).",
+  "novo": "Agachado + PULAR:\nsalto bem mais alto."
+ },
+ {
+  "antigo": "MACHADO: ATACAR\nna árvore a derruba\ne ela vira ponte.",
+  "novo": "ATACAR na árvore:\nela cai e vira ponte."
+ },
+ {
+  "antigo": "PICARETA: pule na\nparede e a caveira\nsobe sozinha.",
+  "novo": "PICARETA: pule na\nparede e suba\n2 blocos."
+ },
+ {
+  "antigo": "Área bônus!\nA chave está lá no fim.",
+  "novo": "Área bônus!\nA chave está no fim."
+ },
+ {
+  "antigo": "Acerte o caranguejo: a chave cai!",
+  "novo": "Bata no caranguejo:\na chave cai!"
+ },
+ {
+  "antigo": "A maré sobe! Fique no alto quando ela vier.",
+  "novo": "A maré vai subir:\nfique no alto!"
+ },
+ {
+  "antigo": "Balas de canhão: pule ou defenda!",
+  "novo": "Bala de canhão:\npule ou defenda!"
+ },
+ {
+  "antigo": "↑ ou PULAR sobe · ▼ desce",
+  "novo": "PULAR: sobe.\n▼: desce."
+ },
+ {
+  "antigo": "Alavanca: maré alta / maré baixa",
+  "novo": "A ALAVANCA sobe\ne baixa a maré."
+ },
+ {
+  "antigo": "A saída só abre com\nas 3 TOCHAS GRANDES acesas.",
+  "novo": "Acenda as 3 TOCHAS\nGRANDES e a saída\nabre."
+ },
+ {
+  "antigo": "A chave está no ninho,\nlá em cima.",
+  "novo": "A chave está no\nninho, lá em cima."
+ },
+ {
+  "antigo": "Solte a chave (PEGAR),\ngolpeie a alavanca\ne pegue de novo.",
+  "novo": "PEGAR: solte a chave.\nBata na alavanca e\npegue de novo."
+ },
+ {
+  "antigo": "Bosque dos Gnomos.\nCuidado com as bolotas!",
+  "novo": "Bosque dos Gnomos.\nCuidado: bolotas!"
+ },
+ {
+  "antigo": "Paredão: a aranha\nescala. A caixa\nguarda o lagarto.",
+  "novo": "Vire aranha e suba.\nO lagarto fica na\ncaixa RESERVA."
+ },
+ {
+  "antigo": "Poeira caindo do teto:\nlá vem pedra!",
+  "novo": "Poeira no teto:\nlá vem pedra!"
+ },
+ {
+  "antigo": "Poeira caindo do teto:\na pedra vem logo atrás!",
+  "novo": "Caiu poeira? A pedra\nvem logo atrás!"
+ },
+ {
+  "antigo": "ATACAR golpeia.\nDEFESA segura o golpe.",
+  "novo": "ATACAR golpeia.\nDEFENDER bloqueia."
+ },
+ {
+  "antigo": "DEFESA: segure o botão.\nATACAR bem na hora\ndo golpe: CONTRA!",
+  "novo": "Segure DEFENDER.\nATACAR na hora do\ngolpe: CONTRA!"
+ },
+ {
+  "antigo": "A forja do Minotauro Rubro. Cada portão só abre quando todos os inimigos caírem.",
+  "novo": "A forja do Minotauro Rubro. Derrote todos para abrir cada portão."
+ },
+ {
+  "antigo": "Uma onda gigante de lava vem atrás! O chão desaba à frente dela: corra, pule, use a tirolesa.",
+  "novo": "Uma onda de lava vem atrás! Corra, pule e use a tirolesa."
+ },
+ {
+  "antigo": "PEGAR levanta a chave dourada. Leve até a porta trancada. Há 3 presentes escondidos.",
+  "novo": "Leve a chave dourada até a porta. Há 3 presentes escondidos."
+ },
+ {
+  "antigo": "Corrida e tiro! Segure ATACAR para disparar ossos. Os inimigos não param de chegar.",
+  "novo": "Corrida e tiro! Segure ATACAR para disparar ossos sem parar."
+ },
+ {
+  "antigo": "Montado no príncipe aliado: ondas de inimigos e, no fim, o Diabrete Gigante em pessoa!",
+  "novo": "Montado no príncipe: ondas de inimigos e, no fim, o Diabrete Gigante!"
+ },
+ {
+  "antigo": "Proteja a urna! Assombrações vêm dos dois lados. Se tocarem a urna 3 vezes, recomeça.",
+  "novo": "Proteja a urna dos dois lados! Três toques nela e recomeça."
+ },
+ {
+  "antigo": "Uma árvore enorme, oca por dentro. Leve a chave até a porta lá no alto. Os 3 presentes valem ouro.",
+  "novo": "Uma árvore oca. Leve a chave até a porta, lá no alto."
+ },
+ {
+  "antigo": "Um rolo de filme antigo... A caveira entrou num desenho de 1930! Segure ATACAR para atirar.",
+  "novo": "A caveira entrou num desenho de 1930! Segure ATACAR para atirar."
+ },
+ {
+  "antigo": "Um caranguejo fugiu com a chave! Acerte-o para a chave cair e leve-a até a porta.",
+  "novo": "Um caranguejo fugiu com a chave! Bata nele e leve-a até a porta."
+ },
+ {
+  "antigo": "Debaixo d'água a caveira vira Tubarão! ↑ (ou PULAR) sobe, ▼ desce. Cuidado com as águas-vivas.",
+  "novo": "Na água você vira Tubarão! PULAR sobe, ▼ desce."
+ },
+ {
+  "antigo": "Golpeie as alavancas: maré alta faz os caixotes subirem; maré baixa abre os caminhos de baixo.",
+  "novo": "Alavancas mudam a maré: a alta ergue caixotes, a baixa abre caminhos."
+ },
+ {
+  "antigo": "O convés afundou no meio. Atravesse pelas vergas e pelos cestos de gávea, lá no alto!",
+  "novo": "O convés afundou no meio. Atravesse pelo alto dos mastros!"
+ },
+ {
+  "antigo": "Corais de fogo queimam, águas-vivas boiam e a maré não para. O último passo antes do Rei.",
+  "novo": "Corais que queimam e a maré que não para. Depois daqui, o Rei."
+ },
+ {
+  "antigo": "O Rei Gnoll guarda o segundo fragmento. Ele salta, uiva e joga um osso do tamanho de um tronco!",
+  "novo": "O Rei Gnoll guarda o segundo fragmento. Ele salta, uiva e joga ossos!"
+ },
+ {
+  "antigo": "A montanha de fogo. Gêiseres borbulham antes de soltar a coluna de fogo: espere passar!",
+  "novo": "A montanha de fogo. Gêiser borbulhando? Espere o fogo passar!"
+ },
+ {
+  "antigo": "A lava sobe e desce como maré. Quando ela vier, fique no alto ou em cima do basalto!",
+  "novo": "A lava sobe como maré. Fique no alto ou em cima do basalto!"
+ },
+ {
+  "antigo": "Os gêiseres disparam em sequência. Observe o ritmo e passe entre as colunas de fogo.",
+  "novo": "Os gêiseres disparam em sequência. Pegue o ritmo e passe."
+ },
+ {
+  "antigo": "Corrida e tiro! Diabretes, minotauros de lava e lagartos de magma vêm sem parar.",
+  "novo": "Corrida e tiro! Diabretes, minotauros e lagartos de fogo."
+ },
+ {
+  "antigo": "Lajes de obsidiana afundam na lava logo depois de pisadas. E os canhões da forja não param.",
+  "novo": "As lajes afundam na lava depois de pisadas. Cuidado com os canhões."
+ },
+ {
+  "antigo": "Pedras de ouro bloqueiam a oficina. Use o MARTELO (no ar, ▼ + ATACAR) e leve a chave até a porta.",
+  "novo": "Quebre as pedras de ouro: no ar, ▼ + ATACAR. Depois, chave e porta."
+ },
+ {
+  "antigo": "O coração da montanha. Cada portão só abre quando todos os inimigos dela caírem.",
+  "novo": "O coração da montanha. Derrote todos para abrir cada portão."
+ },
+ {
+  "antigo": "O bosque dos gnomos. Eles atiram bolotas com estilingue e rolam toras ladeira abaixo.",
+  "novo": "O bosque dos gnomos. Eles atiram bolotas e rolam toras."
+ },
+ {
+  "antigo": "Paredes altas demais para pular? Caia em cima dos cogumelos: eles te lançam lá no alto!",
+  "novo": "Parede alta demais? Caia num cogumelo: ele te lança lá no alto!"
+ },
+ {
+  "antigo": "As minas dos goblins. Tochas, ouro e pedras soltas no teto: olhe a poeira caindo!",
+  "novo": "As minas dos goblins. Poeira caindo do teto avisa: lá vem pedra!"
+ },
+ {
+  "antigo": "A chave da casa do pescador sumiu com um caranguejo do brejo. Acerte-o e leve a chave!",
+  "novo": "Um caranguejo do brejo levou a chave da casa. Bata nele!"
+ },
+ {
+  "antigo": "No fundo da lagoa, a caveira vira Lagarto e nada livre. ↑ (ou PULAR) sobe, ▼ desce.",
+  "novo": "Na lagoa você vira Lagarto e nada. PULAR sobe, ▼ desce."
+ },
+ {
+  "antigo": "O Rei Lagarto nunca dorme. Ele cospe veneno, estica a língua e salta espalhando poças.",
+  "novo": "O Rei Lagarto nunca dorme. Cuidado com o veneno e a língua."
+ },
+ {
+  "antigo": "Nuvens em brasa se desfazem logo depois de pisadas. E cair daqui é cair no vazio.",
+  "novo": "As nuvens em brasa somem depois de pisadas. Não caia no vazio."
+ },
+ {
+  "antigo": "O cofre dos diabretes. Leve a chave pelas ilhas, pulando nas moitas rosa e usando a alavanca de cor.",
+  "novo": "O cofre dos diabretes. Use as moitas rosa e a alavanca de cor."
+ },
+ {
+  "antigo": "Andem juntos: a tela só\navança com os DOIS\nna borda.",
+  "novo": "A tela só anda com\nos DOIS na borda."
+ },
+ {
+  "antigo": "Derrube o bicho, vire ele.\nPASSE joga a forma: tecla\nsob o retrato ou PASSA.",
+  "novo": "Derrotou? Vire ele.\nPasse a forma: tecla\nsob o retrato."
+ },
+ {
+  "antigo": "Um sobe na cabeça do outro.\nLá em cima, a alavanca\nacende a escada.",
+  "novo": "Suba na cabeça do\noutro: a alavanca\nacende a escada."
+ },
+ {
+  "antigo": "Caiu? Vira osso-balão.\nSegure ATACAR perto\ndele para levantar.",
+  "novo": "Caiu? Vira balão.\nSegure ATACAR perto\ndele e ele volta."
+ },
+ {
+  "antigo": "A placa do chão abre\no portão: um segura,\no outro passa. Depois\ntroquem.",
+  "novo": "Um pisa na placa, o\noutro passa. Depois,\ntroquem."
+ },
+ {
+  "antigo": "Maré alta: o caixote\nsobe. Um sobe no outro.",
+  "novo": "Maré alta: suba no\ncaixote. Um sobe\nno outro."
+ },
+ {
+  "antigo": "Ninguém pula o vão: o\nLAGARTO nada ao caixote\nde lá e PASSA a forma.",
+  "novo": "Vão largo: o LAGARTO\nnada até lá e PASSA\na forma."
+ },
+ {
+  "antigo": "A maré cobre a placa\ndo fundo. A seca fica\naqui, longe do portão.",
+  "novo": "A maré cobre a placa\ndo fundo. Use a seca,\naqui em cima."
+ },
+ {
+  "antigo": "A aranha vai trocar\nde mão muitas vezes.\nPassem rápido.",
+  "novo": "Passem a aranha de\num para o outro, bem\nrápido."
+ },
+ {
+  "antigo": "Ficou alguém embaixo?\nVOLTE: a alavanca do\ngalho acende a escada.",
+  "novo": "Alguém embaixo? Volte\ne use a alavanca do\ngalho."
+ },
+ {
+  "antigo": "PORTA DA DUPLA.\nO casulo balança:\nolhe antes de pisar.",
+  "novo": "PORTA DA DUPLA.\nOlhe o casulo antes\nde pisar."
+ },
+ {
+  "antigo": "O troll defende a FRENTE.\nUm chama a atenção,\no outro bate nas costas.",
+  "novo": "O troll defende a\nFRENTE. Um distrai,\no outro bate atrás."
+ },
+ {
+  "antigo": "Um curral vazio no meio do capim. Alguém deixou presentes para as ovelhas que nunca voltaram.",
+  "novo": "Um curral vazio no capim. Alguém deixou presentes para ovelhas que nunca voltaram."
+ },
+ {
+  "antigo": "Um cofre escavado no vidro negro do vulcão. O Minotauro guardava o que não queria ver.",
+  "novo": "Um cofre no vidro negro do vulcão. O Minotauro guardava o que não queria ver."
+ },
+ {
+  "antigo": "Prova de domínio: a fase inteira numa forma só. Termine em menos de {0}s para ganhar a medalha.",
+  "novo": "Prova de domínio: a fase toda numa forma só. Medalha: termine em menos de {0}s."
+ },
+ {
+  "antigo": "Dois sentinelas, uma toca. Passem a forma, sirvam de degrau e não deixem ninguém para trás.",
+  "novo": "Dois sentinelas, uma toca. Passem a forma, sirvam de degrau e não larguem ninguém."
+ },
+ {
+  "antigo": "PEGAR levanta chaves, ovelhas e outros objetos sobre a cabeça. PEGAR de novo solta; ATACAR arremessa.",
+  "novo": "PEGAR levanta chaves e ovelhas; de novo, solta. ATACAR arremessa."
+ },
+ {
+  "antigo": "Agachado, aperte PULAR: salto de parada de mão (bem mais alto). Correndo, vire para o outro lado e pule: cambalhota para trás (também mais alta).",
+  "novo": "Agachado + PULAR: salto bem alto. Correndo, vire e pule: cambalhota."
+ },
+ {
+  "antigo": "No ar, segure ▼ e aperte ATACAR: martelada no chão. Quebra pedras de ouro rachadas e atordoa quem estiver perto.",
+  "novo": "No ar, ▼ + ATACAR: martelada que quebra pedra de ouro."
+ },
+ {
+  "antigo": "ATACAR perto de uma árvore a derruba para o lado em que você olha: ela vira uma ponte.",
+  "novo": "ATACAR derruba a árvore para onde você olha: ela vira ponte."
+ },
+ {
+  "antigo": "Crava na parede e sobe um pouco (2 blocos).",
+  "novo": "No ar, encoste na parede: você sobe 2 blocos."
+ },
+ {
+  "antigo": "Transformado, o golpe que te mataria só desfaz a transformação: você volta a ser a caveira e continua de pé.",
+  "novo": "Transformado, o golpe fatal só desfaz a forma: você volta a ser a caveira."
+ },
+ {
+  "antigo": "O golpe de espada rebate QUALQUER projétil que encostar nela: ossos, arpões, bolotas, fogo... e ele volta para quem atirou.",
+  "novo": "A espada rebate todo tiro que tocar nela: ele volta para quem atirou."
+ },
+ {
+  "antigo": "ATAQUE bem na hora do golpe inimigo: CONTRA! Quebra a defesa de quem bate e devolve projéteis.",
+  "novo": "ATACAR bem na hora do golpe inimigo: CONTRA! Quebra a defesa e devolve tiros."
+ },
+ {
+  "antigo": "A defesa sem escudo é uma meia-lua: só protege a frente. Cuidado com quem vem por trás.",
+  "novo": "A defesa só protege a frente. Cuidado com quem vem por trás."
+ },
+ {
+  "antigo": "Agache e aperte PEGAR em cima de um item para guardá-lo na caixa de reserva, sem se transformar.",
+  "novo": "Agachado, PEGAR guarda o item na RESERVA em vez de transformar."
+ },
+ {
+  "antigo": "Já transformado e pegou outro item? A forma antiga vai para a caixa de reserva, se ela estiver vazia.",
+  "novo": "Pegou outro item transformado? A forma antiga vai para a RESERVA, se couber."
+ },
+ {
+  "antigo": "Ao renascer, o item da reserva cai sozinho perto de você. Fique embaixo dele!",
+  "novo": "Ao renascer, o item da RESERVA cai perto de você."
+ },
+ {
+  "antigo": "Toque duas vezes numa direção e segure para correr. Algumas plataformas só se alcançam no pique.",
+  "novo": "Para correr: 2× na direção e segure. Há plataformas que só se alcançam assim."
+ },
+ {
+  "antigo": "Pulo duplo: aperte PULAR de novo no ar. O segundo pulo é um pouco mais baixo.",
+  "novo": "PULAR de novo no ar: pulo duplo. O segundo é um pouco mais baixo."
+ },
+ {
+  "antigo": "Morcegos e abelhas voam: segure PULAR no ar. Aranhas grudam nas paredes.",
+  "novo": "Morcegos e abelhas voam: segure PULAR no ar."
+ },
+ {
+  "antigo": "Tubarões nadam livres. Na água, ▼ mergulha e PULAR salta para fora.",
+  "novo": "Tubarões nadam: ▼ mergulha, PULAR salta para fora."
+ },
+ {
+  "antigo": "A maré sobe e desce. Caixotes boiam: use-os como plataforma na maré alta.",
+  "novo": "Caixotes boiam: na maré alta, viram plataforma."
+ },
+ {
+  "antigo": "Chefes avisam antes de cada ataque. Observe o padrão antes de partir para cima.",
+  "novo": "Chefes avisam antes de atacar. Observe primeiro, ataque depois."
+ },
+ {
+  "antigo": "Na pausa (ESC ou P) dá para mudar volume da música, tremor da tela e cores para daltonismo.",
+  "novo": "Na pausa dá para mudar a música, o tremor da tela e as cores."
+ },
+ {
+  "antigo": "Na escuridão, fique perto das tochas: a luz delas mostra o caminho e os inimigos.",
+  "novo": "No escuro, fique perto das tochas: a luz mostra o caminho."
+ },
+ {
+  "antigo": "No versus, quem derruba o outro ganha a vez e corre para o lado dele. Chegue ao fim para vencer.",
+  "novo": "No versus, derrube o rival e corra para o lado dele. Chegou ao fim, venceu."
+ },
+ {
+  "antigo": "Inimigos derrotados, presentes e fases vencidas dão ouro. Gaste no Empório da Orelha-Preta, no mapa do mundo (tecla B).",
+  "novo": "Inimigos, presentes e fases dão ouro. Gaste no Empório, no mapa do mundo."
+ },
+ {
+  "antigo": "Osso Teimoso, do Empório: transformado, o golpe fatal só desfaz a forma. Você volta a ser a caveira e segue de pé.",
+  "novo": "Osso Teimoso, do Empório: transformado, o golpe fatal só desfaz a forma."
+ },
+ {
+  "antigo": "A dona do Empório é uma ovelha de orelha preta. Ela não fala: responde por placas. E cobra caro.",
+  "novo": "A dona do Empório é uma ovelha que responde por placas. E cobra caro."
+ },
+ {
+  "antigo": "Dizem que a ovelha do Empório apareceu na praia no mesmo dia que a caveira. E que já a conhecia.",
+  "novo": "Dizem que a ovelha do Empório já conhecia a caveira antes da praia."
+ },
+ {
+  "antigo": "Toda a música do jogo é composta pelo próprio código, nota a nota, sem um único arquivo de áudio.",
+  "novo": "Toda a música do jogo é tocada pelo próprio código, sem arquivo de áudio."
+ },
+ {
+  "antigo": "A caveira consegue virar 11 criaturas diferentes. Cada uma tem um comentário sarcástico na primeira vez.",
+  "novo": "A caveira vira 11 criaturas. E faz piada na primeira vez de cada uma."
+ },
+ {
+  "antigo": "Gnolls caçam em bando e roem ossos antigos. Por isso o osso deles transforma a caveira em Gnoll.",
+  "novo": "Gnolls roem ossos antigos. Por isso o osso deles transforma a caveira."
+ },
+ {
+  "antigo": "O Minotauro Rubro martela a mesma bigorna há tanto tempo que a lava ao redor esfriou em obsidiana.",
+  "novo": "O Minotauro Rubro martela há tanto tempo que a lava em volta esfriou."
+ },
+ {
+  "antigo": "Os gnomos do bosque plantam uma bolota para cada visitante expulso. O bosque é enorme.",
+  "novo": "Os gnomos plantam uma bolota por visitante expulso. O bosque é enorme."
+ },
+ {
+  "antigo": "Tubarões da maré usam arpões tirados de navios afundados. Alguns ainda têm nomes gravados.",
+  "novo": "Os arpões dos tubarões vêm de navios afundados. Alguns têm nome gravado."
+ },
+ {
+  "antigo": "Lagartos do pântano trocam de pele uma vez por ano e guardam as peles velhas como troféu.",
+  "novo": "Lagartos trocam de pele uma vez por ano e guardam a velha como troféu."
+ },
+ {
+  "antigo": "A caixa de reserva (no alto da tela) guarda um item. Aperte R, SELECT ou toque na caixa e ele cai do céu.",
+  "novo": "{0} solta o item da RESERVA: ele cai do céu."
+ },
+ {
+  "antigo": null,
+  "novo": "Toque na caixa RESERVA: o item guardado cai do céu."
+ },
+ {
+  "antigo": "Cogumelos grandes são molas. Portões pesados abrem com peso em cima da placa.",
+  "novo": "Cogumelos grandes são molas. Peso em cima da placa abre portões."
+ },
+ {
+  "antigo": "Correntes de vento te levam para cima. Solte no alto e plane até a próxima ilha.",
+  "novo": "O vento te leva para cima. Segure PULAR no alto e plane até a outra ilha."
+ },
+ {
+  "antigo": "Ovelhas são o único animal que nenhum rei conseguiu domar. Elas só obedecem a placas.",
+  "novo": "Ovelhas são o único animal que nenhum rei conseguiu domar. Só obedecem a placas."
+ },
+ {
+  "antigo": "Dizem que o Xamã nunca saiu da ilha central. Nem uma vez. Nem para buscar um fragmento.",
+  "novo": "Dizem que o Xamã nunca saiu da ilha central. Nem para buscar um fragmento."
+ },
+ {
+  "antigo": "Os velhos da pradaria juram que, antes dos reis, a ilha do meio não tinha céu escuro.",
+  "novo": "Os velhos da pradaria juram: antes dos reis, a ilha do meio não tinha céu escuro."
+ },
+ {
+  "antigo": null,
+  "novo": "Derrotou? Vire ele.\nPASSA joga a forma\nao parceiro."
+ },
+ {
+  "antigo": "qualquer tecla ou toque para pular",
+  "novo": "qualquer tecla para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "toque para pular"
+ },
+ {
+  "antigo": null,
+  "novo": "qualquer botão para pular"
+ },
+ {
+  "antigo": "DEFESA: segure o botão.\nATACAR bem na hora\ndo golpe: CONTRA!",
+  "novo": "DEFENDER bloqueia.\nATACAR na hora: CONTRA!"
+ },
+ {
+  "antigo": "Um golpe mata.\nVocê também!",
+  "novo": "Um golpe derruba.\nVale para você também!"
+ },
+ {
+  "antigo": "Agachado: desvia de tiros\ne dá golpe baixo.",
+  "novo": "Agache: foge de tiros\ne bate embaixo."
+ },
+ {
+  "antigo": "Aperte pular no ar:\npulo duplo.",
+  "novo": "PULAR de novo no ar:\npulo duplo."
+ },
+ {
+  "antigo": "Item de outro personagem\nno chão: PEGAR transforma.",
+  "novo": "PEGAR em cima de um item:\nvocê vira a criatura."
+ },
+ {
+  "antigo": "5 cenários: chegue ao\nfim do lado oposto.",
+  "novo": "Chegue ao fim da fase,\ndo outro lado."
+ },
+ {
+  "antigo": "Matou? Ganhou a vez.\nChegue ao seu fim!",
+  "novo": "Derrubou o rival? Corra\naté o lado dele e vença."
+ },
+ {
+  "antigo": "Celular deitado ou em pé. Dá para usar vários dedos ao mesmo tempo.",
+  "novo": "Correr: 2× em ◀ ou ▶ e segure."
+ },
+ {
+  "antigo": "LB / RB também defendem",
+  "novo": "LB e RB também defendem. RESERVA: [{0}]."
+ },
+ {
+  "antigo": null,
+  "novo": "RESERVA: [{0}]."
+ },
+ {
+  "antigo": null,
+  "novo": "Correr: {0} ou 2× na direção. RESERVA: [{1}]."
+ },
+ {
+  "antigo": null,
+  "novo": "Correr: 2× na direção. RESERVA: [{0}]."
+ },
+ {
+  "antigo": "Funciona com o dedo na tela ou só com o mouse (meio também pega).",
+  "novo": ""
+ },
+ {
+  "antigo": "Agachar (baixo)",
+  "novo": "Agachar"
+ },
+ {
+  "antigo": "AD ←→",
+  "novo": "A D ◀ ▶"
+ },
+ {
+  "antigo": "Arrastar: andar (longe: pique)",
+  "novo": "Arraste: anda (longe, corre)"
+ },
+ {
+  "antigo": "Deslizar p/ cima: pular",
+  "novo": "Deslize ▲: pula"
+ },
+ {
+  "antigo": "Arrastar p/ baixo: agachar",
+  "novo": "Arraste ▼: agacha"
+ },
+ {
+  "antigo": "Toque/clique rápido: atacar",
+  "novo": "Toque rápido: ataca"
+ },
+ {
+  "antigo": "Segurar parado: pegar",
+  "novo": "Segure parado: pega"
+ },
+ {
+  "antigo": "2 dedos ou botão dir.: defender",
+  "novo": "Segundo dedo: defende"
+ },
+ {
+  "antigo": null,
+  "novo": "Clique: ataca"
+ },
+ {
+  "antigo": null,
+  "novo": "Segure ou botão do meio: pega"
+ },
+ {
+  "antigo": null,
+  "novo": "Botão direito: defende"
+ },
+ {
+  "antigo": null,
+  "novo": "Ponto"
+ },
+ {
+  "antigo": null,
+  "novo": "Vírgula"
+ },
+ {
+  "antigo": "Segure PULAR no ar para voar",
+  "novo": "Segure PULAR no ar: voa"
+ },
+ {
+  "antigo": "Gruda nas paredes e sobe",
+  "novo": "Encoste na parede: sobe"
+ },
+ {
+  "antigo": "↑ ↓ ← →  voar  ·  segure ATACAR (TIRO) para atirar  ·  PEGAR / DEFENDER (GRITO): grito sônico",
+  "novo": "Setas ou manche: voar"
+ },
+ {
+  "antigo": null,
+  "novo": "Segure ATACAR: atirar"
+ },
+ {
+  "antigo": null,
+  "novo": "PEGAR: grito sônico"
+ },
+ {
+  "antigo": null,
+  "novo": "Manche: voar"
+ },
+ {
+  "antigo": null,
+  "novo": "Segure TIRO: atirar"
+ },
+ {
+  "antigo": null,
+  "novo": "GRITO: grito sônico"
+ },
+ {
+  "antigo": null,
+  "novo": "Arraste: voar"
+ },
+ {
+  "antigo": null,
+  "novo": "Segundo dedo: atirar"
+ },
+ {
+  "antigo": "↑ ↓ ← →  voar  ·  segure ATACAR (ou TIRO) para atirar",
+  "novo": ""
+ }
+]

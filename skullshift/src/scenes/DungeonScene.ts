@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
-import { tr, trf } from '../i18n';
-import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
+import { boxTr, noTr, tr, trf } from '../i18n';
+import { BODY_FONT, FONT, PORTRAIT, VIEW, W, wantsTouchControls } from '../config';
 import { soloDevices } from '../game/controls';
 import { areaById, areaTitle } from '../game/areas';
 import { playMusic, type Track } from '../game/music';
@@ -21,7 +21,9 @@ import {
   finishDaily,
 } from '../game/dungeon';
 import { pillButton } from '../ui/devices';
-import { hotkey, PAD } from '../ui/hotkey';
+import { hotkey, inputMode, PAD } from '../ui/hotkey';
+import { compact, cssScale, fpx, legible } from '../ui/fit';
+import { modeHint, onInputMode, tagPx, wrapFit } from '../ui/boxtext';
 import { levelUpBanner } from '../ui/levelup';
 
 const INK = 0x10223a;
@@ -199,8 +201,28 @@ export class DungeonScene extends Phaser.Scene {
     super('dungeon');
   }
 
-  init(): void {
-    this.choice = 0;
+  lastData: { choice?: number } = {};
+  /** Raio do disco das salas (sai do espaço entre elas). */
+  private R = 32;
+  /** Em pé: fim do cabeçalho (corações, ouro e bênçãos), onde o mapa pode começar. */
+  private hudEnd = 0;
+  /** Celular: o nome da sala fica no rodapé, fixo, em vez de embaixo do disco. */
+  private footTip?: Phaser.GameObjects.Text;
+
+  /** Girou a tela: a mesma sala marcada. Com painel, dado ou caminhada em curso, espera acabar. */
+  keep(): object | null {
+    return this.modal || this.busy ? null : { choice: this.choice };
+  }
+
+  init(data: { choice?: number } = {}): void {
+    this.lastData = data;
+    this.choice = data.choice ?? 0;
+    this.footTip = undefined;
+    this.tip = undefined;
+    this.ring = undefined;
+    this.hud = undefined;
+    this.layer = undefined;
+    this.token = undefined;
     this.busy = false;
     this.modal = undefined;
     this.modalBtns = [];
@@ -236,14 +258,21 @@ export class DungeonScene extends Phaser.Scene {
       this.add.particles(tx, ty - 26 * (P0 ? 1.2 : 0.9), 'spark', { speedY: { min: -50, max: -20 }, x: { min: -6, max: 6 }, lifespan: 500, scale: { start: 0.35, end: 0 }, tint: [0xffe066, 0xff7a1a], frequency: 70 });
     }
     const P = VIEW.portrait;
-    this.add
-      .text(W / 2, P ? 150 + PORTRAIT.topPad : 34, `DUNGEON · ${t.name.toUpperCase()}`, { fontFamily: FONT, fontSize: P ? '62px' : '30px', align: 'center', wordWrap: { width: W - 80 }, color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 })
-      .setOrigin(0.5);
+    const small = compact();
+    boxTr(
+      this.add
+        .text(W / 2, P ? 150 + PORTRAIT.topPad : 34, `DUNGEON · ${t.name.toUpperCase()}`, { fontFamily: FONT, fontSize: P ? '62px' : '30px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 })
+        .setOrigin(0.5),
+      W - (P ? 240 : 160),
+    );
     const gapNow = rn.rec - getLevel();
     const levelInfo = `Nível sugerido: ${rn.rec}  ·  Seu nível: ${getLevel()}`;
-    this.add
-      .text(W / 2, P ? 228 + PORTRAIT.topPad : 70, levelInfo, { fontFamily: BODY_FONT, fontSize: P ? '40px' : '18px', color: gapNow > 0 ? '#ff9a8a' : '#bfe9ff' })
-      .setOrigin(0.5);
+    boxTr(
+      this.add
+        .text(W / 2, P ? 228 + PORTRAIT.topPad : 70, levelInfo, { fontFamily: BODY_FONT, fontSize: P ? fpx(40) : fpx(18), color: gapNow > 0 ? '#ff9a8a' : '#bfe9ff' })
+        .setOrigin(0.5),
+      W - 160,
+    );
     this.drawHud();
     this.drawMap();
 
@@ -268,10 +297,14 @@ export class DungeonScene extends Phaser.Scene {
       this.time.delayedCall(300, () => this.resolve(rn.nodes[rn.at]));
     }
 
-    hotkey(this, pillButton(this, P ? W / 2 : 150, P ? HH - 150 : HH - 40, 'DESISTIR', () => this.askAbandon(), 200, 0xe7eef2).setScale(P ? 1.9 : 0.8), 'ESC', PAD.B);
-    this.add
-      .text(W / 2, P ? HH - 280 : HH - 40, P ? 'Toque na próxima sala para escolher' : 'Escolha a próxima sala: setas ou toque · Enter / A para ir', { fontFamily: BODY_FONT, fontSize: P ? '38px' : '16px', color: '#9fb4c8' })
-      .setOrigin(0.5);
+    hotkey(this, pillButton(this, P ? W / 2 : small ? 136 : 150, P ? HH - 140 : HH - (small ? 46 : 40), 'DESISTIR', () => this.askAbandon(), 200, 0xe7eef2).setScale(P ? 1.9 : small ? 1.1 : 0.8), 'ESC', PAD.B);
+    if (P || small) this.footTip = noTr(this.add.text(small ? 590 : W / 2, P ? HH - 330 : HH - 44, '', { fontFamily: FONT, fontSize: P ? fpx(44) : fpx(22), color: '#ffe066', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5));
+    const hint = this.add.text(W / 2, P ? HH - 256 : HH - 40, '', { fontFamily: BODY_FONT, fontSize: P ? fpx(36) : fpx(16), color: '#9fb4c8' }).setOrigin(0.5);
+    if (small) hint.setOrigin(1, 0.5).setPosition(W - 30, HH - 44);
+    if (this.footTip) boxTr(this.footTip, P ? W - 80 : 600);
+    boxTr(hint, P ? W - 80 : small ? 340 : 700);
+    modeHint(hint, { kb: '◀ ▶ escolhe  ·  Enter vai', pad: '◀ ▶ escolhe  ·  A vai', touch: 'Toque na próxima sala' });
+    onInputMode(this, () => this.showTip());
     this.highlight();
   }
 
@@ -292,16 +325,16 @@ export class DungeonScene extends Phaser.Scene {
       g.fillStyle(on ? 0xe8463a : 0x445566, 1).fillCircle(x - r * 0.62, -r * 0.2, r).fillCircle(x + r * 0.62, -r * 0.2, r).fillTriangle(x - r * 1.45, 0, x + r * 1.45, 0, x, r * 1.75);
     }
     items.push(g);
-    // Em pé: ouro e XP na linha de baixo (a tela é estreita).
-    const tx = P ? -r * 1.6 : rn.maxHearts * 30 * k + 10;
-    const ty = P ? 48 * k : -2;
-    items.push(this.add.text(tx, ty, `Ouro da run: ${rn.gold}   ·   XP da run: ${rn.xp}`, { fontFamily: FONT, fontSize: `${Math.round(18 * k)}px`, color: '#ffe066', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5));
+    // Corações, ouro e XP numa linha só; as bênçãos embaixo.
+    const tx = rn.maxHearts * 30 * k + 10;
+    const ty = -2;
+    items.push(boxTr(this.add.text(tx, ty, `Ouro da run: ${rn.gold}   ·   XP da run: ${rn.xp}`, { fontFamily: FONT, fontSize: tagPx(18 * k), color: '#ffe066', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5), W - tx - (P ? 80 : 60)));
     if (rn.blessings.length) {
       const names: Record<Blessing, string> = { heart: 'Vigor', fury: 'Fúria', luck: 'Sorte' };
-      items.push(
-        this.add.text(tx, ty + 30 * k, `Bênçãos: ${rn.blessings.map((b) => names[b]).join(', ')}`, { fontFamily: BODY_FONT, fontSize: `${Math.round(15 * k)}px`, color: '#d8b8ff' }).setOrigin(0, 0.5),
-      );
+      const x = P ? -r * 1.6 : tx;
+      items.push(boxTr(this.add.text(x, ty + 30 * k, `Bênçãos: ${rn.blessings.map((b) => names[b]).join(', ')}`, { fontFamily: BODY_FONT, fontSize: fpx(Math.round(15 * k)), color: '#d8b8ff' }).setOrigin(0, 0.5), W - x - (P ? 120 : 60)));
     }
+    this.hudEnd = 330 + PORTRAIT.topPad + (rn.blessings.length ? 95 : 40);
     this.hud = this.add.container(P ? 80 : 40, P ? 330 + PORTRAIT.topPad : 112, items).setDepth(20);
   }
 
@@ -312,18 +345,30 @@ export class DungeonScene extends Phaser.Scene {
     const HH = this.scale.height;
     const cols = Math.max(...rn.nodes.map((n) => n.col)) + 1;
     const items: Phaser.GameObjects.GameObject[] = [];
-    // Em pé: o mapa desce (colunas viram linhas, de cima para baixo).
+    const small = compact();
+    // Em pé: o mapa desce (colunas viram linhas, de cima para baixo) e as salas abrem na largura toda.
     const x0 = P ? 140 : 110;
     const x1 = P ? W - 140 : W - 110;
-    const top = P ? 560 + PORTRAIT.topPad : 170;
-    const bottom = P ? HH - 420 : HH - 110;
+    const bottom = P ? HH - 440 : HH - 110;
+    let top = P ? this.hudEnd + 130 : 170;
+    let step = (bottom - top) / Math.max(1, cols - 1);
+    if (P) {
+      // Disco menor quando as fileiras ficam juntas; a caveira cabe entre a primeira sala e o cabeçalho.
+      this.R = Math.min(60, step * 0.36);
+      top = this.hudEnd + this.R * 2.1 + 20;
+      step = (bottom - top) / Math.max(1, cols - 1);
+      this.R = Math.min(60, step * 0.36);
+    } else this.R = 32;
     for (const n of rn.nodes) {
       const along = cols === 1 ? 0.5 : n.col / (cols - 1);
-      const across = (n.row + 1) / (n.rows + 1);
+      const across = P ? (n.rows === 1 ? 0.5 : n.row / (n.rows - 1)) : (n.row + 1) / (n.rows + 1);
       const x = P ? x0 + (x1 - x0) * across : x0 + (x1 - x0) * along;
       const y = P ? top + (bottom - top) * along : top + (bottom - top) * across;
       this.pos.set(n.id, [x, y]);
     }
+    // Área de toque: do dedo, sem invadir a da sala vizinha.
+    const near = P ? step : (x1 - x0) / Math.max(1, cols - 1);
+    const touch = Math.min(near, Math.max(this.R * 2.4, wantsTouchControls() ? 40.5 / cssScale() : 0));
     const lines = this.add.graphics();
     items.push(lines);
     for (const n of rn.nodes) {
@@ -342,7 +387,7 @@ export class DungeonScene extends Phaser.Scene {
         }
       }
     }
-    const R = P ? 60 : 32;
+    const R = this.R;
     for (const n of rn.nodes) {
       const [x, y] = this.pos.get(n.id)!;
       const seen = rn.visited.includes(n.id);
@@ -352,14 +397,14 @@ export class DungeonScene extends Phaser.Scene {
       items.push(this.add.image(x, y, 'dn_disc').setScale(s).setTint(seen ? 0x3a4656 : KIND_COLOR[n.kind]));
       items.push(this.add.image(x, y, 'dn_ring').setScale(s).setTint(seen ? 0x8a8a9a : 0xffffff));
       items.push(this.icon(n, x, y, R, seen));
-      const zone = this.add.zone(x, y, R * 2.4, R * 2.4).setInteractive({ useHandCursor: true });
+      const zone = this.add.zone(x, y, touch, touch).setInteractive({ useHandCursor: true });
       zone.on('pointerdown', () => this.tapNode(n.id));
       items.push(zone);
     }
     this.layer = this.add.container(0, 0, items);
     const [sx, sy] = this.pos.get(rn.at)!;
     this.token?.destroy();
-    this.token = this.add.image(sx, sy - R - 18, 'skull_avatar').setScale(P ? 0.4 : 0.2).setDepth(15);
+    this.token = this.add.image(sx, sy - R - (P ? R * 0.3 : 18), 'skull_avatar').setScale(P ? 0.4 * (R / 60) : 0.2).setDepth(15);
     this.tweens.add({ targets: this.token, y: this.token.y - 8, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -404,23 +449,30 @@ export class DungeonScene extends Phaser.Scene {
     const opts = this.options();
     this.ring?.destroy();
     if (!opts.length) return;
-    const P = VIEW.portrait;
-    const R = (P ? 60 : 32) + 12;
+    const R = this.R + (VIEW.portrait ? this.R * 0.2 : 12);
     this.ring = this.add.graphics().setDepth(14);
     opts.forEach((id, i) => {
       const [x, y] = this.pos.get(id)!;
       const on = i === this.choice;
       this.ring!.lineStyle(on ? 6 : 3, on ? 0xffe066 : 0xfff7dc, on ? 1 : 0.5).strokeCircle(x, y, R);
     });
-    const id = opts[this.choice];
+    this.showTip();
+  }
+
+  /** Nome da sala marcada: embaixo dela no computador, fixo no rodapé em tela pequena. */
+  private showTip(): void {
+    this.tip?.destroy();
+    this.tip = undefined;
+    const id = this.options()[this.choice];
+    if (id === undefined || this.busy) return void this.footTip?.setText('');
     const rn = getRun()!;
     const n = rn.nodes[id];
-    this.tip?.destroy();
     const [x, y] = this.pos.get(id)!;
     const fightish = n.kind === 'fight' || n.kind === 'elite' || n.kind === 'boss';
     const label = fightish ? `${KIND_NAME[n.kind]} · nível ${roomLevel(rn, n)}` : KIND_NAME[n.kind];
+    if (this.footTip) return void this.footTip.setText(tr(label) + (inputMode() === 'touch' ? ` · ${tr('toque de novo para ir')}` : ''));
     this.tip = this.add
-      .text(x, y + R + 18, label, { fontFamily: FONT, fontSize: P ? '38px' : '17px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, backgroundColor: '#10223acc', padding: { x: 8, y: 3 } })
+      .text(x, y + this.R + 30, label, { fontFamily: FONT, fontSize: tagPx(17), color: '#fff7dc', stroke: '#10223a', strokeThickness: 6, backgroundColor: '#10223acc', padding: { x: 8, y: 3 } })
       .setOrigin(0.5, 0)
       .setDepth(16);
   }
@@ -457,15 +509,15 @@ export class DungeonScene extends Phaser.Scene {
     const id = opts[this.choice];
     this.busy = true;
     this.ring?.destroy();
-    this.tip?.destroy();
+    this.showTip();
     const [x, y] = this.pos.get(id)!;
-    const R = VIEW.portrait ? 46 : 32;
+    const R = this.R;
     this.tweens.killTweensOf(this.token!);
     sfx('jump');
     this.tweens.add({
       targets: this.token,
       x,
-      y: y - R - 18,
+      y: y - R - (VIEW.portrait ? R * 0.3 : 18),
       duration: 520,
       ease: 'Sine.easeInOut',
       onComplete: () => {
@@ -571,15 +623,18 @@ export class DungeonScene extends Phaser.Scene {
     this.closeModal();
     const P = VIEW.portrait;
     const HH = this.scale.height;
-    const pw = P ? W - 100 : 760;
-    const step = P ? 140 : 70;
+    const small = compact();
+    const pw = P ? W - 100 : small ? 960 : 760;
+    const step = P ? 140 : small ? 86 : 70;
     const items: Phaser.GameObjects.GameObject[] = [];
     const shade = this.add.rectangle(0, 0, W, HH, 0x000000, 0.55).setOrigin(0).setInteractive();
     items.push(shade);
     const g = this.add.graphics();
     // Altura pelo texto (em pé as letras são grandes e o texto quebra em mais linhas).
-    const body = this.add.text(W / 2, 0, text, { fontFamily: BODY_FONT, fontSize: P ? '40px' : '19px', color: '#fff7dc', align: 'center', wordWrap: { width: pw - 80 }, lineSpacing: 6 }).setOrigin(0.5, 0);
+    const body = this.add.text(W / 2, 0, text, { fontFamily: BODY_FONT, fontSize: `${legible(P ? 40 : 19)}px`, color: '#fff7dc', align: 'center', wordWrap: { width: pw - 80 }, lineSpacing: small ? 2 : 6 }).setOrigin(0.5, 0);
     const head = P ? 150 : 80;
+    // Nunca mais alto que a tela: o texto cede antes dos botões.
+    wrapFit(body, pw - 80, HH - 40 - head - 50 - choices.length * step, legible(P ? 40 : 19));
     const ph = Math.max(P ? 420 : 220, head + body.height + 30 + choices.length * step + (P ? 40 : 20));
     const x = W / 2 - pw / 2;
     const y = HH / 2 - ph / 2;
@@ -590,12 +645,12 @@ export class DungeonScene extends Phaser.Scene {
     items.push(g);
     items.push(this.add.text(W / 2, y + (P ? 75 : 40), title, { fontFamily: FONT, fontSize: P ? '62px' : '30px', color: '#ffe066', align: 'center', wordWrap: { width: pw - 60 } }).setOrigin(0.5));
     items.push(body);
-    const by = y + ph - (P ? 100 : 60) - (choices.length - 1) * step;
+    const by = y + ph - (P ? 100 : small ? 64 : 60) - (choices.length - 1) * step;
     const ring = this.add.graphics();
     items.push(ring);
     this.modalBtns = [];
     choices.forEach((c, i) => {
-      const b = pillButton(this, W / 2, by + i * step, c.label, () => !c.disabled && c.act(), P ? 560 : 420, c.disabled ? 0x8a95a3 : i === 0 ? 0xffe066 : 0xe7eef2).setScale(P ? 1.75 : 1);
+      const b = pillButton(this, W / 2, by + i * step, c.label, () => !c.disabled && c.act(), P ? 620 : small ? 520 : 420, c.disabled ? 0x8a95a3 : i === 0 ? 0xffe066 : 0xe7eef2).setScale(P ? 1.75 : small ? 1.12 : 1);
       if (c.disabled) b.setAlpha(0.6);
       items.push(b);
       this.modalBtns.push({ btn: b, act: c.act, disabled: !!c.disabled });

@@ -16,18 +16,10 @@ describe('R1-10: faixas do Rei Tubarão abaixo das marcas I/II/III', () => {
 describe('R1-11: telas fora da fase', () => {
   it('em pé, o painel de opções termina acima do "TROCAR BOTÕES" em todas as abas', () => {
     const s = src('scenes/SettingsScene.ts');
-    expect(s).toMatch(/this\.scale\.height - 480 - py - 30/);
-    // Conta da tela em pé (1080 × 1920): abas em 2 linhas, até 4 opções por aba.
-    const HH = 1920;
-    const py = 270 + 2 * 140 - 20;
-    const free = HH - 480 - py - 30;
-    for (const rows of [3, 4]) {
-      const rowH = Math.min(460, Math.max(200, free / rows));
-      const top = py + Math.max(0, (free - rows * rowH) / 2);
-      const bottom = top + rows * rowH + 30;
-      // Botão em HH - 320, escala 1,5, metade de cima de ~33 px; selo "T" ainda acima.
-      expect(bottom).toBeLessThan(HH - 320 - 33 * 1.5 - 40);
-    }
+    // O fim do painel sai do próprio botão (meia altura dele e 24 px de folga), e as linhas cabem nesse espaço.
+    expect(s).toMatch(/bottom: spots\[1\]\[1\] - half - 24 \}/);
+    expect(s).toMatch(/const free = this\.room\.bottom - this\.room\.top - 30;/);
+    expect(s).toMatch(/pill\(1, 'TROCAR BOTÕES'/);
   });
 
   it('"Como jogar" sem devices usa o teclado inteiro', () => {

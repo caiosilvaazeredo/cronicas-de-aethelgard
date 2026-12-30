@@ -313,7 +313,7 @@ describe('botão PASSA do coop (R3-01)', () => {
   type Spec = [string, number, number, number];
   const round = (specs: Spec[]) => specs.map(([id, x, y, r]) => [id, Math.round(x), Math.round(y), Math.round(r)]);
 
-  it('história e versus deitados: os mesmos botões, nos mesmos lugares de antes', async () => {
+  it('história e versus deitados: cada botão no seu lugar (no versus, todos abaixo do chão)', async () => {
     const T = await import('../game/touch');
     const C = await import('../config');
     const saved = { ...C.VIEW };
@@ -324,12 +324,12 @@ describe('botão PASSA do coop (R3-01)', () => {
         ['jump', 1110, 530, 54], ['attack', 1190, 650, 64], ['pick', 880, 650, 46], ['up', 160, 500, 44],
       ]);
       expect(round(T.touchLayout('left', undefined, false, false, false, undefined, 1).specs)).toEqual([
-        ['left', 58, 610, 46], ['right', 178, 610, 46], ['crouch', 118, 682, 32], ['guard', 58, 500, 40],
-        ['jump', 178, 500, 40], ['attack', 294, 600, 54], ['pick', 294, 484, 40],
+        ['left', 56, 660, 44], ['right', 160, 660, 44], ['crouch', 108, 560, 42], ['guard', 212, 560, 42],
+        ['jump', 264, 660, 46], ['attack', 374, 660, 50], ['pick', 316, 560, 42],
       ]);
       expect(round(T.touchLayout('right', undefined, false, false, false, undefined, 1).specs)).toEqual([
-        ['left', 1102, 610, 46], ['right', 1222, 610, 46], ['crouch', 1162, 682, 32], ['guard', 1222, 500, 40],
-        ['jump', 1102, 500, 40], ['attack', 986, 600, 54], ['pick', 986, 484, 40],
+        ['left', 1120, 660, 44], ['right', 1224, 660, 44], ['crouch', 1172, 560, 42], ['guard', 1068, 560, 42],
+        ['jump', 1016, 660, 46], ['attack', 906, 660, 50], ['pick', 964, 560, 42],
       ]);
     } finally {
       Object.assign(C.VIEW, saved);
@@ -383,7 +383,7 @@ describe('TouchPad: o botão PASSA dispara uma vez por toque', () => {
     const specs = T.touchLayout('left', undefined, false, false, false, undefined, 1, true).specs;
     const [, x, y] = specs.find((s) => s[0] === 'pass')!;
     const chain = (): Record<string, unknown> => {
-      const p: Record<string, unknown> = new Proxy({}, { get: () => () => p });
+      const p: Record<string, unknown> = new Proxy({}, { get: (_t, k) => (String(k).startsWith('__') ? undefined : () => p) });
       return p;
     };
     const mouse = { isDown: true, wasTouch: false, x, y };

@@ -132,6 +132,7 @@ import { PLAYER_HEX, PLAYER_TINT } from '../ui/devices';
 import { markerTextures } from '../game/coopart';
 import type { UIScene, VictoryInfo } from './UIScene';
 import { noTr, tr } from '../i18n';
+import { readMs, worldPx } from '../ui/fit';
 import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
 import { MerchantBoss } from '../game/merchantboss';
@@ -530,6 +531,9 @@ export class GameScene extends Phaser.Scene {
     prepareLazy(need, extra);
     // Árvores do mundo da fase (a mesma conta da música).
     setDecoArea((def.dungeon ? getRun()?.area : undefined) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.levelIndex)?.id);
+    // A letra das placas conta o zoom, que em pé não é 1: a câmera já o recebe antes de a fase ser montada.
+    if (this.split) computeSplit(VIEW.h);
+    this.cameras.main.setZoom(this.viewZoom);
     this.level = new Level(this, def);
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
     // Coop: a RESERVA é o passe da forma (sem caixa).
@@ -540,6 +544,9 @@ export class GameScene extends Phaser.Scene {
     if (this.mode === 'story' && crack && isDone(crack.dream) && !hasSeen(`crack-${def.id}`)) this.beatsLeft.push([crack.screen, 'c', crack.text]);
     this.beatQueue = [];
     this.beatBusyUntil = 0;
+    this.speakEnd = 0;
+    this.sideBars = [];
+    this.flashRedraw = undefined;
     this.beatT0 = this.time.now;
     if (this.mode === 'story') {
       const r = getReserve() as ItemId | undefined;
@@ -609,7 +616,12 @@ export class GameScene extends Phaser.Scene {
       const lent = ABILITIES.filter((a) => levelNeeds(def).includes(a.id) && !owned.includes(a.id));
       this.perks = [new Set([...ownedUpgrades(), ...owned, ...lent.map((a) => a.id)])];
       this.applyPerks(0);
-      lent.forEach((a, k) => this.time.delayedCall(3400 + k * 4200, () => this.ui?.banner(a.name, 2600, a.how)));
+      // A primeira depois da abertura; cada uma espera o tempo de ler a anterior.
+      let at = this.openMs(def) + 400;
+      for (const a of lent) {
+        this.time.delayedCall(at, () => this.ui?.banner(a.name, 2600, a.how));
+        at += Math.max(4000, readMs(say(a.how))) + 600;
+      }
       if (def.puzzle) {
         const levelId = def.id;
         this.puzzle = new PuzzleSystem(
@@ -770,9 +782,9 @@ export class GameScene extends Phaser.Scene {
     this.time.delayedCall(0, () => this.ui?.banner(title, 1600, def.intro));
     // Steam: os amigos veem em que fase o jogador está.
     steamPresence(tr(title));
-    // Falas da fase só depois que o título e a frase de abertura saem (some em ~3,6 s): antes o
+    // Falas da fase só depois que o título e a frase de abertura saem: antes o
     // balão aparecia por baixo da frase.
-    if (def.intro) this.beatBusyUntil = this.time.now + 3800;
+    if (def.intro) this.beatBusyUntil = this.time.now + this.openMs(def) + 800;
 
     const kb = this.input.keyboard!;
     // (Online: os botões do fim são outros — revanche e sair — e ficam na interface.)
@@ -791,6 +803,11 @@ export class GameScene extends Phaser.Scene {
     this.idleSince = -1;
     this.napping = undefined;
     this.comboN = 0;
+  }
+
+  /** Quanto a frase de abertura fica na tela (a mesma conta da faixa, em UIScene.banner). */
+  private openMs(def: LevelDef): number {
+    return def.intro ? Math.max(3000, readMs(say(def.intro))) : 3000;
   }
 
   // ---------- câmera / orientação ----------
@@ -828,8 +845,15 @@ export class GameScene extends Phaser.Scene {
       // (zoom em pé: a faixa mostra ~680 px de altura do mundo, do céu até a água)
       else cam.setViewport(0, 0, W, H).setZoom(1);
     }
+    // Dividida com zoom abaixo de 1, sobra tela dos lados do cenário (o céu tem 1280 px): molduras lisas em
+    // vez do pedaço de chão do cenário vizinho sobre o vazio.
+    this.sideBars.forEach((b) => b.destroy());
+    const side = this.split && SPLIT.zoom < 1 ? (W / SPLIT.zoom - W) / 2 + 4 : 0;
+    this.sideBars = side ? [-side / 2, W + side / 2].map((x) => this.add.rectangle(x, H / 2, side, H * 4, 0x10223a).setScrollFactor(0).setDepth(DEPTH.hud)) : [];
     this.applyCamera();
   }
+
+  private sideBars: Phaser.GameObjects.Rectangle[] = [];
 
   /**
    * Câmera "em pé" (mostra só um pedaço do cenário e muda onde os jogadores nascem e podem andar).
@@ -846,7 +870,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private get halfView(): number {
-    return this.portraitView ? W / this.viewZoom / 2 : W / 2;
+    return this.portraitView ? Math.min(W / 2, W / this.viewZoom / 2) : W / 2;
   }
 
   private applyCamera(): void {
@@ -1016,6 +1040,23 @@ export class GameScene extends Phaser.Scene {
   /** Fala do coop: sobre Pico (0), sobre Bolota (1), entre os dois ou legenda no alto. */
   private coopSpeak(who: CoopSpeakerAt, text: string, ms: number): void {
     if (this.ended) return;
+    // A frase de abertura ainda está sendo lida: a fala espera (só o texto; a partida não para).
+    // A resposta espera a fala atrasada acabar (um balão cobria o outro).
+    const now = this.time.now;
+    const wait = Math.max(2500 - (this.ui?.bannerAge() ?? Infinity), this.speakEnd - now);
+    if (wait > 0) {
+      this.speakEnd = now + wait + ms + 150;
+      return void this.time.delayedCall(wait, () => this.coopSay(who, text, ms));
+    }
+    this.coopSay(who, text, ms);
+  }
+
+  /** Fim da fala que foi atrasada pela abertura (as seguintes entram na fila). */
+  private speakEnd = 0;
+
+  private coopSay(who: CoopSpeakerAt, text: string, ms: number): void {
+    if (this.ended) return;
+    this.ui?.clearBanner();
     const cam = this.cameras.main;
     const at = (p: Fighter | undefined) => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: cam.worldView.centerX, y: cam.worldView.y + 120 });
     const [a, b] = this.players;
@@ -1089,8 +1130,9 @@ export class GameScene extends Phaser.Scene {
         sub.setText(tr('MAPA (B/Esc)'));
         return;
       }
-      main.setText(bad ? tr(LEVEL_MISMATCH) : alone ? trf('{0} saiu da partida coop', peer) : tr('PRÓXIMA FASE ▶ (A/Enter/toque)'));
+      // A letra antes do texto: o encaixe mede o texto na letra que vai ficar.
       main.setColor(bad || alone ? '#ffb3a8' : '#ffe066').setFontSize(`${(bad ? 24 : 34) * K}px`);
+      main.setText(bad ? tr(LEVEL_MISMATCH) : alone ? trf('{0} saiu da partida coop', peer) : tr('PRÓXIMA FASE ▶ (A/Enter/toque)'));
       // MP R3 V6: o amigo já pediu a próxima fase.
       const wants = stage === 'menu' && !alone && !bad && match.peerWantsRematch;
       sub.setText(wants ? `${trf('{0} quer a próxima!', peer)}   ·   ${tr('MAPA (B/Esc)')}` : tr('MAPA (B/Esc)'));
@@ -1161,9 +1203,19 @@ export class GameScene extends Phaser.Scene {
 
   /** Chamado quando o celular gira: reposiciona a câmera e recria a interface. */
   relayout(): void {
+    // (o getter `ui` não serve: com as configurações por cima, a interface está pausada.)
+    const ui = this.scene.get('ui') as UIScene;
+    const keep = ui.sys.isActive() || ui.sys.isPaused() ? ui.turnKeep() : undefined;
+    if (!this.transitioning) this.camX = this.cameraTarget();
     this.setupCamera();
     this.scene.stop('ui');
-    this.scene.launch('ui', { game: this });
+    this.scene.launch('ui', { game: this, keep });
+    this.level.redrawSigns();
+    this.flashRedraw?.();
+    // Com o jogo parado ninguém mais corta o cenário: refaz o corte assim que a câmera nova valer.
+    this.events.once(Phaser.Scenes.Events.RENDER, () => {
+      for (let i = 0; i < 6; i++) this.recull();
+    });
   }
 
   private addPlayer(f: Fighter, device: DeviceId): void {
@@ -1893,30 +1945,55 @@ export class GameScene extends Phaser.Scene {
   private memoryFlash(text: string, ms: number, crack = false): void {
     const cam = this.cameras.main;
     const p = this.players[0];
-    const w = cam.width;
-    const h = cam.height;
     const D = DEPTH.fx + 6;
     jingle('flash');
     duckMusic(ms);
     cam.flash(160, 255, 240, 210);
-    const sepia = this.add.rectangle(w / 2, h / 2, w * 3, h * 3, 0xd9b478).setScrollFactor(0).setDepth(D).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
-    const dim = this.add.rectangle(w / 2, h / 2, w * 3, h * 3, 0x2a1a0c).setScrollFactor(0).setDepth(D).setAlpha(0);
-    const label = this.add
-      .text(w / 2, h * 0.24, crack ? '· ALGO NÃO BATE ·' : '· LEMBRANÇA ·', { fontFamily: FONT, fontSize: '20px', color: '#ffe9b8', stroke: '#2a1a0c', strokeThickness: 6 })
-      .setOrigin(0.5)
-      .setScrollFactor(0)
-      .setDepth(D + 1)
-      .setAlpha(0);
-    // R4-09: o "Tamanho do texto" chega à lembrança (até 125%, para caber na caixa em pé).
-    // A quebra usa a largura que se vê (em pé, a câmera com zoom mostra ~674 px dos 1280), menos a plaquinha.
-    const vis = cam.worldView.width || w / cam.zoom;
-    const wrap = Math.min(820, vis * 0.86 - 32);
-    const body = this.add
-      .text(w / 2, h * 0.24 + 22, `"${text}"`, { fontFamily: BODY_FONT, fontSize: textPx(25, 1.25), color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: wrap }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
-      .setOrigin(0.5, 0)
-      .setScrollFactor(0)
-      .setDepth(D + 1)
-      .setAlpha(0);
+    const [w0, h0] = [cam.width, cam.height];
+    const sepia = this.add.rectangle(w0 / 2, h0 / 2, w0 * 3, h0 * 3, 0xd9b478).setScrollFactor(0).setDepth(D).setBlendMode(Phaser.BlendModes.MULTIPLY).setAlpha(0);
+    const dim = this.add.rectangle(w0 / 2, h0 / 2, w0 * 3, h0 * 3, 0x2a1a0c).setScrollFactor(0).setDepth(D).setAlpha(0);
+    // Título, texto e trinca: refeitos inteiros quando o aparelho gira. Tudo preso à tela, mas o zoom da
+    // câmera (em pé) amplia a partir do meio: as medidas partem do centro e do que se vê.
+    let face: Array<Phaser.GameObjects.Text | Phaser.GameObjects.Graphics> = [];
+    const draw = () => {
+      const [w, h, z] = [cam.width, cam.height, cam.zoom];
+      const y = h / 2 - (0.26 * h) / z;
+      const label = this.add
+        .text(w / 2, y, crack ? '· ALGO NÃO BATE ·' : '· LEMBRANÇA ·', { fontFamily: FONT, fontSize: `${worldPx(20, z, 11.3)}px`, color: crack ? '#e8d8ff' : '#ffe9b8', stroke: '#2a1a0c', strokeThickness: 6 })
+        .setOrigin(0.5)
+        .setScrollFactor(0)
+        .setDepth(D + 1)
+        .setAlpha(0);
+      // R4-09: o "Tamanho do texto" chega à lembrança (até 125%, para caber na caixa em pé).
+      const body = this.add
+        .text(w / 2, y + Math.max(22, label.height / 2 + 6), `"${text}"`, { fontFamily: BODY_FONT, fontSize: `${Math.max(parseFloat(textPx(25, 1.25)), worldPx(25, z))}px`, color: '#fff7dc', stroke: '#2a1a0c', strokeThickness: 7, align: 'center', lineSpacing: 6, wordWrap: { width: Math.min(820, (w / z) * 0.86 - 32) }, backgroundColor: MEMORY_PLATE, padding: { x: 16, y: 8 } })
+        .setOrigin(0.5, 0)
+        .setScrollFactor(0)
+        .setDepth(D + 1)
+        .setAlpha(0);
+      face = [label, body];
+      if (!crack) return;
+      // Rachadura: a lembrança trinca, com linhas brancas partindo de um canto.
+      const g = this.add.graphics().setScrollFactor(0).setDepth(D + 0.5).setAlpha(0);
+      const ox = w / 2 + (0.32 * w) / z;
+      const oy = h / 2 - (0.38 * h) / z;
+      for (let k = 0; k < 6; k++) {
+        let x = ox;
+        let yy = oy;
+        const ang = Math.PI * (0.45 + k * 0.17);
+        g.lineStyle(k % 2 ? 2 : 3, 0xffffff, 0.85).beginPath().moveTo(x, yy);
+        for (let seg = 0; seg < 5; seg++) {
+          const len = Phaser.Math.Between(50, 110);
+          const a = ang + Phaser.Math.FloatBetween(-0.35, 0.35);
+          x += Math.cos(a) * len;
+          yy += Math.sin(a) * len;
+          g.lineTo(x, yy);
+        }
+        g.strokePath();
+      }
+      face.push(g);
+    };
+    draw();
     // Por um instante, quem está ali é o aldeão que ela foi (um vulto por cima da caveira).
     const ghost =
       this.textures.exists('villager_idle') && p.def.id !== 'villager'
@@ -1924,45 +2001,42 @@ export class GameScene extends Phaser.Scene {
         : undefined;
     const follow = () => ghost?.setPosition(p.x, p.feet).setFlipX(p.facing < 0);
     this.events.on('update', follow);
-    const all: Phaser.GameObjects.GameObject[] = [sepia, dim, label, body];
-    // Rachadura: a lembrança trinca, com linhas brancas partindo de um canto.
-    if (crack) {
-      label.setColor('#e8d8ff');
-      const g = this.add.graphics().setScrollFactor(0).setDepth(D + 0.5).setAlpha(0);
-      const ox = w * 0.82;
-      const oy = h * 0.12;
-      for (let k = 0; k < 6; k++) {
-        let x = ox;
-        let y = oy;
-        const ang = Math.PI * (0.45 + k * 0.17);
-        g.lineStyle(k % 2 ? 2 : 3, 0xffffff, 0.85).beginPath().moveTo(x, y);
-        for (let seg = 0; seg < 5; seg++) {
-          const len = Phaser.Math.Between(50, 110);
-          const a = ang + Phaser.Math.FloatBetween(-0.35, 0.35);
-          x += Math.cos(a) * len;
-          y += Math.sin(a) * len;
-          g.lineTo(x, y);
-        }
-        g.strokePath();
-      }
-      all.push(g);
-      this.tweens.add({ targets: g, alpha: 1, duration: 120, delay: 200 });
-      this.time.delayedCall(200, () => this.cameras.main.shake(180, 0.006));
-    }
+    if (crack) this.time.delayedCall(200, () => this.cameras.main.shake(180, 0.006));
     this.tweens.add({ targets: sepia, alpha: 0.85, duration: 260 });
     // Véu escuro forte enquanto o texto está na tela: a lembrança se lê sobre qualquer cenário.
     this.tweens.add({ targets: dim, alpha: MEMORY_VEIL, duration: 260 });
-    this.tweens.add({ targets: [label, body], alpha: 1, duration: 320, delay: 120 });
+    this.tweens.add({ targets: face.slice(0, 2), alpha: 1, duration: 320, delay: 120 });
+    if (face[2]) this.tweens.add({ targets: face[2], alpha: 1, duration: 120, delay: 200 });
     if (ghost) this.tweens.add({ targets: ghost, alpha: 0.6, duration: 300, yoyo: true, hold: Math.max(400, ms - 900) });
+    const wipe = () => {
+      this.tweens.killTweensOf(face);
+      face.forEach((o) => o.active && o.destroy());
+    };
+    // Girou: mesma lembrança e mesmo relógio (o de baixo), no tamanho novo.
+    const redraw = () => {
+      wipe();
+      for (const r of [sepia, dim]) r.setPosition(cam.width / 2, cam.height / 2).setSize(cam.width * 3, cam.height * 3).setOrigin(0.5);
+      draw();
+      face.forEach((o) => o.setAlpha(1));
+    };
+    this.flashRedraw = redraw;
     const end = () => {
+      if (this.flashRedraw === redraw) this.flashRedraw = undefined;
       this.events.off('update', follow);
       this.events.off('shutdown', end);
       ghost?.destroy();
-      all.forEach((o) => o.active && o.destroy());
+      wipe();
+      for (const r of [sepia, dim]) if (r.active) r.destroy();
     };
     this.events.once('shutdown', end);
-    this.time.delayedCall(ms, () => this.tweens.add({ targets: all, alpha: 0, duration: 450, onComplete: end }));
+    this.time.delayedCall(ms, () => {
+      if (this.flashRedraw === redraw) this.flashRedraw = undefined;
+      this.tweens.add({ targets: [sepia, dim, ...face], alpha: 0, duration: 450, onComplete: end });
+    });
   }
+
+  /** Redesenha a lembrança que está na tela (só enquanto há uma). */
+  private flashRedraw?: () => void;
 
   private hasPerk(pi: number, id: string): boolean {
     return pi >= 0 && !!this.perks[pi]?.has(id);
@@ -3607,18 +3681,22 @@ export class GameScene extends Phaser.Scene {
     this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() });
     // Dica do poder especial.
     const tip = CHARS[char].fly
-      ? 'Segure PULAR no ar para voar'
+      ? 'Segure PULAR no ar: voa'
       : CHARS[char].climb
-        ? 'Gruda nas paredes e sobe'
+        ? 'Encoste na parede: sobe'
         : CHARS[char].swim
           ? 'Nada! ▼ mergulha, PULAR sai da água'
           : '';
     if (tip) {
-      const h = this.add
-        .text(p.x, p.feet - 80, tip, { fontFamily: BODY_FONT, fontSize: '16px', color: '#ffffff', stroke: '#10223a', strokeThickness: 5 })
+      const text = say(tip);
+      const h = noTr(this.add.text(p.x, p.feet - 80, '', { fontFamily: BODY_FONT, fontSize: `${worldPx(16, this.cameras.main.zoom)}px`, color: '#ffffff', stroke: '#10223a', strokeThickness: 5 }))
+        .setText(text)
         .setOrigin(0.5)
         .setDepth(DEPTH.fx);
-      this.tweens.add({ targets: h, y: h.y - 30, alpha: 0, delay: 1400, duration: 700, onComplete: () => h.destroy() });
+      // Inteira na tela, mesmo com a transformação perto da borda.
+      const v = this.cameras.main.worldView;
+      if (v.width > h.width + 24) h.x = Phaser.Math.Clamp(p.x, v.x + h.width / 2 + 12, v.right - h.width / 2 - 12);
+      this.tweens.add({ targets: h, y: h.y - 30, alpha: 0, delay: readMs(text, 1800), duration: 700, onComplete: () => h.destroy() });
     }
   }
 
@@ -3869,8 +3947,10 @@ export class GameScene extends Phaser.Scene {
       density: LEVELS[this.levelIndex].shmupDensity,
       ember: !!LEVELS[this.levelIndex].ember,
       bar: () => this.ui,
+      device: this.devices[0],
     });
-    this.time.delayedCall(400, () => this.shmup?.hint());
+    // Depois da frase de abertura (nunca por cima dela).
+    this.shmup.hint(this.openMs(LEVELS[this.levelIndex]) + 400);
     if (LEVELS[this.levelIndex].shmupBoss === 'imp' || LEVELS[this.levelIndex].shmupDay) return; // voo de dia
     // Noite: céu escurecido e estrelas piscando.
     this.add.rectangle(0, -400, W, H + 800, 0x0b1030, 0.55).setOrigin(0).setScrollFactor(0, 1).setDepth(DEPTH.clouds + 0.5);
@@ -4007,7 +4087,7 @@ export class GameScene extends Phaser.Scene {
         level: this.level,
         player: () => this.players[0],
         spawnEnemy: (id, x, feet) => void this.spawnEnemy(this.knownFoe(id), x, feet),
-        sign: (text) => this.ui?.signText(text, 3000),
+        sign: (text) => this.ui?.signText(text, readMs(text)),
         sfx: (k) => sfx(k),
       },
       list,

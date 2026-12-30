@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { noTr, tr } from '../i18n';
+import { boxTr, noTr } from '../i18n';
+import { say, setButtonDevice } from '../game/buttons';
 import { memoryTheme, playMusic } from '../game/music';
-import { BODY_FONT, FONT, VIEW, W } from '../config';
+import { BODY_FONT, FONT, PORTRAIT, VIEW, W, wantsTouchControls } from '../config';
 import { ENDING_CHOSEN, ENDING_FREE, ENDING_HOME, canFreeChosen, chapterFor, SPEAKER_NAME, type Line, type Speaker } from '../data/lore';
 import { completeLevel, hasSeen, markSeen, setEnding, unmarkSeen } from '../game/progress';
 import { areaOfLevel, areaTitle } from '../game/areas';
@@ -11,9 +12,12 @@ import { LEVELS } from '../game/level';
 import { warmLevel } from '../game/warm';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { cssScale, legible } from '../ui/fit';
+import { pillScale } from '../ui/pillscale';
 import { textPx, typeDelay } from '../game/settings';
 
 const INK = 0x1d1a2b;
+type Data = { devices?: DeviceId[]; level?: number; epilogue?: boolean; line?: number; chose?: boolean; ending?: 'home'; choice?: number; turned?: boolean };
 
 /** Folha, quadro e onde ficam os pés/cabeça de cada retrato. */
 function portraitOf(who: Speaker): { key: string; frame: number; feetY: number; head: number } {
@@ -48,7 +52,11 @@ export class StoryScene extends Phaser.Scene {
   private text!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
   private namePlate!: Phaser.GameObjects.Graphics;
-  private arrow!: Phaser.GameObjects.Text;
+  /** ▼ de "tem mais" (no toque não há: repete o botão PRÓXIMO). */
+  private arrow?: Phaser.GameObjects.Text;
+  private boxH = 0;
+  private textSize = 0;
+  private turned = false;
   private slots: Record<'left' | 'right', { who?: Speaker; sprite?: Phaser.GameObjects.Sprite }> = { left: {}, right: {} };
   private prevPad = { a: true, b: true, u: true, d: true };
   private boxTop = 0;
@@ -57,26 +65,36 @@ export class StoryScene extends Phaser.Scene {
   private ending?: 'home';
   private chose = false;
   private choiceSel = 0;
-  private choiceRows: Array<{ bg: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; y: number }> = [];
+  private choiceRows: Array<{ bg: Phaser.GameObjects.Graphics; t: Phaser.GameObjects.Text; w: number; y: number; h: number }> = [];
   private choiceBox?: Phaser.GameObjects.Container;
-  lastData: { devices?: DeviceId[]; level?: number; epilogue?: boolean } = {};
+  lastData: Data = {};
 
   constructor() {
     super('vn');
   }
 
-  init(data: { devices?: DeviceId[]; level?: number; epilogue?: boolean }): void {
+  /** Girou o aparelho: volta na mesma fala, com a escolha final aberta se estava. */
+  keep(): object {
+    return { line: this.index, chose: this.chose, ending: this.ending, choice: this.choiceBox ? this.choiceSel : undefined };
+  }
+
+  init(data: Data): void {
     this.lastData = data;
+    this.turned = !!data.turned;
     this.devices = data.devices ?? ['kb-full'];
+    // As falas citam os botões de quem joga sozinho.
+    setButtonDevice(this.devices.length === 1 ? this.devices[0] : undefined);
     this.level = data.level ?? 0;
     this.epilogue = !!data.epilogue;
     // O final vale assim que o epílogo começa (fechar o jogo no meio dele não pede a luta de novo).
     if (this.epilogue) setEnding(hasSeen('ending-chosen-path') ? 'chosen' : 'free');
-    this.ending = undefined;
-    this.chose = false;
+    this.ending = this.turned ? data.ending : undefined;
+    this.chose = this.turned && !!data.chose;
+    this.choiceBox = undefined;
+    this.typing = undefined;
     // Epílogo (depois de vencer o Xamã): o final em que o mundo fica livre.
-    this.lines = (this.epilogue ? this.endingChapter : chapterFor(this.level))?.lines ?? [];
-    this.index = -1;
+    this.lines = this.ending ? ENDING_HOME.lines : (this.epilogue ? this.endingChapter : chapterFor(this.level))?.lines ?? [];
+    this.index = this.turned ? Math.max(-1, (data.line ?? 0) - 1) : -1;
     this.slots = { left: {}, right: {} };
     this.prevPad = { a: true, b: true, u: true, d: true };
   }
@@ -86,8 +104,9 @@ export class StoryScene extends Phaser.Scene {
     if (LEVELS[this.level]) this.time.delayedCall(300, () => warmLevel(this, this.level, true));
     playMusic(this.epilogue ? 'memory' : LEVELS[this.level]?.id === 'finale' ? 'centro' : 'story');
     // No final, o tema da memória volta.
-    if (this.epilogue || LEVELS[this.level]?.id === 'finale') memoryTheme();
+    if (!this.turned && (this.epilogue || LEVELS[this.level]?.id === 'finale')) memoryTheme();
     const H = VIEW.h;
+    const P = VIEW.portrait;
     const theme = this.epilogue ? 'shore' : LEVELS[this.level].theme;
     this.add.image(0, 0, BG[theme]).setOrigin(0).setDisplaySize(W, H);
     // Escurece a base para destacar os retratos e a caixa.
@@ -100,23 +119,43 @@ export class StoryScene extends Phaser.Scene {
     const area = areaOfLevel(this.level);
     const k = area ? area.levels.indexOf(LEVELS[this.level].id) + 1 : this.level + 1;
     const where = this.epilogue ? 'EPÍLOGO' : area ? `${areaTitle(area).name.toUpperCase()} ${k}` : `CAPÍTULO ${k}`;
-    this.add
-      .text(W / 2, VIEW.portrait ? 120 : 46, area && ch.title === areaTitle(area).name ? where : `${where} · ${ch.title.toUpperCase()}`, {
+    const head = this.add
+      .text(W / 2, P ? Math.max(120, PORTRAIT.topPad + 50) : 46, area && ch.title === areaTitle(area).name ? where : `${where} · ${ch.title.toUpperCase()}`, {
         fontFamily: FONT,
-        fontSize: VIEW.portrait ? '48px' : '34px',
+        fontSize: P ? '48px' : '34px',
         color: '#fff7dc',
         stroke: '#10223a',
         strokeThickness: 10,
       })
       .setOrigin(0.5)
       .setDepth(5);
+    boxTr(head, W - 80);
 
     // Caixa de diálogo em estilo pixel: contorno escuro, borda clara, fundo azul translúcido.
     const bw = W - 120;
-    const bh = VIEW.portrait ? 360 : 190;
     const bx = 60;
-    const by = H - bh - (VIEW.portrait ? 160 : 26);
+    const touch = wantsTouchControls();
+    // Em pé: PULAR e PRÓXIMO lado a lado embaixo da caixa (44 px de altura) e o texto na largura toda.
+    const sNext = P ? Math.min(2.7, Math.max(1.3, 44 / (58 * cssScale()))) : pillScale(0.85, 41);
+    const sSkip = P ? sNext : pillScale(0.85 * 0.85, 41);
+    const under = P ? 72 * sNext + 60 : 26;
+    // Tamanho do texto (aba AJUDA): teto de 125%, porque a caixa deitada só cabe 3 linhas assim.
+    this.textSize = Math.max(parseFloat(textPx(P ? 40 : 27, 1.25)), legible(P ? 40 : 27));
+    const wrap = P ? bw - 68 : bw - Math.max(300, 230 * sNext + 80);
+    this.text = noTr(this.add.text(bx + 34, 0, '', { fontFamily: BODY_FONT, fontSize: `${this.textSize}px`, color: '#ffffff', lineSpacing: 8, wordWrap: { width: wrap } })).setDepth(12);
+    // Em pé a caixa tem a altura da fala mais comprida do capítulo (assim não muda de tamanho no meio).
+    // Deitado no toque: a caixa cresce até caberem os dois botões e 12 px de folga entre eles.
+    let bh = sNext > 0.85 ? Math.max(190, Math.ceil(58 * (sNext + sSkip) + 12 / cssScale() + 14 + 12 + 10 * sSkip)) : 190;
+    if (P) {
+      const all = [...this.lines, ...(this.isFinale ? ENDING_HOME.lines : [])];
+      const tallest = Math.max(0, ...all.map((l) => this.text.setText(say(l.text)).height));
+      bh = Math.round(Phaser.Math.Clamp(tallest + 110, 330, H * 0.4));
+      this.text.setText('');
+    }
+    this.boxH = bh;
+    const by = H - bh - under;
     this.boxTop = by;
+    this.text.setY(by + (P ? 66 : 40));
     const box = this.add.graphics().setDepth(10);
     box.fillStyle(INK, 1).fillRect(bx - 6, by - 6, bw + 12, bh + 12);
     box.fillStyle(0xfff7dc, 1).fillRect(bx - 2, by - 2, bw + 4, bh + 4);
@@ -130,32 +169,35 @@ export class StoryScene extends Phaser.Scene {
 
     this.namePlate = this.add.graphics().setDepth(11);
     this.nameText = this.add
-      .text(bx + 34, by - 4, '', { fontFamily: FONT, fontSize: VIEW.portrait ? '40px' : '26px', color: '#ffffff' })
+      .text(bx + 34, by - 4, '', { fontFamily: FONT, fontSize: `${P ? legible(40, 11.3) : 26}px`, color: '#ffffff' })
       .setOrigin(0, 0.5)
       .setDepth(12);
-    this.text = this.add
-      .text(bx + 34, by + (VIEW.portrait ? 60 : 40), '', {
-        fontFamily: BODY_FONT,
-        // Tamanho do texto (aba AJUDA): teto de 125%, porque a caixa deitada só cabe 3 linhas assim.
-        fontSize: textPx(VIEW.portrait ? 40 : 27, 1.25),
-        color: '#ffffff',
-        lineSpacing: 8,
-        wordWrap: { width: bw - 300 },
-      })
-      .setDepth(12);
-    this.arrow = this.add
-      .text(bx + bw - 30, by + bh - 28, '▼', { fontFamily: FONT, fontSize: '22px', color: '#ffe066' })
-      .setOrigin(0.5)
-      .setDepth(12);
-    this.tweens.add({ targets: this.arrow, y: this.arrow.y + 6, duration: 400, yoyo: true, repeat: -1 });
+    if (!touch) {
+      this.arrow = this.add
+        .text(bx + bw - 30, by + bh - 28, '▼', { fontFamily: FONT, fontSize: '22px', color: '#ffe066' })
+        .setOrigin(0.5)
+        .setDepth(12);
+      this.tweens.add({ targets: this.arrow, y: this.arrow.y + 6, duration: 400, yoyo: true, repeat: -1 });
+    }
 
-    const sc = VIEW.portrait ? 1.3 : 0.85;
-    hotkey(this, pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 180 : 112), 'PRÓXIMO  ▶', () => this.advance(), 230, 0xffe066), 'ENTER', PAD.A)
-      .setScale(sc)
-      .setDepth(13);
-    hotkey(this, pillButton(this, bx + bw - 150, by + bh - (VIEW.portrait ? 70 : 46), 'PULAR', () => this.play(), 160), 'ESC', PAD.B)
-      .setScale(sc * 0.85)
-      .setDepth(13);
+    const next = pillButton(this, 0, 0, 'PRÓXIMO  ▶', () => this.advance(), 230, 0xffe066);
+    const skip = pillButton(this, 0, 0, 'PULAR', () => this.play(), 160);
+    const at = (b: Phaser.GameObjects.Container, x: number, y: number, s: number) => b.setPosition(x, y).setScale(s).setDepth(13);
+    if (P) {
+      const y = by + bh + 24 + 33 * sNext;
+      at(skip, bx + 80 * sSkip, y, sSkip);
+      at(next, bx + bw - 115 * sNext, y, sNext);
+    } else if (sNext > 0.85) {
+      // Toque: 40 px de altura cada um e folga entre os dois.
+      const x = bx + bw - 18 - 115 * sNext;
+      at(next, x, by + 14 + 29 * sNext, sNext);
+      at(skip, x, by + bh - 12 - 39 * sSkip, sSkip);
+    } else {
+      at(next, bx + bw - 150, by + bh - 112, sNext);
+      at(skip, bx + bw - 150, by + bh - 46, sSkip);
+    }
+    hotkey(this, next, 'ENTER', PAD.A);
+    hotkey(this, skip, 'ESC', PAD.B);
 
     // Toque/clique fora dos botões também avança.
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
@@ -166,6 +208,14 @@ export class StoryScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.play());
 
     this.advance();
+    if (!this.turned) return;
+    // Girou: a mesma fala, já escrita, e a escolha se estava aberta.
+    if (this.typing) this.advance();
+    if (this.lastData.choice !== undefined) {
+      this.showChoice();
+      this.choiceBox?.setAlpha(1);
+      this.selectChoice(this.lastData.choice);
+    }
   }
 
   update(): void {
@@ -193,7 +243,7 @@ export class StoryScene extends Phaser.Scene {
       this.typing.remove();
       this.typing = undefined;
       this.text.setText(this.full);
-      this.arrow.setVisible(true);
+      this.arrow?.setVisible(true);
       return;
     }
     this.index++;
@@ -220,19 +270,24 @@ export class StoryScene extends Phaser.Scene {
     const pw = this.nameText.width + 50;
     const px = this.nameText.x - 20;
     const py = this.boxTop - 4;
-    const ph = VIEW.portrait ? 64 : 44;
+    const ph = VIEW.portrait ? Math.max(64, this.nameText.height + 14) : 44;
     this.namePlate.clear();
     this.namePlate.fillStyle(INK, 1).fillRect(px - 4, py - ph / 2 - 4, pw + 8, ph + 8);
     this.namePlate.fillStyle(0xfff7dc, 1).fillRect(px - 2, py - ph / 2 - 2, pw + 4, ph + 4);
     this.namePlate.fillStyle(nameColor(line.who), 1).fillRect(px, py - ph / 2, pw, ph);
     // Texto letra a letra.
-    this.full = tr(line.text);
+    this.full = say(line.text);
+    // Fala comprida (tradução, texto em 125%): encolhe até caber na caixa, medida antes de escrever.
+    const room = this.boxH - (VIEW.portrait ? 84 : 52);
+    let size = this.textSize;
+    this.text.setFontSize(size).setText(this.full);
+    while (this.text.height > room && size > 12) this.text.setFontSize(--size);
     this.text.setText('');
-    this.arrow.setVisible(false);
+    this.arrow?.setVisible(false);
     let n = 0;
     if (typeDelay() === 0) {
       this.text.setText(this.full);
-      this.arrow.setVisible(true);
+      this.arrow?.setVisible(true);
       return;
     }
     this.typing = this.time.addEvent({
@@ -240,11 +295,10 @@ export class StoryScene extends Phaser.Scene {
       repeat: this.full.length - 1,
       callback: () => {
         n++;
-        noTr(this.text);
         this.text.setText(this.full.slice(0, n));
         if (n >= this.full.length) {
           this.typing = undefined;
-          this.arrow.setVisible(true);
+          this.arrow?.setVisible(true);
         }
       },
     });
@@ -262,7 +316,7 @@ export class StoryScene extends Phaser.Scene {
       this.tweens.add({ targets: old, x: old.x + (side === 'left' ? -200 : 200), alpha: 0, duration: 220, onComplete: () => old.destroy() });
     }
     const p = portraitOf(who);
-    const target = VIEW.portrait ? 560 : 330; // altura desejada do personagem
+    const target = VIEW.portrait ? Math.max(560, Math.min(860, this.boxTop * 0.5)) : 330; // altura desejada do personagem
     const scale = Math.max(2, Math.round(target / (p.head + 40)));
     const x = side === 'left' ? W * (VIEW.portrait ? 0.3 : 0.24) : W * (VIEW.portrait ? 0.7 : 0.76);
     const feet = this.boxTop + 30;
@@ -300,8 +354,13 @@ export class StoryScene extends Phaser.Scene {
       sub.push('Vença o Xamã e use a coroa para devolver os nomes a todos da vila.');
     }
     const items: Phaser.GameObjects.GameObject[] = [this.add.rectangle(0, 0, W * 2, H * 3, 0x07040c, 0.7).setInteractive()];
-    const pw = P ? 1000 : 820;
-    const rh = P ? 170 : 116;
+    const pw = P ? 1180 : 820;
+    // Nome e explicação de cada opção no tamanho de ler; a linha tem a altura da mais alta.
+    const lf = legible(P ? 36 : 26);
+    const sf = legible(P ? 26 : 18);
+    const names = opts.map((o) => boxTr(this.add.text(0, 0, o, { fontFamily: FONT, fontSize: `${lf}px`, color: '#fff7dc' }).setOrigin(0.5), pw - 100));
+    const subs = sub.map((o) => this.add.text(0, 0, o, { fontFamily: BODY_FONT, fontSize: `${sf}px`, color: '#bfd0e0', align: 'center', wordWrap: { width: pw - 90 } }).setOrigin(0.5));
+    const rh = Math.max(P ? 170 : 116, ...names.map((t, i) => t.height + subs[i].height + 44));
     const ph = rh * opts.length + (P ? 200 : 150);
     const g = this.add.graphics();
     g.fillStyle(INK, 1).fillRoundedRect(-pw / 2 - 6, -ph / 2 - 6, pw + 12, ph + 12, 26);
@@ -310,12 +369,16 @@ export class StoryScene extends Phaser.Scene {
     items.push(g);
     items.push(this.add.text(0, -ph / 2 + (P ? 60 : 44), 'A ESCOLHA', { fontFamily: FONT, fontSize: P ? '52px' : '38px', color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 8 }).setOrigin(0.5));
     this.choiceRows = [];
-    opts.forEach((label, i) => {
+    opts.forEach((_, i) => {
       const y = -ph / 2 + (P ? 140 : 100) + i * rh + rh / 2;
       const w = pw - 60;
       const bg = this.add.graphics();
-      const t = this.add.text(0, y - (P ? 22 : 16), label, { fontFamily: FONT, fontSize: P ? '36px' : '26px', color: '#fff7dc' }).setOrigin(0.5);
-      const st = this.add.text(0, y + (P ? 28 : 20), sub[i], { fontFamily: BODY_FONT, fontSize: P ? '26px' : '18px', color: '#bfd0e0' }).setOrigin(0.5);
+      // Nome e explicação centrados na linha (no computador, os lugares de sempre: −16 e +20).
+      const t = names[i];
+      const st = subs[i];
+      const tall = t.height + st.height > (P ? 90 : 62);
+      t.setY(tall ? y - st.height / 2 - 2 : y - (P ? 22 : 16));
+      st.setY(tall ? y + t.height / 2 + 2 : y + (P ? 28 : 20));
       const z = this.add
         .zone(0, y, w, rh - 14)
         .setInteractive({ useHandCursor: true })
@@ -324,7 +387,7 @@ export class StoryScene extends Phaser.Scene {
           this.selectChoice(i);
           this.confirmChoice();
         });
-      this.choiceRows.push({ bg, t, w, y });
+      this.choiceRows.push({ bg, t, w, y, h: rh });
       items.push(bg, t, st, z);
     });
     this.choiceBox = this.add.container(W / 2, H / 2, items).setDepth(50).setAlpha(0);
@@ -338,11 +401,10 @@ export class StoryScene extends Phaser.Scene {
   private selectChoice(i: number): void {
     if (!this.choiceBox) return;
     this.choiceSel = Phaser.Math.Wrap(i, 0, this.choiceRows.length);
-    const rh = VIEW.portrait ? 170 : 116;
     this.choiceRows.forEach((r, k) => {
       const on = k === this.choiceSel;
       r.bg.clear();
-      r.bg.fillStyle(on ? 0x9b6bf0 : 0x2a3a5a, 1).fillRoundedRect(-r.w / 2, r.y - (rh - 14) / 2, r.w, rh - 14, 14);
+      r.bg.fillStyle(on ? 0x9b6bf0 : 0x2a3a5a, 1).fillRoundedRect(-r.w / 2, r.y - (r.h - 14) / 2, r.w, r.h - 14, 14);
       r.t.setColor(on ? '#ffffff' : '#fff7dc');
     });
   }

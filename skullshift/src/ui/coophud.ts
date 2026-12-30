@@ -3,7 +3,8 @@ import { BODY_FONT, DEPTH, FONT, H, PORTRAIT, W } from '../config';
 import type { DeviceId } from '../game/controls';
 import { BAL, LIVES, PULL_F, type CoopEvent, type CoopState, type Pi } from '../game/coop';
 import { COOP_SPEAKER_NAME } from '../data/coop';
-import { tr, trf } from '../i18n';
+import { boxTr, tr, trf } from '../i18n';
+import { fpx } from './fit';
 import { PLAYER_HEX, PLAYER_TINT } from './devices';
 import { Px } from './pixelart';
 import { makeCoopArt, markerTextures } from '../game/coopart';
@@ -222,13 +223,13 @@ export class CoopHud {
     const pad = this.portrait ? PORTRAIT.topPad : 0;
     // Deitado: entre os dois avatares (embaixo) ou logo abaixo dos pontos (toque, HUD no alto).
     // Em pé: abaixo do MENU, ainda na faixa do HUD.
-    this.livesY = style === 'bottom' ? H - 96 : style === 'top' ? 74 : 205 + pad;
-    // "De olho em..." embaixo da barra do chefe da UIScene (showBossBar: y 88 deitado, topPad + hudH + 56
+    this.livesY = style === 'bottom' ? H - 96 : style === 'top' ? 74 : 212 + pad;
+    // "De olho em..." embaixo da barra do chefe da UIScene (showBossBar: y 88 deitado, hudH + 56
     // em pé; gomos + marcas I/II/III ocupam ~52 px deitado e ~70 px em pé).
-    this.bossY = this.portrait ? PORTRAIT.topPad + PORTRAIT.hudH + 136 : 146;
+    this.bossY = this.portrait ? PORTRAIT.hudH + 136 : 146;
     // No alto do mundo; com o chefe na tela, desce para baixo do "De olho em...".
     this.waitY = this.portrait ? PORTRAIT.hudH + 130 : style === 'top' ? 200 : 152;
-    this.waitBossDy = this.portrait ? 110 : style === 'top' ? 90 : 60;
+    this.waitBossDy = this.portrait ? 124 : style === 'top' ? 90 : 60;
     const fs = this.portrait ? 1.5 : 1;
 
     this.g = this.add(scene.add.graphics());
@@ -250,27 +251,31 @@ export class CoopHud {
       scene.add
         .text(W / 2, this.waitY, '', {
           fontFamily: FONT,
-          fontSize: this.portrait ? '44px' : '30px',
+          fontSize: fpx(this.portrait ? 44 : 30),
           ...HUD_TEXT,
           padding: { x: 18, y: 6 },
         })
         .setOrigin(0.5)
         .setVisible(false),
     );
+    // Presos à largura da tela, com lugar para o escudinho ao lado (nome comprido em alemão, russo...).
+    boxTr(this.waitText, W - 220);
     const prompt = () =>
       this.add(
         scene.add
-          .text(0, 0, '', { fontFamily: FONT, fontSize: this.portrait ? '30px' : '20px', ...HUD_TEXT, padding: { x: 8, y: 3 }, align: 'center' })
+          .text(0, 0, '', { fontFamily: FONT, fontSize: fpx(this.portrait ? 30 : 20), ...HUD_TEXT, padding: { x: 8, y: 3 }, align: 'center' })
           .setOrigin(0.5, 0)
           .setVisible(false),
       );
     this.prompts = [prompt(), prompt()];
+    this.prompts.forEach((t) => boxTr(t, this.portrait ? W - 220 : 560));
     this.bossEye = this.add(
       scene.add
-        .text(W / 2, this.bossY, '', { fontFamily: BODY_FONT, fontSize: this.portrait ? '28px' : '20px', ...HUD_TEXT, padding: { x: 10, y: 3 } })
+        .text(W / 2, this.bossY, '', { fontFamily: BODY_FONT, fontSize: fpx(this.portrait ? 28 : 20), ...HUD_TEXT, padding: { x: 10, y: 3 } })
         .setOrigin(0.5, 0)
         .setVisible(false),
     );
+    boxTr(this.bossEye, W - 220);
     // Escudinhos (arte do coopart; a GameScene já gerou, mas a UIScene pode abrir antes).
     if (!scene.textures.exists('coop_mark_p1')) makeCoopArt(scene);
     const mark = () => this.add(scene.add.image(0, 0, 'coop_mark_p1').setScale(this.portrait ? 1.5 : 1).setVisible(false));
@@ -295,7 +300,7 @@ export class CoopHud {
       const t = this.add(
         this.scene.add.text(0, 0, label, {
           fontFamily: FONT,
-          fontSize: this.portrait ? '22px' : '14px',
+          fontSize: fpx(this.portrait ? 22 : 14, 11.4),
           ...HUD_TEXT,
           strokeThickness: 4,
           padding: { x: 6, y: 2 },
@@ -314,7 +319,7 @@ export class CoopHud {
     const cam = this.game.cameras.main;
     const portrait = this.portrait;
     let top = portrait ? Math.max(cam.y, PORTRAIT.hudH) + 10 : this.style === 'top' ? 150 : 50;
-    if (boss) top = Math.max(top, this.bossY + (portrait ? 60 : 44));
+    if (boss) top = Math.max(top, this.bossY + (portrait ? 72 : 44));
     const bottom = portrait ? cam.y + cam.height - 10 : this.style === 'top' ? 510 : H - 175;
     return { left: Math.max(0, cam.x), right: Math.min(W, cam.x + cam.width), top, bottom };
   }
@@ -508,10 +513,11 @@ export class CoopHud {
     if (!f) return;
     const [x, y] = this.toScreen(f.x, f.y);
     const t = this.scene.add
-      .text(x, y - (this.portrait ? 120 : 80), text, { fontFamily: FONT, fontSize: this.portrait ? '36px' : '24px', color, stroke: '#10223a', strokeThickness: 7 })
+      .text(x, y - (this.portrait ? 120 : 80), text, { fontFamily: FONT, fontSize: fpx(this.portrait ? 36 : 24), color, stroke: '#10223a', strokeThickness: 7 })
       .setOrigin(0.5)
       .setScrollFactor(0)
       .setDepth(DEPTH.hud + 3);
+    t.setX(Phaser.Math.Clamp(x, t.width / 2 + 12, W - t.width / 2 - 12));
     this.scene.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, ease: 'Cubic.easeOut', onComplete: () => t.destroy() });
   }
 

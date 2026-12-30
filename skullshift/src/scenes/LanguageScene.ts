@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BODY_FONT, FONT, VIEW, W } from '../config';
+import { BODY_FONT, VIEW, W, wantsTouchControls } from '../config';
 import { LANGS, lang, setLang } from '../i18n';
 import { sfx } from '../game/settings';
 import { backdrop } from '../ui/backdrop';
@@ -10,38 +10,52 @@ import { hotkey, PAD } from '../ui/hotkey';
 export class LanguageScene extends Phaser.Scene {
   private sel = 0;
   private items: Array<{ bg: Phaser.GameObjects.Rectangle; label: Phaser.GameObjects.Text }> = [];
-  lastData: object = {};
+  lastData: { sel?: number } = {};
+  private kept?: number;
 
   constructor() {
     super('language');
   }
 
+  init(data: { sel?: number }): void {
+    this.lastData = {};
+    this.kept = data.sel;
+  }
+
+  keep(): object {
+    return { sel: this.sel };
+  }
+
   create(): void {
     // Título nos idiomas mais falados entre os disponíveis, para qualquer um reconhecer a tela.
-    backdrop(this, 'IDIOMA · LANGUAGE');
+    const free = backdrop(this, 'IDIOMA · LANGUAGE');
     const P = VIEW.portrait;
     const HH = this.scale.height;
-    const cols = P ? 1 : 2;
+    const touch = wantsTouchControls();
+    const cols = 2;
     const rows = Math.ceil(LANGS.length / cols);
-    const cw = P ? 620 : 470;
-    const top = P ? 230 : 150;
-    const rh = Math.min(P ? 78 : 62, (HH - top - 130) / rows);
+    const cw = P ? 580 : 470;
+    // Em pé e no toque a linha tem o tamanho do dedo; no computador, a lista de sempre.
+    const rh = P ? Math.min(180, (HH - 480) / rows) : touch ? 84 : 62;
+    const box = rh - (touch && !P ? 7 : 10);
+    const spare = P ? Math.max(0, HH - 260 - free.top - rows * rh) : 0;
+    const top = P ? free.top + spare / 3 + rh / 2 : 150;
     this.items = [];
-    this.sel = Math.max(0, LANGS.findIndex((l) => l.id === lang()));
+    this.sel = this.kept ?? Math.max(0, LANGS.findIndex((l) => l.id === lang()));
     LANGS.forEach((l, i) => {
       const c = i % cols;
       const r = Math.floor(i / cols);
       const x = W / 2 + (c - (cols - 1) / 2) * (cw + 24);
       const y = top + r * rh;
-      const bg = this.add.rectangle(x, y, cw, rh - 10, 0x10223a, 0.75).setStrokeStyle(3, 0x6a7ab0).setInteractive({ useHandCursor: true });
+      const bg = this.add.rectangle(x, y, cw, box, 0x10223a, 0.75).setStrokeStyle(3, 0x6a7ab0).setInteractive({ useHandCursor: true });
       // Nome do idioma na fonte do aparelho quando a do jogo não tem o alfabeto.
-      const label = this.add.text(x, y, l.name, { fontFamily: `${BODY_FONT}`, fontSize: `${Math.round(rh * 0.42)}px`, color: '#fff7dc' }).setOrigin(0.5);
+      const label = this.add.text(x, y, l.name, { fontFamily: `${BODY_FONT}`, fontSize: P ? '48px' : `${touch ? 32 : Math.round(rh * 0.42)}px`, color: '#fff7dc' }).setOrigin(0.5);
       bg.on('pointerover', () => this.pick(i));
       bg.on('pointerdown', () => this.choose(i));
       this.items.push({ bg, label });
     });
-    this.add.text(W / 2, HH - (P ? 150 : 96), '', { fontFamily: FONT, fontSize: '18px', color: '#9ab0d8' }).setOrigin(0.5);
-    hotkey(this, pillButton(this, W / 2, HH - (P ? 80 : 46), '◄', () => this.scene.start('menu'), 120), 'ESC', PAD.B);
+    const back = pillButton(this, W / 2, HH - (P ? 120 : 46), P || touch ? '◀  VOLTAR' : '◄', () => this.scene.start('menu'), P || touch ? 230 : 120);
+    hotkey(this, back.setScale(P ? 1.8 : 1), 'ESC', PAD.B);
     const kb = this.input.keyboard;
     const move = (d: number) => this.pick(Phaser.Math.Wrap(this.sel + d, 0, LANGS.length));
     kb?.on('keydown-UP', () => move(-cols));

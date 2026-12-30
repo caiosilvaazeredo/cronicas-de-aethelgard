@@ -14,10 +14,18 @@ import {
   pillButton,
   playerBadge,
 } from '../ui/devices';
+import { compact, cssScale, fpx, scaledPx, tapSize } from '../ui/fit';
+import { hintFor } from '../ui/hint';
 import { hotkey, PAD } from '../ui/hotkey';
+import { boxTr } from '../i18n';
 import { makeUpgradeIcons } from './ShopScene';
 
 type Mode = 'story' | 'versus';
+
+/** Altura do painel do jogador sem a placa do nome, na arrumação para tela pequena. */
+const BASE_H = 300;
+/** Menor altura da placa do nome (cabe a origem em cima e o nome embaixo). */
+const PLATE_H = 56;
 
 const STORY_DEVICES: DeviceId[] = ['kb-full', 'pad0', 'pad1', 'touch', 'gesture'];
 const VERSUS_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'gesture', 'cpu'];
@@ -32,6 +40,8 @@ export class ControlsScene extends Phaser.Scene {
   private columns: Phaser.GameObjects.Container[] = [];
   private tray?: Phaser.GameObjects.Container;
   private padCount = -1;
+  /** Começo da área livre, abaixo do título. */
+  private top = 100;
   private prevPad: Array<{ l: boolean; r: boolean; a: boolean; b: boolean; x: boolean }> = [];
 
   constructor() {
@@ -42,7 +52,7 @@ export class ControlsScene extends Phaser.Scene {
   private level = 0;
 
   init(data: { mode?: Mode; devices?: DeviceId[]; level?: number }): void {
-    this.lastData = data;
+    this.lastData = { mode: data.mode, level: data.level, devices: data.devices };
     this.level = data.level ?? 0;
     this.mode = data.mode ?? 'story';
     this.columns = [];
@@ -50,7 +60,12 @@ export class ControlsScene extends Phaser.Scene {
     this.padCount = -1;
     this.prevPad = [];
     // Escolha guardada que não vale mais (ex.: teclado no celular sem teclado): volta ao padrão.
-    this.choice = data.devices && data.devices.every((d) => this.enabled(d)) ? data.devices : this.defaults();
+    this.choice = data.devices && data.devices.every((d) => this.enabled(d)) ? [...data.devices] : this.defaults();
+  }
+
+  /** Girou: mantém a troca feita aqui. Com a caixa do nome aberta, o giro espera. */
+  keep(): object | null {
+    return this.typing ? null : { devices: [...this.choice] };
   }
 
   private get players(): number {
@@ -95,19 +110,17 @@ export class ControlsScene extends Phaser.Scene {
   create(): void {
     // Ícones do Empório também aparecem no Loadout, que sempre vem depois desta tela.
     makeUpgradeIcons(this);
-    backdrop(this, 'ESCOLHA O CONTROLE');
+    this.top = backdrop(this, 'ESCOLHA O CONTROLE').top;
 
     const P = VIEW.portrait;
     const HH = this.scale.height;
-    this.add
-      .text(W / 2, P ? this.layout().help : 512, 'Controle não aparece? Conecte e aperte qualquer botão nele.  ·  Nome: ◀ ▶ ou ✎ (teclas N / M, botão X)', {
-        fontFamily: BODY_FONT,
-        fontSize: P ? '34px' : '18px',
-        color: '#fff7dc',
-        wordWrap: { width: P ? W - 100 : 1100 },
-        align: 'center',
-      })
-      .setOrigin(0.5);
+    const devices = 'Controle não aparece? Aperte um botão nele.';
+    hintFor(
+      this.add
+        .text(W / 2, P ? this.layout().help : this.roomy ? 519 : 512, '', { fontFamily: BODY_FONT, fontSize: P ? fpx(34) : fpx(18), color: '#fff7dc', wordWrap: { width: P ? W - 100 : 1100 }, align: 'center' })
+        .setOrigin(0.5),
+      { kb: devices, pad: devices, touch: 'Toque em ◀ ▶ para trocar. ✎ muda o nome.' },
+    );
 
     if (P) {
       hotkey(this, pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.7), 'ESC', PAD.B).setDepth(5);
@@ -172,26 +185,31 @@ export class ControlsScene extends Phaser.Scene {
     this.refresh();
   }
 
+  /** Tela pequena, de toque ou em pé: a placa do nome tem o tamanho do dedo. */
+  private get roomy(): boolean {
+    return VIEW.portrait || compact() || wantsTouchControls();
+  }
+
   /**
    * Em pé: painéis (1 ou 2), a dica e a bandeja de dispositivos, centralizados no espaço entre o
-   * título e os botões de baixo. A escala dos painéis deixa as setas ◀ ▶ dentro da tela.
+   * título e os botões de baixo. `air` = altura a mais de cada painel (px dele), quando sobra tela.
    */
-  private layout(): { sc: number; col: (i: number) => number; help: number; tray: number } {
+  private layout(): { sc: number; air: number; col: (i: number) => number; help: number; tray: number } {
     const HH = this.scale.height;
-    const top = 250;
-    const bottom = HH - 260;
-    // Dois jogadores: os dois painéis empilhados cabem na altura livre (descontando dica e bandeja).
-    const sc = Math.min(1.95, (W - 40) / 630, this.players === 1 ? 9 : (bottom - top - 420 - 50) / (2 * 340));
-    const colH = 340 * sc;
-    const gapCols = 50;
-    const colsH = this.players * colH + (this.players - 1) * gapCols;
-    const helpH = 120;
+    const bottom = HH - 240;
+    const helpH = Math.max(110, 34 / cssScale());
     const trayH = 112 * 1.6;
-    const gap = 60;
-    const total = colsH + gap + helpH + gap + trayH;
-    const start = top + Math.max(0, (bottom - top - total) / 2);
-    const help = start + colsH + gap + helpH / 2;
-    return { sc, col: (i) => start + colH / 2 + i * (colH + gapCols), help, tray: help + helpH / 2 + gap + trayH / 2 };
+    const gap = 50;
+    const n = this.players;
+    const room = bottom - this.top - (n - 1) * gap - gap - helpH - gap - trayH;
+    // Altura do painel = BASE_H * escala + a placa do nome (que não depende da escala).
+    const sc = Math.min(2.38, (room / n - tapSize(56)) / BASE_H, room / n / (BASE_H + PLATE_H));
+    const bare = BASE_H * sc + Math.max(tapSize(56), PLATE_H * sc);
+    const air = Phaser.Math.Clamp((room / n - bare) / sc, 0, 150);
+    const colH = bare + air * sc;
+    const start = this.top + Math.max(0, (room - n * colH) / 2);
+    const help = start + n * colH + (n - 1) * gap + gap + helpH / 2;
+    return { sc, air, col: (i) => start + colH / 2 + i * (colH + gap), help, tray: help + helpH / 2 + gap + trayH / 2 };
   }
 
   private refresh(): void {
@@ -209,44 +227,47 @@ export class ControlsScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const px = P ? W / 2 : this.players === 1 ? W / 2 : i === 0 ? W / 2 - 300 : W / 2 + 300;
     const L = P ? this.layout() : undefined;
-    const py = L ? L.col(i) : 300;
     const sc = L ? L.sc : 1;
+    const roomy = this.roomy;
+    // Placa do nome: 36 no computador; nas outras telas, do tamanho do dedo depois da escala.
+    const plateH = roomy ? Math.max(compact() ? 77 : PLATE_H, tapSize(56) / sc) : 36;
+    const air = L ? L.air : 0;
+    const h = roomy ? BASE_H + air + plateH : 340;
+    const py = L ? L.col(i) : roomy ? 112 + h / 2 : 300;
+    /** Altura a partir do topo do painel. */
+    const at = (y: number) => y - h / 2;
+    const artY = roomy ? at(134 + air * 0.45) : -30;
     const d = this.choice[i];
     const info = DEVICES[d];
-    const items: Phaser.GameObjects.GameObject[] = [panel(this, cx, cy, 500, 340)];
+    const items: Phaser.GameObjects.GameObject[] = [panel(this, cx, cy, 500, h)];
 
     let art: Phaser.GameObjects.Container;
     if (info.kind === 'keyboard') {
       const half = d === 'kb-left' ? 'left' : d === 'kb-right' ? 'right' : 'full';
-      art = keyboardArt(this, cx, cy - 30, half, PLAYER_TINT[i], PLAYER_TINT[i]);
+      art = keyboardArt(this, cx, artY, half, PLAYER_TINT[i], PLAYER_TINT[i]);
     } else if (info.kind === 'gamepad') {
-      art = gamepadArt(this, cx, cy - 26, PLAYER_TINT[i]);
+      art = gamepadArt(this, cx, artY + 4, PLAYER_TINT[i]);
     } else if (info.kind === 'gesture') {
-      art = gestureArt(this, cx, cy - 30, true);
+      art = gestureArt(this, cx, artY, true);
     } else if (info.kind === 'cpu') {
-      art = this.add.container(cx, cy - 34, [
+      art = this.add.container(cx, artY - 4, [
         this.add.image(0, 0, 'skull_avatar').setScale(0.5).setTint(0xffd0d0),
         this.add.text(0, 62, 'CPU', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5),
       ]);
     } else {
-      art = phoneArt(this, cx, cy - 30);
+      art = phoneArt(this, cx, artY);
     }
-    items.push(art);
-    items.push(playerBadge(this, cx - 210, cy - 132, i + 1));
+    items.push(art.setScale(1 + air / 1000));
+    items.push(playerBadge(this, cx - 210, at(38), i + 1));
+    const small = (base: number, min: number) => `${roomy ? scaledPx(base, sc, min, 2.2) : base}px`;
     items.push(
-      this.add
-        .text(cx, cy + 82, info.name, { fontFamily: FONT, fontSize: '26px', color: '#10223a' })
-        .setOrigin(0.5),
+      boxTr(this.add.text(cx, roomy ? at(229 + air) : 82, info.name, { fontFamily: FONT, fontSize: small(26, 11), color: '#10223a' }).setOrigin(0.5), 460),
+      boxTr(this.add.text(cx, roomy ? at(263 + air) : 116, info.detail, { fontFamily: BODY_FONT, fontSize: small(19, 12), color: '#3c5368' }).setOrigin(0.5), 470),
     );
-    items.push(
-      this.add
-        .text(cx, cy + 116, info.detail, { fontFamily: BODY_FONT, fontSize: '19px', color: '#3c5368' })
-        .setOrigin(0.5),
-    );
-    // Setas para trocar.
+    // Setas para trocar, dentro do painel: no versus, as do meio não encostam uma na outra.
     for (const dir of [-1, 1]) {
       const a = this.add
-        .text(cx + dir * 285, cy - 26, dir < 0 ? '◀' : '▶', {
+        .text(cx + dir * 212, artY + 4, dir < 0 ? '◀' : '▶', {
           fontFamily: FONT,
           fontSize: '46px',
           color: '#fff7dc',
@@ -254,40 +275,43 @@ export class ControlsScene extends Phaser.Scene {
           strokeThickness: 8,
         })
         .setOrigin(0.5)
-        .setPadding(16)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => this.cycle(i, dir));
-      items.push(a);
+        .setPadding({ x: 12, y: 16 });
+      const side = tapSize(56) / sc;
+      const hit = this.add.zone(a.x, a.y, Math.max(a.width, side), Math.max(a.height, side)).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycle(i, dir));
+      items.push(a, hit);
     }
     // Nome do jogador: ◀ padrão / Steam / novo ▶ e lápis para digitar (tecla N para o P1, M para o P2).
-    const ny = cy + 148;
+    const ny = roomy ? at(h - plateH / 2 - 14) : 148;
+    const pw = roomy ? 480 : 440;
     const plate = this.add.graphics();
-    plate.fillStyle(0x10223a, 1).fillRoundedRect(cx - 220, ny - 18, 440, 36, 10);
+    plate.fillStyle(0x10223a, 1).fillRoundedRect(cx - pw / 2, ny - plateH / 2, pw, plateH, 10);
     items.push(plate);
     const mode = nameMode(i);
     const tag = mode === 'steam' ? 'STEAM' : mode === 'temp' ? 'NOVO' : 'PADRÃO';
-    items.push(
-      this.add.text(cx - 206, ny, tag, { fontFamily: FONT, fontSize: '14px', color: '#8fd9ff' }).setOrigin(0, 0.5),
-      this.add.text(cx + 10, ny, playerName(i), { fontFamily: FONT, fontSize: '20px', color: '#fff7dc' }).setOrigin(0.5),
-    );
-    for (const dir of [-1, 1]) {
-      items.push(
-        this.add
-          .text(cx + dir * 120 + 10, ny, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: '18px', color: '#ffe066' })
-          .setOrigin(0.5)
-          .setPadding(10)
-          .setInteractive({ useHandCursor: true })
-          .on('pointerdown', () => this.cycleName(i, dir)),
-      );
+    // Do dedo: ◀ nome ▶ ✎, com a origem do nome em cima dele. No computador, tudo numa linha.
+    const half = Math.min(plateH, 99) / 2;
+    const pen = roomy ? pw / 2 - half : 196;
+    const prev = roomy ? -pw / 2 + half : -110;
+    const next = roomy ? pen - half * 2 - 8 : 130;
+    const mid = roomy ? (prev + next) / 2 : 10;
+    const room = roomy ? next - prev - half * 2 - 2 : 190;
+    const name = this.add.text(cx + mid, ny, playerName(i), { fontFamily: FONT, fontSize: roomy ? small(24, 12) : '20px', color: '#fff7dc' }).setOrigin(0.5);
+    const from = this.add.text(roomy ? cx + mid : cx - 206, ny, tag, { fontFamily: FONT, fontSize: small(14, 11), color: '#8fd9ff' }).setOrigin(roomy ? 0.5 : 0, 0.5);
+    boxTr(name, room);
+    boxTr(from, roomy ? room : 80);
+    if (roomy) {
+      from.setY(ny - name.height / 2);
+      name.setY(ny + from.height / 2);
     }
-    items.push(
-      this.add
-        .text(cx + 196, ny, '✎', { fontFamily: 'Arial, sans-serif', fontSize: '22px', color: '#ffe066' })
-        .setOrigin(0.5)
-        .setPadding(10)
-        .setInteractive({ useHandCursor: true })
-        .on('pointerdown', () => void this.typeName(i)),
-    );
+    items.push(from, name);
+    const knob = (x: number, label: string, font: string, size: number, act: () => void) => {
+      const t = this.add.text(cx + x, ny, label, { fontFamily: font, fontSize: `${size}px`, color: '#ffe066' }).setOrigin(0.5);
+      const side = roomy ? half * 2 : t.width + 20;
+      items.push(t, this.add.zone(cx + x, ny, side, roomy ? plateH : t.height + 20).setInteractive({ useHandCursor: true }).on('pointerdown', act));
+    };
+    knob(prev, '◀', FONT, roomy ? 28 : 18, () => this.cycleName(i, -1));
+    knob(next, '▶', FONT, roomy ? 28 : 18, () => this.cycleName(i, 1));
+    knob(pen, '✎', 'Arial, sans-serif', roomy ? 34 : 22, () => void this.typeName(i));
     return this.add.container(px, py, items).setScale(sc);
   }
 
@@ -295,7 +319,7 @@ export class ControlsScene extends Phaser.Scene {
   private buildTray(): Phaser.GameObjects.Container {
     const cy = 0;
     const P = VIEW.portrait;
-    const slots: Array<{ ids: DeviceId[]; label: string; art: (x: number, y: number, on: boolean) => Phaser.GameObjects.Container }> = [
+    const all: Array<{ ids: DeviceId[]; label: string; art: (x: number, y: number, on: boolean) => Phaser.GameObjects.Container }> = [
       {
         ids: this.mode === 'story' ? ['kb-full'] : ['kb-left', 'kb-right'],
         label: 'Teclado',
@@ -306,30 +330,31 @@ export class ControlsScene extends Phaser.Scene {
       { ids: ['touch'], label: 'Toque', art: (x, y, on) => phoneArt(this, x, y, on) },
       { ids: ['gesture'], label: 'Gestos/Mouse', art: (x, y, on) => gestureArt(this, x, y, on) },
     ];
+    // No toque, só o que está ligado: menos coisas e maiores.
+    const slots = wantsTouchControls() ? all.filter((s) => s.ids.some((id) => this.enabled(id))) : all;
+    const sc = P ? 1.6 : 0.9;
+    const step = slots.length < all.length ? Math.min(260, 750 / slots.length) : 150;
     const g = this.add.graphics();
-    const tw = 750;
+    const tw = step * slots.length;
     g.fillStyle(0x10223a, 0.9).fillRoundedRect(-tw / 2 - 4, cy - 52, tw + 8, 112, 22);
     g.fillStyle(0xe7eef2, 0.95).fillRoundedRect(-tw / 2, cy - 48, tw, 104, 18);
     const items: Phaser.GameObjects.GameObject[] = [g];
     slots.forEach((s, k) => {
-      const x = -tw / 2 + 75 + k * 150;
+      const x = -tw / 2 + step * (k + 0.5);
       const on = s.ids.some((id) => this.enabled(id));
       const art = s.art(x, cy - 10, on).setScale(0.3).setAlpha(on ? 1 : 0.4);
       items.push(art);
       items.push(
-        this.add
-          .text(x, cy + 34, s.label, {
-            fontFamily: FONT,
-            fontSize: '15px',
-            color: on ? '#10223a' : '#9aa3ad',
-          })
-          .setOrigin(0.5),
+        boxTr(this.add.text(x, cy + 34, s.label, { fontFamily: FONT, fontSize: `${scaledPx(15, sc, 11, 2)}px`, color: on ? '#10223a' : '#9aa3ad' }).setOrigin(0.5), step - 10),
       );
       // Números de quem escolheu este dispositivo.
       const owners = this.choice.map((c, i) => (s.ids.includes(c) ? i : -1)).filter((i) => i >= 0);
-      owners.forEach((o, n) => items.push(playerBadge(this, x - 40 + n * 26 + (owners.length === 1 ? 14 : 0), cy - 44, o + 1, 11)));
+      const r = this.roomy ? Phaser.Math.Clamp(Math.ceil(9.5 / (cssScale() * sc)), 11, 24) : 11;
+      // Tela pequena: número maior, dentro da bandeja, ao lado do desenho (P1 à esquerda, P2 à direita).
+      const spot = (o: number, n: number) => (this.roomy ? [x + (o ? 1 : -1) * (step / 2 - r - 8), cy - 48 + r + 8] : [x - 40 + n * 26 + (owners.length === 1 ? 14 : 0), cy - 44]);
+      owners.forEach((o, n) => items.push(playerBadge(this, spot(o, n)[0], spot(o, n)[1], o + 1, r)));
     });
-    return this.add.container(W / 2, P ? this.layout().tray : 584, items).setScale(P ? 1.6 : 0.9);
+    return this.add.container(W / 2, P ? this.layout().tray : this.roomy ? 590 : 584, items).setScale(sc);
   }
 
   /** ◀ ▶ no nome: padrão → Steam (se houver) → novo (abre a caixa para digitar). */

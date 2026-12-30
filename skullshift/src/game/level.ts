@@ -1,6 +1,8 @@
 import Phaser from 'phaser';
 import { say } from './buttons';
-import { noTr } from '../i18n';
+import { lang, noTr } from '../i18n';
+import { worldPx } from '../ui/fit';
+import { inputMode } from '../ui/hotkey';
 import { HOUSE_SPECS, drawHouse, houseWidth, type HouseDoor } from './houses';
 import { BODY_FONT, DEATH_Y, DEPTH, FLOOR_Y, GRASS_Y, H, TILE, W, WATER_Y } from '../config';
 import type { CharId, EnemyId, ItemId } from './characters';
@@ -402,7 +404,7 @@ export const LEVEL_1: LevelDef = {
     {
       segments: [[0, 13], [15, 3], [18, 2]],
       deco: [[6, 'rock1'], [11, 'rock2']],
-      sign: [1, 'ATAQUE na hora\ndo golpe: CONTRA!'],
+      sign: [1, 'ATACAR na hora\ndo golpe: CONTRA!'],
       enemies: [[16, 'lizard'], [9, 'gnoll']],
       storyItems: [[4, 'spear']],
       versusItems: [[9, 'bone']],
@@ -515,7 +517,7 @@ const VOL_R2: ScreenDef = {
 export const LEVEL_VOLCANO: LevelDef = {
   id: 'volcano',
   name: 'Bigorna do Minotauro',
-  intro: 'A forja do Minotauro Rubro. Cada portão só abre quando todos os inimigos caírem.',
+  intro: 'A forja do Minotauro Rubro. Derrote todos para abrir cada portão.',
   theme: 'volcano',
   tiles: 'tiles_volcano',
   clearToAdvance: true,
@@ -558,8 +560,12 @@ const STAIR_DASH: ScreenDef = {
   deco: [[1, 'dead_tree'], [16, 'rock1'], [19, 'skull_spike']],
   versusItems: [[17, 'harpoon']],
 };
+/** Placas com outra frase no toque (a tecla citada na placa não existe lá). */
+export const TOUCH_SIGN: Record<string, string> = {
+  'Derrotou? Vire ele.\nPasse a forma: tecla\nsob o retrato.': 'Derrotou? Vire ele.\nPASSA joga a forma\nao parceiro.',
+};
 const SIGN_JUMP = 'PULO DUPLO!\npule e, no ar,\npule de novo';
-const SIGN_DASH = 'CORRA!\n2× na direção e segure\n+ pulo duplo';
+const SIGN_DASH = 'CORRA! 2× na direção\ne segure. No fim,\npulo duplo.';
 
 /**
  * Fase 5 — o caminho até o Portão da Maré. Cada cenário pede uma combinação:
@@ -608,7 +614,7 @@ export const LEVEL_DOORS: LevelDef = {
   tiles: 'tilemap',
   winText: 'Você achou a saída do labirinto de portas!',
   screens: [
-    { segments: [[0, 19, 0], [19, 1, WALL]], sign: [4, 'A CASA ENGANA.\nSiga sempre a LUA.\n(PEGAR: entrar)'] },
+    { segments: [[0, 19, 0], [19, 1, WALL]], sign: [4, 'A CASA ENGANA.\nSiga a LUA.\nPEGAR: entrar.'] },
     { segments: [[0, 1, WALL], [1, 10, 0], [11, 3, 2], [14, 5, 0], [19, 1, WALL]], enemies: [[8, 'skull']] },
     { segments: [[0, 1, WALL], [1, 6, 0], [11, 8, 0], [19, 1, WALL]], floats: [[8, 2, 2]], sign: [5, 'Nem toda lua\ndiz a verdade.'], enemies: [[4, 'bat'], [15, 'skull']] },
     { segments: [[0, 1, WALL], [1, 4, 3], [5, 3, 1], [8, 11, 0], [19, 1, WALL]], enemies: [[11, 'skull'], [15, 'skull']] },
@@ -650,8 +656,8 @@ export const LEVEL_LIBRARY: LevelDef = {
   tiles: 'tilemap',
   winText: 'A chave girou na fechadura!',
   screens: [
-    { segments: [[0, 20, 0]], sign: [5, 'A SAÍDA ESTÁ TRANCADA.\nAche a CHAVE.'], enemies: [[15, 'skull']] },
-    { segments: [[0, 6, 0], [14, 6, 0]], sign: [2, 'GOLPEIE A ALAVANCA.\nA ponte some rápido!'] },
+    { segments: [[0, 20, 0]], sign: [5, 'PORTA TRANCADA.\nAche a CHAVE.'], enemies: [[15, 'skull']] },
+    { segments: [[0, 6, 0], [14, 6, 0]], sign: [2, 'Golpeie a ALAVANCA:\na ponte dura pouco!'] },
     { segments: [[0, 9, 0], [9, 2, WALL], [11, 9, 0]], enemies: [[3, 'skull'], [17, 'skull']] },
     { segments: [[0, 20, 0]], floats: [[4, 3, 2], [9, 3, 4], [14, 3, 2]], enemies: [[7, 'skull'], [17, 'skull']] },
     { segments: [[0, 4, 0], [12, 8, 0]] },
@@ -694,7 +700,7 @@ export const LEVEL_DARK: LevelDef = {
     { segments: [[0, 5, 0], [9, 3, 0], [15, 5, 0]] },
     { segments: [[0, 6, 0], [14, 6, 0]], floats: [[7, 2, 2], [11, 2, 2]], enemies: [[17, 'skull']] },
     { segments: [[0, 7, 0], [16, 4, 0]], floats: [[9, 2, 3], [12, 2, 3]], enemies: [[3, 'skull']] },
-    { segments: [[0, 20, 0]], sign: [10, 'A porta só abre com\nas 3 VELAS GRANDES acesas.'], enemies: [[6, 'skull']] },
+    { segments: [[0, 20, 0]], sign: [10, 'Acenda as 3 VELAS\nGRANDES e a porta\nabre.'], enemies: [[6, 'skull']] },
   ],
   haunt: {
     dark: true,
@@ -770,7 +776,7 @@ export const LEVEL_QUEEN: LevelDef = {
 export const LEVEL_CHASE: LevelDef = {
   id: 'chase',
   name: 'Fuga da Forja',
-  intro: 'Uma onda gigante de lava vem atrás! O chão desaba à frente dela: corra, pule, use a tirolesa.',
+  intro: 'Uma onda de lava vem atrás! Corra, pule e use a tirolesa.',
   theme: 'volcano',
   tiles: 'tiles_volcano',
   winText: 'Você escapou da onda de lava!',
@@ -814,7 +820,7 @@ export const LEVEL_WINDS: LevelDef = {
     [4, 7, 3],
   ],
   screens: [
-    { segments: [[0, 7, 0], [12, 8, 3]], deco: [[2, 'crystal']], sign: [3, 'VENTO! Entre na corrente\ne segure PULAR\npara planar.'] },
+    { segments: [[0, 7, 0], [12, 8, 3]], deco: [[2, 'crystal']], sign: [3, 'Entre no VENTO: sobe.\nSegure PULAR: plana.'] },
     { segments: [[0, 4, 3], [9, 3, 1], [16, 4, 4]], enemies: [[17, 'bee']] },
     { segments: [[0, 5, 4], [10, 3, 2], [16, 4, 0]], floats: [[13, 2, 3]] },
     { segments: [[0, 4, 0], [8, 3, 3], [15, 5, 1]], enemies: [[9, 'sgnome']] },
@@ -844,13 +850,13 @@ export const LEVEL_FLIGHT: LevelDef = {
 export const LEVEL_KEY1: LevelDef = {
   id: 'key1',
   name: 'Oficina da Chave',
-  intro: 'PEGAR levanta a chave dourada. Leve até a porta trancada. Há 3 presentes escondidos.',
+  intro: 'Leve a chave dourada até a porta. Há 3 presentes escondidos.',
   theme: 'shore',
   tiles: 'tiles_prairie',
   winText: 'A chave abriu a porta!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 4, 3]], sign: [3, 'PEGAR levanta a chave.\nLeve até a PORTA.\n↑ sobe a escada.'] },
-    { segments: [[0, 5, 0], [9, 11, 0]], floats: [[12, 2, 3]], sign: [2, 'Com a chave não dá\npara pulo duplo:\npise na MOITA ROSA.'] },
+    { segments: [[0, 20, 0]], floats: [[7, 4, 3]], sign: [3, 'PEGAR: levanta a\nchave. Leve à PORTA.\n▲ sobe a escada.'] },
+    { segments: [[0, 5, 0], [9, 11, 0]], floats: [[12, 2, 3]], sign: [2, 'Com a chave não há\npulo duplo: pise na\nMOITA ROSA.'] },
   ],
   puzzle: {
     key: [0, 9, 3],
@@ -871,7 +877,7 @@ export const LEVEL_KEY2: LevelDef = {
   tiles: 'tiles_cave',
   winText: 'Blocos no lugar, porta aberta!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[3, 2, 3], [16, 3, 3]], sign: [7, 'Agachado + PULAR:\nparada de mão\n(salto mais alto).'] },
+    { segments: [[0, 20, 0]], floats: [[3, 2, 3], [16, 3, 3]], sign: [7, 'Agachado + PULAR:\nsalto bem mais alto.'] },
     { segments: [[0, 20, 0]], floats: [[14, 2, 4]] },
   ],
   puzzle: {
@@ -935,7 +941,7 @@ export const LEVEL_KEY4: LevelDef = {
   tiles: 'tiles_forest',
   winText: 'O bosque abriu caminho!',
   screens: [
-    { segments: [[0, 7, 0], [12, 8, 0]], floats: [[1, 2, 3]], sign: [3, 'MACHADO: ATACAR\nna árvore a derruba\ne ela vira ponte.'] },
+    { segments: [[0, 7, 0], [12, 8, 0]], floats: [[1, 2, 3]], sign: [3, 'ATACAR na árvore:\nela cai e vira ponte.'] },
     { segments: [[0, 20, 0]], floats: [[8, 2, 3]], sign: [9, 'As ovelhas pastam\nlivres por aqui.'] },
   ],
   puzzle: {
@@ -957,7 +963,7 @@ export const LEVEL_KEY5: LevelDef = {
   tiles: 'tiles_forest',
   winText: 'Do alto da torre até a porta!',
   screens: [
-    { segments: [[0, 6, 0], [6, 3, 5], [9, 11, 0]], floats: [[13, 2, 3]], sign: [2, 'PICARETA: pule na\nparede e a caveira\nsobe sozinha.'] },
+    { segments: [[0, 6, 0], [6, 3, 5], [9, 11, 0]], floats: [[13, 2, 3]], sign: [2, 'PICARETA: pule na\nparede e suba\n2 blocos.'] },
     { segments: [[0, 4, 0], [4, 4, 3], [8, 3, 0], [11, 1, 5], [12, 8, 0]], floats: [[0, 3, 3]] },
   ],
   puzzle: {
@@ -975,7 +981,7 @@ export const LEVEL_KEY5: LevelDef = {
 export const LEVEL_GUN1: LevelDef = {
   id: 'gun1',
   name: 'Pradaria dos Ossos',
-  intro: 'Corrida e tiro! Segure ATACAR para disparar ossos. Os inimigos não param de chegar.',
+  intro: 'Corrida e tiro! Segure ATACAR para disparar ossos sem parar.',
   theme: 'shore',
   tiles: 'tiles_prairie',
   winText: 'Você atravessou a pradaria atirando!',
@@ -1035,7 +1041,7 @@ export const LEVEL_PRINCES: LevelDef = {
 export const LEVEL_PLANE: LevelDef = {
   id: 'plane',
   name: 'Duelo no Céu',
-  intro: 'Montado no príncipe aliado: ondas de inimigos e, no fim, o Diabrete Gigante em pessoa!',
+  intro: 'Montado no príncipe: ondas de inimigos e, no fim, o Diabrete Gigante!',
   theme: 'sky',
   ember: true,
   tiles: 'tiles_sky',
@@ -1050,7 +1056,7 @@ export const LEVEL_PLANE: LevelDef = {
 export const LEVEL_MAUSOLEUM: LevelDef = {
   id: 'mausoleum',
   name: 'Mausoléu do Xamã',
-  intro: 'Proteja a urna! Assombrações vêm dos dois lados. Se tocarem a urna 3 vezes, recomeça.',
+  intro: 'Proteja a urna dos dois lados! Três toques nela e recomeça.',
   theme: 'haunted',
   tiles: 'tilemap',
   winText: 'A urna está a salvo!',
@@ -1067,7 +1073,7 @@ export const LEVEL_MAUSOLEUM: LevelDef = {
 export const LEVEL_HOLLOW: LevelDef = {
   id: 'hollowtree',
   name: 'Árvore Oca',
-  intro: 'Uma árvore enorme, oca por dentro. Leve a chave até a porta lá no alto. Os 3 presentes valem ouro.',
+  intro: 'Uma árvore oca. Leve a chave até a porta, lá no alto.',
   theme: 'shore',
   tiles: 'tiles_forest',
   secret: true,
@@ -1099,7 +1105,7 @@ const BONUS_PLANS: Array<Pick<LevelDef, 'screens' | 'puzzle'>> = [
   },
   {
     screens: [
-      { segments: [[0, 10, 0], [12, 8, 1]], floats: [[4, 3, 3], [15, 3, 4]], sign: [2, 'Área bônus!\nA chave está lá no fim.'] },
+      { segments: [[0, 10, 0], [12, 8, 1]], floats: [[4, 3, 3], [15, 3, 4]], sign: [2, 'Área bônus!\nA chave está no fim.'] },
       { segments: [[0, 20, 0]], floats: [[6, 3, 2], [12, 3, 4]] },
     ],
     puzzle: { key: [1, 13, 4], door: [0, 3, 0], gifts: [[0, 5, 3], [0, 16, 4], [1, 7, 2]], ladders: [[1, 13, 0, 4]], springs: [[0, 13, 1]] },
@@ -1133,10 +1139,10 @@ function bonusLevel(id: string, name: string, intro: string, winText: string, ti
 
 /** Áreas bônus dos outros mundos (uma por mundo, como a Árvore Oca). */
 export const BONUS_LEVELS: LevelDef[] = [
-  bonusLevel('sheeppen', 'Curral Esquecido', 'Um curral vazio no meio do capim. Alguém deixou presentes para as ovelhas que nunca voltaram.', 'O curral guardava ouro!', 'tiles_prairie', 'shore', 1, { area: 'pradaria', after: 'farm', landmark: 'bld_yellow_barracks', scale: 0.4 }, [[17, 'bush']]),
+  bonusLevel('sheeppen', 'Curral Esquecido', 'Um curral vazio no capim. Alguém deixou presentes para ovelhas que nunca voltaram.', 'O curral guardava ouro!', 'tiles_prairie', 'shore', 1, { area: 'pradaria', after: 'farm', landmark: 'bld_yellow_barracks', scale: 0.4 }, [[17, 'bush']]),
   bonusLevel('sunkenhut', 'Cabana Afundada', 'Uma cabana de lagarto meio afundada no pântano. Lá dentro, ainda seco, um baú.', 'A cabana guardava ouro!', 'tiles_swamp', 'shore', 2, { area: 'lagoa', after: 'fisherman', landmark: 'bld_black_house1', scale: 0.45 }, [[18, 'dead_tree']]),
   bonusLevel('cocoonhall', 'Salão dos Casulos', 'Casulos pendurados até o teto. Nem todos guardam aranhas: alguns guardam tesouros.', 'Os casulos guardavam ouro!', 'tiles_cave', 'cave', 0, { area: 'teias', after: 'darkcave', landmark: 'cocoon', scale: 1.4 }, [[17, 'rock2']]),
-  bonusLevel('obsidianvault', 'Cofre de Obsidiana', 'Um cofre escavado no vidro negro do vulcão. O Minotauro guardava o que não queria ver.', 'O cofre guardava ouro!', 'tiles_volcano', 'volcano', 1, { area: 'forja', after: 'geysers', landmark: 'map_volcano', scale: 0.175 }, [[17, 'rock1']]),
+  bonusLevel('obsidianvault', 'Cofre de Obsidiana', 'Um cofre no vidro negro do vulcão. O Minotauro guardava o que não queria ver.', 'O cofre guardava ouro!', 'tiles_volcano', 'volcano', 1, { area: 'forja', after: 'geysers', landmark: 'map_volcano', scale: 0.175 }, [[17, 'rock1']]),
   bonusLevel('mushroomring', 'Roda de Cogumelos', 'Uma roda de cogumelos que os gnomos juram ser encantada. Pule nos grandes.', 'A roda guardava ouro!', 'tiles_forest', 'shore', 2, { area: 'bosque', after: 'treetops', landmark: 'mushroom', scale: 1.6 }, [[17, 'tree']]),
   bonusLevel('goldpocket', 'Bolsão de Ouro', 'Um bolsão de ouro que nenhum goblin achou. Ainda.', 'O bolsão era seu!', 'tiles_mine', 'cave', 0, { area: 'minas', after: 'goldvein', landmark: 'gold_stone_big', scale: 0.6 }, [[17, 'gold']]),
   bonusLevel('cloudnest', 'Ninho nas Nuvens', 'Um ninho enorme no meio da brasa. Quem o deixou ali voou para longe.', 'O ninho guardava ouro!', 'tiles_sky', 'sky', 1, { area: 'ceu', after: 'firewinds', landmark: 'bld_red_tower', scale: 0.4 }),
@@ -1147,7 +1153,7 @@ export const BONUS_LEVELS: LevelDef[] = [
 export const LEVEL_RETRO: LevelDef = {
   id: 'retro',
   name: 'Desenho Perdido (1930)',
-  intro: 'Um rolo de filme antigo... A caveira entrou num desenho de 1930! Segure ATACAR para atirar.',
+  intro: 'A caveira entrou num desenho de 1930! Segure ATACAR para atirar.',
   theme: 'shore',
   tiles: 'tilemap',
   winText: 'FIM. (O desenho perdido foi salvo.)',
@@ -1171,7 +1177,7 @@ export const LEVEL_RETRO: LevelDef = {
 export const LEVEL_CRABS: LevelDef = {
   id: 'crabs',
   name: 'Praia dos Caranguejos',
-  intro: 'Um caranguejo fugiu com a chave! Acerte-o para a chave cair e leve-a até a porta.',
+  intro: 'Um caranguejo fugiu com a chave! Bata nele e leve-a até a porta.',
   theme: 'shore',
   tiles: 'tiles_sand',
   winText: 'A porta da praia abriu!',
@@ -1193,7 +1199,7 @@ export const LEVEL_CRABS: LevelDef = {
   },
   screens: [
     { segments: [[0, 8, 0], [10, 10, 0]], floats: [[5, 3, 2]], deco: [[1, 'tree'], [18, 'rock1']] },
-    { segments: [[0, 20, 0]], floats: [[3, 3, 2], [14, 3, 3]], deco: [[1, 'rock2'], [19, 'tree']], sign: [2, 'Acerte o caranguejo: a chave cai!'] },
+    { segments: [[0, 20, 0]], floats: [[3, 3, 2], [14, 3, 3]], deco: [[1, 'rock2'], [19, 'tree']], sign: [2, 'Bata no caranguejo:\na chave cai!'] },
     { segments: [[0, 6, 0], [6, 4, 1], [10, 4, 2], [16, 4, 2]], floats: [[14, 2, 3]], deco: [[2, 'skull_spike']] },
   ],
   storyStart: [0, 2],
@@ -1223,7 +1229,7 @@ export const LEVEL_HIGHTIDE: LevelDef = {
       floats: [[12, 2, 2]],
       deco: [[1, 'tree'], [16, 'rock1']],
       enemies: [[18, 'lizard_sand']],
-      sign: [3, 'A maré sobe! Fique no alto quando ela vier.'],
+      sign: [3, 'A maré vai subir:\nfique no alto!'],
     },
     { segments: [[0, 3, 1], [3, 6, 0], [11, 4, 0], [15, 5, 1]], floats: [[6, 2, 2]], deco: [[17, 'tree']], enemies: [[5, 'lizard_tide'], [13, 'gnoll_wreck']] },
     {
@@ -1322,7 +1328,7 @@ export const LEVEL_DECK: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[1, 'barrel']], enemies: [[18, 'goblin_pirate']], sign: [3, 'Balas de canhão: pule ou defenda!'] },
+    { segments: [[0, 6, 0], [8, 12, 1]], floats: [[6, 2, 1]], deco: [[1, 'barrel']], enemies: [[18, 'goblin_pirate']], sign: [3, 'Bala de canhão:\npule ou defenda!'] },
     { segments: [[0, 20, 1]], floats: [[5, 3, 3], [12, 3, 3]], enemies: [[8, 'goblin_bomber'], [15, 'goblin_pirate']] },
     { segments: [[0, 8, 1], [8, 4, 2], [12, 8, 1]], floats: [[16, 3, 3]], enemies: [[5, 'goblin_pirate'], [10, 'goblin_bomber'], [17, 'goblin_pirate']] },
     { segments: [[0, 6, 1], [9, 11, 1]], floats: [[7, 1, 2]], enemies: [[12, 'goblin_bomber'], [16, 'goblin_pirate']] },
@@ -1336,7 +1342,7 @@ export const LEVEL_DECK: LevelDef = {
 export const LEVEL_UNDERSEA: LevelDef = {
   id: 'undersea',
   name: 'Caverna Submarina',
-  intro: 'Debaixo d\'água a caveira vira Tubarão! ↑ (ou PULAR) sobe, ▼ desce. Cuidado com as águas-vivas.',
+  intro: 'Na água você vira Tubarão! PULAR sobe, ▼ desce.',
   theme: 'cave',
   tiles: 'tiles_cave',
   winText: 'Você atravessou a caverna submarina!',
@@ -1371,7 +1377,7 @@ export const LEVEL_UNDERSEA: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [6, 2, 3], [8, 12, 0]], deco: [[2, 'rock2']], enemies: [[16, 'shark_coral']], sign: [2, '↑ ou PULAR sobe · ▼ desce'] },
+    { segments: [[0, 6, 0], [6, 2, 3], [8, 12, 0]], deco: [[2, 'rock2']], enemies: [[16, 'shark_coral']], sign: [2, 'PULAR: sobe.\n▼: desce.'] },
     { segments: [[0, 4, 0], [4, 2, 4], [6, 8, 0], [14, 2, 3], [16, 4, 0]], enemies: [[18, 'shark_hammer']] },
     { segments: [[0, 3, 0], [3, 3, 3], [6, 6, 0], [12, 2, 4], [14, 6, 0]], enemies: [[9, 'shark_coral'], [17, 'lizard_tide']] },
     { segments: [[0, 5, 0], [5, 2, 4], [7, 6, 0], [13, 3, 2], [16, 4, 0]], enemies: [[10, 'shark_hammer'], [17, 'shark_coral']] },
@@ -1385,7 +1391,7 @@ export const LEVEL_UNDERSEA: LevelDef = {
 export const LEVEL_FLOODGATES: LevelDef = {
   id: 'floodgates',
   name: 'Comportas do Farol',
-  intro: 'Golpeie as alavancas: maré alta faz os caixotes subirem; maré baixa abre os caminhos de baixo.',
+  intro: 'Alavancas mudam a maré: a alta ergue caixotes, a baixa abre caminhos.',
   theme: 'shore',
   tiles: 'tiles_sand',
   winText: 'O farol iluminou o caminho!',
@@ -1407,7 +1413,7 @@ export const LEVEL_FLOODGATES: LevelDef = {
     lighthouse: [0, 16, 0],
   },
   screens: [
-    { segments: [[0, 6, 0], [6, 2, 1], [12, 8, 0]], deco: [[1, 'tree']], sign: [2, 'Alavanca: maré alta / maré baixa'] },
+    { segments: [[0, 6, 0], [6, 2, 1], [12, 8, 0]], deco: [[1, 'tree']], sign: [2, 'A ALAVANCA sobe\ne baixa a maré.'] },
     { segments: [[0, 3, 0], [7, 13, 4]], floats: [[1, 2, 1]], enemies: [[14, 'goblin_pirate']] },
     { segments: [[0, 4, 4], [4, 10, 0], [14, 6, 2]], floats: [[7, 2, 2]], enemies: [[10, 'lizard_tide']] },
     { segments: [[0, 4, 2], [7, 13, 4]], deco: [[18, 'tree']], enemies: [[15, 'gnoll_wreck']] },
@@ -1420,7 +1426,7 @@ export const LEVEL_FLOODGATES: LevelDef = {
 export const LEVEL_MASTS: LevelDef = {
   id: 'masts',
   name: 'Navio Pirata: Mastros',
-  intro: 'O convés afundou no meio. Atravesse pelas vergas e pelos cestos de gávea, lá no alto!',
+  intro: 'O convés afundou no meio. Atravesse pelo alto dos mastros!',
   theme: 'shore',
   tiles: 'tiles_ship',
   winText: 'Você dominou os mastros!',
@@ -1465,7 +1471,7 @@ export const LEVEL_MASTS: LevelDef = {
 export const LEVEL_REEF: LevelDef = {
   id: 'reef',
   name: 'Recife de Coral',
-  intro: 'Corais de fogo queimam, águas-vivas boiam e a maré não para. O último passo antes do Rei.',
+  intro: 'Corais que queimam e a maré que não para. Depois daqui, o Rei.',
   theme: 'shore',
   tiles: 'tiles_sand',
   winText: 'O recife ficou para trás. O Rei espera!',
@@ -1730,7 +1736,7 @@ export const LEVEL_WINDMILL: LevelDef = {
     [3, 10, 2],
   ],
   screens: [
-    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'windmill']], enemies: [[19, 'gnoll_hunter']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
+    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], deco: [[2, 'windmill']], enemies: [[19, 'gnoll_hunter']], sign: [3, 'Entre no VENTO: sobe.\nSegure PULAR: plana.'] },
     { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], deco: [[17, 'windmill']], enemies: [[15, 'gnoll']], sign: [13, 'Moinho de ossos.\nNão pergunte.'] },
     { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[10, 'gnoll_hunter'], [18, 'gnoll_stalker']] },
     { segments: [[0, 4, 0], [14, 6, 1]], floats: [[8, 2, 5]], enemies: [[17, 'gnoll_brute']] },
@@ -1744,7 +1750,7 @@ export const LEVEL_WINDMILL: LevelDef = {
 export const LEVEL_GNOLLKING: LevelDef = {
   id: 'gnollking',
   name: 'Covil do Rei Gnoll',
-  intro: 'O Rei Gnoll guarda o segundo fragmento. Ele salta, uiva e joga um osso do tamanho de um tronco!',
+  intro: 'O Rei Gnoll guarda o segundo fragmento. Ele salta, uiva e joga ossos!',
   theme: 'shore',
   tiles: 'tiles_prairie',
   winText: 'O Rei Gnoll caiu! Fragmento da coroa recuperado!',
@@ -1816,7 +1822,7 @@ export const LEVEL_DARKCAVE: LevelDef = {
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[10, 'spider_jumper'], [16, 'bat']] },
     { segments: [[0, 5, 0], [7, 3, 2], [12, 8, 0]], floats: [[10, 2, 3]], enemies: [[15, 'spider_web']] },
     { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'bat_vampire'], [16, 'spider_jumper']] },
-    { segments: [[0, 20, 0]], enemies: [[8, 'spider_widow']], sign: [12, 'A saída só abre com\nas 3 TOCHAS GRANDES acesas.'] },
+    { segments: [[0, 20, 0]], enemies: [[8, 'spider_widow']], sign: [12, 'Acenda as 3 TOCHAS\nGRANDES e a saída\nabre.'] },
   ],
   haunt: {
     dark: true,
@@ -1922,9 +1928,9 @@ export const LEVEL_EGGS: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[14, 3, 3]], sign: [2, 'A chave está no ninho,\nlá em cima.'] },
+    { segments: [[0, 20, 0]], floats: [[14, 3, 3]], sign: [2, 'A chave está no\nninho, lá em cima.'] },
     { segments: [[0, 6, 0], [6, 4, 3], [10, 10, 0]], floats: [[2, 3, 3]] },
-    { segments: [[0, 20, 0]], floats: [[12, 3, 3]], sign: [3, 'Solte a chave (PEGAR),\ngolpeie a alavanca\ne pegue de novo.'] },
+    { segments: [[0, 20, 0]], floats: [[12, 3, 3]], sign: [3, 'PEGAR: solte a chave.\nBata na alavanca e\npegue de novo.'] },
   ],
   storyStart: [0, 2],
   versusStart: [3, 16],
@@ -1940,7 +1946,7 @@ export const LEVEL_FORGEGATE: LevelDef = {
   ...VOLC,
   id: 'forgegate',
   name: 'Portões da Forja',
-  intro: 'A montanha de fogo. Gêiseres borbulham antes de soltar a coluna de fogo: espere passar!',
+  intro: 'A montanha de fogo. Gêiser borbulhando? Espere o fogo passar!',
   winText: 'Você passou pelos portões da forja!',
   field: {
     geysers: [
@@ -1968,7 +1974,7 @@ export const LEVEL_LAVATIDE: LevelDef = {
   ...VOLC,
   id: 'lavatide',
   name: 'Maré de Lava',
-  intro: 'A lava sobe e desce como maré. Quando ela vier, fique no alto ou em cima do basalto!',
+  intro: 'A lava sobe como maré. Fique no alto ou em cima do basalto!',
   winText: 'Você venceu a maré de lava!',
   sea: {
     tide: { high: 80, hold: 4500, move: 2400, warn: 'A LAVA VAI SUBIR!' },
@@ -2001,7 +2007,7 @@ export const LEVEL_GEYSERS: LevelDef = {
   ...VOLC,
   id: 'geysers',
   name: 'Gêiseres de Fogo',
-  intro: 'Os gêiseres disparam em sequência. Observe o ritmo e passe entre as colunas de fogo.',
+  intro: 'Os gêiseres disparam em sequência. Pegue o ritmo e passe.',
   winText: 'Nem um chamuscado!',
   field: {
     geysers: [
@@ -2037,7 +2043,7 @@ export const LEVEL_FORGEGUN: LevelDef = {
   ...VOLC,
   id: 'forgegun',
   name: 'Tiro na Forja',
-  intro: 'Corrida e tiro! Diabretes, minotauros de lava e lagartos de magma vêm sem parar.',
+  intro: 'Corrida e tiro! Diabretes, minotauros e lagartos de fogo.',
   winText: 'A forja foi limpa a tiros!',
   gun: { spawns: ['imp', 'minotaur_lava', 'lizard_magma'] as CharId[], every: 2000 },
   field: { geysers: [[2, 10, 0, 2600]] },
@@ -2055,7 +2061,7 @@ export const LEVEL_OBSIDIAN: LevelDef = {
   ...VOLC,
   id: 'obsidian',
   name: 'Ponte de Obsidiana',
-  intro: 'Lajes de obsidiana afundam na lava logo depois de pisadas. E os canhões da forja não param.',
+  intro: 'As lajes afundam na lava depois de pisadas. Cuidado com os canhões.',
   winText: 'Você atravessou a ponte de obsidiana!',
   sea: {
     plankTex: 'obsidian_plank',
@@ -2096,7 +2102,7 @@ export const LEVEL_ANVIL: LevelDef = {
   ...VOLC,
   id: 'anvil',
   name: 'Bigorna do Ferreiro',
-  intro: 'Pedras de ouro bloqueiam a oficina. Use o MARTELO (no ar, ▼ + ATACAR) e leve a chave até a porta.',
+  intro: 'Quebre as pedras de ouro: no ar, ▼ + ATACAR. Depois, chave e porta.',
   winText: 'A porta da oficina abriu!',
   puzzle: {
     key: [1, 8, 3],
@@ -2126,7 +2132,7 @@ export const LEVEL_MAGMA: LevelDef = {
   ...VOLC,
   id: 'magma',
   name: 'Coração de Magma',
-  intro: 'O coração da montanha. Cada portão só abre quando todos os inimigos dela caírem.',
+  intro: 'O coração da montanha. Derrote todos para abrir cada portão.',
   winText: 'O caminho até o Minotauro está aberto!',
   clearToAdvance: true,
   field: {
@@ -2154,12 +2160,12 @@ export const LEVEL_WOODS: LevelDef = {
   ...WOOD,
   id: 'woods',
   name: 'Entrada do Bosque',
-  intro: 'O bosque dos gnomos. Eles atiram bolotas com estilingue e rolam toras ladeira abaixo.',
+  intro: 'O bosque dos gnomos. Eles atiram bolotas e rolam toras.',
   winText: 'Você entrou no bosque!',
   field: { boulderTex: 'log_roll', boulders: [[2, 15, 1, -1, 4200]] },
   screens: [
     // R2-09 (R4-03): gnomo no tile 18, fora do alcance de quem está na borda do vão (cópia da correção da road).
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'tree'], [6, 'bush'], [17, 'tree']], enemies: [[18, 'sgnome']], sign: [3, 'Bosque dos Gnomos.\nCuidado com as bolotas!'] },
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[1, 'tree'], [6, 'bush'], [17, 'tree']], enemies: [[18, 'sgnome']], sign: [3, 'Bosque dos Gnomos.\nCuidado: bolotas!'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[14, 'tree']], enemies: [[8, 'sgnome_red'], [16, 'goblin']] },
     { segments: [[0, 8, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], deco: [[3, 'tree']], enemies: [[12, 'sgnome']] },
     { segments: [[0, 5, 0], [7, 6, 0], [15, 5, 0]], floats: [[5, 2, 2], [13, 2, 2]], deco: [[9, 'bush']], enemies: [[9, 'sgnome_red'], [17, 'sgnome']] },
@@ -2171,7 +2177,7 @@ export const LEVEL_MUSHROOMS: LevelDef = {
   ...WOOD,
   id: 'mushrooms',
   name: 'Cogumelos Saltitantes',
-  intro: 'Paredes altas demais para pular? Caia em cima dos cogumelos: eles te lançam lá no alto!',
+  intro: 'Parede alta demais? Caia num cogumelo: ele te lança lá no alto!',
   winText: 'Que pulos!',
   field: {
     mushrooms: [
@@ -2279,7 +2285,7 @@ export const LEVEL_MOSS: LevelDef = {
     // Misturando poderes: canal largo (lagarto nada) e paredão (aranha escala). A caixa de
     // reserva guarda a forma anterior; cada objeto aparece logo antes do seu desafio.
     { segments: [[0, 5, 0], [16, 4, 0]], storyItems: [[2, 'crest']], deco: [[18, 'bush']], enemies: [[18, 'sgnome_moss']], sign: [3, 'Água funda demais:\nvire lagarto e nade!'] },
-    { segments: [[0, 9, 0], [9, 11, 5]], storyItems: [[4, 'web']], enemies: [[15, 'sgnome_red']], sign: [6, 'Paredão: a aranha\nescala. A caixa\nguarda o lagarto.'] },
+    { segments: [[0, 9, 0], [9, 11, 5]], storyItems: [[4, 'web']], enemies: [[15, 'sgnome_red']], sign: [6, 'Vire aranha e suba.\nO lagarto fica na\ncaixa RESERVA.'] },
     { segments: [[0, 20, 0]], deco: [[8, 'bush'], [15, 'tree']], enemies: [[6, 'sgnome_moss'], [10, 'sgnome_moss'], [14, 'sgnome_red']] },
   ],
 };
@@ -2326,7 +2332,7 @@ export const LEVEL_MINEENTRY: LevelDef = {
   ...MINE,
   id: 'mineentry',
   name: 'Boca da Mina',
-  intro: 'As minas dos goblins. Tochas, ouro e pedras soltas no teto: olhe a poeira caindo!',
+  intro: 'As minas dos goblins. Poeira caindo do teto avisa: lá vem pedra!',
   winText: 'Você entrou nas minas!',
   field: {
     rockfall: [
@@ -2337,7 +2343,7 @@ export const LEVEL_MINEENTRY: LevelDef = {
   },
   screens: [
     // R2-09 (R4-03): goblin da tocha no tile 18, fora do alcance de quem está na borda do vão (cópia da correção da road).
-    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[3, 'gold'], [16, 'gold']], enemies: [[18, 'torchgob']], sign: [3, 'Poeira caindo do teto:\nlá vem pedra!'] },
+    { segments: [[0, 9, 0], [11, 9, 0]], deco: [[3, 'gold'], [16, 'gold']], enemies: [[18, 'torchgob']], sign: [3, 'Poeira no teto:\nlá vem pedra!'] },
     { segments: [[0, 6, 0], [6, 3, 1], [11, 9, 0]], deco: [[14, 'gold']], hangers: [9], enemies: [[16, 'torchgob_blue']] },
     { segments: [[0, 8, 0], [10, 4, 1], [16, 4, 0]], floats: [[8, 2, 2]], enemies: [[12, 'torchgob']] },
     { segments: [[0, 5, 0], [7, 6, 0], [15, 5, 0]], floats: [[5, 2, 2], [13, 2, 2]], enemies: [[9, 'torchgob_miner'], [17, 'bat']] },
@@ -2370,7 +2376,7 @@ export const LEVEL_CAVEIN: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 20, 0]], deco: [[2, 'gold']], enemies: [[17, 'torchgob']], sign: [5, 'Poeira caindo do teto:\na pedra vem logo atrás!'] },
+    { segments: [[0, 20, 0]], deco: [[2, 'gold']], enemies: [[17, 'torchgob']], sign: [5, 'Caiu poeira? A pedra\nvem logo atrás!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[18, 'torchgob_miner']] },
     { segments: [[0, 4, 0], [6, 8, 0], [16, 4, 0]], floats: [[4, 2, 2], [14, 2, 2]], enemies: [[17, 'torchgob_blue']] },
     { segments: [[0, 20, 0]], floats: [[6, 3, 3], [12, 3, 3]], enemies: [[18, 'torchgob']] },
@@ -2389,7 +2395,7 @@ export const LEVEL_DARKMINE: LevelDef = {
     { segments: [[0, 4, 0], [6, 2, 1], [9, 3, 2], [14, 6, 0]], enemies: [[10, 'torchgob_blue'], [17, 'torchgob_miner']] },
     { segments: [[0, 5, 0], [7, 3, 2], [12, 8, 0]], floats: [[10, 2, 3]], enemies: [[15, 'torchgob_miner']] },
     { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'troll_cave'], [16, 'torchgob']] },
-    { segments: [[0, 20, 0]], enemies: [[8, 'torchgob_chief']], sign: [12, 'A saída só abre com\nas 3 TOCHAS GRANDES acesas.'] },
+    { segments: [[0, 20, 0]], enemies: [[8, 'torchgob_chief']], sign: [12, 'Acenda as 3 TOCHAS\nGRANDES e a saída\nabre.'] },
   ],
   haunt: {
     dark: true,
@@ -2665,7 +2671,7 @@ export const LEVEL_FISHERMAN: LevelDef = {
   ...SWAMP,
   id: 'fisherman',
   name: 'Casa do Pescador',
-  intro: 'A chave da casa do pescador sumiu com um caranguejo do brejo. Acerte-o e leve a chave!',
+  intro: 'Um caranguejo do brejo levou a chave da casa. Bata nele!',
   winText: 'A porta do pescador abriu!',
   puzzle: {
     key: [1, 10, 0],
@@ -2697,7 +2703,7 @@ export const LEVEL_DEEPLAGOON: LevelDef = {
   ...SWAMP,
   id: 'deeplagoon',
   name: 'Fundo da Lagoa',
-  intro: 'No fundo da lagoa, a caveira vira Lagarto e nada livre. ↑ (ou PULAR) sobe, ▼ desce.',
+  intro: 'Na lagoa você vira Lagarto e nada. PULAR sobe, ▼ desce.',
   winText: 'Você atravessou o fundo da lagoa!',
   undersea: true,
   underseaAs: 'lizard',
@@ -2722,7 +2728,7 @@ export const LEVEL_DEEPLAGOON: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 6, 0], [6, 2, 3], [8, 12, 0]], enemies: [[16, 'lizard_tide']], sign: [2, '↑ ou PULAR sobe · ▼ desce'] },
+    { segments: [[0, 6, 0], [6, 2, 3], [8, 12, 0]], enemies: [[16, 'lizard_tide']], sign: [2, 'PULAR: sobe.\n▼: desce.'] },
     { segments: [[0, 4, 0], [4, 2, 4], [6, 8, 0], [14, 2, 3], [16, 4, 0]], enemies: [[18, 'lizard_poison']] },
     { segments: [[0, 3, 0], [3, 3, 3], [6, 6, 0], [12, 2, 4], [14, 6, 0]], enemies: [[9, 'lizard_tide']] },
     { segments: [[0, 5, 0], [5, 2, 4], [7, 6, 0], [13, 3, 2], [16, 4, 0]], enemies: [[17, 'lizard_poison']] },
@@ -2789,7 +2795,7 @@ export const LEVEL_LIZARDKING: LevelDef = {
   ...SWAMP,
   id: 'lizardking',
   name: 'Trono do Rei Lagarto',
-  intro: 'O Rei Lagarto nunca dorme. Ele cospe veneno, estica a língua e salta espalhando poças.',
+  intro: 'O Rei Lagarto nunca dorme. Cuidado com o veneno e a língua.',
   winText: 'O Rei Lagarto caiu! Fragmento da coroa recuperado!',
   screens: [
     { segments: [[0, 8, 0], [10, 10, 0]], deco: [[2, 'dead_tree']], enemies: [[14, 'lizard_poison'], [18, 'lizard']] },
@@ -2811,7 +2817,7 @@ export const LEVEL_EMBERCLOUDS: LevelDef = {
   ...EMBER,
   id: 'emberclouds',
   name: 'Nuvens de Brasa',
-  intro: 'Nuvens em brasa se desfazem logo depois de pisadas. E cair daqui é cair no vazio.',
+  intro: 'As nuvens em brasa somem depois de pisadas. Não caia no vazio.',
   winText: 'Você atravessou as nuvens de brasa!',
   sea: {
     plankTex: 'cloud_plank',
@@ -2913,7 +2919,7 @@ export const LEVEL_FIREWINDS: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], enemies: [[19, 'imp']], sign: [3, 'Entre no vento para subir.\nSegure PULAR para planar.'] },
+    { segments: [[0, 7, 0], [13, 7, 1]], floats: [[10, 2, 4]], enemies: [[19, 'imp']], sign: [3, 'Entre no VENTO: sobe.\nSegure PULAR: plana.'] },
     { segments: [[0, 4, 1], [12, 8, 0]], floats: [[8, 3, 4]], enemies: [[16, 'bee_ember']] },
     { segments: [[0, 5, 0], [9, 3, 2], [16, 4, 0]], enemies: [[18, 'imp']] },
     { segments: [[0, 4, 0], [14, 6, 1]], floats: [[8, 2, 5]], enemies: [[17, 'bee_storm']] },
@@ -2966,7 +2972,7 @@ export const LEVEL_SKYKEY: LevelDef = {
   ...EMBER,
   id: 'skykey',
   name: 'Cofre das Nuvens',
-  intro: 'O cofre dos diabretes. Leve a chave pelas ilhas, pulando nas moitas rosa e usando a alavanca de cor.',
+  intro: 'O cofre dos diabretes. Use as moitas rosa e a alavanca de cor.',
   winText: 'O cofre das nuvens abriu!',
   puzzle: {
     key: [1, 8, 3],
@@ -3200,8 +3206,8 @@ const P_SHORE = { theme: 'shore' as const, tiles: 'tilemap' };
 export const PROLOGUE_LEVELS: LevelDef[] = [
   // O básico como caveira: pulos, degraus, defesa contra osso, contra-ataque e vãos largos.
   dream('p_vila', 'O Despertar', 'A Vila dos Ossos. Um sino toca, e alguém chama pelo teu nome.', P_SHORE, 'skull', 'pradaria', undefined, [
-    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[2, 'bush'], [17, 'tree']], enemies: [[16, 'goblin']], sign: [3, 'ATACAR golpeia.\nDEFESA segura o golpe.'] },
-    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'DEFESA: segure o botão.\nATACAR bem na hora\ndo golpe: CONTRA!'] },
+    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[2, 'bush'], [17, 'tree']], enemies: [[16, 'goblin']], sign: [3, 'ATACAR golpeia.\nDEFENDER bloqueia.'] },
+    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'Segure DEFENDER.\nATACAR na hora do\ngolpe: CONTRA!'] },
     { segments: [[0, 4, 0], [4, 2, 1], [6, 2, 2], [8, 2, 3], [12, 8, 0]], floats: [[10, 2, 2]], deco: [[16, 'tree']], enemies: [[15, 'goblin']] },
     { segments: [[0, 6, 0], [9, 4, 0], [16, 4, 0]], deco: [[2, 'rock2']], enemies: [[11, 'gnoll']] },
     { segments: [[0, 20, 0]], deco: [[3, 'house'], [12, 'bones'], [18, 'tree']], enemies: [[10, 'goblin'], [14, 'gnoll']] },
@@ -3554,7 +3560,7 @@ function trialOf(d: LevelDef): LevelDef {
     ...d,
     id: `t_${char}`,
     name: TRIAL_TITLES[char] ?? char,
-    intro: `Prova de domínio: a fase inteira numa forma só. Termine em menos de ${par}s para ganhar a medalha.`,
+    intro: `Prova de domínio: a fase toda numa forma só. Medalha: termine em menos de ${par}s.`,
     winText: 'Prova vencida!',
     secret: true,
     prologue: undefined,
@@ -4873,13 +4879,24 @@ export class Level {
     const s = this.scene;
     // A ação vira o botão do controle em uso ("segure [ESPAÇO]...").
     // R4-09: "Tamanho do texto" (Ajustes) chega à placa: 14 px a 100%, 21 px a 150%. A tábua cresce junto.
-    const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: textPx(14), color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 }))
-      .setText(say(text))
-      .setOrigin(0.5);
-    const w = Math.ceil((label.width + 24) / 4) * 4;
-    const h = Math.ceil((label.height + 16) / 4) * 4;
-    // Longe do ponto onde o herói nasce: o corpo e a etiqueta P1 tapavam o texto da placa logo na
-    // chegada. A placa anda para a direita (ou, sem chão lá, para a esquerda).
+    const label = noTr(s.add.text(0, 0, '', { fontFamily: BODY_FONT, color: '#fff7dc', align: 'center', lineSpacing: 2, stroke: '#3a2416', strokeThickness: 3 })).setOrigin(0.5);
+    // Os segredos fogem das placas (busyRanges): essa conta usa a tábua no tamanho de base, para o segredo
+    // ficar no mesmo lugar em qualquer aparelho.
+    const base = this.signLabel(label, text, parseFloat(textPx(14)));
+    this.signXs.push(this.signPlace(x, ground, base.w, false)[0]);
+    const { w, h } = this.signLabel(label, text);
+    [x, ground] = this.signPlace(x, ground, w, true);
+    const g = s.add.graphics();
+    this.signBoard(g, label, w, h);
+    s.add.container(x, ground, [g, label]).setDepth(DEPTH.deco);
+    this.signs.push({ g, label, text });
+    this.signSpots.push({ x, y: ground - 46 - h / 2 });
+  }
+
+  /** Onde a placa cabe, a partir de `x`: longe de onde o herói nasce, dos prédios e (`ladders`) das escadas. */
+  private signPlace(x: number, ground: number, w: number, ladders: boolean): [number, number] {
+    // O corpo e a etiqueta P1 tapavam o texto da placa logo na chegada. A placa anda para a direita (ou,
+    // sem chão lá, para a esquerda).
     const [ss, st] = this.def.storyStart;
     const spawnX = this.tileX(ss, st);
     const clear = 110 + w / 2;
@@ -4891,17 +4908,53 @@ export class Level {
         ground = this.groundY(x) ?? ground;
       }
     }
-    // Não tampa prédio (nem a porta): vai para o lado mais perto, no mesmo chão.
-    for (let tries = 0; tries < 3; tries++) {
-      const hit = this.blds.find(([a, b]) => x + w / 2 + 10 > a && x - w / 2 - 10 < b);
+    // Não tampa prédio (nem a porta): vai para o lado mais perto, no mesmo chão. A escada é desenhada por
+    // cima da placa e tapava o texto.
+    const busy = [...this.blds];
+    if (ladders) for (const [sc, t] of this.def.puzzle?.ladders ?? []) busy.push([this.tileX(sc, t) - 32, this.tileX(sc, t) + 32]);
+    const pz = this.def.puzzle?.door;
+    if (ladders && pz) busy.push([this.tileX(pz[0], pz[1]) - 80, this.tileX(pz[0], pz[1]) + 80]);
+    if (ladders) for (const d of this.def.haunt?.doors ?? []) busy.push([this.tileX(d.screen, d.tile) - 46, this.tileX(d.screen, d.tile) + 46]);
+    const fits = (nx: number) => nx > w / 2 && nx < this.width - w / 2;
+    for (let tries = 0; tries < 4; tries++) {
+      const hit = busy.find(([a, b]) => x + w / 2 + 10 > a && x - w / 2 - 10 < b);
       if (!hit) break;
       const opts = [hit[0] - w / 2 - 18, hit[1] + w / 2 + 18].sort((p, q) => Math.abs(p - x) - Math.abs(q - x));
-      const ok = opts.find((nx) => nx > w / 2 && nx < this.width - w / 2 && this.groundY(nx) === ground) ?? opts.find((nx) => nx > w / 2 && nx < this.width - w / 2 && this.groundY(nx) !== null);
+      const away = (nx: number) => !ladders || Math.abs(nx - spawnX) >= clear - 1;
+      const ok = opts.find((nx) => fits(nx) && this.groundY(nx) === ground && away(nx)) ?? opts.find((nx) => fits(nx) && this.groundY(nx) === ground) ?? opts.find((nx) => fits(nx) && this.groundY(nx) !== null);
       if (ok === undefined) break;
       x = ok;
       ground = this.groundY(x) ?? ground;
     }
-    const g = s.add.graphics();
+    return [x, ground];
+  }
+
+  private signs: Array<{ g: Phaser.GameObjects.Graphics; label: Phaser.GameObjects.Text; text: string }> = [];
+
+  /** Girou ou mudou o zoom: letra e tábua no tamanho novo, no mesmo lugar (signXs e signSpots não mudam). */
+  redrawSigns(): void {
+    for (const { g, label, text } of this.signs) {
+      if (!label.scene) continue;
+      const { w, h } = this.signLabel(label, text);
+      this.signBoard(g.clear(), label, w, h);
+    }
+  }
+
+  /** Escreve a placa com pelo menos 12 px na tela (escala e zoom contados); devolve o tamanho da tábua. */
+  private signLabel(label: Phaser.GameObjects.Text, text: string, base?: number): { w: number; h: number } {
+    const size = base ?? Math.min(31, Math.max(parseFloat(textPx(14)), worldPx(14, this.scene.cameras.main.zoom)));
+    const out = say((inputMode() === 'touch' && TOUCH_SIGN[text]) || text);
+    label.setWordWrapWidth(null).setFontSize(size).setText(out);
+    // Segurança: uma tradução comprida, ou o nome da tecla no lugar da ação, quebra a linha de novo por inteiro.
+    const max = Math.max(300, size * 12.5);
+    if (label.width > max) {
+      const cjk = lang() === 'ja' || lang() === 'zh-CN';
+      label.setWordWrapWidth(max).setText(out.replace(/\n/g, cjk ? '' : ' '));
+    }
+    return { w: Math.ceil((label.width + 24) / 4) * 4, h: Math.ceil((label.height + 16) / 4) * 4 };
+  }
+
+  private signBoard(g: Phaser.GameObjects.Graphics, label: Phaser.GameObjects.Text, w: number, h: number): void {
     const INK = 0x1d1a2b;
     // Poste.
     g.fillStyle(INK).fillRect(-6, -46 - 4, 12, 50);
@@ -4915,9 +4968,6 @@ export class Level {
     g.fillStyle(0x5e3a22).fillRect(-w / 2, -50, w, 4);
     for (const px of [-w / 2 + 6, w / 2 - 10]) g.fillStyle(0xd8d0c0).fillRect(px, -46 - h + 6, 4, 4);
     label.setPosition(0, -46 - h / 2 + 1);
-    s.add.container(x, ground, [g, label]).setDepth(DEPTH.deco);
-    this.signXs.push(x);
-    this.signSpots.push({ x, y: ground - 46 - h / 2 });
   }
 
   /**

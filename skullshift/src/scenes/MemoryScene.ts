@@ -1,11 +1,13 @@
 import Phaser from 'phaser';
 import { noTr, tr } from '../i18n';
 import { memoryTheme, playMusic } from '../game/music';
-import { BODY_FONT, FONT, VIEW, W } from '../config';
+import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { MEMORIES, type Memory } from '../data/lore';
 import type { DeviceId } from '../game/controls';
 import { markSeen } from '../game/progress';
-import { sfx } from '../game/settings';
+import { sfx, textPx } from '../game/settings';
+import { cssScale, legible } from '../ui/fit';
+import { pillScale } from '../ui/pillscale';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
 import { drawHills, drawMountains } from '../ui/props';
@@ -40,14 +42,23 @@ export class MemoryScene extends Phaser.Scene {
   private H = 720;
   /** Quem é quem em cada cena (para as ações de cada fala). */
   private cast: Record<string, Obj> = {};
-  lastData: { devices?: DeviceId[]; n?: number; area?: string } = {};
+  lastData: { devices?: DeviceId[]; n?: number; area?: string; line?: number; turned?: boolean } = {};
+  private turned = false;
+  private textSize = 0;
+  private textRoom = 0;
 
   constructor() {
     super('memory');
   }
 
-  init(data: { devices?: DeviceId[]; n?: number; area?: string }): void {
+  /** Girou o aparelho: volta na mesma lembrança, já escrita. */
+  keep(): object {
+    return { line: this.index };
+  }
+
+  init(data: { devices?: DeviceId[]; n?: number; area?: string; line?: number; turned?: boolean }): void {
     this.lastData = data;
+    this.turned = !!data.turned && (data.line ?? -1) >= 0;
     this.devices = data.devices ?? ['kb-full'];
     this.n = Phaser.Math.Clamp(data.n ?? 1, 1, MEMORIES.length);
     this.area = data.area;
@@ -65,7 +76,7 @@ export class MemoryScene extends Phaser.Scene {
 
   create(): void {
     playMusic('memory');
-    memoryTheme();
+    if (!this.turned) memoryTheme();
     const P = VIEW.portrait;
     const H = (this.H = this.scale.height);
     const m = MEMORIES[this.n - 1];
@@ -74,10 +85,21 @@ export class MemoryScene extends Phaser.Scene {
     const fx = cam.postFX?.addColorMatrix();
     fx?.sepia();
     cam.postFX?.addVignette(0.5, 0.5, 0.85, 0.5);
-    cam.fadeIn(1100, 0, 0, 0);
+    if (!this.turned) cam.fadeIn(1100, 0, 0, 0);
 
-    const topBar = P ? 200 : 64;
-    this.barY = P ? H - 560 : H - 160;
+    const topBar = P ? Math.max(200, PORTRAIT.topPad + 110) : 64;
+    // Letra de ler; em pé, a faixa de baixo tem a altura da lembrança mais comprida mais o botão (44 px).
+    const sBtn = P ? Math.min(2.7, Math.max(1.3, 44 / (58 * cssScale()))) : pillScale(0.8, 41);
+    this.textSize = Math.max(parseFloat(textPx(P ? 38 : 25, 1.25)), legible(P ? 38 : 25));
+    this.text = noTr(this.add.text(P ? 60 : 110, 0, '', { fontFamily: BODY_FONT, fontSize: `${this.textSize}px`, color: '#fff7dc', fontStyle: 'italic', wordWrap: { width: W - (P ? 120 : 420) }, lineSpacing: 8 })).setDepth(32);
+    this.textRoom = 124;
+    this.barY = H - 160;
+    if (P) {
+      this.textRoom = Math.min(H * 0.3, Math.max(...m.lines.map((l) => this.text.setText(`"${tr(l)}"`).height)));
+      this.text.setText('');
+      this.barY = Math.round(H - Math.max(560, 40 + this.textRoom + 30 + 72 * sBtn + 40));
+    }
+    this.text.setY(this.barY + (P ? 40 : 26));
     this.ground = P ? Math.min(H * 0.55, this.barY - 120) : 470;
     this.world = this.add.container(0, 0);
     this.drawScene(m);
@@ -91,26 +113,22 @@ export class MemoryScene extends Phaser.Scene {
 
     // Título: aparece no meio, como cartão de filme mudo, e sobe para a faixa de cima.
     const title = this.add
-      .text(W / 2, H * 0.4, `MEMÓRIA ${this.n}/${MEMORIES.length} · ${m.title.toUpperCase()}`, { fontFamily: FONT, fontSize: P ? '44px' : '34px', color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8 })
+      .text(W / 2, H * 0.4, `MEMÓRIA ${this.n}/${MEMORIES.length} · ${m.title.toUpperCase()}`, { fontFamily: FONT, fontSize: `${P ? Math.round(legible(35, 11.3) / 0.8) : 34}px`, color: '#fff7dc', stroke: '#1d1a2b', strokeThickness: 8 })
       .setOrigin(0.5)
       .setDepth(32)
       .setAlpha(0);
     if (title.width > W - 60) title.setScale((W - 60) / title.width);
     const ts = title.scale;
-    this.tweens.chain({
+    if (this.turned) title.setAlpha(1).setPosition(W / 2, P ? topBar - 62 : topBar / 2).setScale(ts * (P ? 0.8 : 0.72));
+    else this.tweens.chain({
       targets: title,
       tweens: [
         { alpha: 1, scale: { from: ts * 1.15, to: ts }, duration: 700, ease: 'Cubic.easeOut' },
-        { y: topBar / 2, scale: ts * (P ? 0.8 : 0.72), duration: 700, delay: 900, ease: 'Cubic.easeInOut' },
+        { y: P ? topBar - 62 : topBar / 2, scale: ts * (P ? 0.8 : 0.72), duration: 700, delay: 900, ease: 'Cubic.easeInOut' },
       ],
     });
 
-    this.text = this.add
-      .text(P ? 60 : 110, this.barY + (P ? 40 : 26), '', { fontFamily: BODY_FONT, fontSize: P ? '38px' : '25px', color: '#fff7dc', fontStyle: 'italic', wordWrap: { width: W - (P ? 120 : 420) }, lineSpacing: 8 })
-      .setDepth(32);
-    hotkey(this, pillButton(this, P ? W / 2 : W - 170, P ? H - 140 : this.barY + 80, 'CONTINUAR ▶', () => this.advance(), 230, 0xffe066), 'ENTER', PAD.A)
-      .setScale(P ? 1.3 : 0.8)
-      .setDepth(33);
+    hotkey(this, pillButton(this, P ? W / 2 : W - 170, P ? H - 40 - 38 * sBtn : this.barY + 80, 'CONTINUAR ▶', () => this.advance(), 230, 0xffe066).setScale(sBtn), 'ENTER', PAD.A).setDepth(33);
     this.lines = m.lines;
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (!over.length) this.advance();
@@ -118,7 +136,13 @@ export class MemoryScene extends Phaser.Scene {
     const kb = this.input.keyboard!;
     for (const k of ['ENTER', 'SPACE', 'F']) kb.on(`keydown-${k}`, () => this.advance());
     kb.on('keydown-ESC', () => this.leave());
-    this.time.delayedCall(2300, () => this.advance());
+    if (!this.turned) return void this.time.delayedCall(2300, () => this.advance());
+    // Refaz o que as falas anteriores já tinham mudado na cena e volta à fala em que estava.
+    const line = this.lastData.line ?? 0;
+    for (let i = 0; i < line; i++) this.beat(m.scene, i);
+    this.index = line - 1;
+    this.advance();
+    if (this.typing) this.advance();
   }
 
   update(): void {
@@ -142,13 +166,16 @@ export class MemoryScene extends Phaser.Scene {
     this.beat(MEMORIES[this.n - 1].scene, this.index);
     this.full = `"${tr(this.lines[this.index])}"`;
     let k = 0;
+    // Lembrança comprida (tradução, texto em 125%): encolhe até caber na faixa.
+    let size = this.textSize;
+    this.text.setFontSize(size).setText(this.full);
+    while (this.text.height > this.textRoom && size > 12) this.text.setFontSize(--size);
     this.text.setText('');
     this.typing = this.time.addEvent({
       delay: 30,
       repeat: this.full.length - 1,
       callback: () => {
         k++;
-        noTr(this.text);
         this.text.setText(this.full.slice(0, k));
         if (k % 4 === 0 && this.full[k - 1] !== ' ') sfx('click', 1.6);
         if (k >= this.full.length) this.typing = undefined;

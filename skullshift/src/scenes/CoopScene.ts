@@ -23,11 +23,13 @@ import {
   type CoopLine,
   type CoopSpeaker,
 } from '../data/coop';
-import { noTr, tr, trf } from '../i18n';
+import { boxTr, noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
 import { PLAYER_HEX, PLAYER_TINT, pillButton, playerBadge } from '../ui/devices';
 import { hotkey, inputMode, PAD, type InputMode } from '../ui/hotkey';
 import { Px } from '../ui/pixelart';
+import { cssScale, fitInto, fpx, legible, tapSize } from '../ui/fit';
+import { pillRows, pillScale, pillWidth } from '../ui/pillscale';
 
 /**
  * Modo coop "O Elo Partido" (docs/coop/GDD-COOP.md §7.4, ARQUITETURA.md §7): tudo o que fica fora
@@ -60,7 +62,13 @@ export interface CoopSceneData {
   level?: CoopLevelId;
   /** Fase recém-vencida (o mapa anda para a próxima; depois do troll vem o final). */
   justDone?: CoopLevelId;
+  /** Só no giro do aparelho (keep): a frase em que a conversa estava, ou o cartão final já aberto. */
+  line?: number;
+  ended?: boolean;
 }
+
+/** Etiqueta: 11 px na tela, com folga para o arredondamento da letra. */
+const TAG = 11.4;
 
 // ---------------------------------------------------------------------------------------------
 // Save do coop: dono é src/game/coopsave.ts (chave própria, fora dos slots da história).
@@ -88,9 +96,9 @@ export const COOP_DIFF_NAME: Record<CoopDifficulty, string> = { easy: 'FÁCIL', 
 const DIFF_NAME = COOP_DIFF_NAME;
 /** Ajuda da tela da dupla por jeito de jogar (no toque, os botões ◀ ▶ e ⇄ já são tocáveis). */
 const TEAM_HINT: Record<InputMode, string> = {
-  kb: 'P1: A/D troca o controle  ·  P2: ←/→ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade',
+  kb: 'P1: A/D troca o controle  ·  P2: ◀/▶ troca o controle  ·  X: troca quem é quem  ·  T: dificuldade',
   pad: 'Controle: ◀/▶ troca o controle do seu lado  ·  Y: troca quem é quem  ·  X: dificuldade',
-  touch: 'Toque em ◀ ▶ para trocar o controle de cada um  ·  ⇄ TROCAR: troca quem é quem',
+  touch: '◀ ▶ troca o controle  ·  ⇄ troca quem é quem',
 };
 
 /**
@@ -102,9 +110,9 @@ const TEAM_HINT: Record<InputMode, string> = {
 const COOP_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', ...(import.meta.env.DEV ? (['cpu'] as DeviceId[]) : [])];
 /** Forma-base de cada lado (v1 sem CharId novo: ARQUITETURA §3.2). */
 const BASE_CHAR: [CharId, CharId] = ['goblin', 'gnome'];
-const HERO: Array<{ name: string; role: string }> = [
-  { name: 'PICO', role: 'Goblin batedor · lança curta, rápido e exagerado' },
-  { name: 'BOLOTA', role: 'Gnoma de funda · bolota de longe, conta tudo' },
+const HERO: Array<{ name: string; role: string; short: string }> = [
+  { name: 'PICO', role: 'Goblin batedor · lança curta, rápido e exagerado', short: 'Goblin · lança curta, veloz' },
+  { name: 'BOLOTA', role: 'Gnoma de funda · bolota de longe, conta tudo', short: 'Gnoma · atira de longe' },
 ];
 /** Cor de cada fase no mapa (fundo do selo). */
 const LEVEL_TINT: Record<CoopLevelId, number> = { coop_1: 0x8a6a3a, coop_2: 0x2a8fd1, coop_3: 0x6a8a3a, coop_boss: 0x8a4a6a };
@@ -131,6 +139,9 @@ function levelIndexOf(id: CoopLevelId): number {
   return LEVELS[i]?.id === id ? i : LEVELS.findIndex((l) => l.id === id);
 }
 
+/** Raio do nó no mapa (px do jogo); em pé, bem maior. */
+const nodeR = (id: CoopLevelId): number => (id === 'coop_boss' ? 58 : 48) * (VIEW.portrait ? 1.75 : 1);
+
 export class CoopScene extends Phaser.Scene {
   lastData: CoopSceneData = {};
   private stage: Stage = 'team';
@@ -141,6 +152,7 @@ export class CoopScene extends Phaser.Scene {
   private prevPad: Array<Record<'l' | 'r' | 'u' | 'd' | 'a' | 'b' | 'x' | 'y' | 's', boolean>> = [];
   /** Partes redesenhadas da etapa atual. */
   private dyn: Phaser.GameObjects.GameObject[] = [];
+  private teamTop = 140;
   private teamHint?: Phaser.GameObjects.Text;
   private hintMode?: InputMode;
   // Diálogo
@@ -155,12 +167,15 @@ export class CoopScene extends Phaser.Scene {
   private portraits: Partial<Record<CoopSpeaker, Phaser.GameObjects.Sprite>> = {};
   private afterDialog: () => void = () => undefined;
   private dlgDone = false;
+  private ended = false;
   // Mapa
   private mapInfoTitle?: Phaser.GameObjects.Text;
   /** Visto de pixel ao lado do título da fase já vencida. */
   private mapInfoCheck?: Phaser.GameObjects.Image;
   private mapInfo?: Phaser.GameObjects.Text;
   private walkers: Phaser.GameObjects.Sprite[] = [];
+  /** Onde termina o nome de fase mais baixo do mapa (em pé, o painel começa depois dele). */
+  private namesEnd = 0;
   private nodeXY: Array<[number, number]> = [];
 
   constructor() {
@@ -186,6 +201,21 @@ export class CoopScene extends Phaser.Scene {
     this.walkers = [];
     this.nodeXY = [];
     this.typing = undefined;
+    this.dlgDone = false;
+    this.ended = !!data.ended;
+  }
+
+  /** Girou: controles, dificuldade, fase em foco e a frase da conversa continuam. */
+  keep(): Partial<CoopSceneData> {
+    const talk = this.stage === 'intro' || this.stage === 'chapter' || this.stage === 'ending';
+    return {
+      stage: this.stage,
+      devices: [...this.devices],
+      diff: this.diff,
+      level: COOP_LEVEL_IDS[this.sel],
+      line: talk && !this.ended ? Math.max(0, this.lineIdx) : undefined,
+      ended: this.ended,
+    };
   }
 
   /** Baixa as folhas do gnomo e do troll (fora do carregamento inicial) para a dupla, o mapa e as falas. */
@@ -207,6 +237,7 @@ export class CoopScene extends Phaser.Scene {
       const next: Stage = readSave().seenIntro ? 'map' : 'team';
       return this.dialog(COOP_INTRO, () => (writeSave({ seenIntro: true }), this.go(next)));
     }
+    if (this.stage === 'ending' && this.ended) return this.endCard();
     if (this.stage === 'ending') return this.dialog(COOP_ENDING, () => this.endCard());
     if (this.stage === 'chapter') {
       const id = COOP_LEVEL_IDS[this.sel];
@@ -297,23 +328,26 @@ export class CoopScene extends Phaser.Scene {
   }
 
   private createTeam(): void {
-    backdrop(this, 'O ELO PARTIDO');
+    const free = backdrop(this, 'O ELO PARTIDO');
     const P = VIEW.portrait;
     const HH = this.scale.height;
-    this.add
-      .text(W / 2, P ? 225 : 104, 'COOP  ·  DOIS JOGADORES, UMA DUPLA', { fontFamily: FONT, fontSize: P ? '38px' : '24px', color: '#ffe066', stroke: '#10223a', strokeThickness: 7 })
+    this.teamTop = P ? free.top + 70 : 140;
+    const sub = this.add
+      .text(W / 2, P ? free.top + 18 : 104, 'COOP  ·  DOIS JOGADORES, UMA DUPLA', { fontFamily: FONT, fontSize: fpx(P ? 38 : 24, TAG), color: '#ffe066', stroke: '#10223a', strokeThickness: 7 })
       .setOrigin(0.5);
-    const bs = P ? 1.5 : 0.9;
-    const by = P ? HH - 150 : 668;
-    hotkey(this, pillButton(this, P ? W / 2 - 300 : 170, by, '◀ VOLTAR', () => this.back(), 230).setScale(P ? 1.3 : 0.85), 'ESC', PAD.B, () => this.back());
-    hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'CONTINUAR  ▶', () => this.confirmTeam(), 270, 0xffe066).setScale(bs), 'ENTER', PAD.A, () => this.confirmTeam());
-    hotkey(this, pillButton(this, P ? W / 2 - 270 : 450, P ? HH - 330 : 668, '⇄ TROCAR', () => this.swap(), 220, 0x9fe8ff).setScale(P ? 1.3 : 0.8), 'X', PAD.Y, () => this.swap());
-    hotkey(this, pillButton(this, P ? W / 2 + 270 : 830, P ? HH - 330 : 668, 'DIFICULDADE', () => this.cycleDiff(), 270, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'T', PAD.X, () => this.cycleDiff());
+    boxTr(sub, W - 130);
+    const { y1, y2, top: rowsTop } = P ? pillRows(HH) : { y1: 668, y2: 668, top: 630 };
+    const s1 = pillScale(P ? 1.3 : 0.8);
+    const wide = (w: number) => (P ? pillWidth(540, s1, w) : w);
+    hotkey(this, pillButton(this, P ? W / 2 - 290 : 170, y2, '◀ VOLTAR', () => this.back(), P ? wide(230) : 230).setScale(pillScale(P ? 1.3 : 0.85)), 'ESC', PAD.B, () => this.back());
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : W - 180, y2, 'CONTINUAR  ▶', () => this.confirmTeam(), P ? pillWidth(596, pillScale(1.5), 300) : 270, 0xffe066).setScale(pillScale(P ? 1.5 : 0.9)), 'ENTER', PAD.A, () => this.confirmTeam());
+    hotkey(this, pillButton(this, P ? W / 2 - 290 : 450, y1, '⇄ TROCAR', () => this.swap(), wide(220), 0x9fe8ff).setScale(s1), 'X', PAD.Y, () => this.swap());
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : 830, y1, 'DIFICULDADE', () => this.cycleDiff(), wide(P ? 300 : 270), 0xd8b8ff).setScale(s1), 'T', PAD.X, () => this.cycleDiff());
     this.hintMode = undefined;
     this.teamHint = this.add
-      .text(W / 2, P ? HH - 480 : 604, '', {
+      .text(W / 2, P ? rowsTop - legible(24) * 1.35 : 604, '', {
         fontFamily: BODY_FONT,
-        fontSize: P ? '24px' : '14px',
+        fontSize: fpx(P ? 24 : 14),
         color: '#bfd0e0',
         align: 'center',
         wordWrap: { width: P ? 1100 : 1200 },
@@ -335,10 +369,12 @@ export class CoopScene extends Phaser.Scene {
     if (m === 'kb' && !hasKeyboard()) m = 'touch';
     if (m === this.hintMode) return;
     this.hintMode = m;
-    // Em pé a linha não cabe numa só: quebra no "·" do meio (já traduzida, para a quebra não cair no meio de uma dica).
+    // Em pé a linha pode não caber: quebra no "·" do meio (já traduzida, para a quebra não cair no meio de uma dica).
     const parts = tr(TEAM_HINT[m]).split('  ·  ');
+    const t = noTr(this.teamHint).setText(parts.join('  ·  '));
+    if (!VIEW.portrait || t.getWrappedText().length < 2) return;
     const half = Math.ceil(parts.length / 2);
-    noTr(this.teamHint).setText(VIEW.portrait && parts.length > 2 ? `${parts.slice(0, half).join('  ·  ')}\n${parts.slice(half).join('  ·  ')}` : parts.join('  ·  '));
+    t.setText(`${parts.slice(0, half).join('  ·  ')}\n${parts.slice(half).join('  ·  ')}`);
   }
 
   private clearDyn(): void {
@@ -346,7 +382,7 @@ export class CoopScene extends Phaser.Scene {
     this.dyn = [];
   }
 
-  private keep<T extends Phaser.GameObjects.GameObject>(o: T): T {
+  private put<T extends Phaser.GameObjects.GameObject>(o: T): T {
     this.dyn.push(o);
     return o;
   }
@@ -355,27 +391,32 @@ export class CoopScene extends Phaser.Scene {
     this.clearDyn();
     const P = VIEW.portrait;
     const HH = this.scale.height;
+    const touch = wantsTouchControls();
     const colW = P ? 580 : 520;
-    const colH = P ? Math.min(1100, HH - 900) : 400;
-    const top = P ? 300 : 140;
+    const top = this.teamTop;
+    // Em pé o cartão vai até a linha das vidas e a ajuda, logo acima dos botões.
+    const livesY = P ? pillRows(HH).top - legible(24) * 2.7 - 50 : 568;
+    const colH = P ? Math.round(livesY - 70 - top) : 400;
+    // Área de toque das setas: 44 px, presa ao cartão.
+    const zone = tapSize(60, 44);
     for (let i = 0; i < 2; i++) {
       const cx = P ? (i === 0 ? W / 2 - 305 : W / 2 + 305) : i === 0 ? W / 2 - 290 : W / 2 + 290;
-      const g = this.keep(this.add.graphics());
+      const g = this.put(this.add.graphics());
       g.fillStyle(INK, 0.9).fillRoundedRect(cx - colW / 2 - 5, top - 5, colW + 10, colH + 16, 26);
       g.fillStyle(0x16304d, 0.96).fillRoundedRect(cx - colW / 2, top, colW, colH, 22);
       g.lineStyle(5, PLAYER_TINT[i], 1).strokeRoundedRect(cx - colW / 2, top, colW, colH, 22);
-      this.keep(playerBadge(this, cx - colW / 2 + 40, top + 40, i + 1, P ? 30 : 24));
-      this.keep(
+      this.put(playerBadge(this, cx - colW / 2 + 40, top + 40, i + 1, P ? Math.max(30, legible(36, TAG) / 1.2) : 24));
+      this.put(
         this.add
-          .text(cx, top + (P ? 46 : 38), HERO[i].name, { fontFamily: FONT, fontSize: P ? '60px' : '40px', color: PLAYER_HEX[i], stroke: '#10223a', strokeThickness: 9 })
+          .text(cx, top + (P ? 46 : 38), HERO[i].name, { fontFamily: FONT, fontSize: fpx(P ? 60 : 40), color: PLAYER_HEX[i], stroke: '#10223a', strokeThickness: 9 })
           .setOrigin(0.5),
       );
       // O bicho em pixel art, os dois na MESMA escala inteira (pixel do mesmo tamanho nos dois cartões).
       const d = CHARS[BASE_CHAR[i]];
-      // Em pé o cartão é alto: escala 3 (inteira) enche o meio dele.
-      const sc = P ? 3 : 2;
-      const feet = top + (P ? colH * 0.62 : 262);
-      const sp = this.keep(
+      // Em pé o cartão é alto: escala 3 ou 4 (inteira) enche o meio dele.
+      const sc = P ? (colH > 1300 ? 4 : 3) : 2;
+      const feet = top + (P ? colH * 0.62 : touch ? 250 : 262);
+      const sp = this.put(
         this.add
           .sprite(cx, feet, idleKey(this, d.id))
           .setOrigin(0.5, d.feetY / d.frame)
@@ -383,43 +424,51 @@ export class CoopScene extends Phaser.Scene {
           .setFlipX(i === 1),
       );
       if (this.anims.exists(idleKey(this, d.id))) sp.play(idleKey(this, d.id));
-      this.keep(this.add.ellipse(cx, feet + 4, 90 * sc * 0.5, 16 * sc * 0.5, 0x10223a, 0.35)).setDepth(-1);
-      this.keep(
+      this.put(this.add.ellipse(cx, feet + 4, 90 * sc * 0.5, 16 * sc * 0.5, 0x10223a, 0.35)).setDepth(-1);
+      this.put(
         this.add
-          .text(cx, feet + (P ? 40 : 26), HERO[i].role, { fontFamily: BODY_FONT, fontSize: P ? '26px' : '16px', color: CREAM, align: 'center', wordWrap: { width: colW - 40 } })
+          .text(cx, feet + (P ? 40 : 24), touch ? HERO[i].short : HERO[i].role, { fontFamily: BODY_FONT, fontSize: fpx(P ? 26 : 16), color: CREAM, align: 'center', wordWrap: { width: colW - 40 } })
           .setOrigin(0.5, 0),
       );
       // Controle: ◀ nome ▶ (toque nas setas também troca).
-      const dy = top + colH - (P ? 100 : 54);
+      const dy = top + colH - (P ? 130 : touch ? 46 : 54);
       const dev = DEVICES[this.devices[i]];
+      // Em pé o desenho da seta vai para a beira da área de toque: sobra lugar para o nome.
+      const out = P && touch ? Math.max(0, zone / 2 - 48) : 0;
+      const room = P ? colW - 200 : touch ? colW - 2 * zone - 16 : colW - 110;
       // Em pé o nome vai em duas linhas ("TECLADO" / "PREDEFINIÇÃO 1") entre as setas, que ficam presas dentro do cartão.
-      const name = this.keep(
+      const name = this.put(
         this.add
-          .text(cx, dy, '', { fontFamily: FONT, fontSize: P ? '28px' : '22px', color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center', ...(P ? { wordWrap: { width: colW - 200 } } : {}) })
+          .text(cx, dy, '', { fontFamily: FONT, fontSize: fpx(P ? 28 : 22, TAG), color: '#ffe066', stroke: '#10223a', strokeThickness: 6, align: 'center', ...(P ? { wordWrap: { width: room } } : {}) })
           .setOrigin(0.5),
       );
-      if (P) noTr(name).setText(tr(dev.name).replace(' · ', '\n'));
-      else name.setText(dev.name);
-      this.keep(this.add.text(cx, dy + (P ? name.height / 2 + 24 : 26), dev.detail, { fontFamily: BODY_FONT, fontSize: P ? '22px' : '14px', color: '#bfd0e0' }).setOrigin(0.5));
+      if (P) {
+        noTr(name).setText(tr(dev.name).replace(' · ', '\n'));
+        fitInto(name, room, 190);
+      } else boxTr(name.setText(dev.name), room);
+      // No toque a linha de baixo ("Botões virtuais") só repetiria o nome.
+      if (this.devices[i] !== 'touch') {
+        const detail = this.add.text(cx, dy + (P ? name.displayHeight / 2 + 24 : 26), dev.detail, { fontFamily: BODY_FONT, fontSize: fpx(P ? 22 : 14, touch ? TAG : 12), color: '#bfd0e0' }).setOrigin(0.5);
+        this.put(boxTr(detail, colW - 40));
+      }
       const many = this.options(i).length > 1;
       for (const dir of [-1, 1]) {
-        const ax = cx + dir * (P ? colW / 2 - 50 : Math.max(name.width / 2 + 34, colW / 2 - 36));
-        const a = this.keep(
+        const ax = cx + dir * (touch ? colW / 2 - zone / 2 : P ? colW / 2 - 50 : Math.max(name.width / 2 + 34, colW / 2 - 36));
+        const a = this.put(
           this.add
-            .text(ax, dy, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: P ? '48px' : '30px', color: many ? CREAM : '#5a6878' })
-            .setOrigin(0.5)
-            .setInteractive({ useHandCursor: true }),
+            .text(ax + dir * out, dy, dir < 0 ? '◀' : '▶', { fontFamily: FONT, fontSize: fpx(P ? 48 : 30, 18), color: many ? CREAM : '#5a6878' })
+            .setOrigin(0.5),
         );
-        a.on('pointerdown', () => this.cycleDevice(i, dir));
+        this.put(this.add.zone(ax, dy, touch ? zone : a.width, touch ? zone : a.height).setInteractive({ useHandCursor: true })).on('pointerdown', () => this.cycleDevice(i, dir));
       }
     }
     // Vidas da dupla pela dificuldade.
     const lives = LIVES[this.diff];
-    this.keep(
+    this.put(
       this.add
-        .text(W / 2, P ? top + colH + 70 : 568, trf('{0}  ·  {1} vidas da dupla', tr(DIFF_NAME[this.diff]), lives), {
+        .text(W / 2, livesY, trf('{0}  ·  {1} vidas da dupla', tr(DIFF_NAME[this.diff]), lives), {
           fontFamily: FONT,
-          fontSize: P ? '40px' : '24px',
+          fontSize: fpx(P ? 40 : 24),
           color: CREAM,
           stroke: '#10223a',
           strokeThickness: 7,
@@ -437,10 +486,12 @@ export class CoopScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const HH = this.scale.height;
     const n = COOP_LEVEL_IDS.length;
-    const midY = P ? HH * 0.36 : 300;
+    // Deitado: o nome em 2 linhas embaixo da fase 1 não encosta no painel (no celular a letra é maior).
+    const midY = P ? HH * 0.3 : cssScale() < 0.8 ? 280 : 288;
+    const wave = P ? 72 : cssScale() < 0.8 ? 30 : 40;
     // Em pé: 880, para as pontas (bonecos e o nome do chefe) não passarem da borda da tela.
     const span = P ? 880 : 960;
-    this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -40 : 40) * (P ? 1.4 : 1)]);
+    this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -wave : wave)]);
     // Trilha pontilhada entre as fases (aberta até onde a dupla chegou).
     // Quadradinhos de pixel com contorno escuro (como a trilha do mapa de fases), em posição par.
     const path = this.add.graphics();
@@ -457,6 +508,7 @@ export class CoopScene extends Phaser.Scene {
         if (open) path.fillStyle(0xc8bca4, 1).fillRect(x - sq / 2, y + sq / 2 - 2, sq, 2);
       }
     }
+    this.namesEnd = 0;
     COOP_LEVEL_IDS.forEach((id, i) => this.drawNode(id, i));
 
     // Pico e Bolota em pé sobre a fase escolhida.
@@ -474,35 +526,38 @@ export class CoopScene extends Phaser.Scene {
     this.placeWalkers(false);
 
     // Painel da fase.
-    const py = P ? HH * 0.36 + 330 : 470;
+    const py = P ? Math.round(this.namesEnd + 44) : 470;
     const pw = P ? 1120 : 1000;
-    const ph = P ? 300 : 120;
+    const ph = P ? 420 : 120;
     const g = this.add.graphics();
     g.fillStyle(0x10223a, 0.92).fillRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
     g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
-    this.mapInfoTitle = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 30 : 16), '', { fontFamily: FONT, fontSize: P ? '44px' : '28px', color: '#ffe066' });
+    this.mapInfoTitle = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 30 : 16), '', { fontFamily: FONT, fontSize: fpx(P ? 44 : 28), color: '#ffe066' });
+    boxTr(this.mapInfoTitle, pw - 120);
     this.mapInfoCheck = this.add.image(0, 0, 'icon_check').setOrigin(0, 0.5).setScale(P ? 2 : 1).setVisible(false);
-    this.mapInfo = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 100 : 56), '', {
+    this.mapInfo = this.add.text(W / 2 - pw / 2 + 26, py + (P ? 116 : cssScale() < 0.8 ? 53 : 56), '', {
       fontFamily: BODY_FONT,
-      fontSize: P ? '30px' : '18px',
+      fontSize: fpx(P ? 36 : 18),
       color: CREAM,
       wordWrap: { width: pw - 52 },
     });
     this.add
       .text(W / 2, P ? py + ph + 40 : py + ph + 20, trf('{0}  ·  {1} vidas da dupla', tr(DIFF_NAME[this.diff]), LIVES[this.diff]), {
         fontFamily: BODY_FONT,
-        fontSize: P ? '26px' : '15px',
+        fontSize: fpx(P ? 34 : 15),
         color: '#bfd0e0',
       })
       .setOrigin(0.5);
 
-    const by = P ? HH - 150 : 668;
-    hotkey(this, pillButton(this, P ? W / 2 - 300 : 170, by, '◀ DUPLA', () => this.back(), 220).setScale(P ? 1.3 : 0.85), 'ESC', PAD.B, () => this.back());
-    hotkey(this, pillButton(this, P ? W / 2 - 270 : 470, P ? HH - 330 : 668, 'HISTÓRIA', () => this.go('intro'), 220, 0xd8b8ff).setScale(P ? 1.3 : 0.8), 'H', PAD.Y, () => this.go('intro'));
+    const { y1, y2 } = P ? pillRows(HH) : { y1: 668, y2: 668 };
+    const s1 = pillScale(P ? 1.3 : 0.8);
+    const wide = (w: number) => (P ? pillWidth(540, s1, w) : w);
+    hotkey(this, pillButton(this, P ? W / 2 - 290 : 170, y2, '◀ DUPLA', () => this.back(), wide(220)).setScale(pillScale(P ? 1.3 : 0.85)), 'ESC', PAD.B, () => this.back());
+    hotkey(this, pillButton(this, P ? W / 2 - 290 : 470, y1, 'HISTÓRIA', () => this.go('intro'), wide(220), 0xd8b8ff).setScale(s1), 'H', PAD.Y, () => this.go('intro'));
     // Atalho para jogar o coop pela internet: a sala já abre com COOP escolhido.
     const online = () => (sfx('pick'), this.scene.start('online', { mode: 'coop' }));
-    hotkey(this, pillButton(this, P ? W / 2 + 270 : 760, P ? HH - 330 : 668, 'JOGAR ONLINE', online, 270, 0x9fe8ff).setScale(P ? 1.3 : 0.8), 'O', PAD.X, online);
-    hotkey(this, pillButton(this, P ? W / 2 + 280 : W - 180, by, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(P ? 1.5 : 0.95), 'ENTER', PAD.A, () => this.enter());
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : 760, y1, 'JOGAR ONLINE', online, wide(P ? 300 : 270), 0x9fe8ff).setScale(s1), 'O', PAD.X, online);
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : W - 180, y2, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(pillScale(P ? 1.5 : 0.95)), 'ENTER', PAD.A, () => this.enter());
     const kb = this.input.keyboard!;
     for (const k of ['LEFT', 'A']) kb.on(`keydown-${k}`, () => this.moveSel(-1));
     for (const k of ['RIGHT', 'D']) kb.on(`keydown-${k}`, () => this.moveSel(1));
@@ -516,7 +571,7 @@ export class CoopScene extends Phaser.Scene {
     const open = unlocked(id, this.done);
     const won = this.done.includes(id);
     const boss = id === 'coop_boss';
-    const r = (boss ? 58 : 48) * (P ? 1.35 : 1);
+    const r = nodeR(id);
     const g = nodeImage(this, Math.round(r / 2), open ? LEVEL_TINT[id] : 0x3a4a5a, won ? 'won' : open ? 'open' : 'locked');
     const label = this.add
       .text(0, 0, String(i + 1), { fontFamily: FONT, fontSize: `${Math.round(r * 0.95)}px`, color: open ? CREAM : '#6a7888', stroke: '#10223a', strokeThickness: 6 })
@@ -528,11 +583,14 @@ export class CoopScene extends Phaser.Scene {
     const parts: Phaser.GameObjects.GameObject[] = [g, skull ? this.add.image(0, 0, 'sym_skull').setScale(P ? 3 : 2).setTint(open ? 0xffffff : 0x8a98a8) : label];
     if (!skull) label.setText(boss ? '☠' : String(i + 1));
     else label.destroy();
-    if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'icon_lock').setScale(isc));
+    if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'coop_lock').setScale(isc));
     if (won) parts.push(this.add.image(Math.round(r * 0.62), Math.round(-r * 0.62), 'icon_check').setScale(isc));
     const name = this.add
-      .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: P ? '28px' : '18px', color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: 220 } })
+      .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: fpx(P ? 28 : 18, TAG), color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: P ? 310 : 220 } })
       .setOrigin(0.5, 0);
+    // Deitado, 2 linhas: o painel vem logo abaixo.
+    if (cssScale() < 0.95) fitInto(name, P ? 330 : 240, P ? Infinity : 462 - y - r - 22);
+    this.namesEnd = Math.max(this.namesEnd, y + name.y + name.displayHeight);
     parts.push(name);
     const c = this.add.container(x, y, parts).setSize(r * 2, r * 2).setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => {
@@ -543,7 +601,7 @@ export class CoopScene extends Phaser.Scene {
 
   private placeWalkers(tween: boolean): void {
     const [x, y] = this.nodeXY[this.sel] ?? [W / 2, 300];
-    const r = (COOP_LEVEL_IDS[this.sel] === 'coop_boss' ? 58 : 48) * (VIEW.portrait ? 1.35 : 1);
+    const r = nodeR(COOP_LEVEL_IDS[this.sel]);
     this.walkers.forEach((s, i) => {
       const tx = x + (i === 0 ? -1 : 1) * (VIEW.portrait ? 46 : 30);
       const ty = y - r - 4;
@@ -605,26 +663,27 @@ export class CoopScene extends Phaser.Scene {
     const HH = this.scale.height;
     this.afterDialog = after;
     this.lines = ch.lines;
-    this.lineIdx = -1;
+    this.lineIdx = Math.min(this.lastData.line ?? 0, ch.lines.length - 1) - 1;
     this.dlgDone = false;
     // Céu da noite em que o elo caiu: o mesmo fundo das telas de menu, mais escuro.
     backdrop(this, '');
     this.add.rectangle(0, 0, W, HH, 0x0b1626, 0.55).setOrigin(0);
-    this.add
-      .text(W / 2, P ? 200 : 60, ch.title.toUpperCase(), { fontFamily: FONT, fontSize: P ? '64px' : '44px', color: CREAM, stroke: '#10223a', strokeThickness: 11 })
+    const title = this.add
+      .text(W / 2, P ? 200 : 60, ch.title.toUpperCase(), { fontFamily: FONT, fontSize: P ? '68px' : '44px', color: CREAM, stroke: '#10223a', strokeThickness: 11 })
       .setOrigin(0.5);
+    boxTr(title, P ? W - 160 : W - 520);
     this.add
-      .text(W / 2, P ? 280 : 108, ch.blurb, { fontFamily: BODY_FONT, fontSize: P ? '28px' : '18px', color: '#bfd0e0', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
-      .setOrigin(0.5);
-    const boxH = P ? 420 : 190;
+      .text(W / 2, P ? 256 : 108, ch.blurb, { fontFamily: BODY_FONT, fontSize: fpx(P ? 36 : 18), color: '#bfd0e0', align: 'center', wordWrap: { width: P ? 1100 : 1000 } })
+      .setOrigin(0.5, P ? 0 : 0.5);
+    const boxH = P ? 620 : 190;
     const boxTop = P ? HH - boxH - 300 : 720 - boxH - 30;
     const g = this.add.graphics().setDepth(8);
     g.fillStyle(INK, 0.95).fillRoundedRect(36, boxTop, W - 72, boxH, 18);
     g.lineStyle(4, 0xfff7dc, 0.9).strokeRoundedRect(36, boxTop, W - 72, boxH, 18);
     this.dlgPlate = this.add.graphics().setDepth(9);
-    this.dlgName = this.add.text(90, boxTop - 4, '', { fontFamily: FONT, fontSize: P ? '38px' : '26px', color: '#ffffff', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(10);
+    this.dlgName = this.add.text(90, boxTop - 4, '', { fontFamily: FONT, fontSize: fpx(P ? 44 : 26), color: '#ffffff', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(10);
     this.dlgText = this.add
-      .text(76, boxTop + (P ? 60 : 36), '', { fontFamily: BODY_FONT, fontSize: P ? '40px' : '26px', color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
+      .text(76, boxTop + (P ? 76 : 36), '', { fontFamily: BODY_FONT, fontSize: fpx(P ? 52 : 26), color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
       .setDepth(10);
     this.dlgArrow = this.add.text(W - 80, boxTop + boxH - 30, '▼', { fontFamily: FONT, fontSize: P ? '36px' : '24px', color: '#ffe066' }).setOrigin(0.5).setDepth(10);
     this.tweens.add({ targets: this.dlgArrow, y: this.dlgArrow.y + 8, duration: 420, yoyo: true, repeat: -1 });
@@ -633,7 +692,7 @@ export class CoopScene extends Phaser.Scene {
     // Uma escala inteira só, pelo maior `head` da dupla (o troll fica um degrau abaixo): Pico e Bolota
     // com o pixel do mesmo tamanho.
     const target = P ? 520 : 300;
-    const sc = Math.max(1, Math.round(target / (Math.max(...BASE_CHAR.map((c) => CHARS[c].head)) + 40)));
+    const sc = Math.max(1, Math.round(target / (Math.max(...BASE_CHAR.map((c) => CHARS[c].head)) + 40))) + (P ? 1 : 0);
     const place = (who: CoopSpeaker, side: 'left' | 'right') => {
       const id = speakerChar(who);
       if (!id) return;
@@ -657,12 +716,15 @@ export class CoopScene extends Phaser.Scene {
       this.portraits.bolota?.setX(W * (P ? 0.12 : 0.08)).setDepth(5);
     }
 
+    const touch = wantsTouchControls();
     const zone = this.add.zone(0, 0, W, HH).setOrigin(0).setInteractive().setDepth(1);
     zone.on('pointerdown', () => this.advance());
-    hotkey(this, pillButton(this, W - (P ? 170 : 120), P ? HH - 150 : 44, 'PULAR ▶▶', () => this.finishDialog(), 200).setScale(P ? 1.2 : 0.7).setDepth(12), 'ESC', PAD.B, () => this.finishDialog());
+    hotkey(this, pillButton(this, W - (P ? 256 : touch ? 170 : 120), P ? HH - 150 : touch ? 50 : 44, 'PULAR ▶▶', () => this.finishDialog(), P ? 232 : 200).setScale(P ? 1.7 : touch ? 1 : 0.7).setDepth(12), 'ESC', PAD.B, () => this.finishDialog());
     const kb = this.input.keyboard!;
     for (const k of ['ENTER', 'SPACE', 'F', 'J']) kb.on(`keydown-${k}`, () => this.advance());
     this.advance();
+    // Girou no meio da conversa: a frase volta inteira.
+    if (this.lastData.line !== undefined && this.typing) this.advance();
   }
 
   private advance(): void {
@@ -702,7 +764,7 @@ export class CoopScene extends Phaser.Scene {
     const t = this.dlgName!;
     noTr(t).setText(name);
     const pw = t.width + 50;
-    const ph = P ? 64 : 44;
+    const ph = P ? 72 : 44;
     const px = t.x - 20;
     const py = t.y;
     this.dlgPlate!.clear()
@@ -740,18 +802,20 @@ export class CoopScene extends Phaser.Scene {
   private endCard(): void {
     this.tweens.killAll();
     this.children.removeAll(true);
+    this.ended = true;
     this.input.keyboard?.removeAllListeners();
     const P = VIEW.portrait;
     const HH = this.scale.height;
     backdrop(this, 'O ELO PARTIDO');
     this.add.rectangle(0, 0, W, HH, 0x0b1626, 0.4).setOrigin(0);
-    this.add
+    const card = this.add
       .text(W / 2, HH * 0.36, 'A DUPLA PASSOU O VAU', { fontFamily: FONT, fontSize: P ? '70px' : '48px', color: '#ffe066', stroke: '#10223a', strokeThickness: 11 })
       .setOrigin(0.5);
+    boxTr(card, W - 160);
     this.add
       .text(W / 2, HH * 0.36 + (P ? 110 : 70), 'O elo aponta para o meio da ilha. A história de Pico e Bolota continua...', {
         fontFamily: BODY_FONT,
-        fontSize: P ? '34px' : '22px',
+        fontSize: fpx(P ? 38 : 22),
         color: CREAM,
         align: 'center',
         wordWrap: { width: P ? 1100 : 900 },
@@ -761,14 +825,14 @@ export class CoopScene extends Phaser.Scene {
     BASE_CHAR.forEach((c, i) => {
       const d = CHARS[c];
       const s = this.add
-        .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 120 : 80), HH * 0.36 + (P ? 420 : 250), idleKey(this, c))
+        .sprite(W / 2 + (i === 0 ? -1 : 1) * (P ? 170 : 80), HH * 0.36 + (P ? 580 : 250), idleKey(this, c))
         .setOrigin(0.5, d.feetY / d.frame)
-        .setScale(P ? 2 : 1)
+        .setScale(P ? 3 : 1)
         .setFlipX(i === 1);
       if (this.anims.exists(idleKey(this, c))) s.play(idleKey(this, c));
     });
     const done = () => this.go('map', { level: 'coop_boss' });
-    hotkey(this, pillButton(this, W / 2, P ? HH - 200 : 650, 'VOLTAR AO MAPA', done, 320, 0xffe066).setScale(P ? 1.4 : 1), 'ENTER', PAD.A, done);
+    hotkey(this, pillButton(this, W / 2, P ? HH - 200 : 650, 'VOLTAR AO MAPA', done, 320, 0xffe066).setScale(pillScale(P ? 1.6 : 1)), 'ENTER', PAD.A, done);
   }
 
   // =============================================================================================
@@ -798,10 +862,10 @@ export class CoopScene extends Phaser.Scene {
   }
 }
 
-/** Ícones de pixel do mapa (no lugar de 🔒 e ✔): `icon_lock` 9×10 e `icon_check` 9×8, em 3×. Gerados uma vez. */
+/** Ícones de pixel do mapa (no lugar de 🔒 e ✔): `coop_lock` 9×10 e `icon_check` 9×8, em 3×. Gerados uma vez. */
 function makeMapIcons(scene: Phaser.Scene): void {
   const INK_PX = 0x1d1a2b;
-  if (!scene.textures.exists('icon_lock')) {
+  if (!scene.textures.exists('coop_lock')) {
     const p = new Px(9, 10);
     // Arco de ferro (luz à esquerda, sombra à direita).
     p.rect(3, 1, 3, 1, 0x8a95a3);
@@ -814,7 +878,7 @@ function makeMapIcons(scene: Phaser.Scene): void {
     p.rect(7, 5, 1, 3, 0xa8781a);
     p.rect(4, 5, 1, 2, INK_PX);
     p.outline(INK_PX);
-    p.toTexture(scene, 'icon_lock', 3);
+    p.toTexture(scene, 'coop_lock', 3);
   }
   if (!scene.textures.exists('icon_check')) {
     const p = new Px(9, 8);

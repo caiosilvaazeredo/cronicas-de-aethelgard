@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W } from '../config';
+import { BODY_FONT, FONT, H, PORTRAIT, VIEW, W, wantsTouchControls } from '../config';
 import type { DeviceId } from '../game/controls';
 import { getCoins } from '../game/progress';
 import { sfx } from '../game/settings';
@@ -7,6 +7,9 @@ import { playMusic } from '../game/music';
 import { UPGRADES, buyUpgrade, hasUpgrade, kingsBeaten, kingsToUnlock } from '../game/upgrades';
 import { pillButton } from '../ui/devices';
 import { hotkey, PAD } from '../ui/hotkey';
+import { compact, fpx, legible } from '../ui/fit';
+import { innerPx, modeHint, tagPx, wrapFit } from '../ui/boxtext';
+import { boxTr, noTr, tr, trf } from '../i18n';
 import { announceAchievements } from '../game/achievements';
 import { finishBeasts, queueBeasts } from '../game/lazytex';
 import { makeShopArt } from '../ui/shopart';
@@ -106,12 +109,15 @@ export function makeUpgradeIcons(scene: Phaser.Scene): void {
  * interior de madeira com balcão, prateleiras e lampião. Atrás do balcão, o Mercador: o ladrão
  * encapuzado de olhos acesos (à moda do mercador de Resident Evil 4). Ele não fala: escreve a giz
  * numa lousa. A Orelha-Preta, a ovelha que dá nome à loja, dorme em cima do balcão.
- * ←/→ escolhe, Enter/A compra, Esc/B volta ao mapa do mundo.
+ * ◀ ▶ escolhe, Enter/A compra, Esc/B volta ao mapa do mundo.
  */
 export class ShopScene extends Phaser.Scene {
-  lastData: { devices?: DeviceId[]; area?: string; from?: string } = {};
+  lastData: { devices?: DeviceId[]; area?: string; from?: string; sel?: number; said?: string } = {};
+  /** Aberta de novo por um giro da tela: sem entrada nem saudação. */
+  private turned = false;
+  private said = '';
   private sel = 0;
-  private cards: Array<{ box: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; tag: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; lock: Phaser.GameObjects.Container; lockText: Phaser.GameObjects.Text; cw: number }> = [];
+  private cards: Array<{ box: Phaser.GameObjects.Container; frame: Phaser.GameObjects.Rectangle; tag: Phaser.GameObjects.Text; icon: Phaser.GameObjects.Image; lock: Phaser.GameObjects.Container; lockText: Phaser.GameObjects.Text }> = [];
   private coinText!: Phaser.GameObjects.Text;
   private signText!: Phaser.GameObjects.Text;
   private nameText!: Phaser.GameObjects.Text;
@@ -119,6 +125,7 @@ export class ShopScene extends Phaser.Scene {
   private sheep!: Phaser.GameObjects.Sprite;
   private ear!: Phaser.GameObjects.Ellipse;
   private merchant!: Phaser.GameObjects.Sprite;
+  private signFont = 17;
   private signBox?: { x: number; y: number; w: number; h: number; feet: number };
   /** Segredo: parado um tempo no Empório, a ovelha dá uma mordida na placa. */
   private idleAt = 0;
@@ -129,12 +136,20 @@ export class ShopScene extends Phaser.Scene {
     super('shop');
   }
 
-  init(data: { devices?: DeviceId[]; area?: string; from?: string }): void {
+  init(data: { devices?: DeviceId[]; area?: string; from?: string; sel?: number; said?: string; turned?: boolean }): void {
     this.idleAt = 0;
     this.bitten = false;
     this.lastData = data;
+    this.turned = !!data.turned;
+    this.sel = data.sel ?? 0;
+    this.said = data.said ?? '';
     this.cards = [];
     this.prevPad = { l: true, r: true, u: true, d: true, a: true, b: true };
+  }
+
+  /** Girou a tela: a mesma carta, e a lousa como estava. */
+  keep(): object {
+    return { sel: this.sel, said: this.said };
   }
 
   /** Escala de cada cartão (em pé os cartões ficam maiores, em grade). */
@@ -150,13 +165,12 @@ export class ShopScene extends Phaser.Scene {
     playMusic('pradaria', 'emporio');
     const HH = this.scale.height;
     if (VIEW.portrait) return this.createPortrait(HH);
+    if (compact()) return this.createCompact();
     const oy = Math.max(0, (HH - H) / 2);
     const gy = oy + 250;
     this.interior(HH, oy, gy, 1);
     // Ouro.
-    this.add.image(W - 400, oy + 44, 'gold').setScale(1.6);
-    this.coinText = this.add.text(W - 368, oy + 44, '', { fontFamily: FONT, fontSize: '34px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 8 }).setOrigin(0, 0.5);
-    hotkey(this, pillButton(this, W - 110, oy + 44, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(0.8), 'ESC', PAD.B);
+    this.topBar(oy + 44);
 
     // Prateleira: um cartão por aprimoramento.
     // Cartões cabem na largura, quantos forem os aprimoramentos.
@@ -165,15 +179,59 @@ export class ShopScene extends Phaser.Scene {
     const cy = gy + 218;
     this.cardScale = 1;
     UPGRADES.forEach((u, i) => this.card(i, x0 + i * (cw + 12), cy, cw));
-    this.descPanel(gy + 352);
+    this.descPanel(gy + 352, 1000, 96);
+    this.hint(gy + 422);
     this.finishCreate();
+  }
+
+  /** Deitado: o ouro e o botão de voltar, no canto de cima. */
+  private topBar(y: number, back = 0.8): void {
+    this.add.image(W - 400, y, 'gold').setScale(1.6);
+    this.coinText = this.add.text(W - 368, y, '', { fontFamily: FONT, fontSize: '34px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 8 }).setOrigin(0, 0.5);
+    hotkey(this, pillButton(this, W - 110, y, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(back), 'ESC', PAD.B);
+  }
+
+  /** No toque não há dica: tocar na carta e em COMPRAR já diz tudo. */
+  private hint(y: number): void {
+    const t = this.add.text(W / 2, y, '', { fontFamily: BODY_FONT, fontSize: fpx(16), color: '#bfd0e0' }).setOrigin(0.5);
+    modeHint(t, { kb: '◀ ▶ escolhe  ·  Enter compra', pad: '◀ ▶ escolhe  ·  A compra', touch: '' });
+  }
+
+  /** Celular deitado: cartas deitadas em duas fileiras, na frente do balcão, e o painel largo embaixo. */
+  private createCompact(): void {
+    const HH = this.scale.height;
+    // Sem toque (janela pequena no computador) sobra uma linha para a dica.
+    const foot = wantsTouchControls() ? 14 : 40;
+    const gy = wantsTouchControls() ? 238 : 226;
+    this.interior(HH, 0, gy, 1, 1.18);
+    this.topBar(44, 0.95);
+    this.cardScale = 1;
+    const [cw, ch, gap] = [296, 112, 12];
+    const ph = 112;
+    const py = HH - foot - ph / 2;
+    const top = py - ph / 2 - 12 - ch * 1.5 - gap;
+    this.grid(4, (i, c, r, n) => this.card(i, W / 2 + (c - (n - 1) / 2) * (cw + gap), top + r * (ch + gap), cw, ch));
+    this.descPanel(py, W - 40, ph);
+    if (!wantsTouchControls()) this.hint(HH - 19);
+    this.finishCreate();
+  }
+
+  /** Distribui as cartas em fileiras de até `cols`, as de cima mais cheias. */
+  private grid(cols: number, put: (i: number, col: number, row: number, inRow: number) => void): number {
+    const rows = Math.ceil(UPGRADES.length / cols);
+    let i = 0;
+    for (let r = 0; r < rows; r++) {
+      const n = Math.ceil((UPGRADES.length - i) / (rows - r));
+      for (let c = 0; c < n; c++) put(i++, c, r, n);
+    }
+    return rows;
   }
 
   /**
    * O interior da loja: parede de tábuas, janela para a noite, prateleiras, lampião com luz quente,
    * balcão com o Mercador atrás, a lousa dele e a ovelha dormindo no tampo. `gy` = tampo do balcão.
    */
-  private interior(HH: number, top: number, gy: number, S: number): void {
+  private interior(HH: number, top: number, gy: number, S: number, chalk = 1): void {
     makeShopArt(this);
     finishBeasts(['thief']);
     this.add.tileSprite(0, 0, W, HH, 'shop_wall').setOrigin(0);
@@ -185,11 +243,23 @@ export class ShopScene extends Phaser.Scene {
     // Janela, prateleiras e o letreiro pendurado por cordas.
     this.add.image(150 * S, top + 40 * S, 'shop_window').setOrigin(0.5, 0).setScale(S);
     this.add.image(W / 2 - 300 * S, gy - 120 * S, 'shop_shelf').setOrigin(0.5, 1).setScale(S);
-    const bw = 330 * S;
+    const P = VIEW.portrait;
+    const name = legible(20 * S, 11.3);
+    const bw = 330 * S * Math.max(1, name / (20 * S));
     const by = top + 30 * S;
-    this.add.rectangle(W / 2 - bw / 2 + 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
-    this.add.rectangle(W / 2 + bw / 2 - 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
-    this.board(W / 2, by, bw, 54 * S, 'EMPÓRIO DA ORELHA-PRETA', Math.round(20 * S));
+    if (P) {
+      // Em pé o letreiro sobe para entre o botão de voltar e o ouro, em duas linhas.
+      const y = PORTRAIT.topPad + 80;
+      for (const dx of [-180, 180]) this.add.rectangle(W / 2 + dx, 0, 3, y, 0x3a2414).setOrigin(0.5, 0);
+      this.board(W / 2, y, 440, 140, '', 0);
+      const t = this.add.text(W / 2, y, 'EMPÓRIO DA ORELHA-PRETA', { fontFamily: FONT, fontSize: '48px', color: '#3a2412', align: 'center', wordWrap: { width: 400 } }).setOrigin(0.5);
+      // Nome traduzido numa palavra só com hífen (alemão): quebra no hífen em vez de encolher.
+      if (!/\s/.test(t.text)) noTr(t).setText(t.text.replace('-', '-\n'));
+      wrapFit(t, 410, 122, 48);
+    }
+    if (!P) this.add.rectangle(W / 2 - bw / 2 + 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
+    if (!P) this.add.rectangle(W / 2 + bw / 2 - 24, 0, 3, by, 0x3a2414).setOrigin(0.5, 0);
+    if (!P) this.board(W / 2, by, bw, 54 * S, 'EMPÓRIO DA ORELHA-PRETA', name);
     // Lampião e sua luz (aditiva, piscando de leve).
     const lx = W / 2 - 190 * S;
     const ly = top + 70 * S;
@@ -212,92 +282,132 @@ export class ShopScene extends Phaser.Scene {
     // Ouro em cima do balcão.
     for (let k = 0; k < 3; k++) this.add.image(W / 2 - 110 * S + k * 16 * S, gy + 34 * S, 'gold').setOrigin(0.5, 0.85).setScale(1.1 * S);
     // Lousa do Mercador, em pé no balcão.
-    const bx = W / 2 + 300 * S;
-    const bh = 160 * S;
-    this.add.image(bx, gy + 6, 'shop_board').setOrigin(0.5, 1).setScale(S);
-    this.signBox = { x: bx, y: gy + 6 - bh / 2 - 6 * S, w: 240 * S, h: bh, feet: gy };
+    // Em tela pequena a lousa cresce (`chalk`) para o giz ter tamanho de ler.
+    const B = S * chalk;
+    const bx = Math.min(W / 2 + 300 * S, W - 120 * B - 12);
+    const bh = 160 * B;
+    this.add.image(bx, gy + 6, 'shop_board').setOrigin(0.5, 1).setScale(B);
+    this.signBox = { x: bx, y: gy + 6 - bh / 2 - 6 * B, w: 240 * B, h: bh, feet: gy };
+    this.signFont = legible((chalk > 1.5 ? 22 : 17) * S);
     this.signText = this.add
-      .text(bx, gy + 6 - bh / 2 - 8 * S, '', { fontFamily: BODY_FONT, fontSize: `${Math.round(17 * S)}px`, color: '#f0f0e0', align: 'center', wordWrap: { width: 200 * S } })
+      .text(bx, gy + 6 - bh / 2 - 8 * B, '', { fontFamily: BODY_FONT, fontSize: `${this.signFont}px`, color: '#f0f0e0', align: 'center', wordWrap: { width: 200 * B } })
       .setOrigin(0.5);
     // A Orelha-Preta dorme no tampo do balcão.
     this.sheep = this.add.sprite(W / 2 - 330 * S, gy + 4 - 14 * S, 'sheep_idle').setScale(1.5 * S).play('sheep_idle').setFlipX(true);
     this.ear = this.add.ellipse(this.sheep.x - 22 * S, this.sheep.y - 15 * S, 18 * S, 12 * S, 0x1d1a2b).setAngle(-20);
-    const z = this.add.text(this.sheep.x + 10 * S, this.sheep.y - 40 * S, 'z', { fontFamily: FONT, fontSize: `${Math.round(18 * S)}px`, color: '#fff7dc' }).setOrigin(0.5);
+    const z = this.add.text(this.sheep.x + 10 * S, this.sheep.y - 40 * S, 'z', { fontFamily: FONT, fontSize: tagPx(Math.round((chalk > 1.5 ? 24 : 18) * S)), color: '#fff7dc' }).setOrigin(0.5);
     this.tweens.add({ targets: z, y: z.y - 26 * S, alpha: { from: 1, to: 0 }, duration: 1600, repeat: -1 });
   }
 
-  /** Cartão de um aprimoramento na prateleira. */
-  private card(i: number, x: number, cy: number, cw: number): void {
+  /**
+   * Cartão de um aprimoramento. De pé (`ch` 170): ícone na prateleira, nome e preço embaixo.
+   * Deitado (celular deitado): ícone à esquerda, nome e preço ao lado.
+   */
+  private card(i: number, x: number, cy: number, cw: number, ch = 170): void {
     const u = UPGRADES[i];
-    {
-      // Em pé as letras são maiores: ícone e prateleira sobem para o nome caber em 2 linhas.
-      const P = VIEW.portrait;
-      const frame = this.add.rectangle(0, 0, cw, 170, 0xf4e3bf).setStrokeStyle(5, 0x10223a);
-      const shelf = this.add.rectangle(0, P ? 12 : 20, cw - 24, 8, 0x8a5a2b).setStrokeStyle(2, 0x10223a);
-      const icon = this.add.image(0, P ? -28 : -22, u.icon, 0);
-      // Alguns desenhos têm muita margem transparente: aumenta para encher o cartão.
-      const boost: Record<string, number> = { gold: 3.2, skull_avatar: 1.7, bone: 1.3, tool_sword: 2.6 };
-      icon.setScale(Math.min((P ? 64 : 74) / icon.width, (P ? 64 : 74) / icon.height) * (boost[u.icon] ?? 1));
-      const name = this.add.text(0, P ? 37 : 44, u.name, { fontFamily: FONT, fontSize: P ? '19px' : '16px', color: '#10223a', align: 'center', wordWrap: { width: cw - 12 }, lineSpacing: P ? -4 : 0 }).setOrigin(0.5);
-      const tag = this.add.text(0, P ? 72 : 70, '', { fontFamily: FONT, fontSize: P ? '21px' : '18px', color: '#8a5a00' }).setOrigin(0.5);
-      // R4-08: carta trancada (o item chega depois de N reis): cadeado sobre o ícone apagado e uma faixa
-      // escura com o aviso, dentro da carta. O cursor passa por ela do mesmo jeito.
-      const iy = P ? -28 : -22;
-      const band = this.add.rectangle(0, iy + 22, cw - 10, P ? 26 : 22, 0x10223a, 0.82);
-      const padlock = this.add.image(0, iy - 8, 'icon_lock');
-      const lockText = this.add.text(0, iy + 22, '', { fontFamily: BODY_FONT, fontSize: P ? '15px' : '13px', color: '#fff7dc', align: 'center' }).setOrigin(0.5);
-      const lock = this.add.container(0, 0, [band, padlock, lockText]).setVisible(false);
-      const box = this.add.container(x, cy, [frame, shelf, icon, name, tag, lock]).setScale(this.cardScale);
-      frame.setInteractive({ useHandCursor: true }).on('pointerdown', () => (this.sel === i ? this.buy() : this.select(i)));
-      this.cards.push({ box, frame, tag, icon, lock, lockText, cw });
-    }
+    const S = this.cardScale;
+    const P = VIEW.portrait;
+    const flat = ch < 170;
+    const frame = this.add.rectangle(0, 0, cw, ch, 0xf4e3bf).setStrokeStyle(5, 0x10223a);
+    // Em pé as letras são maiores: ícone e prateleira sobem para o nome caber em 2 linhas.
+    const [ix, iy, size] = flat ? [-cw / 2 + 56, -6, 72] : P ? [0, -40, 60] : [0, -24, 74];
+    const items: Phaser.GameObjects.GameObject[] = [frame];
+    if (!flat) items.push(this.add.rectangle(0, P ? -4 : 16, cw - 24, 8, 0x8a5a2b).setStrokeStyle(2, 0x10223a));
+    const icon = this.add.image(ix, iy, u.icon, 0);
+    // Alguns desenhos têm muita margem transparente: aumenta para encher o cartão.
+    const boost: Record<string, number> = { gold: 3.2, skull_avatar: 1.7, bone: 1.3, tool_sword: 2.6 };
+    icon.setScale(Math.min(size / icon.width, size / icon.height) * (boost[u.icon] ?? 1));
+    const tx = flat ? 48 : 0;
+    const tw = flat ? cw - 120 : cw - 12;
+    const name = this.add
+      .text(tx, flat ? -20 : P ? 27 : 37, u.name, { fontFamily: FONT, fontSize: innerPx(P ? 19 : 16, S), color: '#10223a', align: 'center', lineSpacing: P || flat ? -4 : -6 })
+      .setOrigin(0.5);
+    wrapFit(name, tw, flat ? 56 : P ? 56 : 38);
+    const tag = this.add.text(tx, flat ? 32 : 66, '', { fontFamily: FONT, fontSize: innerPx(P ? 21 : 18, S), color: '#8a5a00' }).setOrigin(0.5);
+    boxTr(tag, tw);
+    // R4-08: carta trancada (o item chega depois de N reis): cadeado sobre o ícone apagado e uma faixa
+    // escura com "3 reis"; a frase inteira fica no painel. O cursor passa por ela do mesmo jeito.
+    const by = iy + (flat ? 38 : P ? 18 : 24);
+    const bw = flat ? 96 : cw - 10;
+    const lockText = this.add.text(ix, by, '', { fontFamily: BODY_FONT, fontSize: innerPx(P ? 17 : 15, S), color: '#fff7dc', align: 'center' }).setOrigin(0.5);
+    boxTr(lockText, bw - 8);
+    const band = this.add.rectangle(ix, by, bw, flat ? 26 : P ? 24 : 22, 0x10223a, 0.82);
+    const lock = this.add.container(0, 0, [band, this.add.image(ix, iy - (P ? 6 : 8), 'icon_lock').setScale(P ? 0.8 : 1), lockText]).setVisible(false);
+    const box = this.add.container(x, cy, [...items, icon, name, tag, lock]).setScale(S);
+    frame.setInteractive({ useHandCursor: true }).on('pointerdown', () => (this.sel === i ? this.buy() : this.select(i)));
+    this.cards.push({ box, frame, tag, icon, lock, lockText });
+  }
+
+  /** O que faz o item e, se ele ainda não chegou, quando chega. */
+  private about(i: number): string {
+    const u = UPGRADES[i];
+    const how = tr(u.how);
+    if (hasUpgrade(u.id) || kingsToUnlock(u, kingsBeaten()) <= 0) return how;
+    // A onda do item (reis vencidos no total), não quantos faltam: "depois de 3 reis" é o 3º rei.
+    const n = u.after ?? 0;
+    return `${n === 1 ? tr('Chega depois de 1 rei') : trf('Chega depois de {0} reis', n)}. ${how}`;
   }
 
   /** Painel com o nome, o que faz e o botão de comprar. */
-  private descPanel(py: number): void {
-    this.add.rectangle(W / 2, py, 1000, 96, 0x10223a, 0.92).setStrokeStyle(3, 0xfff7dc, 0.8);
-    this.nameText = this.add.text(W / 2 - 480, py - 34, '', { fontFamily: FONT, fontSize: '24px', color: '#ffe066' });
-    this.howText = this.add.text(W / 2 - 480, py - 4, '', { fontFamily: BODY_FONT, fontSize: '18px', color: '#fff7dc', wordWrap: { width: 760 } });
-    hotkey(this, pillButton(this, W / 2 + 390, py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(0.85), 'ENTER', PAD.A);
-    this.add.text(W / 2, py + 70, '← → escolher  ·  Enter / A comprar  ·  Esc / B voltar', { fontFamily: BODY_FONT, fontSize: '16px', color: '#bfd0e0' }).setOrigin(0.5);
+  private descPanel(py: number, w: number, h: number): void {
+    this.add.rectangle(W / 2, py, w, h, 0x10223a, 0.92).setStrokeStyle(3, 0xfff7dc, 0.8);
+    const x = W / 2 - w / 2 + 20;
+    this.nameText = this.add.text(x, py - h / 2 + (h > 100 ? 8 : 14), '', { fontFamily: FONT, fontSize: fpx(24), color: '#ffe066' });
+    this.howText = noTr(this.add.text(x, py - h / 2 + 44, '', { fontFamily: BODY_FONT, fontSize: fpx(18), color: '#fff7dc' }));
+    this.howFont = legible(18);
+    const big = h > 100;
+    this.howBox = [w - (big ? 270 : 240), h - 48];
+    hotkey(this, pillButton(this, W / 2 + w / 2 - (big ? 124 : 110), py, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(big ? 1.1 : 0.85), 'ENTER', PAD.A);
   }
+  private howBox: [number, number] = [760, 52];
+  private howFont = 18;
 
   /**
-   * Em pé: a loja e a dona em cima, maiores; os aprimoramentos em grade de 4 colunas; o painel
-   * de compra largo embaixo, com o botão COMPRAR grande.
+   * Em pé: a loja e a dona em cima, maiores; os aprimoramentos em grade; o painel de compra
+   * ancorado embaixo, com o botão COMPRAR grande. A sobra de altura vai para as cartas e os vãos.
    */
   private createPortrait(HH: number): void {
     const tp = PORTRAIT.topPad;
-    // Sobra de altura: espalha um pouco entre a cena e a prateleira.
-    const extra = Math.max(0, HH - tp - 2050);
-    const gy = tp + 620 + extra * 0.25;
-    const S = 1.45;
-    this.interior(HH, tp + 120, gy, 1.45);
+    // Celular: 3 cartas por fileira, maiores. Tablet: cena e cartas menores.
+    const low = HH - tp < 2050;
+    const narrow = !low;
+    const cw = 180;
+    const cols = narrow ? 3 : 4;
+    this.cardScale = !narrow ? 1.3 : HH - tp < 2300 ? 2 : 2.05;
+    const rows = Math.ceil(UPGRADES.length / cols);
+    // Painel: a altura sai da explicação mais comprida, e a base fica presa no pé da tela.
+    const pw = W - 80;
+    const nameH = legible(46);
+    this.howFont = legible(34);
+    this.howText = noTr(this.add.text(W / 2 - pw / 2 + 36, 0, '', { fontFamily: BODY_FONT, fontSize: `${this.howFont}px`, color: '#fff7dc', wordWrap: { width: pw - 72 }, lineSpacing: 4 }).setDepth(3));
+    const howH = Math.max(...UPGRADES.map((_, i) => this.howText.setText(this.about(i)).height));
+    this.howBox = [pw - 72, howH];
+    const btn = low ? 1.5 : 1.9;
+    const ph = 30 + nameH * 1.35 + howH + 30 + 68 * btn + 26;
+    const bottom = HH - 60;
+    const py = bottom - ph;
+    // Fileiras entre a cena e o painel.
+    const ch = 170 * this.cardScale;
+    const small = HH - tp < 2300;
+    const S = small ? 1 : 1.45;
+    const roof = tp + 160;
+    const sceneH = low ? 270 : small ? 330 : 390;
+    const free = py - roof - sceneH - rows * ch;
+    const gap = Phaser.Math.Clamp(free / (rows + 3), 26, 120);
+    const top = py - gap * 1.2 - rows * ch - (rows - 1) * gap + ch / 2;
+    // Tampo do balcão: o móvel inteiro à vista quando couber, senão as cartas ficam na frente.
+    const gy = Phaser.Math.Clamp(top - ch / 2 - 132 * S - gap * 0.7, roof + sceneH, roof + sceneH * 1.7);
+    this.interior(HH, Math.max(roof, gy - sceneH - 60) - 30, gy, S, low ? 1.3 : small ? 1.9 : 1.25);
     // Ouro e voltar, no alto.
     this.add.image(W - 330, tp + 80, 'gold').setScale(2.4);
     this.coinText = this.add.text(W - 290, tp + 80, '', { fontFamily: FONT, fontSize: '60px', color: '#ffd84a', stroke: '#10223a', strokeThickness: 10 }).setOrigin(0, 0.5);
-    hotkey(this, pillButton(this, 170, tp + 80, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(1.5), 'ESC', PAD.B);
-    // Prateleira em grade: 4 por linha.
-    this.cardScale = 1.62;
-    const cols = 4;
-    const cw = 180;
-    const step = cw * this.cardScale + 16;
-    const rowH = 170 * this.cardScale + 40;
-    const top = gy + 132 * S + 60 + (170 * this.cardScale) / 2;
-    UPGRADES.forEach((_, i) => {
-      const r = Math.floor(i / cols);
-      const inRow = Math.min(cols, UPGRADES.length - r * cols);
-      const c = i % cols;
-      const x = W / 2 + (c - (inRow - 1) / 2) * step;
-      this.card(i, x, top + r * rowH, cw);
-    });
-    const rows = Math.ceil(UPGRADES.length / cols);
-    const py = top + (rows - 1) * rowH + 170 * this.cardScale / 2 + 60 + extra * 0.35;
-    const pw = W - 80;
-    this.add.rectangle(W / 2, py + 170, pw, 340, 0x10223a, 0.92).setStrokeStyle(4, 0xfff7dc, 0.8);
-    this.nameText = this.add.text(W / 2 - pw / 2 + 36, py + 30, '', { fontFamily: FONT, fontSize: '46px', color: '#ffe066' });
-    this.howText = this.add.text(W / 2 - pw / 2 + 36, py + 92, '', { fontFamily: BODY_FONT, fontSize: '34px', color: '#fff7dc', wordWrap: { width: pw - 72 }, lineSpacing: 4 });
-    hotkey(this, pillButton(this, W / 2, py + 280, 'COMPRAR', () => this.buy(), 190, 0xffe066).setScale(1.7), 'ENTER', PAD.A);
+    hotkey(this, pillButton(this, 190, tp + 80, this.lastData.from === 'village' ? '◀ VILA' : '◀ MAPA', () => this.back(), 180).setScale(low ? 1.3 : 1.8), 'ESC', PAD.B);
+    const step = cw * this.cardScale + (narrow ? 24 : 16);
+    this.grid(cols, (i, c, r, n) => this.card(i, W / 2 + (c - (n - 1) / 2) * step, top + r * (ch + gap), cw));
+    this.add.rectangle(W / 2, py + ph / 2, pw, ph, 0x10223a, 0.92).setStrokeStyle(4, 0xfff7dc, 0.8);
+    this.nameText = this.add.text(W / 2 - pw / 2 + 36, py + 26, '', { fontFamily: FONT, fontSize: `${nameH}px`, color: '#ffe066' });
+    this.howText.setY(py + 30 + nameH * 1.35);
+    hotkey(this, pillButton(this, W / 2, bottom - 26 - 34 * btn, 'COMPRAR', () => this.buy(), 220, 0xffe066).setScale(btn), 'ENTER', PAD.A);
     this.finishCreate();
   }
 
@@ -312,9 +422,10 @@ export class ShopScene extends Phaser.Scene {
     this.idleAt = -1;
     kb.on('keydown', () => (this.idleAt = this.time.now));
     this.input.on('pointerdown', () => (this.idleAt = this.time.now));
-    this.say('Ehehe... Bem-vindo, forasteiro. O que vai levar?');
+    if (this.turned) this.write(this.said);
+    else this.say('Ehehe... Bem-vindo, forasteiro. O que vai levar?');
     this.select(this.sel);
-    this.cameras.main.fadeIn(250, 14, 26, 43);
+    if (!this.turned) this.cameras.main.fadeIn(250, 14, 26, 43);
   }
 
   /** Placa de madeira. */
@@ -324,8 +435,15 @@ export class ShopScene extends Phaser.Scene {
     if (text) this.add.text(x, y, text, { fontFamily: FONT, fontSize: `${size}px`, color: '#3a2412' }).setOrigin(0.5);
   }
 
+  /** Giz na lousa, encolhendo se a frase não couber nela. */
+  private write(text: string): void {
+    this.said = text;
+    const b = this.signBox!;
+    wrapFit(this.signText.setText(text), b.w * 0.84, b.h * 0.8, this.signFont);
+  }
+
   private say(text: string): void {
-    this.signText.setText(text);
+    this.write(text);
     // O Mercador se inclina para escrever na lousa.
     this.tweens.add({ targets: this.merchant, angle: { from: 0, to: 6 }, duration: 140, yoyo: true });
   }
@@ -345,17 +463,14 @@ export class ShopScene extends Phaser.Scene {
       c.icon.setTint(wait ? 0x5a5060 : 0xffffff).setAlpha(wait ? 0.55 : 1);
       c.lock.setVisible(wait > 0);
       if (wait) {
-        // Cabe na faixa: o texto encolhe se a tradução for mais longa que a carta.
-        // A onda do item (reis vencidos no total), não quantos faltam: "depois de 3 reis" é o 3º rei.
         const n = u.after ?? 0;
-        c.lockText.setScale(1).setText(n === 1 ? 'Chega depois de 1 rei' : `Chega depois de ${n} reis`);
-        c.lockText.setScale(Math.min(1, (c.cw - 16) / Math.max(1, c.lockText.width)));
+        c.lockText.setText(n === 1 ? '1 rei' : `${n} reis`);
       }
       c.box.setScale((k === this.sel ? 1.08 : 1) * this.cardScale).setDepth(k === this.sel ? 2 : 1);
     });
     const u = UPGRADES[this.sel];
     this.nameText.setText(u.name);
-    this.howText.setText(u.how);
+    wrapFit(this.howText.setText(this.about(this.sel)), this.howBox[0], this.howBox[1], this.howFont);
   }
 
   private buy(): void {

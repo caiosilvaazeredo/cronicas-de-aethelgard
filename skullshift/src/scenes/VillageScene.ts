@@ -6,7 +6,7 @@ import { TouchPad } from '../game/touch';
 import { CHARS, type CharId } from '../game/characters';
 import { drawHills, drawMountains } from '../ui/props';
 import { SMITH, smithCost } from '../game/dungeon';
-import { noTr, tr, trf } from '../i18n';
+import { boxTr, noTr, tr, trf } from '../i18n';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { AREAS, areaTitle, areaUnlocked, recommendedLevel } from '../game/areas';
@@ -18,7 +18,9 @@ import { LEVELS, PROLOGUE_LEVELS, TRIAL_LEVELS } from '../game/level';
 import { buzz, sfx } from '../game/settings';
 import { rollNumber } from '../ui/juice';
 import { pillButton } from '../ui/devices';
-import { hotkey, PAD } from '../ui/hotkey';
+import { hotkey, inputMode, PAD } from '../ui/hotkey';
+import { compact, cssScale, fpx, legible, worldPx } from '../ui/fit';
+import { modeHint, tagPx, topRow, wrapFit } from '../ui/boxtext';
 import { cloudRider } from '../game/cloudrider';
 import { loadBld, releaseBld } from '../game/bld';
 import { releaseLevelArt } from '../game/lazytex';
@@ -100,6 +102,17 @@ interface PanelRow {
   act: () => void;
 }
 
+/** Painel de lista: `subRepeats` = a explicação só repete o número da direita (some no celular deitado). */
+interface ListPanel {
+  title: string;
+  right?: string;
+  sub: string;
+  subRepeats?: boolean;
+  rows: PanelRow[];
+  sel: number;
+  reopen: (sel: number) => void;
+}
+
 export class VillageScene extends Phaser.Scene {
   private hero!: Phaser.GameObjects.Sprite;
   private vy = 0;
@@ -124,8 +137,21 @@ export class VillageScene extends Phaser.Scene {
   }
 
   private from?: string;
+  lastData: { from?: string; heroX?: number; again?: () => void } = {};
+  /** Reabre a janela aberta agora, na mesma linha (depois de girar a tela). */
+  private again?: () => void;
 
-  init(data: { from?: string } = {}): void {
+  /** Girou a tela: a caveira no mesmo lugar da rua e a mesma janela aberta. */
+  keep(): object {
+    return { heroX: this.hero?.x, again: this.again };
+  }
+
+  init(data: { from?: string; heroX?: number; again?: () => void } = {}): void {
+    this.lastData = data;
+    this.again = undefined;
+    this.pad = undefined;
+    this.dialogFirst = undefined;
+    this.dialogNav = undefined;
     this.from = data.from;
     this.vy = 0;
     this.onGround = true;
@@ -188,17 +214,21 @@ export class VillageScene extends Phaser.Scene {
     cam.setBounds(0, this.skyTop, VW, VH - this.skyTop);
     this.drawWorld();
     const back: Record<string, number> = { arena: 1060, race: 2340, sheep: 2900 };
-    this.hero = this.add.sprite(back[this.from ?? ''] ?? 420, GY, 'skull_idle').setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(0.75).setDepth(10).play('skull_idle');
+    this.hero = this.add.sprite(this.lastData.heroX ?? back[this.from ?? ''] ?? 420, GY, 'skull_idle').setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(0.75).setDepth(10).play('skull_idle');
     cam.startFollow(this.hero, true, 0.12, 0.12);
-    this.prompt = this.add
-      .text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: '#10223a', backgroundColor: '#fff7dc', padding: { x: 10, y: 5 } })
+    this.prompt = noTr(this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: `${worldPx(18, cam.zoom, 11.3)}px`, color: '#10223a', backgroundColor: '#fff7dc', padding: { x: 10, y: 5 } })
       .setOrigin(0.5, 1)
       .setDepth(30)
-      .setVisible(false);
+      .setVisible(false));
     this.createUI();
     // Voltando de um jogo da vila: mostra o prêmio.
     const res = takeVillageResult();
-    if (res) this.time.delayedCall(250, () => this.openDialog(res.title, res.text));
+    if (res) {
+      const show = () => this.openDialog(res.title, res.text);
+      this.again = show;
+      this.time.delayedCall(250, show);
+    } else this.lastData.again?.();
 
     const kb = this.input.keyboard!;
     this.keys = kb.addKeys('LEFT,RIGHT,A,D,UP,W,SPACE,E,ENTER,F,ESC') as Record<string, Phaser.Input.Keyboard.Key>;
@@ -271,13 +301,13 @@ export class VillageScene extends Phaser.Scene {
     this.npc(690, 'villager', 0xffd0a0, false);
     const shopSheep = this.add.sprite(520, GY, 'sheep_idle').setOrigin(0.5, 0.66).setScale(0.95).setDepth(6).play('sheep_idle');
     this.lookers.push({ spr: shopSheep, flip: false });
-    this.label(600, 'EMPÓRIO');
+    this.label(600, 'EMPÓRIO', 172);
     this.addSpot(640, 'EMPÓRIO', () => this.scene.start('shop', { devices: ['kb-full'], from: 'village' }));
 
     // 3) Treinador (nível e XP).
     stand(1000, 'bld_blue_barracks', 240 / 256, 0.75);
     this.npc(1090, 'gnoll', 0xff9a6a, true);
-    this.label(1000, 'TREINO');
+    this.label(1000, 'TREINO', 198);
     this.addSpot(1060, 'MESTRE RUFO', () => this.trainer());
 
     // 4) Lago (só enfeite: a pesca saiu, não fazia sentido no jogo).
@@ -288,12 +318,12 @@ export class VillageScene extends Phaser.Scene {
     shine.fillStyle(0xffffff, 0.7).fillEllipse(1450, GY - 4, 40, 3).fillEllipse(1380, GY + 4, 26, 3);
     this.tweens.add({ targets: shine, alpha: 0.2, duration: 1200, yoyo: true, repeat: -1 });
     this.npc(1310, 'villager', 0xa0c8ff, false);
-    this.label(1400, 'LAGO');
+    this.label(1400, 'LAGO', 90);
 
     // 4b) Pedra das Provas: as provas de domínio de cada forma (depois do sonho dela).
     this.add.image(1610, GY + 6, 'stone4').setOrigin(0.5, 1).setScale(2.2).setDepth(4.9);
     this.add.image(1610, GY - 52, 'skull_avatar').setScale(0.22).setDepth(4.95);
-    this.label(1610, 'PROVAS');
+    this.label(1610, 'PROVAS', 175);
     this.addSpot(1610, 'PEDRA DAS PROVAS', () => this.trials());
 
     // 5) Portal das dungeons, com o Xamã cuidando dele.
@@ -303,13 +333,13 @@ export class VillageScene extends Phaser.Scene {
     ride.shaman.setDepth(5.05);
     ride.front.setDepth(5.1);
     this.tweens.add({ targets: ride.parts, y: '-=8', duration: 1400, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-    this.label(1840, 'PORTAL DAS DUNGEONS');
+    this.label(1840, 'PORTAL DAS DUNGEONS', 262);
     this.addSpot(1860, 'PORTAL', () => this.dungeonList());
 
     // 6) Barraca do Goblin (a corrida).
     stand(2290, 'bld_yellow_archery', 240 / 256, 0.75);
     this.npc(2380, 'goblin', 0x9ae07a, true);
-    this.label(2290, 'CORRIDA');
+    this.label(2290, 'CORRIDA', 198);
     this.addSpot(2340, 'CORRIDA DO GOBLIN', () => this.raceDesk());
 
     // 7) Pasto das ovelhas: soltas, sem cerca (andam bem mais longe).
@@ -318,7 +348,7 @@ export class VillageScene extends Phaser.Scene {
       this.walkers.push({ spr: sh, min: 2480, max: 3080, dir: x % 2 ? 1 : -1 });
     }
     this.npc(2950, 'villager', 0xc8f0a0, true);
-    this.label(2770, 'PASTO');
+    this.label(2770, 'PASTO', 110);
     this.addSpot(2900, 'PEGA-OVELHA', () => this.scene.start('minigame', { kind: 'sheep' }));
 
     // 9) Ferreiro: melhorias permanentes para as dungeons (como a mansão do Rogue Legacy).
@@ -329,12 +359,12 @@ export class VillageScene extends Phaser.Scene {
     // O martelo bate no tempo da música (veja strike); o cabo fica preso pela ponta.
     this.hammer = this.add.image(3790, GY - 50, 'tool_hammer').setOrigin(0.8, 0.8).setScale(0.6).setAngle(-40).setDepth(5.1);
     this.npc(3720, 'villager', 0x9a8070, true);
-    this.label(3640, 'FERREIRO');
+    this.label(3640, 'FERREIRO', 198);
     this.addSpot(3700, 'FERREIRO', () => this.smith());
 
     // 8) Estalagem e moradores.
     stand(3260, 'bld_red_house1', 173 / 192, 0.9);
-    this.label(3260, 'ESTALAGEM');
+    this.label(3260, 'ESTALAGEM', 172);
     this.bard = this.talker(3160, 'bard', 'villager', 0xe0b0ff);
     this.talker(3360, 'kid', 'sgnome', 0xffe066);
     this.talker(780, 'farmer', 'villager', 0xffe0a0);
@@ -346,16 +376,28 @@ export class VillageScene extends Phaser.Scene {
     this.dressStreet();
   }
 
-  private label(x: number, text: string): void {
-    const t = this.add.text(x, GY + 70, text, { fontFamily: FONT, fontSize: '17px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5).setDepth(8);
+  /** Placa do lugar. No toque deitado vai para cima dele (`tall`): embaixo ficam os botões. */
+  private label(x: number, text: string, tall: number): void {
+    const above = !VIEW.portrait && this.sys.game.device.input.touch;
+    const px = worldPx(17, this.cameras.main.zoom, 11.3);
+    const t = this.add.text(x, above ? GY - tall : GY + 70, text, { fontFamily: FONT, fontSize: `${px}px`, color: '#fff7dc', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0.5).setDepth(8);
     const g = this.add.graphics().setDepth(7.9);
-    g.fillStyle(INK, 0.85).fillRoundedRect(t.x - t.width / 2 - 10, t.y - 14, t.width + 20, 28, 9);
+    g.fillStyle(INK, 0.85).fillRoundedRect(t.x - t.width / 2 - 10, t.y - t.height / 2 + (px > 17 ? 0 : -14 + t.height / 2), t.width + 20, px > 17 ? t.height : 28, 9);
+    // Em cima do prédio ela fica na altura do balão "USAR · lugar", que já diz o nome: sai enquanto ele aparece.
+    if (!above) return;
+    const swap = () => {
+      const on = !(this.prompt?.visible && Math.abs(this.prompt.x - x) < (this.prompt.width + t.width) / 2 + 10);
+      t.setVisible(on);
+      g.setVisible(on);
+    };
+    this.events.on('postupdate', swap);
+    this.events.once('shutdown', () => this.events.off('postupdate', swap));
   }
 
   private sign(x: number, text: string): void {
     this.add.image(x, GY + 4, 'prop_sign').setOrigin(0.5, 1).setDepth(5);
-    const t = this.add.text(x - 10, GY + 4 - 132 + 42, text, { fontFamily: FONT, fontSize: '20px', color: '#3a2412' }).setOrigin(0.5).setDepth(5.1);
-    if (t.width > 116) t.setScale(116 / t.width);
+    const t = this.add.text(x - 10, GY + 4 - 132 + 42, text, { fontFamily: FONT, fontSize: `${worldPx(20, this.cameras.main.zoom, 11.3)}px`, color: '#3a2412' }).setOrigin(0.5).setDepth(5.1);
+    boxTr(t, 116);
   }
 
   private portal(x: number): void {
@@ -592,30 +634,41 @@ export class VillageScene extends Phaser.Scene {
   private createUI(): void {
     const first = this.children.list.length;
     const P = VIEW.portrait;
-    const HH = this.scale.height;
+    const small = compact();
     const k = P ? 2 : 1;
-    const top = P ? 80 + PORTRAIT.topPad : 36;
+    const top = P ? 80 + PORTRAIT.topPad : small ? topRow(42) : 36;
+    // Em pé, segunda linha: o título e o ouro, lado a lado.
+    const row2 = 200 + PORTRAIT.topPad;
     if (P) this.add.rectangle(0, 0, W, PORTRAIT.hudH, INK).setOrigin(0);
-    const title = this.add.text(P ? 432 : W / 2, P ? 80 + PORTRAIT.topPad : 34, 'VILA DOS OSSOS', { fontFamily: FONT, fontSize: P ? '50px' : '32px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 }).setOrigin(0.5);
-    if (P && title.width > 260) title.setScale(260 / title.width);
-    hotkey(this, pillButton(this, P ? 150 : 100, top, '◀ MUNDO', () => this.toWorld(), 180).setScale(0.75 * k), 'ESC', PAD.B);
-    // Nível e barra de XP, e o ouro.
+    const title = this.add.text(P ? 40 : W / 2, P ? row2 : 34, 'VILA DOS OSSOS', { fontFamily: FONT, fontSize: P ? '56px' : '32px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 9 }).setOrigin(P ? 0 : 0.5, 0.5);
+    boxTr(title, P ? 560 : 420);
+    const bs = P ? (cssScale() < 0.4 ? 2 : 1.5) : small ? 1.05 : 0.75;
+    hotkey(this, pillButton(this, P ? 24 + 90 * bs : small ? 108 : 100, top, '◀ MUNDO', () => this.toWorld(), 180).setScale(bs), 'ESC', PAD.B);
+    // Nível e barra de XP, e o ouro. Com a letra de ler, o número fica em cima da barra.
     const lp = levelProgress();
-    const bx = P ? W - 700 : W - 360;
+    const bx = P ? W - 690 : W - 360;
+    const xp = legible(13 * k, 11.3);
+    const roomy = xp > 13 * k + 1;
+    const barY = roomy ? xp * 0.62 : -6 * k;
+    const boxH = roomy ? xp * 1.3 + 16 * k + 14 : 52 * k;
+    const boxY = top - (roomy ? xp * 0.8 : 26 * k);
+    const barTop = roomy ? top + barY - 4 : top + barY;
     const g = this.add.graphics();
-    g.fillStyle(INK, 0.9).fillRoundedRect(bx - 10, top - 26 * k, 340 * k, 52 * k, 12);
-    g.fillStyle(0x2a3a52, 1).fillRoundedRect(bx + 100 * k, top - 6 * k, 210 * k, 16 * k, 6);
-    g.fillStyle(0x9b6bf0, 1).fillRoundedRect(bx + 100 * k, top - 6 * k, Math.max(8, 210 * k * lp.frac), 16 * k, 6);
-    this.add.text(bx, top, `NÍVEL ${lp.level}`, { fontFamily: FONT, fontSize: `${Math.round(20 * k)}px`, color: '#ffe066' }).setOrigin(0, 0.5);
-    noTr(this.add
-      .text(bx + 100 * k, top - 16 * k, lp.need ? trf('{0}/{1} XP', lp.into, lp.need) : tr('NÍVEL MÁXIMO'), { fontFamily: BODY_FONT, fontSize: `${Math.round(13 * k)}px`, color: '#d8b8ff' })
-      .setOrigin(0, 0.5));
-    this.goldText = noTr(this.add.text(bx, top + 40 * k, '', { fontFamily: FONT, fontSize: `${Math.round(18 * k)}px`, color: '#ffd84a', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5)).setText(trf('Ouro: {0}', getCoins()));
+    g.fillStyle(INK, 0.9).fillRoundedRect(bx - 10, boxY - (roomy ? 4 : 0), 340 * k, boxH, 12);
+    g.fillStyle(0x2a3a52, 1).fillRoundedRect(bx + 100 * k, barTop, 210 * k, 16 * k, 6);
+    g.fillStyle(0x9b6bf0, 1).fillRoundedRect(bx + 100 * k, barTop, Math.max(8, 210 * k * lp.frac), 16 * k, 6);
+    boxTr(this.add.text(bx, top + (roomy ? 6 : 0), `NÍVEL ${lp.level}`, { fontFamily: FONT, fontSize: tagPx(20 * k), color: '#ffe066' }).setOrigin(0, 0.5), 94 * k);
+    boxTr(noTr(this.add
+      .text(bx + 100 * k, roomy ? top - xp * 0.2 : top - 16 * k, lp.need ? trf('{0}/{1} XP', lp.into, lp.need) : tr('NÍVEL MÁXIMO'), { fontFamily: BODY_FONT, fontSize: `${xp}px`, color: '#d8b8ff' })
+      .setOrigin(0, 0.5)), 216 * k);
+    this.goldText = noTr(this.add.text(bx, P ? row2 : small ? boxY + boxH + 22 : top + 40, '', { fontFamily: FONT, fontSize: P ? '50px' : tagPx(18), color: '#ffd84a', stroke: '#10223a', strokeThickness: 5 }).setOrigin(0, 0.5)).setText(trf('Ouro: {0}', getCoins()));
+    boxTr(this.goldText, 330 * k);
     const touch = P || this.sys.game.device.input.touch;
     if (touch) this.touchPad();
-    if (!touch) this.add
-      .text(W / 2, VH - 20, '◀ ▶ andar · ↑/W pular · E usar/conversar · toque para ir até lá', { fontFamily: BODY_FONT, fontSize: P ? '26px' : '15px', color: '#fff7dc', stroke: '#10223a', strokeThickness: 4 })
-      .setOrigin(0.5, 1);
+    else modeHint(
+      this.add.text(W / 2, VH - 20, '', { fontFamily: BODY_FONT, fontSize: fpx(15), color: '#fff7dc', stroke: '#10223a', strokeThickness: 4 }).setOrigin(0.5, 1),
+      { kb: '◀ ▶ anda  ·  ▲ pula  ·  E usa ou conversa', pad: '◀ ▶ anda  ·  A usa ou pula', touch: 'Toque no cenário para andar até um lugar' },
+    );
     this.uiObjs = this.children.list.slice(first);
     this.fixUI(this.uiObjs);
   }
@@ -629,7 +682,8 @@ export class VillageScene extends Phaser.Scene {
       const top = PORTRAIT.hudH + PORTRAIT.worldH;
       this.add.rectangle(0, top, W, VIEW.h - top, 0x16304d).setOrigin(0);
       this.add.rectangle(0, top, W, 8, 0x0b1626).setOrigin(0);
-      this.add.text(W / 2, VIEW.h - 70 - PORTRAIT.topPad * 0.3, 'Toque no cenário para andar até um lugar', { fontFamily: BODY_FONT, fontSize: '28px', color: '#9fb4c8' }).setOrigin(0.5);
+      // Só quando sobra lugar embaixo dos botões (no tablet o USAR passaria por cima).
+      if (VIEW.h - top > 760) boxTr(this.add.text(W / 2, VIEW.h - 60, 'Toque no cenário para andar até um lugar', { fontFamily: BODY_FONT, fontSize: fpx(28), color: '#9fb4c8' }).setOrigin(0.5), W - 80);
     }
     this.pad = new TouchPad(this, 'full', 0xfff7dc, undefined, false, false, false, 'walk');
   }
@@ -657,11 +711,13 @@ export class VillageScene extends Phaser.Scene {
 
   private openDialog(name: string, text: string, choices: Array<{ label: string; act: () => void; raw?: boolean }> = []): void {
     this.closeDialog();
+    this.again = () => this.openDialog(name, text, choices);
     const P = VIEW.portrait;
     const HH = this.scale.height;
     // Em pé: letra bem maior (a tela tem 1280 de largura virtual, mas o celular é estreito).
-    const k = P ? 2.6 : 1;
-    const pw = P ? W - 60 : 980;
+    const small = compact();
+    const k = P ? 2.6 : small ? 1.25 : 1;
+    const pw = P ? W - 60 : small ? 1200 : 980;
     const x = W / 2 - pw / 2;
     const first = this.children.list.length;
     const g = this.add.graphics();
@@ -669,6 +725,9 @@ export class VillageScene extends Phaser.Scene {
     const body = this.add.text(x + 28, 0, text, { fontFamily: BODY_FONT, fontSize: `${Math.round(19 * k)}px`, color: '#10223a', wordWrap: { width: choices.length && !P ? pw - 56 - 420 * k : pw - 56 }, lineSpacing: 4 });
     // Altura pelo texto: com escolhas, os botões ficam na coluna da direita; só "OK", embaixo do texto.
     const rows = Math.max(1, choices.length);
+    // Fala comprida: a letra cede antes de a janela passar da tela.
+    const room = P ? HH - 160 - PORTRAIT.topPad - (84 + rows * 64) * k : VH - 60 - 84 * k - (choices.length ? 0 : 70 * k);
+    if (body.height > room) wrapFit(body, body.style.wordWrapWidth!, room);
     const textH = 62 * k + body.height + 22 * k;
     // Em pé a tela é estreita: os botões sempre vão embaixo do texto.
     const ph = choices.length && !P ? Math.max(textH, (40 + rows * 64) * k) : P ? textH + (rows * 64 + 10) * k : textH + 70 * k;
@@ -704,6 +763,7 @@ export class VillageScene extends Phaser.Scene {
     this.dialog = undefined;
     this.dialogFirst = undefined;
     this.dialogNav = undefined;
+    this.again = undefined;
     this.pad?.setVisible(true);
     setMusicIntensity('normal');
   }
@@ -741,10 +801,12 @@ export class VillageScene extends Phaser.Scene {
    * página (a última linha passa a página), com a meta de tempo e a medalha.
    */
   private trials(page = 0, sel = 0): void {
+    // Tela pequena: a lista inteira, e o painel divide em páginas do tamanho que couber.
+    const paged = VIEW.portrait || compact();
     const all = TRIAL_LEVELS.filter((_t, i) => isFreePlay() || isDone(PROLOGUE_LEVELS[i].id));
     const won = TRIAL_LEVELS.filter((t) => isSecretDone(t.id)).length;
     const medals = TRIAL_LEVELS.filter((t) => hasSeen(`medal-${t.id}`)).length;
-    const per = 5;
+    const per = paged ? Math.max(1, all.length) : 5;
     const pages = Math.max(1, Math.ceil(all.length / per));
     page = Phaser.Math.Wrap(page, 0, pages);
     const rows: PanelRow[] = all.slice(page * per, page * per + per).map((t) => {
@@ -765,9 +827,12 @@ export class VillageScene extends Phaser.Scene {
       sub: all.length ? trf('Provas vencidas: {0} de {1}. Cada sonho do prólogo abre a prova da sua forma.', won, TRIAL_LEVELS.length) : tr('Termine os sonhos da Vila dos Ossos para abrir as provas.'),
       rows,
       sel,
-      rowMinP: 210,
+      subRepeats: true,
       reopen: (n) => this.trials(page, n),
     });
+    // Girou a tela: a mesma prova, mesmo que a página mude de tamanho.
+    const at = page * per + Math.min(sel, per - 1);
+    this.again = () => (VIEW.portrait || compact() ? this.trials(0, at) : this.trials(Math.floor(at / 5), at % 5));
   }
 
   /** Barraca do Goblin: a corrida contra o relógio. */
@@ -845,7 +910,7 @@ export class VillageScene extends Phaser.Scene {
       sub: trf('Seu nível: {0}. Dá para entrar acima do seu nível, mas vai doer.', L),
       rows,
       sel,
-      rowMinP: 210,
+      subRepeats: true,
       reopen: (n) => this.dungeonList(n),
     });
   }
@@ -874,7 +939,6 @@ export class VillageScene extends Phaser.Scene {
       sub: tr('Melhorias que ficam para sempre, em toda dungeon.'),
       rows,
       sel,
-      rowMinP: 250,
       reopen: (n) => this.smith(n),
     });
   }
@@ -882,32 +946,32 @@ export class VillageScene extends Phaser.Scene {
   /**
    * Painel de lista (Ferreiro, Portal): título, um texto, linhas com nome, bolinhas opcionais,
    * descrição e um botão; SAIR embaixo. Em pé tudo cresce e as linhas ocupam a altura livre.
-   * Teclado: ↑ ↓ escolhem a linha, Enter aperta o botão dela, Esc fecha. Os textos já vêm traduzidos.
+   * Teclado: ▲ ▼ escolhem a linha, Enter aperta o botão dela, Esc fecha. Os textos já vêm traduzidos.
    */
-  private listPanel(o: { title: string; right?: string; sub: string; rows: PanelRow[]; sel: number; rowMinP: number; reopen: (sel: number) => void }): void {
+  private listPanel(o: ListPanel): void {
     this.closeDialog();
-    const P = VIEW.portrait;
+    this.again = () => o.reopen(o.sel);
+    if (VIEW.portrait || compact()) return this.listPaged(o);
     const HH = this.scale.height;
-    const k = P ? 2.5 : 1;
     const n = o.rows.length;
     const sel = Phaser.Math.Clamp(o.sel, 0, Math.max(0, n - 1));
-    const pw = P ? W - 60 : 1000;
-    const head = P ? 250 : 96;
-    const foot = P ? 190 : 74;
-    const rowH = P ? Phaser.Math.Clamp((HH - PORTRAIT.hudH - 60 - head - foot) / Math.max(1, n), o.rowMinP, 300) : Math.min(92, (VH - 16 - head - foot) / Math.max(1, n));
+    const pw = 1000;
+    const head = 96;
+    const foot = 74;
+    const rowH = Math.min(92, (VH - 16 - head - foot) / Math.max(1, n));
     const ph = head + n * rowH + foot;
     const x = W / 2 - pw / 2;
-    const y = P ? Math.max(PORTRAIT.hudH + 20, (HH - ph) / 2) : Math.max(8, (VH - ph) / 2);
+    const y = Math.max(8, (VH - ph) / 2);
     const first = this.children.list.length;
     const g = this.add.graphics();
     g.fillStyle(0x000000, 0.45).fillRect(0, 0, W, HH);
     g.fillStyle(INK, 1).fillRoundedRect(x - 6, y - 6, pw + 12, ph + 12, 22);
     g.fillStyle(0xfff7dc, 1).fillRoundedRect(x, y, pw, ph, 18);
     const txt = (tx: number, ty: number, value: string, style: Phaser.Types.GameObjects.Text.TextStyle) => noTr(this.add.text(tx, ty, '', style)).setText(value);
-    txt(x + 28, y + 20 * k, o.title, { fontFamily: FONT, fontSize: `${Math.round(26 * k)}px`, color: '#7a3ad0' });
-    if (o.right) txt(x + pw - 28, y + 24 * k, o.right, { fontFamily: FONT, fontSize: `${Math.round(21 * k)}px`, color: '#8a5a00' }).setOrigin(1, 0);
-    txt(x + 28, y + (P ? 140 : 58), o.sub, { fontFamily: BODY_FONT, fontSize: `${Math.round(17 * k)}px`, color: '#3a2412', wordWrap: { width: pw - 56 } });
-    const btnS = P ? 1.55 : 0.8;
+    txt(x + 28, y + 20, o.title, { fontFamily: FONT, fontSize: '26px', color: '#7a3ad0' });
+    if (o.right) txt(x + pw - 28, y + 24, o.right, { fontFamily: FONT, fontSize: '21px', color: '#8a5a00' }).setOrigin(1, 0);
+    txt(x + 28, y + 58, o.sub, { fontFamily: BODY_FONT, fontSize: '17px', color: '#3a2412', wordWrap: { width: pw - 56 } });
+    const btnS = 0.8;
     const btnW = 240 * btnS;
     o.rows.forEach((row, i) => {
       const ry = y + head + i * rowH;
@@ -915,21 +979,21 @@ export class VillageScene extends Phaser.Scene {
       g.fillStyle(on ? 0xffe9a8 : 0xf4e3bf, 1).fillRoundedRect(x + 16, ry + 4, pw - 32, rowH - 8, 14);
       if (on) g.lineStyle(4, 0xffb000, 1).strokeRoundedRect(x + 16, ry + 4, pw - 32, rowH - 8, 14);
       const textW = pw - 72 - btnW - 30;
-      const nameT = txt(x + 36, ry + (P ? 22 : 12), row.name, { fontFamily: FONT, fontSize: `${Math.round(20 * k)}px`, color: '#10223a' });
+      const nameT = txt(x + 36, ry + 12, row.name, { fontFamily: FONT, fontSize: '20px', color: '#10223a' });
       if (nameT.width > textW) nameT.setScale(textW / nameT.width);
-      let descY = ry + (P ? 100 : 44);
+      let descY = ry + 44;
       if (row.pips) {
         // Nível: uma bolinha por estágio (cheia = já comprada).
-        const r = 7 * k;
+        const r = 7;
         for (let p = 0; p < row.pips.max; p++) {
           const cx = x + 36 + r + p * r * 2.8;
-          const cy = ry + (P ? 112 : 50);
+          const cy = ry + 50;
           g.fillStyle(INK, 1).fillCircle(cx, cy, r + 2);
           g.fillStyle(p < row.pips.on ? 0xe8463a : 0xd8c8a0, 1).fillCircle(cx, cy, r);
         }
-        descY = ry + (P ? 148 : 64);
+        descY = ry + 64;
       }
-      txt(x + 36, descY, row.desc, { fontFamily: BODY_FONT, fontSize: `${Math.round(16 * k)}px`, color: '#3a2412', wordWrap: { width: textW }, lineSpacing: P ? 2 : 0 });
+      txt(x + 36, descY, row.desc, { fontFamily: BODY_FONT, fontSize: '16px', color: '#3a2412', wordWrap: { width: textW }, lineSpacing: 0 });
       const btn = pillButton(this, x + pw - 36 - btnW / 2, ry + rowH / 2, '', () => row.act(), 240, row.color).setScale(btnS);
       noTr(btn.list[1] as Phaser.GameObjects.Text).setText(row.btn);
       if (on) hotkey(this, btn, 'ENTER', PAD.A);
@@ -939,14 +1003,109 @@ export class VillageScene extends Phaser.Scene {
         .setInteractive({ useHandCursor: true })
         .on('pointerdown', () => i !== sel && o.reopen(i));
     });
-    hotkey(this, pillButton(this, W / 2, y + ph - foot / 2, 'SAIR', () => this.closeDialog(), 240, 0xe7eef2).setScale(P ? 1.7 : 0.85), 'ESC', PAD.B);
+    hotkey(this, pillButton(this, W / 2, y + ph - foot / 2, 'SAIR', () => this.closeDialog(), 240, 0xe7eef2).setScale(0.85), 'ESC', PAD.B);
+    this.showList(o, first, sel);
+  }
+
+  /** Fecha a montagem de um painel de lista: vira a janela aberta, com Enter e ▲ ▼. */
+  private showList(o: ListPanel, first: number, sel: number): void {
     const objs = this.children.list.slice(first);
     this.fixUI(objs);
     this.dialog = this.add.container(0, 0, objs as Phaser.GameObjects.GameObject[]);
     this.fixUI([this.dialog]);
     this.pad?.setVisible(false);
     this.dialogFirst = () => o.rows[sel]?.act();
-    this.dialogNav = (d) => o.reopen(Phaser.Math.Wrap(sel + d, 0, n));
+    this.dialogNav = (d) => o.rows.length && o.reopen(Phaser.Math.Wrap(sel + d, 0, o.rows.length));
+  }
+
+  /**
+   * O mesmo painel em pé ou em tela pequena. A altura manda: a letra é a menor que se lê, cada linha
+   * tem a altura do seu texto e o que não couber vai para outra página (◀ 1/2 ▶). SAIR sempre à vista.
+   */
+  private listPaged(o: ListPanel): void {
+    const P = VIEW.portrait;
+    const HH = this.scale.height;
+    const n = o.rows.length;
+    const sel = Phaser.Math.Clamp(o.sel, 0, Math.max(0, n - 1));
+    const k = !P ? 1.3 : cssScale() > 0.4 ? 1.6 : 2.4;
+    const pw = P ? W - 60 : 1240;
+    const x = W / 2 - pw / 2;
+    const first = this.children.list.length;
+    const g = this.add.graphics();
+    const txt = (tx: number, ty: number, value: string, style: Phaser.Types.GameObjects.Text.TextStyle) => noTr(this.add.text(tx, ty, '', style)).setText(value);
+    // Cabeçalho: título, o número da direita e a explicação (deitado, só se ela não repete o número).
+    const pad = P ? 30 : 14;
+    const right = o.right ? txt(0, 0, o.right, { fontFamily: FONT, fontSize: `${Math.round(21 * k)}px`, color: '#8a5a00' }).setOrigin(1, 0) : undefined;
+    const title = txt(0, 0, o.title, { fontFamily: FONT, fontSize: `${Math.round(26 * k)}px`, color: '#7a3ad0' });
+    boxTr(title, pw - 76 - (right?.width ?? 0));
+    const sub = P || !o.subRepeats || !n ? txt(0, 0, o.sub, { fontFamily: BODY_FONT, fontSize: `${legible(17 * (P ? k : 1))}px`, color: '#3a2412', wordWrap: { width: pw - 56 } }) : undefined;
+    const head = pad + title.height + (sub ? sub.height + 6 : 0) + (P ? 20 : 8);
+    // Linhas: mede a mais alta e vê quantas cabem.
+    const btnS = !P ? 1 : cssScale() > 0.4 ? 1.25 : 1.6;
+    const btnW = 220 * btnS;
+    const textW = pw - 66 - btnW - 18;
+    const nameSize = Math.round(20 * k);
+    const descSize = legible(16 * (P ? Math.min(k, 2.2) : 1));
+    const probe = txt(0, 0, '', { fontFamily: BODY_FONT, fontSize: `${descSize}px`, wordWrap: { width: textW } });
+    const descH = Math.max(0, ...o.rows.map((r) => probe.setText(r.desc).height));
+    probe.destroy();
+    const need = Math.max(nameSize * 1.25 + descH + (P ? 34 : 18), 68 * btnS + 16);
+    const foot = P ? (cssScale() > 0.4 ? 130 : 170) : 84;
+    const topMin = P ? PORTRAIT.hudH + 20 : 8;
+    const room = HH - topMin - (P ? 30 : 8) - head - foot;
+    const most = Math.max(1, Math.min(P ? 9 : 4, Math.floor(room / need)));
+    const pages = Math.max(1, Math.ceil(n / most));
+    const per = Math.max(1, Math.ceil(n / pages));
+    const page = Math.floor(sel / per);
+    const rowH = Math.min(P ? 300 : 150, need * 1.6, room / per);
+    const ph = head + per * rowH + foot;
+    const y = P ? Math.max(topMin, (HH - ph) / 2) : (HH - ph) / 2;
+    g.fillStyle(0x000000, 0.45).fillRect(0, 0, W, HH);
+    g.fillStyle(INK, 1).fillRoundedRect(x - 6, y - 6, pw + 12, ph + 12, 22);
+    g.fillStyle(0xfff7dc, 1).fillRoundedRect(x, y, pw, ph, 18);
+    title.setPosition(x + 28, y + pad);
+    right?.setPosition(x + pw - 28, y + pad + 4);
+    sub?.setPosition(x + 28, y + pad + title.height + 6);
+    o.rows.slice(page * per, page * per + per).forEach((row, j) => {
+      const i = page * per + j;
+      const ry = y + head + j * rowH;
+      const on = i === sel;
+      g.fillStyle(on ? 0xffe9a8 : 0xf4e3bf, 1).fillRoundedRect(x + 16, ry + 4, pw - 32, rowH - 8, 14);
+      if (on) g.lineStyle(4, 0xffb000, 1).strokeRoundedRect(x + 16, ry + 4, pw - 32, rowH - 8, 14);
+      // Nome (com as bolinhas do nível ao lado) e descrição, centrados na linha.
+      const r = nameSize * 0.3;
+      const pipsW = row.pips ? row.pips.max * r * 2.7 + 16 : 0;
+      const name = boxTr(txt(x + 30, 0, row.name, { fontFamily: FONT, fontSize: `${nameSize}px`, color: '#10223a' }), textW - pipsW);
+      const desc = txt(x + 30, 0, row.desc, { fontFamily: BODY_FONT, fontSize: `${descSize}px`, color: '#3a2412', wordWrap: { width: textW } });
+      const gap = Phaser.Math.Clamp((rowH - 8 - name.height - desc.height) / 4, 0, 14);
+      name.setY(ry + (rowH - name.height - desc.height - gap) / 2);
+      desc.setY(name.y + name.height + gap);
+      for (let p = 0; row.pips && p < row.pips.max; p++) {
+        const cx = name.x + name.width + 22 + r + p * r * 2.7;
+        g.fillStyle(INK, 1).fillCircle(cx, name.y + name.height / 2, r + 2);
+        g.fillStyle(p < row.pips.on ? 0xe8463a : 0xd8c8a0, 1).fillCircle(cx, name.y + name.height / 2, r);
+      }
+      const btn = pillButton(this, x + pw - 36 - btnW / 2, ry + rowH / 2, '', () => row.act(), 220, row.color).setScale(btnS);
+      noTr(btn.list[1] as Phaser.GameObjects.Text).setText(row.btn);
+      if (on) hotkey(this, btn, 'ENTER', PAD.A);
+      // Tocar na linha escolhe; tocar no botão age.
+      this.add
+        .zone(x + 16 + (pw - 32 - btnW - 40) / 2, ry + rowH / 2, pw - 32 - btnW - 40, rowH - 8)
+        .setInteractive({ useHandCursor: true })
+        .on('pointerdown', () => i !== sel && o.reopen(i));
+    });
+    const fy = y + ph - foot / 2;
+    const fs = !P ? 0.95 : cssScale() > 0.4 ? 1.3 : 1.8;
+    hotkey(this, pillButton(this, pages > 1 ? x + pw - 36 - 120 * fs : W / 2, fy, 'SAIR', () => this.closeDialog(), 240, 0xe7eef2).setScale(fs), 'ESC', PAD.B);
+    if (pages > 1) {
+      const to = (d: number) => o.reopen(Phaser.Math.Wrap(page + d, 0, pages) * per);
+      const step = 60 * fs + (P ? 100 : 60);
+      const cx = x + 36 + 60 * fs + step;
+      pillButton(this, cx - step, fy, '◀', () => to(-1), 120, 0xbfe9ff).setScale(fs);
+      txt(cx, fy, `${page + 1}/${pages}`, { fontFamily: FONT, fontSize: `${Math.round(24 * k)}px`, color: '#7a3ad0' }).setOrigin(0.5);
+      pillButton(this, cx + step, fy, '▶', () => to(1), 120, 0xbfe9ff).setScale(fs);
+    }
+    this.showList(o, first, sel);
   }
 
   private buyUpgradeAt(i: number): void {
@@ -965,7 +1124,7 @@ export class VillageScene extends Phaser.Scene {
     this.smith(i);
   }
 
-  /** ↑ ↓ dentro de um painel de lista (Ferreiro, Portal). */
+  /** ▲ ▼ dentro de um painel de lista (Ferreiro, Portal). */
   private dialogNav?: (d: number) => void;
 
   private toWorld(): void {
@@ -1087,7 +1246,7 @@ export class VillageScene extends Phaser.Scene {
     for (const s of this.spots) if (Math.abs(s.x - this.hero.x) < 70 && (!best || Math.abs(s.x - this.hero.x) < Math.abs(best.x - this.hero.x))) best = s;
     this.near = best;
     if (best && !this.dialog) {
-      this.prompt.setText(`E · ${best.label}`).setPosition(this.hero.x, this.hero.y - 120).setVisible(true);
+      this.prompt.setText(`${{ kb: 'E', pad: 'A', touch: tr('USAR') }[inputMode()]} · ${tr(best.label)}`).setPosition(this.hero.x, this.hero.y - 120).setVisible(true);
     } else this.prompt.setVisible(false);
     void this.worldAdd;
   }

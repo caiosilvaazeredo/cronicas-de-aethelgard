@@ -130,7 +130,7 @@ export class PrincesBoss extends Boss {
     await this.talk('bat', 'Poupa minha vida, caveira. Derrota o Príncipe das Abelhas e eu serei teu maior aliado: voarei contigo até o Rei das Abelhas.');
     await this.talk('bee', 'Não escuta esse morcego traiçoeiro! Acaba com ele e EU voo contigo até o Rei dos Morcegos!');
     await this.talk('skull', 'Hex sempre diz que todo acordo tem um preço...');
-    const pick = (await this.host.choose?.('O ACORDO DO PRÍNCIPE DOS MORCEGOS', ['ACEITAR: poupar o morcego e derrotar a abelha', 'RECUSAR: derrotar o morcego'])) ?? 1;
+    const pick = (await this.host.choose?.('O ACORDO DO PRÍNCIPE DOS MORCEGOS', ['ACEITAR: poupar o morcego. Voa com tiro triplo, escudo e grito.', 'RECUSAR: derrotar o morcego. A abelha voa com ferrão que atravessa: mais difícil.'])) ?? 1;
     this.sprite.anims.timeScale = 1;
     if (pick === 0) {
       this.accepted = true;

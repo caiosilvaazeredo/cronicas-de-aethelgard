@@ -1126,6 +1126,12 @@ teste de alcance; coletor com `--anterior` (FASES NOVAS PARADAS); caranguejo fer
 separação do coop com gatilho `apart`. Achados do voo e da música para a outra sessão no §4 do PRIORIDADES.
 Backlog em `docs/qualidade/rodadas/5/RELATORIO.md`.
 
+### Voo: achados da rodada 5 resolvidos
+Quem fica parado não vence mais (leque ±70, atiradores em leque, escudo de 20 s no chefe), atirador com o tiro
+armado à vista, colisão = bolha ou brasa no peito, ferrão que atravessa 3, em pé mais lento. Medidor
+`scripts/voo/medir.cjs` (parado/desvia, ~1 min). Detalhes e o que ficou de fora (música) em
+`docs/qualidade/rodadas/5/VOO.md`.
+
 ## Arte (rodadas, dezembro de 2026)
 Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
 código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +

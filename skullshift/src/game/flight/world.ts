@@ -19,6 +19,8 @@ export interface Shot {
   vy: number;
   r: number;
   enemy: boolean;
+  /** Tiro que atravessa: quem ele já acertou. */
+  went?: Set<object>;
 }
 
 /** O que o voo (shmup.ts) oferece às ondas (waves.ts) e ao chefe (boss.ts). */

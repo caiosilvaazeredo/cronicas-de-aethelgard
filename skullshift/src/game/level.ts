@@ -327,8 +327,6 @@ export interface LevelDef {
   /** Céu de Brasa: céu e nuvens em tons de vermelho, com brasas subindo. */
   ember?: boolean;
   /** Voo: semente e densidade das ondas (1 = normal) e voo de dia (sem a noite). */
-  shmupSeed?: string;
-  shmupDensity?: number;
   shmupDay?: boolean;
   /** Corrida e tiro: segurar ATACAR atira ossos; inimigos chegam em ondas. */
   gun?: { spawns: EnemyId[]; every: number };
@@ -3038,8 +3036,6 @@ export const LEVEL_SKYROUTE: LevelDef = {
   winText: 'A rota do vento ficou para trás!',
   shmup: true,
   shmupDay: true,
-  shmupSeed: 'rota-do-vento',
-  shmupDensity: 0.9,
   screens: FLY,
 };
 
@@ -3063,11 +3059,9 @@ export const LEVEL_STORMFLIGHT: LevelDef = {
   ...WINGS,
   id: 'stormflight',
   name: 'Voo na Tempestade',
-  intro: 'Um voo noturno no meio da tempestade. As ondas de inimigos vêm mais juntas.',
+  intro: 'Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.',
   winText: 'Você atravessou a tempestade!',
   shmup: true,
-  shmupSeed: 'voo-na-tempestade',
-  shmupDensity: 1.25,
   screens: FLY,
 };
 
@@ -3129,8 +3123,6 @@ export const LEVEL_DUSKFLIGHT: LevelDef = {
   winText: 'O sol se pôs atrás de você!',
   shmup: true,
   shmupDay: true,
-  shmupSeed: 'voo-ao-entardecer',
-  shmupDensity: 1.4,
   screens: FLY,
 };
 

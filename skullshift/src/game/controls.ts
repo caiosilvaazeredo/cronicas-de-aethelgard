@@ -17,6 +17,7 @@ export interface Intent {
   jumpHeld: boolean; // segurando pular (voo do morcego)
   sprint: boolean; // pique: toque duplo na direção (e segurar) ou Shift
   attackHeld?: boolean; // segurando ataque (tiro contínuo nas fases de corrida e tiro)
+  fly?: number; // -1..1: altura no voo quando o direcional é analógico (sem isto, up/crouch)
   up?: boolean; // para cima (voo): ↑/W, analógico ou manche de toque
   reserve?: boolean; // apertou agora: soltar o item da reserva
   climb?: boolean; // segurando para cima (subir escada): ↑/W, direcional/analógico ou o botão ▲ do toque
@@ -170,6 +171,7 @@ export class PlayerController implements Controller {
     let up = false;
     let reserve = false;
     let climb = false;
+    let fly: number | undefined;
 
     if (this.keys) {
       const down = (ks: Phaser.Input.Keyboard.Key[]) => ks.some((k) => k.isDown);
@@ -215,6 +217,8 @@ export class PlayerController implements Controller {
       this.prevPadAttack = padAttack;
       if (any(pm.guard)) guard = true;
       if (b(13) || ay > 0.6) crouch = true;
+      // Zona morta de 0,2; o direcional digital continua tudo ou nada.
+      if (!b(12) && !b(13) && Math.abs(ay) > 0.2) fly = (Math.sign(ay) * Math.min(1, Math.abs(ay)) - Math.sign(ay) * 0.2) / 0.8;
     }
 
     const tp = this.touch?.();
@@ -249,7 +253,7 @@ export class PlayerController implements Controller {
     this.prevMove = move;
     const held = !!this.keys?.sprint.some((k) => k.isDown);
     const sprint = move !== 0 && (this.sprinting || held);
-    return { move, jump, guard, attack, pick, crouch, jumpHeld, sprint, attackHeld, up, reserve, climb };
+    return { move, jump, guard, attack, pick, crouch, jumpHeld, sprint, attackHeld, up, reserve, climb, ...(fly !== undefined && { fly }) };
   }
 }
 

@@ -27,6 +27,20 @@ function ringPx(r: number): Px {
   return p;
 }
 
+/** Onde o voo fere: a borda da bolha com o escudo de pé, o miolo no peito sem ele (px, a partir de x, y). */
+export const SHIELD_AT = { y: -20, r: 60 } as const;
+export const CORE_AT = { y: -14, r: 16 } as const;
+
+/** Miolo que os tiros acertam: uma brasa pequena no peito, com contorno. */
+function corePx(): Px {
+  const p = new Px(5, 5);
+  p.rect(1, 1, 3, 3, 0xff5c6a);
+  p.set(1, 1, 0xffffff);
+  p.set(2, 1, 0xffc0c8);
+  p.outline(0x1d1a2b);
+  return p;
+}
+
 /** Tamanhos da esfera de som: 5 enchendo e a pronta. */
 const ORB_R = [2, 4, 6, 8, 9, 11] as const;
 const ORB = 28;
@@ -67,12 +81,14 @@ function makeMountFx(scene: Phaser.Scene): void {
   for (const [x, y] of [[-15, -9], [-15, -10], [-14, -11], [-13, -12], [-12, -13], [-11, -14], [-10, -14]]) sh.set(c + x, c + y, 0xbfe9ff);
   sh.set(c - 13, c - 11, 0xffffff);
   sh.toTexture(scene, 'bat_shield', 3);
+  corePx().toTexture(scene, 'mnt_core', 2);
   ORB_R.forEach((_, i) => [0, 1].forEach((f) => orbPx(i, f).toTexture(scene, `scr_orb${i}${f}`, 1)));
   [16, 60, 124].forEach((r, i) => ringPx(r).toTexture(scene, `scr_ring${i}`, 3));
 }
 
 /** Poderes de cada montaria. */
 export const MOUNT = {
+  // Abelha: o ferrão dela atravessa até 3 inimigos (shmup.ts).
   bat: { key: 'prince_bat_idle', scale: 1.2, speed: 390, rate: 190, spread: true, screech: true, shield: true },
   bee: { key: 'prince_bee_idle', scale: 1.15, speed: 300, rate: 260, spread: false, screech: false, shield: false },
 } as const;
@@ -121,6 +137,8 @@ export class FlightMount {
   private wings: Phaser.GameObjects.Image[] = [];
   private flash: Phaser.GameObjects.Image;
   private shield?: Phaser.GameObjects.Image;
+  /** Ponto que os tiros acertam; some enquanto a bolha protege. */
+  private core: Phaser.GameObjects.Image;
   /** Esfera de som nas garras do morcego: cresce enquanto o grito recarrega. */
   private orb?: Phaser.GameObjects.Image;
   private orbFullAt = NEVER;
@@ -173,9 +191,11 @@ export class FlightMount {
     this.ride = s.add.container(0, 0, layers).setScale(k);
     const parts: Phaser.GameObjects.GameObject[] = [this.ride];
     if (this.def.shield) {
-      this.shield = s.add.image(0, -20, 'bat_shield');
+      this.shield = s.add.image(0, SHIELD_AT.y, 'bat_shield');
       parts.unshift(this.shield);
     }
+    this.core = s.add.image(0, CORE_AT.y, 'mnt_core');
+    parts.push(this.core);
     this.container = s.add.container(x, y, parts).setDepth(DEPTH.fighters + 1);
     this.place({ sheet: 'idle', i: 0 }, POSE.base);
   }
@@ -211,6 +231,7 @@ export class FlightMount {
     if (on) this.flash.setTexture(`muzzle_${this.pact}${shotT < 35 ? 0 : 1}`);
     this.setWhite(hurtT < 60 && settings().flashes);
     this.drawShield(time, hurtT, m.shield);
+    this.core.setVisible(!m.shield);
     this.drawOrb(time, m.screech);
   }
 

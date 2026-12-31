@@ -304,7 +304,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
       S('A abelha disse que o Rei dos Morcegos quer vingança pelo sobrinho.'),
       X('E a noite é dele. Cada sombra é um morcego. Vão ser muitos, e mais fortes.'),
       S('E eu com um ossinho por vez.'),
-      X('Tu quiseste derrubar o príncipe. Agora derruba o pai.'),
+      X('Tu quiseste derrubar o príncipe. Agora derruba o tio.'),
       S('Você está me ajudando demais ultimamente, Hex.'),
       X('...Estamos perto do fim. Quero que chegues lá.'),
       S('Quer mesmo?'),

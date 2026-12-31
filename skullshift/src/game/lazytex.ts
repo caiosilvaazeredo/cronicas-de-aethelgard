@@ -445,4 +445,16 @@ export function releaseLevelArt(): void {
   if (!scene) return;
   releaseLazy(warmKeep.groups);
   releaseBeasts(warmKeep.beasts);
+  releaseFlight();
+}
+
+/** Montaria, cavaleiro, tropa sem sombra e cenário do voo (feitos por src/game/flight ao entrar na fase). */
+function releaseFlight(): void {
+  if (!scene) return;
+  for (const k of scene.textures.getTextureKeys()) {
+    if (!/^(mount_|rider_|fly_)|_ceu$/.test(k)) continue;
+    if (scene.anims.exists(k)) scene.anims.remove(k);
+    scene.textures.remove(k);
+  }
+  for (const k of ['imp_attack_ceu']) if (scene.anims.exists(k)) scene.anims.remove(k);
 }

@@ -73,7 +73,7 @@ export const SCRIPTS: Record<string, Wave[]> = {
     { t: 19.4, f: 'atirador', who: 'A', n: [1, 1], y: 160 },
     { t: 19.7, f: 'atirador', who: 'A', n: [1, 1], y: 470 },
     { t: 23.3, f: 'pipa', who: 'V', n: [5, 6], y: MID },
-    { t: 26.5, f: 'pipao', who: 'V', n: [6, 8], y: MID, host: 'C' },
+    { t: 26.5, f: 'pipao', who: 'V', n: [6, 8], y: MID, host: 'C', stay: 8 },
   ],
   // "O Olho da Tempestade": raios em 7,1 · 11,2 · 15 · 19,1 · 22,8 · 29,7 s (scenery.ts).
   stormflight: [
@@ -101,9 +101,12 @@ export const SCRIPTS: Record<string, Wave[]> = {
     { t: 15, f: 'roda', who: 'V', n: [4, 4], y: 210, r: 75 },
     { t: 15.9, f: 'roda', who: 'V', n: [4, 4], y: 430, r: 75 },
     { t: 17.6, f: 'portao', who: 'V', n: [4, 4], y: 233 },
-    { t: 19.5, f: 'tesoura', who: 'D', n: [6, 8], y: MID },
-    { t: 23.2, f: 'revoada', who: 'V', n: [10, 12], y: MID },
-    { t: 27.7, f: 'roda', who: 'D', n: [4, 4], y: MID, host: 'C' },
+    { t: 19.5, f: 'tesoura', who: 'D', n: [6, 6], y: MID },
+    // A revoada chega com atiradores na borda: aqui "a mais cheia" também é a que mais atira.
+    { t: 20.5, f: 'atirador', who: 'A', n: [1, 1], y: 160 },
+    { t: 20.8, f: 'atirador', who: 'A', n: [1, 1], y: 470 },
+    { t: 23.2, f: 'revoada', who: 'V', n: [10, 10], y: MID },
+    { t: 27.7, f: 'roda', who: 'V', n: [4, 4], y: MID, host: 'C' },
   ],
   // "A Corte do Rei": cerimônia, depois duelo.
   flight: [
@@ -154,6 +157,9 @@ export const stopAt = (half: number): number => Math.min(360, half * 0.5625);
 /** A que distância do jogador o mergulho para e avisa. */
 export const diveAt = (half: number): number => Math.min(320, half * 0.6);
 
+/** Em pé a tela mostra metade: a tropa vem mais devagar, para dar um tempo de leitura parecido. */
+export const pace = (half: number): number => Math.max(0.6, Math.min(1, half / 640));
+
 export type Path =
   | { k: 'reto'; vy?: number }
   | { k: 'seno'; amp: number; w: number }
@@ -197,7 +203,9 @@ const list = <T>(n: number, f: (i: number) => T): T[] => Array.from({ length: n 
 export function members(w: Wave, pact: 'bat' | 'bee', half: number): Member[] {
   const n = w.n[side(pact)];
   const { who, y } = w;
-  const one = (delay: number, x: number, y1: number, vx: number, path: Path): Member => ({ who, delay, x: EDGE + x, y: y1, vx: vx - SCROLL, path });
+  const v = pace(half);
+  // O atraso cresce junto, para a fila manter o espaço entre um e outro.
+  const one = (delay: number, x: number, y1: number, vx: number, path: Path): Member => ({ who, delay: delay / v, x: EDGE + x, y: y1, vx: (vx - SCROLL) * v, path });
   const host = (x: number, path: Path): Member[] => (w.host ? [{ who: w.host, delay: 0, x, y, vx: -370, path }] : []);
   switch (w.f) {
     case 'cortejo':
@@ -247,8 +255,8 @@ export function members(w: Wave, pact: 'bat' | 'bee', half: number): Member[] {
 
 /** Tiro: aviso, intervalo, salvas e leque de cada atirador. */
 export function gunOf(who: Troop, pact: 'bat' | 'bee', level: string): { first: number; every: number; warn: number; fan: number[]; stay: number } | undefined {
-  if (who === 'C') return { first: 1.8, every: 1.5, warn: 0.35, fan: [-0.25, 0, 0.25], stay: 12 };
+  if (who === 'C') return { first: 1.8, every: 1.5, warn: 0.5, fan: [-0.25, 0, 0.25], stay: 12 };
   // 3 salvas (1,5 · 2,8 · 4,1 s) e vai embora: nunca se acumulam na borda.
-  if (who === 'A') return { first: 1.5, every: 1.3, warn: 0.3, fan: pact === 'bee' && level !== 'plane' ? [-0.22, 0, 0.22] : [0], stay: 4.4 };
+  if (who === 'A') return { first: 1.5, every: 1.3, warn: 0.45, fan: level === 'plane' ? [0] : pact === 'bee' ? [-0.22, 0, 0.22] : [-0.18, 0, 0.18], stay: 4.4 };
   return undefined;
 }

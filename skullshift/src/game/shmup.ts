@@ -9,7 +9,9 @@ import { setMusicStage } from './music';
 import { makeFlightArt, type ShotKind } from './flight/art';
 import { FlightBoss } from './flight/boss';
 import { FlightScenery } from './flight/scenery';
-import { FlightMount } from './flight/mount';
+import { CORE_AT, FlightMount, SHIELD_AT } from './flight/mount';
+import { bob } from './flight/riderpose';
+import { pace } from './flight/scripts';
 import { FlightSquad, type Foe } from './flight/waves';
 import { SCROLL, type FlightWorld, type Shot } from './flight/world';
 import { noTr } from '../i18n';
@@ -19,6 +21,10 @@ export { BOSS_DASH_WINDUP, shmupBossHp } from './flight/boss';
 
 const SCREECH_MS = 6000;
 const SHIELD_MS = 12000;
+/** Com o chefe na tela o escudo demora mais: parado, ele não pode cobrir a luta inteira. */
+const SHIELD_BOSS_MS = 20000;
+/** Quantos inimigos o ferrão da abelha atravessa. */
+const PIERCE = 3;
 
 /** O que a cena do jogo oferece à fase de voo. */
 export interface ShmupHost {
@@ -32,8 +38,8 @@ export interface ShmupHost {
   top: number;
   bottom: number;
   color: number;
-  /** Conta a morte; true = acabaram as vidas (a fase recomeça sozinha). */
-  died(): boolean;
+  /** Conta a morte (onde foi); true = acabaram as vidas (a fase recomeça sozinha). */
+  died(x: number, y: number): boolean;
   win(): void;
   popText(x: number, y: number, text: string, color: string): void;
   /** Chefe no fim: o Diabrete Gigante ou o rei inimigo (depende do acordo). */
@@ -45,9 +51,6 @@ export interface ShmupHost {
    */
   pact: 'bat' | 'bee';
   bar?: () => BossBar | undefined;
-  /** Roteiro das ondas (cada fase de voo tem o seu) e densidade (1 = normal). */
-  seed?: string;
-  density?: number;
   /** Céu de Brasa: a tropa é a da brasa (abelhas de brasa e diabretes), não a do Reino das Asas. */
   ember?: boolean;
   /** Controle de quem joga (a dica cita os botões dele). */
@@ -99,18 +102,19 @@ export class ShmupSystem implements FlightWorld {
     this.enemy = host.pact === 'bat' ? 'bee' : 'bat';
     this.hard = host.pact === 'bee';
     this.camX = host.halfView();
-    this.x = this.camX - host.halfView() + 220;
-    this.y = (host.top + host.bottom) / 2;
+    this.x = this.home;
+    // Começa mais embaixo: o título e a frase de abertura passam por cima do meio da tela.
+    this.y = host.top + (host.bottom - host.top) * 0.74;
     this.rider = new FlightMount(s, host.pact, host.color, this.x, this.y);
     this.shieldUp = this.mount.shield;
     // Um respiro no começo: pisca invencível enquanto as primeiras ondas entram na tela.
     this.invulnUntil = s.time.now + 2000;
     this.scenery = new FlightScenery(this);
-    this.squad = new FlightSquad(this, { width: host.width, seed: host.seed, density: host.density });
-    // Esquadrão completo: o morcego recarrega o grito mais cedo; a abelha atira mais rápido por 3 s.
+    this.squad = new FlightSquad(this, host.width);
+    // Esquadrão completo: o morcego recarrega o grito mais cedo; a abelha atira mais rápido por 4 s.
     this.squad.onSquad = () => {
       if (this.mount.screech) this.screechReady -= 1500;
-      else this.rushUntil = host.scene.time.now + 3000;
+      else this.rushUntil = host.scene.time.now + 4000;
     };
   }
 
@@ -119,11 +123,15 @@ export class ShmupSystem implements FlightWorld {
   get scene(): Phaser.Scene {
     return this.host.scene;
   }
-  /** Onde está a montaria com o cavaleiro (para o balão das falas do voo, R4-07). */
+  /** Onde a montaria nasce e renasce: em pé, mais perto da borda (sobra tela para ler). */
+  private get home(): number {
+    return this.left + Math.min(220, this.host.halfView() * 0.36);
+  }
   /** As falas do voo esperam os avisos do cenário (raios) passarem. */
   quietFor(ms: number): boolean {
     return this.scenery.quietFor(ms);
   }
+  /** Onde está a montaria com o cavaleiro (para o balão das falas do voo, R4-07). */
   riderPos(): { x: number; y: number } {
     return { x: this.x, y: this.y };
   }
@@ -228,8 +236,12 @@ export class ShmupSystem implements FlightWorld {
     if (this.alive) {
       const it = this.host.intent();
       const up = !!it.up || it.jumpHeld || it.jump;
-      const dy = (it.crouch ? 1 : 0) - (up ? 1 : 0);
-      this.x += it.move * this.mount.speed * dt + (this.camX - cam0);
+      // Direcional analógico: a altura também é dosada. A diagonal não anda mais que a reta.
+      let dy = it.fly !== undefined && !it.jumpHeld ? it.fly : (it.crouch ? 1 : 0) - (up ? 1 : 0);
+      const len = Math.max(1, Math.hypot(it.move, dy));
+      const mx = it.move / len;
+      dy /= len;
+      this.x += mx * this.mount.speed * dt + (this.camX - cam0);
       this.y += dy * this.mount.speed * dt;
       if (time < this.wind.until) {
         this.x += this.wind.x * dt;
@@ -238,7 +250,7 @@ export class ShmupSystem implements FlightWorld {
       // Com chefe, o teto desce aos poucos: ninguém fica atrás da barra de vida.
       const roof = this.host.top + (this.boss ? 100 : 40);
       this.roof = Math.min(roof, Math.max(this.roof, this.host.top + 40) + 150 * dt);
-      this.x = Phaser.Math.Clamp(this.x, this.left + 60, this.right - 80);
+      this.x = Phaser.Math.Clamp(this.x, this.left + 60, this.right - Math.min(220, this.host.halfView() * 0.35));
       this.y = Phaser.Math.Clamp(this.y, this.roof, this.host.bottom - 20);
       // Tiro enquanto segura ATACAR; com "Tiro automático" (aba AJUDA) atira sozinho.
       // O voo só existe no modo história: Versus e online nunca passam por aqui.
@@ -256,7 +268,7 @@ export class ShmupSystem implements FlightWorld {
       this.rider.update(time, dt, {
         x: this.x,
         y: this.y,
-        mx: it.move,
+        mx,
         my: dy,
         blink: time < this.invulnUntil,
         shield: this.shieldUp,
@@ -278,15 +290,16 @@ export class ShmupSystem implements FlightWorld {
       if (sh.r < 0) continue;
       if (!sh.enemy) {
         for (const f of this.foes) {
-          if (f.hp <= 0) continue;
+          if (f.hp <= 0 || sh.went?.has(f)) continue;
           if (Phaser.Math.Distance.Between(sh.obj.x, sh.obj.y, f.sprite.x, f.sprite.y) < f.r + sh.r) {
             f.hp--;
-            sh.r = -1;
+            // O ferrão segue em frente depois de acertar; a onda sônica acaba ali.
+            if (!sh.went || sh.went.add(f).size >= PIERCE) sh.r = -1;
             this.spark(sh.obj.x, sh.obj.y);
             f.sprite.setTintFill(0xffffff);
             s.time.delayedCall(60, () => f.sprite.active && (f.tint === undefined ? f.sprite.clearTint() : f.sprite.setTint(f.tint)));
             if (f.hp <= 0) this.pop(f.sprite.x, f.sprite.y);
-            break;
+            if (sh.r < 0) break;
           }
         }
       } else if (this.hits(sh.obj.x, sh.obj.y, sh.r, time)) sh.r = -1;
@@ -323,10 +336,12 @@ export class ShmupSystem implements FlightWorld {
     makeFlightArt(s);
     // Céu de brasa: todo tiro inimigo vira o tiro frio (o quente some no laranja).
     if (this.host.ember) kind = 'coldbolt';
+    // Em pé o caminho até o jogador é metade: o tiro também vem mais devagar.
+    speed *= Math.max(0.75, pace(this.host.halfView()));
     // Som curto do disparo, no máximo um a cada 120 ms (o anel do chefe solta 14 de uma vez).
     if (s.time.now - this.shotSfxAt > 120) {
       this.shotSfxAt = s.time.now;
-      sfx('select', 0.55);
+      sfx('attack', 0.5);
     }
     const o = s.add.image(x, y, `${kind}0`).setDepth(DEPTH.projectiles);
     if (kind !== 'bloodorb') o.setRotation(a);
@@ -345,14 +360,17 @@ export class ShmupSystem implements FlightWorld {
     const mx = this.x + m.x;
     const my = this.y + m.y;
     if (this.mount.spread) {
-      for (const vy of [-140, 0, 140]) {
+      // Leque fechado: três ossos de uma vez, mas é preciso mirar.
+      for (const vy of [-70, 0, 70]) {
         const o = s.add.image(mx, my, 'sonic_wave').setScale(0.6).setDepth(DEPTH.projectiles).setAngle(Math.atan2(vy, 900) * (180 / Math.PI));
-        s.tweens.add({ targets: o, scale: 1.3, duration: 500 });
+        s.tweens.add({ targets: o, scale: 1, duration: 500 });
+        // Longe da montaria ele clareia: a metade direita é de quem entra.
+        s.tweens.add({ targets: o, alpha: 0.65, delay: 250, duration: 250 });
         this.shots.push({ obj: o, vx: 900, vy, r: 16, enemy: false });
       }
     } else {
       const o = s.add.image(mx, my, 'stinger').setDepth(DEPTH.projectiles);
-      this.shots.push({ obj: o, vx: 820, vy: -20, r: 12, enemy: false });
+      this.shots.push({ obj: o, vx: 820, vy: -20, r: 12, enemy: false, went: new Set() });
     }
   }
 
@@ -362,7 +380,9 @@ export class ShmupSystem implements FlightWorld {
     this.screechReady = time + SCREECH_MS;
     this.screechWasReady = false;
     this.rider.screechPose();
-    sfx('boss');
+    // Som próprio: o rugido grave é dos chefes.
+    sfx('door', 1.4);
+    sfx('boom', 1.8);
     s.cameras.main.shake(180, 0.006);
     const R = 380;
     for (let k = 0; k < 3; k++) {
@@ -388,7 +408,7 @@ export class ShmupSystem implements FlightWorld {
       f.hp -= 2;
       if (f.hp <= 0) this.pop(f.sprite.x, f.sprite.y);
     }
-    if (this.boss?.blast(this.x, this.y, R, 3)) this.screechTipAt = 0;
+    if (this.boss?.blast(this.x, this.y, R)) this.screechTipAt = 0;
   }
 
   /** Volta do escudo e carga do grito (os avisos na tela; o desenho é da montaria). */
@@ -414,12 +434,14 @@ export class ShmupSystem implements FlightWorld {
   /** Algo encostou no jogador? (com o tempo de invencibilidade depois de renascer). */
   hits(x: number, y: number, r: number, time: number): boolean {
     if (!this.alive || time < this.invulnUntil || this.done) return false;
-    // Corpo do cavaleiro + montaria (miolo), não a caixa inteira do desenho.
-    if (Phaser.Math.Distance.Between(x, y, this.x, this.y - 14) > r + 16) return false;
+    // Com o escudo, vale a borda da bolha; sem ele, só o miolo aceso no peito do cavaleiro. Os dois sobem e
+    // descem com o balanço do desenho.
+    const core = this.shieldUp ? SHIELD_AT : CORE_AT;
+    if (Phaser.Math.Distance.Between(x, y, this.x, this.y + core.y + bob(time)) > r + core.r) return false;
     if (this.shieldUp) {
       // O escudo do morcego segura um golpe e volta depois de um tempo.
       this.shieldUp = false;
-      this.shieldAt = time + SHIELD_MS;
+      this.shieldAt = time + (this.boss ? SHIELD_BOSS_MS : SHIELD_MS);
       this.invulnUntil = time + 1200;
       sfx('clack', 0.6);
       sfx('boom', 1.6);
@@ -440,9 +462,9 @@ export class ShmupSystem implements FlightWorld {
     }
     s.cameras.main.shake(200, 0.01);
     this.rider.setVisible(false);
-    if (this.host.died()) return;
+    if (this.host.died(this.x, this.y)) return;
     s.time.delayedCall(1400, () => {
-      this.x = this.left + 200;
+      this.x = this.home;
       this.y = (this.host.top + this.host.bottom) / 2;
       this.rider.setVisible(true);
       this.alive = true;
@@ -471,7 +493,9 @@ export class ShmupSystem implements FlightWorld {
     const cam = s.cameras.main;
     const d = this.host.device;
     // Uma frase por controle, com os botões que a pessoa tem; a terceira só se a montaria grita.
-    const keys = d === 'touch' ? ['Manche: voar', 'Segure TIRO: atirar', 'GRITO: grito sônico'] : d === 'gesture' ? ['Arraste: voar', 'Segundo dedo: atirar'] : ['Setas ou manche: voar', 'Segure ATACAR: atirar', 'PEGAR: grito sônico'];
+    const fly = d === 'touch' ? 'Manche: voar' : d === 'gesture' ? 'Arraste: voar' : d === 'kb-left' ? 'W A S D: voar' : d === 'kb-right' ? 'Setas: voar' : d === 'pad0' || d === 'pad1' ? 'Direcional: voar' : 'Setas ou W A S D: voar';
+    const shoot = settings().autoFire ? 'Tiro automático ligado' : d === 'touch' ? 'Segure TIRO: atirar' : d === 'gesture' ? 'Segundo dedo: atirar' : 'Segure ATACAR: atirar';
+    const keys = d === 'gesture' ? [fly, shoot] : [fly, shoot, d === 'touch' ? 'GRITO: grito sônico' : 'PEGAR: grito sônico'];
     const text = keys.slice(0, this.mount.screech ? 3 : 2).map((k) => say(k)).join('\n');
     // Plaquinha escura num canto: não atravessa a tela por cima dos inimigos e some sozinha.
     const t = noTr(s.add.text(0, 0, '', { fontFamily: FONT, color: '#fff7dc', align: 'left', lineSpacing: 6, backgroundColor: '#10223acc', padding: { x: 14, y: 10 } }))

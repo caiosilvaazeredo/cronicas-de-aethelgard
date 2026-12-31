@@ -3950,14 +3950,15 @@ export class GameScene extends Phaser.Scene {
       top: 70,
       bottom: 560,
       color: PLAYER_TINT[0],
-      died: () => this.countStoryDeath(1200),
+      died: (x, y) => {
+        deaths().add(LEVELS[this.levelIndex].id, x, y, 'hit');
+        return this.countStoryDeath(1200);
+      },
       win: () => this.storyWin(LEVELS[this.levelIndex].winText ?? 'Céu limpo!'),
       popText: (x, y, text, color) => this.popText(x, y, text, color),
       boss: LEVELS[this.levelIndex].shmupBoss,
       pact: getPact(),
       level: LEVELS[this.levelIndex].id,
-      seed: LEVELS[this.levelIndex].shmupSeed,
-      density: LEVELS[this.levelIndex].shmupDensity,
       ember: !!LEVELS[this.levelIndex].ember,
       bar: () => this.ui,
       device: this.devices[0],

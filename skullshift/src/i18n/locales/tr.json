@@ -3408,5 +3408,18 @@
 "JOGO {0}": "OYUN {0}",
 "NOVO JOGO": "YENİ OYUN",
 "Apagar este jogo?": "Bu oyun silinsin mi?",
-"Nada contra a margem e sobes sozinho, sem saltar.": "Kıyıya doğru yüz, zıplamadan kendin çıkarsın."
+"Nada contra a margem e sobes sozinho, sem saltar.": "Kıyıya doğru yüz, zıplamadan kendin çıkarsın.",
+"Tudo foge daquela sombra. E eu estou voando na direção dela.": "Her şey o gölgeden kaçıyor. Bense ona doğru uçuyorum.",
+"Papagaio de papel sobre a casa azul. Eu na linha, alguém pequeno rindo.": "Mavi evin üstünde bir uçurtma. İp bende, küçük biri gülüyor.",
+"Trovão longe. Uma vela. Uma vozinha: \"Conta comigo até o trovão passar.\"": "Uzakta gök gürültüsü. Bir mum. İncecik bir ses: \"Gürültü geçene kadar benimle say.\"",
+"O rei deles. O céu fica pequeno com ele dentro.": "Onların kralı. O içindeyken gökyüzü küçülüyor.",
+"Tu quiseste derrubar o príncipe. Agora derruba o tio.": "Prensi devirmek istedin. Şimdi amcasını devir.",
+"ACEITAR: poupar o morcego. Voa com tiro triplo, escudo e grito.": "KABUL ET: yarasayı bağışla. Üçlü atış, kalkan ve çığlıkla uçar.",
+"RECUSAR: derrotar o morcego. A abelha voa com ferrão que atravessa: mais difícil.": "REDDET: yarasayı yen. Arı delip geçen iğneyle uçar: daha zor.",
+"W A S D: voar": "W A S D: uç",
+"Setas: voar": "Oklar: uç",
+"Direcional: voar": "Çubuk: uç",
+"Setas ou W A S D: voar": "Oklar ya da W A S D: uç",
+"Tiro automático ligado": "Otomatik ateş açık",
+"Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.": "Fırtınanın ortasında gece uçuşu. Yıldırım bulunduğun yere düşer: parlak şeritten çık."
 }

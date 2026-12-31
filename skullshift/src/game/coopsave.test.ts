@@ -82,6 +82,16 @@ describe('coopsave', () => {
     expect(s.seenIntro).toBe(true);
   });
 
+  it('presentes: guardados por fase, sem repetir, e saneados', () => {
+    S.markCoopGift('coop_2', 2);
+    S.markCoopGift('coop_2', 0);
+    S.markCoopGift('coop_2', 2);
+    S.markCoopDone('coop_2', 80);
+    expect(S.loadCoop().gifts).toEqual({ coop_2: [0, 2] });
+    store.data.set(S.COOP_SAVE_KEY, JSON.stringify({ gifts: { coop_1: [0, 9, -1, 'a', 1.5], zz: [1], coop_3: 'x' } }));
+    expect(S.loadCoop().gifts).toEqual({ coop_1: [0] });
+  });
+
   it('gravação recusada: avisa e segue na memória', () => {
     store.full = true;
     S.markCoopDone('coop_1');

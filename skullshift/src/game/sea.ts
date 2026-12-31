@@ -356,7 +356,9 @@ export class SeaSystem {
       if (!q.alive || q.body.velocity.y < 0) continue;
       if (q.feet < top - 3 || q.feet > top + 8) continue;
       if (Math.abs(q.x - x) > w / 2 + q.body.width / 2) continue;
-      q.sprite.y += dy;
+      // Se a física andou neste quadro, o Phaser ainda vai somar o passo do corpo ao desenho: mover os dois
+      // aqui dobraria o passo (v1.3, D3).
+      if (!this.host.scene.physics?.world?.stepsLastFrame) q.sprite.y += dy;
       q.body.y += dy;
     }
   }

@@ -2496,7 +2496,7 @@
 "REPLAY": "回放",
 "CÂMERA LENTA": "慢动作",
 "REPLAY ⟲": "回放 ⟲",
-"NOVO RECORDE!": "新纪录!",
+"NOVO RECORDE!": "新纪录！",
 "   ·   recorde {0}s": "   ·   纪录 {0}秒",
 "OURO": "金牌",
 "PRATA": "银牌",
@@ -3421,5 +3421,16 @@
 "Direcional: voar": "摇杆：飞行",
 "Setas ou W A S D: voar": "方向键或 W A S D：飞行",
 "Tiro automático ligado": "自动射击已开启",
-"Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.": "暴风雨中的夜间飞行。闪电会劈向你所在的位置：离开亮带。"
+"Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.": "暴风雨中的夜间飞行。闪电会劈向你所在的位置：离开亮带。",
+"Quem derruba o bicho vira ele. Ei... e se eu jogar isso pra tu?": "谁打倒怪物，谁就变成它。喂……要是我把这个丢给你呢？",
+"...Ah. Agora eu sou o bicho. Que nojo. Que útil.": "……啊。现在我成怪物了。真恶心。真好用。",
+"Passou, voltou, passou. E eu aqui, contando oito pernas.": "传过去，传回来，又传过去。而我在这儿数八条腿。",
+"Lá longe, do outro lado da ilha...": "远处，岛的另一边……",
+"Ele abaixa a cabeça e corre. Pulo duplo quando chegar perto!": "他低头冲过来了。靠近时二段跳！",
+"Eu ia fechar a nossa conta. ...Deixa aberta.": "我本来想结清我们的账。……就让它开着吧。",
+"Aberta. Junto.": "开着。一起。",
+"De pé! ...Passei por acaso, tá?": "起来！……我只是碰巧路过，懂吗？",
+"Presentes {0}/{1}": "礼物 {0}/{1}",
+"Melhor tempo {0} s": "最佳时间 {0} 秒",
+"CHAVE no galho: um\nsobe no outro. Olhe\no casulo antes.": "钥匙在树枝上：\n踩着同伴上去。\n小心茧。"
 }

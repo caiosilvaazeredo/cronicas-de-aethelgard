@@ -274,21 +274,22 @@ export const COOP_LEVEL_3: LevelDef = {
     // 3 · (respiro) A colina: pontes de teia que afundam; a visão de longe (figura roxa e caveira pequena).
     {
       segments: [[0, 4, 0], [16, 4, 0]],
-      floats: [[9, 2, 4.5]],
-      hangers: [9],
+      // Respiro de verdade: sem aranha, e um mirante fixo no meio das pontes para ver ao longe.
+      floats: [[9, 2, 4.5], [12, 2, 2]],
       deco: [[1, 'old_tree'], [18, 'tree']],
     },
     // 4 · KETSU: a porta da dupla na saída da mata; a placa rápida fica sob um casulo que balança.
     // O galho do presente fica longe do portão (tiles 2–3), como em coop_1.
     {
       segments: [[0, 20, 0]],
-      floats: [[2, 2, 3.5]],
+      // A chave fica num galho antes do portão: degrau para pegar, placa para passar com ela.
+      floats: [[2, 2, 3.5], [7, 2, 3.5]],
       deco: [[1, 'dead_tree'], [19, 'tree']],
-      sign: [6, 'PORTA DA DUPLA.\nOlhe o casulo antes\nde pisar.'],
+      sign: [5, 'CHAVE no galho: um\nsobe no outro. Olhe\no casulo antes.'],
     },
   ],
   puzzle: {
-    key: [4, 16, 0],
+    key: [4, 7, 3.5],
     door: [4, 18, 0],
     gifts: [
       [0, 5, 4.5],
@@ -544,7 +545,7 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
         id: 'c3_porta',
         kind: 'botao_duplo',
         screen: 4,
-        fast: 'Placa do tile 10, embaixo do casulo que balança; quem passou pisa a do tile 14.',
+        fast: 'Degrau até a chave no galho (tile 7, h3,5). Placa do tile 10, embaixo do casulo que balança; quem passou pisa a do tile 14.',
         slow: 'Placa segura no tile 4, longe do casulo.',
         slowCostS: [3, 6],
         exitLine: 13,

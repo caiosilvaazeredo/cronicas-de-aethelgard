@@ -1222,3 +1222,8 @@ Skill `responsividade-jogo` (15 agentes `resp-*`). Regras em `docs/responsivo/CR
 
 ## Entrada do jogo (rodadas, dezembro de 2026)
 Skill `entrada-jogo` (12 agentes `ent-*`): título, modos, escolha de controle e como jogar. Regras em `docs/entrada/CRITERIOS.md`.
+
+## Coop v1.3
+
+Regras, troll, sons, cores, presentes e recordes no save, `coop_3` cen. 3 e 4 e textos: ver `docs/coop/REVISAO-v1.3.md`
+(medidas e o que ficou). `PROTO` do online = 3. O online segue desligado fora dos testes até haver `FIREBASE_CONFIG`.

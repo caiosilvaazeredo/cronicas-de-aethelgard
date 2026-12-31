@@ -607,6 +607,7 @@ export class UIScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const H = this.scale.height;
     const story = g.mode === 'story';
+    const coop = g.mode === 'coop' && !g.net;
     this.pauseRows = [
       { label: 'CONTINUAR', act: () => this.closePause() },
       {
@@ -619,7 +620,7 @@ export class UIScene extends Phaser.Scene {
       },
       { label: 'MODO FOTO', act: () => this.openPhoto() },
       { label: 'REINICIAR FASE', late: true, act: () => g.restartMatch() },
-      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', late: true, act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : g.scene.start('menu', { stage: 'modes' })) },
+      { label: g.makerUid ? 'SAIR PARA A OFICINA' : story || coop ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', late: true, act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : coop ? g.scene.start('coop', { stage: 'map', devices: g.devices }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
     // MP R3 O2: desafio sem fim: pular é grátis ou custa uma vida (`endlessSkipCost`), e dá para
     // pular tirando a fase do sorteio (antes de sair).

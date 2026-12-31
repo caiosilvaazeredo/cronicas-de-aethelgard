@@ -2496,7 +2496,7 @@
 "REPLAY": "リプレイ",
 "CÂMERA LENTA": "スローモーション",
 "REPLAY ⟲": "リプレイ ⟲",
-"NOVO RECORDE!": "新記録!",
+"NOVO RECORDE!": "新記録！",
 "   ·   recorde {0}s": "   ·   記録 {0}秒",
 "OURO": "金",
 "PRATA": "銀",
@@ -3421,5 +3421,16 @@
 "Direcional: voar": "スティック：飛ぶ",
 "Setas ou W A S D: voar": "矢印キーか W A S D：飛ぶ",
 "Tiro automático ligado": "オート射撃オン",
-"Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.": "嵐の中の夜間飛行。雷は君のいる場所に落ちる。光る帯から出よう。"
+"Voo noturno na tempestade. O raio cai onde você está: saia da faixa clara.": "嵐の中の夜間飛行。雷は君のいる場所に落ちる。光る帯から出よう。",
+"Quem derruba o bicho vira ele. Ei... e se eu jogar isso pra tu?": "倒したヤツが、そいつになる。おい…これ、お前に投げたら？",
+"...Ah. Agora eu sou o bicho. Que nojo. Que útil.": "…ああ。今度はこっちが怪物。気持ち悪い。便利。",
+"Passou, voltou, passou. E eu aqui, contando oito pernas.": "行って、戻って、また行って。こっちは脚を八本数えてる。",
+"Lá longe, do outro lado da ilha...": "はるか遠く、島の反対側…",
+"Ele abaixa a cabeça e corre. Pulo duplo quando chegar perto!": "頭を下げて突っ込んでくる。近づいたら二段ジャンプ！",
+"Eu ia fechar a nossa conta. ...Deixa aberta.": "貸し借りを清算するつもりだった。…そのままでいい。",
+"Aberta. Junto.": "そのままで。いっしょに。",
+"De pé! ...Passei por acaso, tá?": "立て！…たまたま通っただけだぞ？",
+"Presentes {0}/{1}": "プレゼント {0}/{1}",
+"Melhor tempo {0} s": "ベストタイム {0} 秒",
+"CHAVE no galho: um\nsobe no outro. Olhe\no casulo antes.": "カギは枝の上。\n相棒に乗ろう。\nマユに注意。"
 }

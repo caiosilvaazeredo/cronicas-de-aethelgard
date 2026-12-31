@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { Px, sheetTexture } from '../ui/pixelart';
+import { PLAYER_TINT } from '../ui/devices';
 import { CHARS } from './characters';
 import { recolorSheet } from './sheets';
 import type { CoopBase } from './coop';
@@ -36,7 +37,14 @@ export const BOLOTA_PALETTE: Record<number, number> = {
   0x975454: 0x7a2a3a,
 };
 
-const PAL: Record<CoopBase, Record<number, number>> = { pico: PICO_PALETTE, bolota: BOLOTA_PALETTE };
+/** Gorro e barra da Bolota na cor real do P2 (laranja com as cores para daltonismo). */
+function palette(base: CoopBase): Record<number, number> {
+  if (base === 'pico' || PLAYER_TINT[1] === 0xe5463a) return base === 'pico' ? PICO_PALETTE : BOLOTA_PALETTE;
+  const [lt, mid, dk] = tonesFor(PLAYER_TINT[1]);
+  return { 0xef6735: mid, 0xf7bd90: lt, 0x975454: dk };
+}
+/** Tons do jogador `n` agora (as peças do coop são refeitas quando a cor muda, ver `freshColors`). */
+const tones = (n: 1 | 2): Tones => tonesFor(PLAYER_TINT[n - 1]);
 
 /** Tons (luz, base, sombra) das cores dos jogadores (PLAYER_TINT = 0x2f86e0 / 0xe5463a). */
 export const PLAYER_TONES: ReadonlyArray<readonly [number, number, number]> = [
@@ -79,7 +87,7 @@ function ensureSkinSheet(scene: Phaser.Scene, base: CoopBase, src: string, dst: 
   const f0 = scene.textures.get(src).get(0);
   const fw = f0?.width || CHARS[COOP_BASE_CHAR[base]].frame;
   const fh = f0?.height || fw;
-  recolorSheet(scene, src, dst, fw, fh, PAL[base]);
+  recolorSheet(scene, src, dst, fw, fh, palette(base));
   made.add(dst);
   return true;
 }
@@ -108,7 +116,7 @@ export function makeCoopSkins(scene: Phaser.Scene): void {
     const av = `${base}_avatar`;
     if (!scene.textures.exists(av) && scene.textures.exists(`${id}_avatar`)) {
       const img = scene.textures.get(`${id}_avatar`).getSourceImage() as HTMLImageElement;
-      recolorSheet(scene, `${id}_avatar`, av, img.width || 256, img.height || 256, PAL[base]);
+      recolorSheet(scene, `${id}_avatar`, av, img.width || 256, img.height || 256, palette(base));
     }
   }
 }
@@ -365,7 +373,7 @@ function makeBalloons(scene: Phaser.Scene): void {
   for (const n of [1, 2] as const) {
     const key = `coop_balloon_p${n}`;
     if (scene.textures.exists(key)) continue;
-    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const [lt, base, dk] = tones(n);
     const p = new Px(36, 58);
     p.disc(18, 15, 12, BONE);
     p.rect(11, 22, 15, 7, BONE);
@@ -469,7 +477,7 @@ function makePassArt(scene: Phaser.Scene): void {
   for (const n of [1, 2] as const) {
     const key = `coop_trail_p${n}`;
     if (scene.textures.exists(key)) continue;
-    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const [lt, base, dk] = tones(n);
     // 3 quadros: losango grande → médio → ponto (para partícula/rastro que encolhe).
     const frames: Px[] = [];
     for (let f = 0; f < 3; f++) {
@@ -504,8 +512,8 @@ function makeTarget(scene: Phaser.Scene): void {
 /** Vidas da dupla (HUD): dois ossos cruzados, um azul (Pico) e um vermelho (Bolota) amarrados no meio. */
 function makeLivesIcon(scene: Phaser.Scene): void {
   if (scene.textures.exists('coop_lives')) return;
-  const [l1, b1, d1] = PLAYER_TONES[0];
-  const [l2, b2, d2] = PLAYER_TONES[1];
+  const [l1, b1, d1] = tones(1);
+  const [l2, b2, d2] = tones(2);
   const p = new Px(34, 34);
   // Osso 1 (diagonal \): pontas de osso, haste com fita azul.
   const diag = (dir: 1 | -1, band: number): void => {
@@ -625,7 +633,7 @@ function makeTrollArcs(scene: Phaser.Scene): void {
   for (const n of [1, 2] as const) {
     const key = `guard_arc_p${n}`;
     if (scene.textures.exists(key)) continue;
-    const [lt, base, dk] = PLAYER_TONES[n - 1];
+    const [lt, base, dk] = tones(n);
     const p = new Px(24, 66);
     const cx = -19;
     const cy = 33;
@@ -713,8 +721,22 @@ export function makeTrollArt(scene: Phaser.Scene): void {
   makeTrollWarn(scene);
 }
 
+/** A cor do P2 mudou desde a última vez (ajuste de daltonismo): as peças que a usam saem para serem refeitas. */
+let lastP2: number | undefined;
+function freshColors(scene: Phaser.Scene): void {
+  const now = PLAYER_TINT[1];
+  if (lastP2 !== undefined && lastP2 !== now)
+    for (const k of scene.textures.getTextureKeys()) {
+      if (!/^bolota_|^(coop_balloon|coop_trail|guard_arc)_p2$|^coop_(lives|bones|bones_p|link)$/.test(k)) continue;
+      if (scene.anims.exists(k)) scene.anims.remove(k);
+      scene.textures.remove(k);
+    }
+  lastP2 = now;
+}
+
 /** Gera toda a arte do coop (uma vez). Chamar ao entrar no coop (GameScene/CoopScene `create`). */
 export function makeCoopArt(scene: Phaser.Scene): void {
+  freshColors(scene);
   makeTrollArt(scene);
   makeMarkerArt(scene);
   makeBalloons(scene);

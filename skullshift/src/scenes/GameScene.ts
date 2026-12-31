@@ -24,8 +24,11 @@ import { ReplayBuffer } from '../game/replay';
 import { GHOST_STEP_MS, MEDAL_COLOR, TrialBook, ghostAt, type GhostSample } from '../game/timetrial';
 
 import { DeathLog } from '../game/deathmap';
+import { loadCoop, markCoopGift } from '../game/coopsave';
 
 let deathLog: DeathLog | undefined;
+/** Salas do coop online em que a fala de abertura já saiu (uma vez por sala). */
+const greeted = new WeakSet<object>();
 /**
  * Vidas que sobram (caveiras do HUD) com `deaths` mortes: a mesma conta no início e depois de
  * cada morte. 0 = última vida; null = sem limite.
@@ -898,8 +901,8 @@ export class GameScene extends Phaser.Scene {
         const f = new Fighter(this, ex, ground(ex), char as CharId, 1, 'enemy');
         this.setupSwim(f);
         f.facing = -1;
-        // R4-10: golpe para trás só no 1º quadro ativo (história e livre; o coop fica como está).
-        f.tightBack = this.mode === 'story';
+        // R4-10: golpe para trás só no 1º quadro ativo (história, livre e coop; o Versus fica como está).
+        f.tightBack = this.mode !== 'versus';
         f.onProjectile = (ff) => this.spawnProjectile(ff);
         this.physics.add.collider(f.sprite, this.level.ground);
         // Casa assombrada: os inimigos são assombrações (lilás e translúcidos).
@@ -920,6 +923,8 @@ export class GameScene extends Phaser.Scene {
    */
   private setupCoop(def: LevelDef): void {
     const args = this.coopArgs!;
+    this.coopGifts = 0;
+    this.coopBest = loadCoop().best?.[args.level];
     this.screen = def.storyStart[0];
     // Online: os dois assentos guardam a fase vencida no próprio save do coop (V3).
     this.coop = new CoopDirector(this.coopHost(), { ...args, save: args.save ?? true });
@@ -943,8 +948,11 @@ export class GameScene extends Phaser.Scene {
           player: () => this.players[0],
           players: all,
           pickLabel: () => pickLabel(this.devices[0]),
-          giftsBefore: [],
-          gift: () => undefined,
+          giftsBefore: loadCoop().gifts?.[args.level] ?? [],
+          gift: (i) => {
+            this.coopGifts++;
+            if (args.save !== false) markCoopGift(args.level, i);
+          },
           win: () => this.coop?.win(),
           popText: pop,
           killPlayer: kill,
@@ -1034,10 +1042,12 @@ export class GameScene extends Phaser.Scene {
       sfx: (key, rate) => (key === 'win' || key === 'lose' ? jingle(key) : COOP_SFX[key] && sfx(COOP_SFX[key], rate)),
       bossMusic: () => playMusic('boss', 'coop_boss'),
       shake: (ms, k) => this.cameras.main.shake(ms, k),
+      flashes: () => settings().flashes,
+      boom: (x, y) => playFx(this, 'fx_boom2', x, y, 0.9),
       setChar: (pi, char) => this.ui?.hud?.setChar(pi, char),
       bar: () => this.ui,
       restart: () => this.restartMatch(),
-      win: (text, t) => this.coopWin(text, t),
+      win: (t) => this.coopWin(t),
       fx: makeCoopFx(this),
     };
   }
@@ -1087,17 +1097,23 @@ export class GameScene extends Phaser.Scene {
               return { x: (pa.x + pb.x) / 2, y: Math.min(pa.y, pb.y) };
             }, text, `${COOP_SPEAKER_NAME.pico} e ${COOP_SPEAKER_NAME.bolota}`, 0xfff7dc)
           : new SpeechBubble(this, () => at(this.players[who as Pi]), text, COOP_SPEAKER_NAME[who === 0 ? 'pico' : 'bolota'], PLAYER_TINT[who as number]);
+    // Na luta, nenhum balão encosta na barra do troll nem nas marcas I/II/III.
+    if (this.coop?.boss) b0.floorTop = () => cam.worldView.y + 178;
     this.time.delayedCall(ms, () => b0.close());
   }
 
   /** Fase do coop vencida: faixa e volta ao mapa do coop (o save já foi marcado pelo diretor). */
-  private coopWin(text: string, timeS: number): void {
+  private coopGifts = 0;
+  private coopBest?: number;
+  private coopWin(timeS: number): void {
     if (this.ended) return;
     this.ended = true;
     this.coopWon = true;
     this.fighters.forEach((f) => (f.intent = emptyIntent()));
     // A vinheta já tocou no win() do diretor (uma só por vitória).
-    this.ui?.banner('PASSARAM OS DOIS!', 2200, `${text}  ·  ${timeS.toFixed(1)} s`);
+    const total = LEVELS[this.levelIndex].puzzle?.gifts.length ?? 0;
+    const parts = [total ? trf('Presentes {0}/{1}', this.coopGifts, total) : '', `${timeS.toFixed(1)} s`, this.coopBest !== undefined && timeS < this.coopBest ? tr('NOVO RECORDE!') : ''];
+    this.ui?.banner('PASSARAM OS DOIS!', 2200, parts.filter(Boolean).join('  ·  '));
     const args = this.coopArgs!;
     const net = this.net;
     const match = net ? currentOnline() : null;
@@ -3230,8 +3246,16 @@ export class GameScene extends Phaser.Scene {
     for (const p of this.players) {
       if (p.alive && (!best || Math.abs(p.x - f.x) < Math.abs(best.x - f.x))) best = p;
     }
+    if (this.mode !== 'coop' || !best) return best;
+    // Coop: o inimigo não troca de alvo a cada quadro. Só muda se o outro estiver 60 px mais perto, depois de
+    // 600 ms, e nunca no meio do golpe. (`time.now` é o do passo fixo no online: igual nos dois aparelhos.)
+    const cur = this.foeAim.get(f);
+    const now = this.time.now;
+    if (cur?.p.alive && cur.p !== best && (f.state === 'attack' || now - cur.at < 600 || Math.abs(cur.p.x - f.x) - Math.abs(best.x - f.x) < 60)) return cur.p;
+    if (cur?.p !== best) this.foeAim.set(f, { p: best, at: now });
     return best;
   }
+  private foeAim = new WeakMap<Fighter, { p: Fighter; at: number }>();
 
   private updateHangers(): void {
     const now = this.time.now;
@@ -4495,7 +4519,12 @@ export class GameScene extends Phaser.Scene {
    * (30 s, ou a conexão fechou) segue o caminho do Versus (onClose → aviso e menu).
    */
   private coopNetLines(net: NetSession, mineNow: () => boolean): void {
-    this.time.delayedCall(1900, () => this.coopSpeak('both', COOP_ONLINE_LINES.start, 3200));
+    // Só na chegada da dupla à partida: recomeço e fase seguinte já têm as falas da própria fase.
+    const room = currentOnline() ?? net;
+    if (!greeted.has(room)) {
+      greeted.add(room);
+      this.time.delayedCall(1900, () => this.coopSpeak('both', COOP_ONLINE_LINES.start, 3200));
+    }
     const me: Pi = net.seat;
     const who = me === 0 ? 'pico' : 'bolota';
     let bubble: SpeechBubble | undefined;
@@ -4624,7 +4653,7 @@ export class GameScene extends Phaser.Scene {
     char = this.resolveWing(char);
     const f = new Fighter(this, x, feet, char as CharId, 1, 'enemy');
     f.facing = -1;
-    f.tightBack = this.mode === 'story';
+    f.tightBack = this.mode !== 'versus';
     f.onProjectile = (ff) => this.spawnProjectile(ff);
     this.physics.add.collider(f.sprite, this.level.ground);
     this.enemies.push({ f, ai: new EnemyAI(f, this.foeTarget(f), this.level, abilityOf(char), variantOf(char)?.mound), acc: this.setupVariant(f) });

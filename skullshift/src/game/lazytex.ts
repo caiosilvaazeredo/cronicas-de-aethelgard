@@ -448,11 +448,11 @@ export function releaseLevelArt(): void {
   releaseFlight();
 }
 
-/** Montaria, cavaleiro, tropa sem sombra e cenário do voo (feitos por src/game/flight ao entrar na fase). */
+/** Montaria, cavaleiro, tropa sem sombra e cenário do voo, mais Pico e Bolota do coop: feitos ao entrar, saem ao voltar. */
 function releaseFlight(): void {
   if (!scene) return;
   for (const k of scene.textures.getTextureKeys()) {
-    if (!/^(mount_|rider_|fly_)|_ceu$/.test(k)) continue;
+    if (!/^(mount_|rider_|fly_|pico_|bolota_)|_ceu$/.test(k)) continue;
     if (scene.anims.exists(k)) scene.anims.remove(k);
     scene.textures.remove(k);
   }

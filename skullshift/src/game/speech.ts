@@ -24,11 +24,16 @@ export function dodgeCorner(left: number, top: number, w: number, viewW: number,
   return { left, top: bottom };
 }
 
+/** Placa clara: o nome vai em tinta escura (branco sobre creme não se lia). */
+const light = (c: number): boolean => 0.299 * ((c >> 16) & 255) + 0.587 * ((c >> 8) & 255) + 0.114 * (c & 255) > 150;
+
 /**
  * Balão de fala em pixel art que segue alguém no mundo: borda escura, fundo creme,
  * rabicho em degraus apontando para quem fala e plaquinha com o nome.
  */
 export class SpeechBubble {
+  /** Altura mínima do topo do balão (px do mundo): na luta com barra de chefe, abaixo dela. */
+  floorTop?: () => number;
   readonly box: Phaser.GameObjects.Container;
   private follow: () => void;
 
@@ -67,7 +72,7 @@ export class SpeechBubble {
     }
     body.setPosition(0, y0 + h - 12);
     // Traduz o nome antes de pôr em maiúsculas (em maiúsculas a chave de tradução não bate).
-    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: `${Math.max(parseFloat(textPx(15)), worldPx(15, cam.zoom, 11.3))}px`, color: '#ffffff' })).setOrigin(0, 0.5);
+    const tag = noTr(scene.add.text(x0 + 12, y0 - 2, tr(name).toUpperCase(), { fontFamily: FONT, fontSize: `${Math.max(parseFloat(textPx(15)), worldPx(15, cam.zoom, 11.3))}px`, color: light(color) ? '#1d1a2b' : '#ffffff' })).setOrigin(0, 0.5);
     const plate = scene.add.graphics();
     // A plaquinha acompanha a altura do nome (26/22 px com o texto em 100%).
     const ph = Math.max(26, Math.round(tag.height) + 8);
@@ -88,7 +93,7 @@ export class SpeechBubble {
       // alto, o balão desce o que precisar e o rabicho some, porque já não aponta para ninguém.
       // (Só quando a câmera começa no alto da tela; em retrato e tela dividida o HUD fica fora dela.)
       const cam = scene.cameras.main;
-      const minTop = view.y + (cam.y === 0 ? HUD_TOP / cam.zoom : 0);
+      const minTop = Math.max(view.y + (cam.y === 0 ? HUD_TOP / cam.zoom : 0), this.floorTop?.() ?? -Infinity);
       if (this.far) {
         // Canto de cima, logo abaixo do HUD: longe do chão, onde estão o herói e os inimigos.
         // Inteiro dentro da tela (sem o limite do rabicho) e abaixo de onde pedirem (barra do chefe).

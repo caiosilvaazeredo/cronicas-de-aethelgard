@@ -4,10 +4,11 @@ import type { DeviceId } from '../game/controls';
 import { BAL, LIVES, PULL_F, type CoopEvent, type CoopState, type Pi } from '../game/coop';
 import { COOP_SPEAKER_NAME } from '../data/coop';
 import { boxTr, tr, trf } from '../i18n';
+import { textPx } from '../game/settings';
 import { fpx } from './fit';
 import { PLAYER_HEX, PLAYER_TINT } from './devices';
 import { Px } from './pixelart';
-import { makeCoopArt, markerTextures } from '../game/coopart';
+import { makeCoopArt, markerTextures, tonesFor } from '../game/coopart';
 import { actionKey } from '../game/buttons';
 
 /**
@@ -138,10 +139,7 @@ const PX_INK = 0x1d1a2b;
 /** Quadradinho apagado do anel do balão. */
 const RING_OFF = 0x445566;
 /** Tons (luz, base, sombra) das fitinhas da dupla: Pico azul, Bolota vermelho. */
-const KNOT: [[number, number, number], [number, number, number]] = [
-  [0x6fb4ff, 0x2f86e0, 0x1f4f99],
-  [0xff8a6e, 0xe5463a, 0x8f2430],
-];
+const KNOT = (i: number): readonly [number, number, number] => tonesFor(PLAYER_TINT[i]);
 
 /**
  * Vidas da dupla: dois ossos em X (o da frente `\\`, o de trás `/` um tom abaixo) amarrados no meio por
@@ -171,7 +169,7 @@ export function makeCoopBones(scene: Phaser.Scene): void {
   bone(false, 0xffffff, 0xfff7dc, 0xc8bca4);
   // Nó no cruzamento: azul à esquerda, vermelho à direita, com 1 px de sombra embaixo.
   for (let i = 0; i < 2; i++) {
-    const [l, b, d] = KNOT[i];
+    const [l, b, d] = KNOT(i);
     const x0 = i === 0 ? 5 : 8;
     p.rect(x0, 6, 2, 3, b);
     p.set(x0, 6, l);
@@ -300,7 +298,7 @@ export class CoopHud {
       const t = this.add(
         this.scene.add.text(0, 0, label, {
           fontFamily: FONT,
-          fontSize: fpx(this.portrait ? 22 : 14, 11.4),
+          fontSize: fpx(parseFloat(textPx(this.portrait ? 22 : 14, 1.25)), 11.4),
           ...HUD_TEXT,
           strokeThickness: 4,
           padding: { x: 6, y: 2 },
@@ -483,12 +481,14 @@ export class CoopHud {
 
   private updateBoss(s: CoopState): void {
     const b = s.boss;
-    this.bossEye.setVisible(!!b);
+    // Troll vencido: não vigia mais ninguém.
+    const fight = !!b && b.hp > 0;
+    this.bossEye.setVisible(fight);
     // Deitado com toque (HUD no alto): as vidas saem de baixo da barra do chefe e vão para baixo do "De olho em...".
     // Em pé, o título do chefe encosta nelas: vão para a direita do "De olho em...".
     if (this.style === 'top') this.livesBox.setY(b ? 220 : this.livesY);
     else if (this.style === 'portrait') this.livesBox.setPosition(b ? 1040 : W / 2 - 45, b ? this.bossY + this.bossEye.height / 2 : this.livesY);
-    if (!b) {
+    if (!fight) {
       this.eyeMark.setVisible(false);
       return;
     }

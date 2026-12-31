@@ -68,8 +68,8 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
   coop_1: [
     [0, 'p', 'Larga o elo, gnomo! Eu vi primeiro!'],
     [0, 'b', 'Viu primeiro, eu peguei primeiro. E você está pisando no meu pé.'],
-    [1, 'p', 'Derrubei o bicho e virei ele! Ei... e se eu jogar isso pra tu?'],
-    [1, 'b', 'Não joga nada em mim. ...Ah. Agora eu sou o bicho. Que nojo. Que útil.'],
+    [1, 'p', 'Quem derruba o bicho vira ele. Ei... e se eu jogar isso pra tu?'],
+    [1, 'f', '...Ah. Agora eu sou o bicho. Que nojo. Que útil.', 'pass'],
     [2, 'b', 'Sobe na minha cabeça. Uma vez. Estou contando.'],
     [2, 'p', 'Tu é baixinha, mas é um degrau ótimo!'],
     [3, 'p', 'Goblin não volta pra buscar ninguém. Regra da mina.'],
@@ -93,10 +93,10 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'b', 'Teia em tudo. O elo esfriou aqui. Ele não gosta deste lugar.'],
     [0, 'p', 'Elo não gosta de nada, é um pedaço de ferro! ...Esfriou mesmo.'],
     [1, 'p', 'Fica com a aranha, tu tá do lado das teias! Não, me devolve! Toma de novo!'],
-    [1, 'b', 'Passou, voltou, passou. Três vezes. Eu já estou tonta de ter oito pernas.'],
+    [1, 'f', 'Passou, voltou, passou. E eu aqui, contando oito pernas.', 'pass'],
     [2, 'f', 'Fiquei pra trás! Vai na frente, eu...', 'apart'],
     [2, 'x', 'Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.', 'apart'],
-    [3, 'v', 'Longe, do outro lado da ilha: uma nuvem roxa baixa. E uma caveira pequena embaixo dela.'],
+    [3, 'v', 'Lá longe, do outro lado da ilha...'],
     [3, 'b', 'Você viu? Lá longe. Alguém de roxo. E um... esqueleto andando?'],
     [3, 'p', 'Não vi nada. Ninguém viu nada. Anda, que o troll fica pra lá.'],
   ],
@@ -208,7 +208,7 @@ export const COOP_BOSS: CoopBossLines = {
   ],
   phase2: [
     T('Dois? Troll não sabe contar até dois. Troll fica bravo.'),
-    B('Eu sei contar até dois. Troca! Agora eu seguro, você bate!'),
+    B('Ele abaixa a cabeça e corre. Pulo duplo quando chegar perto!'),
   ],
   phase3: [
     T('A ponte caiu porque todo mundo brigava em cima dela. Troll ficou pra cobrar.'),
@@ -235,14 +235,18 @@ export const COOP_ENDING: CoopChapter = {
     P('Pedra! Pedra! Pega de volta! ...Pronto. Leve de novo.'),
     B('Então é isso. Ele não é de rei nenhum. Ele quer voltar para o lugar dele.'),
     P('E o lugar dele é no meio. Onde ninguém vai.'),
-    B('Você me deve três. Eu te devo três. Quites. ...Começa do zero?'),
-    D('Do zero. Junto.'),
+    B('Eu ia fechar a nossa conta. ...Deixa aberta.'),
+    D('Aberta. Junto.'),
   ],
 };
 
+/** O "Goblin volta" só paga depois que Pico vira a regra (coop_3): antes dela, sai esta no lugar. */
+export const COOP_REVIVE_LATE = 'De pé! Goblin volta, lembra?';
+export const COOP_REVIVE_EARLY = 'De pé! ...Passei por acaso, tá?';
+
 /** Balão curto de quem reanima o parceiro (sorteio pelo rng do jogo, nunca Math.random). */
 export const COOP_REVIVE: Record<'pico' | 'bolota', string[]> = {
-  pico: ['Levanta, baixinha!', 'De pé! Goblin volta, lembra?', 'Tu me deve essa. Não, eu te devo. Sei lá!'],
+  pico: ['Levanta, baixinha!', COOP_REVIVE_LATE, 'Tu me deve essa. Não, eu te devo. Sei lá!'],
   bolota: ['Levanta. Já anotei.', 'Mais uma na conta.', 'De pé, Pico. Eu não carrego elo sozinha.'],
 };
 

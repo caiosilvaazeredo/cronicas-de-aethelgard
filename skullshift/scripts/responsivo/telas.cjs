@@ -9,6 +9,12 @@ exports.TELAS = {
     ...[0, 1, 2, 3, 4, 5].map((i) => [`config_${i}`, 'settings', {}, `s.setTab(${i})`]),
     ['botoes', 'remap', {}], ['idioma', 'language', {}], ['creditos', 'credits', {}, null, 5000],
   ],
+  // A entrada do jogo em todos os estados (as telas simples estão em `menus`, `explicacoes` e `modos`).
+  entrada: [
+    ['saves_vazio','slots',{},"import(window.__real('/src/game/progress.ts')).then((m)=>{[1,2,3].forEach(m.deleteSlot);s.scene.restart({})})"],['saves_um','slots',{},"import(window.__real('/src/game/progress.ts')).then((m)=>{[1,2,3].forEach(m.deleteSlot);localStorage.setItem('skullshift.save.1',JSON.stringify({completed:8,done:['first'],difficulty:'normal',seen:[],updated:1790000000000}));m.useSlot(1);s.scene.restart({})})"],['saves_fim','slots',{},"Promise.all([import(window.__real('/src/game/areas.ts')),import(window.__real('/src/data/lore.ts'))]).then(([a,l])=>{const d=a.AREAS.flatMap((x)=>x.levels);const w=(n,done,dif)=>localStorage.setItem('skullshift.save.'+n,JSON.stringify({done,difficulty:dif,seen:[],updated:1790000000000}));w(1,d.concat(Array.from({length:l.CHAPTERS.length},(_,i)=>'x'+i)),'hard');w(2,d.slice(0,26),'easy');w(3,[],'normal');s.scene.restart({});})"],['titulo_inst','menu',{},"const e=new Event('beforeinstallprompt');e.prompt=()=>{};dispatchEvent(e)"],['saves_apaga','slots',{},"s.askErase(0)"],['modos_save','menu',{stage:'modes'},"import(window.__real('/src/game/progress.ts')).then((m)=>{[1,2,3].forEach(m.deleteSlot);localStorage.setItem('skullshift.save.1',JSON.stringify({completed:8,done:['first'],difficulty:'normal',seen:[],updated:1790000000000}));m.useSlot(1);s.scene.restart({stage:'modes'})})"],
+    ...[['teclado', 'story', KB], ['controle', 'story', ['pad0']], ['toque', 'story', ['touch']], ['gestos', 'story', ['gesture']], ['vs', 'versus', DOIS]]
+      .map(([n, mode, devices]) => [`golpes_${n}`, 'howto', { mode, devices, more: true }, null, 1200]),
+  ],
   explicacoes: [
     ['comojogar_teclado', 'howto', { mode: 'story', devices: KB }], ['comojogar_controle', 'howto', { mode: 'story', devices: ['pad0'] }],
     ['comojogar_toque', 'howto', { mode: 'story', devices: ['touch'] }], ['comojogar_gestos', 'howto', { mode: 'story', devices: ['gesture'] }],

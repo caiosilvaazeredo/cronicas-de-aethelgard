@@ -1561,7 +1561,7 @@ export const PROLOGUE_SCENES: Record<string, PrologueScene> = {
   p_lagoa: {
     before: [X('Os lagartos são os únicos que não temem a água.')],
     self: [X('Escamas, rabo, e a água não me afunda.')],
-    ossian: [X('Como lagarto, tu nadas: ▼ mergulha, PULAR sai da água.'), X('Toca duas vezes na direção e segura: arrancada!'), S('Escamas. Finalmente uma pele. Pena que não é a minha.')],
+    ossian: [X('Como lagarto, tu nadas: ▼ mergulha, PULAR sai da água.'), X('Nada contra a margem e sobes sozinho, sem saltar.'), S('Escamas. Finalmente uma pele. Pena que não é a minha.')],
   },
   p_teias: {
     before: [X('Na caverna, quem sobe pelas paredes manda.')],

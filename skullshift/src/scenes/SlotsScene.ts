@@ -344,7 +344,7 @@ export class SlotsScene extends Phaser.Scene {
     const foot = footer(this, {
       back: { label: 'VOLTAR', key: 'ESC', pad: PAD.B, act: () => this.back() },
       extra: [
-        { label: 'CONTROLE', key: 'C', pad: PAD.LB, w: 330, act: go('controls') },
+        { label: 'CONTROLES', key: 'C', pad: PAD.LB, w: 330, act: go('controls') },
         { label: 'COMO JOGAR', key: 'H', pad: PAD.Y, w: 270, act: go('howto') },
       ],
     });

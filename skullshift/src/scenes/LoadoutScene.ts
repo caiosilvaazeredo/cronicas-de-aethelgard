@@ -9,13 +9,15 @@ import { defaultName } from '../game/names';
 import { CPU_SKILL_NAME, CPU_SKILLS, cpuSkill, setCpuSkill } from '../game/cpu';
 import { LEVELS, versusLevels } from '../game/level';
 import { boxTr, noTr, tr, trf } from '../i18n';
-import { PLAYER_HEX, PLAYER_TINT, pillButton } from '../ui/devices';
-import { hotkey, inputMode, PAD, type InputMode } from '../ui/hotkey';
-import { backdrop } from '../ui/backdrop';
+import { PLAYER_TINT, playerBadge } from '../ui/devices';
+import { inputMode, PAD, type InputMode } from '../ui/hotkey';
 import { makeUpgradeIcons } from './ShopScene';
 import { wrapFit } from '../ui/boxtext';
-import { compact, fitInto, fpx, legible, tapSize } from '../ui/fit';
-import { pillRows, pillScale, pillWidth } from '../ui/pillscale';
+import { CARD_INK, CARD_OFF, card } from '../ui/card';
+import { compact, cssScale, fpx, legible, tapSize } from '../ui/fit';
+import { footer, type FootItem } from '../ui/footer';
+import { pixels } from '../ui/icons';
+import { island } from '../ui/island';
 
 /**
  * Versus: cada jogador escolhe até 3 poderes para levar à partida, entre as habilidades
@@ -59,14 +61,25 @@ interface LoadoutData {
 }
 /** Lugar de cada coisa, conforme o formato da tela (px do jogo). */
 interface Place {
-  /** Topo do nome do jogador e da lista (a partir do nome). */
-  top: number;
-  list: number;
+  /** Canto de cima à esquerda da grade de cada jogador. */
+  grid: Array<[x: number, y: number]>;
   cols: number;
+  /** Passo da grade: a área de toque de cada poder é o passo inteiro. */
   cellW: number;
-  rowH: number;
-  helpY: number;
+  cellH: number;
+  gap: number;
+  /** Celular em pé: ícone e caixa em cima, nome embaixo, para a letra ter a largura toda. */
+  tall: boolean;
+  /** Faixa do nome: meio da altura, altura e largura, no cartão de cada um. */
+  head: Array<{ x: number; y: number; w: number; h: number }>;
+  help: { y: number; h: number };
 }
+
+/** Cadeado e visto em pixel, no lugar dos caracteres que mudam de desenho em cada sistema. */
+const LOCK = ['...nnnn...', '..nn..nn..', '..nn..nn..', '..nn..nn..', '.yYYYYYYd.', '.yyyyyyyd.', '.yyykkyyd.', '.yyykkyyd.', '.yyyyyyyd.', '.dddddddd.'];
+const CHECK = ['.......WW', '......WWW', 'WW...WWW.', 'WWW.WWW..', '.WWWWW...', '..WWW....', '...W.....'];
+/** Nome do poder na explicação, sobre o azul-escuro: a cor do jogador, mais clara. */
+const NAME_HEX = ['#8cc8ff', '#ffab9c'];
 
 export class LoadoutScene extends Phaser.Scene {
   lastData: LoadoutData = {};
@@ -82,12 +95,13 @@ export class LoadoutScene extends Phaser.Scene {
   private keysHint?: Phaser.GameObjects.Text;
   private hintMode?: InputMode;
   private at!: Place;
-  private testBtn?: Phaser.GameObjects.Container;
+  private foot: FootItem[] = [];
+  private helpBadge?: Phaser.GameObjects.Container;
   private level = 0;
   private stageName!: Phaser.GameObjects.Text;
   private stageEnds: Phaser.GameObjects.Text[] = [];
   private stageRoom = { w: 0, h: 0, px: 0 };
-  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; y: boolean; lb: boolean; rb: boolean }> = [];
+  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; lb: boolean; rb: boolean }> = [];
 
   constructor() {
     super('loadout');
@@ -115,59 +129,85 @@ export class LoadoutScene extends Phaser.Scene {
   create(): void {
     // Os ícones do reflexo e do manto só nasciam na loja: sem passar por ela, saíam quadrados pretos.
     makeUpgradeIcons(this);
-    const free = backdrop(this, 'PODERES DO DUELO');
+    for (const [key, art] of [['ui_lock', LOCK], ['ui_check', CHECK]] as const) if (!this.textures.exists(key)) pixels(art).toTexture(this, key, 1);
+    const isl = island(this, { title: 'PODERES DO DUELO' });
     const P = VIEW.portrait;
-    const touch = wantsTouchControls();
-    // Em pé, duas fileiras de botões de mesma largura; a área de toque delas (40 px) não se encosta.
-    // Deitado, uma fileira só: voltar, teste, rodadas, fase e lutar, com 16 px entre eles.
-    const s0 = compact() ? 1.15 : 1;
-    const s1 = P ? pillScale(1.1) : s0;
-    const s2 = P ? pillScale(1.4) : s0;
-    const wide = (w: number) => Math.round(w / s0);
-    const { y1, y2, top: rowsTop } = P ? pillRows(this.scale.height) : { y1: 662, y2: 662, top: 624 };
-    this.testBtn = hotkey(this, pillButton(this, P ? 402 : 321, y1, '', () => this.toggleTest(), P ? pillWidth(694, s1, 430) : wide(180), 0xd8b8ff).setScale(s1), 'T', PAD.Y);
-    // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
-    const bo = hotkey(this, pillButton(this, P ? 992 : 518, y1, '', () => {
-      setSetting('bestOf', nextBestOf(settings().bestOf));
-      sfx('select');
-      label();
-    }, P ? pillWidth(430, s1, 300) : wide(186), 0x9fe8ff).setScale(s1), 'R', PAD.X);
-    const label = () => (bo.list.find((c) => c instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined)?.setText(settings().bestOf === 1 ? trf('RODADA ÚNICA') : trf('MELHOR DE {0}', settings().bestOf));
-    label();
-    hotkey(this, pillButton(this, P ? W / 2 + 290 : 1123, y2, 'LUTAR  ▶', () => this.go(), P ? 240 : wide(180), 0xffe066).setScale(s2), 'ENTER', PAD.START);
-    hotkey(this, pillButton(this, P ? W / 2 - 290 : 142, y2, '◀ VOLTAR', () => this.back(), P ? 220 : wide(150)).setScale(P ? pillScale(1.3) : s0), 'ESC', PAD.B);
-    // Fase: metade esquerda volta, metade direita avança.
-    const free0 = P ? Math.max(246, free.top - 20) : 0;
-    // Celular curto: faixa mais baixa (a área de toque continua com 40), para sobrar altura à lista.
-    const bandH = P ? Math.min(124, tapSize(100)) : 0;
-    this.stageButton(P ? W / 2 : 822, P ? free0 + bandH / 2 - 6 : 662, P ? 900 : 394, P ? bandH / 68 : s0);
+    // Janela pequena com teclado fica com as medidas do computador: lá cabe a linha de teclas.
+    const small = compact() && wantsTouchControls();
+    const HH = this.scale.height;
+    this.foot = footer(this, {
+      back: { label: 'VOLTAR', key: 'ESC', pad: PAD.B, w: 140, act: () => this.back() },
+      extra: [
+        { label: ' ', key: 'T', pad: PAD.Y, w: 178, x: 281, act: () => this.toggleTest() },
+        // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
+        { label: ' ', key: 'R', pad: PAD.X, w: 194, x: 479, act: () => this.nextRounds() },
+      ],
+      main: { label: 'LUTAR  ▶', key: 'ENTER', pad: PAD.START, w: 188, act: () => this.go() },
+    });
+    this.showRounds();
 
-    const helpPx = legible(P ? 26 : 16);
     if (P) {
-      const top = free0 + bandH + 12;
-      const list = Math.max(56, Math.round(legible(32, TAG) * 1.55));
-      const helpH = helpPx * 2.25;
-      // Com teclado ou controle, a linha de teclas fica embaixo da descrição.
-      const end = rowsTop - helpH - 8 - (hasKeyboard() ? 48 : 0);
-      const rowH = Math.floor(Phaser.Math.Clamp((end - top - list) / 10, 80, 150));
-      const spare = Math.max(0, end - top - list - rowH * 10);
-      const y = top + Math.round(Math.min(160, spare * 0.3));
-      const listEnd = y + list + rowH * 10;
-      this.at = { top: y, list, cols: 1, cellW: 560, rowH, helpY: listEnd + Math.min(200, (end + helpH + 8 - listEnd) / 2) };
-    } else if (touch) {
-      // No dedo, 2 colunas de 5: as 10 linhas numa coluna só davam 18 px de altura.
-      this.at = { top: 118, list: 44, cols: 2, cellW: 265, rowH: 78, helpY: 588 };
-    } else this.at = { top: 122, list: 40, cols: 1, cellW: 540, rowH: 38, helpY: 570 };
-    this.help = noTr(
-      this.add
-        .text(W / 2, this.at.helpY, '', { fontFamily: BODY_FONT, fontSize: helpPx, color: '#fff7dc', align: 'center', wordWrap: { width: P || touch ? 1130 : 1000 } })
-        .setOrigin(0.5),
-    );
-    this.helpName = noTr(this.add.text(0, 0, '', { fontFamily: BODY_FONT, fontSize: helpPx }).setOrigin(0, 0));
-    // Linha de teclas acima da etiqueta ENTER do LUTAR (botão em escala 1: a etiqueta sobe até y 615).
+      // De cima para baixo: fase, um cartão por jogador, explicação e rodapé.
+      const tall = cssScale() < 0.42;
+      const cols = tall ? 4 : 3;
+      const rows = Math.ceil(OPTS.length / cols);
+      const w = tall ? W - 64 : W - 96;
+      // Celular curto (320x568): tudo mais junto, para as linhas terem 40 px de dedo.
+      const short = tall && HH < 2450;
+      const vao = short ? 20 : 26;
+      const fase = short ? 104 : Phaser.Math.Clamp(tapSize(100), 104, 124);
+      const faseY = isl.top - (short ? 18 : 8) + fase / 2;
+      this.stageButton(W / 2, faseY, 1000, fase);
+      const top = faseY + fase / 2 + vao;
+      const footTop = HH - 310 - this.foot[1].obj.height / 2 - (hasKeyboard() ? 66 : 14);
+      const helpH = tall ? legible(34) * 3.4 : legible(28) * 2.35 + 12;
+      const head = Phaser.Math.Clamp(legible(40, TAG) * 1.4, 62, 96);
+      const extra = 16 + head + 14;
+      const cellH = Math.floor(Math.min(tall ? 270 : 220, ((footTop - helpH - vao * 2 - top) / 2 - extra) / rows));
+      const h = extra + cellH * rows;
+      const y0 = top + Math.max(0, (footTop - helpH - vao * 2 - top - h * 2) * 0.4);
+      const ys = [y0, y0 + h + vao];
+      ys.forEach((y) => this.panel(W / 2, y + h / 2, w, h));
+      this.at = {
+        grid: ys.map((y) => [(W - w) / 2 + 11, y + 8 + head + 7]),
+        cols,
+        cellW: (w - 22) / cols,
+        cellH,
+        gap: tall ? 8 : 12,
+        tall,
+        head: ys.map((y) => ({ x: W / 2, y: y + 8 + head / 2, w: w - 16, h: head })),
+        help: { y: ys[1] + h + vao + helpH / 2, h: helpH },
+      };
+    } else {
+      this.stageButton(811, 668, 446, compact() ? 77 : 58);
+      const top = small ? 104 : 106;
+      const head = small ? 46 : 54;
+      const cellH = small ? 77 : 62;
+      const h = 5 + head + 5 + cellH * 5 + 8;
+      const w = small ? 592 : 584;
+      const xs = [W / 2 - (small ? 8 : 16) - w / 2, W / 2 + (small ? 8 : 16) + w / 2];
+      xs.forEach((x) => this.panel(x, top + h / 2, w, h));
+      const y = top + h + (small ? 13 : 20);
+      const helpH = small ? 56 : 62;
+      this.at = {
+        grid: xs.map((x) => [x - w / 2 + 9, top + 5 + head + 6]),
+        cols: 2,
+        cellW: (w - 18) / 2,
+        cellH,
+        gap: 9,
+        tall: false,
+        head: xs.map((x) => ({ x, y: top + 5 + head / 2, w: w - 10, h: head })),
+        help: { y: y + helpH / 2, h: helpH },
+      };
+    }
+    const { y: hy, h: hh } = this.at.help;
+    this.add.graphics().fillStyle(0x10223a).fillRoundedRect(48, hy - hh / 2, W - 96, hh, P ? 24 : 14);
+    this.help = noTr(this.add.text(W / 2, hy, '', { fontFamily: BODY_FONT, color: '#fff7dc', align: 'center' }).setOrigin(0.5));
+    this.helpName = noTr(this.add.text(0, 0, '', { fontFamily: BODY_FONT }).setOrigin(0, 0));
+    // Linha de teclas entre a explicação e o rodapé.
     this.keysHint = noTr(
       this.add
-        .text(W / 2, P ? rowsTop - 20 : 602, '', { fontFamily: BODY_FONT, fontSize: fpx(P ? 22 : 14), color: '#bfd0e0', align: 'center', wordWrap: { width: P ? 1100 : 1200 } })
+        .text(W / 2, hy + hh / 2 + (P ? 26 : 17), '', { fontFamily: BODY_FONT, fontSize: fpx(P ? 26 : 16), color: '#fff7dc', stroke: '#10223a', strokeThickness: P ? 8 : 5, align: 'center' })
         .setOrigin(0.5),
     );
     this.refreshKeys();
@@ -178,30 +218,44 @@ export class LoadoutScene extends Phaser.Scene {
     kb.on('keydown-UP', () => this.move(1, -1));
     kb.on('keydown-DOWN', () => this.move(1, 1));
     kb.on('keydown-PERIOD', () => this.toggle(1, this.cursor[1]));
-    kb.on('keydown-T', () => this.toggleTest());
     kb.on('keydown-D', () => this.cycleCpu());
-    kb.on('keydown-ENTER', () => this.go());
+    kb.on('keydown-ENTER', () => this.foot[3].obj.press());
     kb.on('keydown-LEFT', () => this.shiftLevel(-1));
     kb.on('keydown-RIGHT', () => this.shiftLevel(1));
     kb.on('keydown-ESC', () => this.back());
     this.redraw();
   }
 
+  /** Cartão parado: a moldura da família, sem ação própria. */
+  private panel(x: number, y: number, w: number, h: number): void {
+    card(this, x, y, { w, h, act: () => undefined }).disableInteractive();
+  }
+
+  private nextRounds(): void {
+    setSetting('bestOf', nextBestOf(settings().bestOf));
+    sfx('select');
+    this.showRounds();
+  }
+
+  private showRounds(): void {
+    this.foot[2].obj.setLabel(settings().bestOf === 1 ? trf('RODADA ÚNICA') : trf('MELHOR DE {0}', settings().bestOf));
+  }
+
   /** Botão da fase: o nome no meio e, nas pontas, o que a troca (setas, ou LB e RB no controle). */
-  private stageButton(x: number, y: number, w: number, s: number): void {
-    const inner = Math.round(w / s);
-    const btn = pillButton(this, x, y, '', () => this.shiftLevel(this.input.activePointer.x < x ? -1 : 1), inner, 0xb8e6a0).setScale(s);
-    const end = VIEW.portrait ? 40 : 28;
-    this.stageEnds = [-1, 1].map((d) => noTr(this.add.text(d * (inner / 2 - end), 0, '', { fontFamily: FONT, fontSize: '26px', color: '#10223a' }).setOrigin(0.5)));
-    this.stageRoom = { w: inner - end * 3, h: VIEW.portrait ? 62 : 56, px: Math.max(VIEW.portrait ? 26 : 22, Math.ceil(legible(20, TAG) / s)) };
-    this.stageName = noTr(this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '23px', color: '#10223a', align: 'center', lineSpacing: -5 }).setOrigin(0.5));
-    btn.add([...this.stageEnds, this.stageName]);
+  private stageButton(x: number, y: number, w: number, h: number): void {
+    const P = VIEW.portrait;
+    const btn = card(this, x, y, { w, h, act: () => this.shiftLevel(this.input.activePointer.x < x ? -1 : 1) });
+    const end = P ? 64 : 30;
+    this.stageEnds = [-1, 1].map((d) => noTr(this.add.text(d * (w / 2 - end), 0, '', { fontFamily: FONT, fontSize: '26px', color: CARD_INK }).setOrigin(0.5)));
+    this.stageRoom = { w: w - end * (P ? 3.2 : 2.7), h: h - 10, px: P ? legible(42, TAG) : legible(24, TAG) };
+    this.stageName = noTr(this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '23px', color: CARD_INK, align: 'center', lineSpacing: P ? -10 : -5 }).setOrigin(0.5));
+    btn.inner.add([...this.stageEnds, this.stageName]);
     this.showLevel();
   }
 
   private showLevel(): void {
     const { w, h, px } = this.stageRoom;
-const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
+    const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
     this.stageName.setWordWrapWidth(null).setFontSize(px).setText(all);
     // Não cabe numa linha: "FASE:" em cima e o nome embaixo, em vez de quebrar no meio dele.
     if (this.stageName.width > w) this.stageName.setText(all.replace(/([:：])\s*/, '$1\n'));
@@ -226,27 +280,32 @@ const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
     if (m === 'kb' && !hasKeyboard()) m = 'touch';
     if (m === this.hintMode) return;
     this.hintMode = m;
-    this.stageEnds.forEach((t, k) => t.setText(m === 'pad' ? ['LB', 'RB'][k] : '◀▶'[k]).setFontSize(m === 'pad' ? 20 : 26));
+    this.stageEnds.forEach((t, k) => t.setText(m === 'pad' ? ['LB', 'RB'][k] : '◀▶'[k]).setFontSize(legible((m === 'pad' ? 20 : 26) * (VIEW.portrait ? 1.7 : 1), 11.4)));
     const text = m === 'kb' ? (this.cpuSeat() >= 0 ? KEYS_CPU : KEYS_KB) : m === 'pad' ? KEYS_PAD : '';
     this.keysHint?.setText(tr(text));
   }
 
   /**
-   * Descrição embaixo da lista. O `name` que abre a frase sai na cor do jogador `pi`: é desenhado por
-   * cima do mesmo pedaço do texto, já quebrado em linhas.
+   * Explicação, sempre no mesmo lugar. O `name` que abre a frase sai na cor do jogador `pi`: é desenhado
+   * por cima do mesmo pedaço do texto, já quebrado em linhas. Com `pi`, o número dele fica ao lado.
    */
-  private say(text: string, name = '', pi = 0): void {
-    const t = this.help.setScale(1).setText(text);
-    // Duas linhas (3 em pé, onde sobra lugar); o que passar disso encolhe.
-    const lineH = t.height / Math.max(1, t.getWrappedText().length);
-    const s = fitInto(t, W, lineH * (VIEW.portrait ? 3.1 : 2.1));
+  private say(text: string, name = '', pi?: number): void {
+    const { y, h } = this.at.help;
+    const P = VIEW.portrait;
+    const br = P ? Math.min(34, h * 0.3) : 18;
+    this.helpBadge?.destroy();
+    this.helpBadge = pi === undefined ? undefined : playerBadge(this, 48 + br + (P ? 20 : 14), y - 1, pi + 1, br);
+    // Em pé a largura é pouca: o texto usa tudo o que sobra ao lado do número.
+    const side = this.helpBadge ? br * 2 + 34 : 20;
+    this.help.x = P ? 48 + side + (W - 96 - side - 16) / 2 : W / 2;
+    const t = wrapFit(this.help.setText(text), P ? W - 96 - side - 16 : W - 96 - side * 2, h - 4, legible(P ? 34 : 22));
     const first = t.getWrappedText()[0] ?? '';
     // Nome tão comprido que quebrou, ou tradução que não começa por ele: fica tudo creme.
     const on = !!name && first.startsWith(name);
     this.helpName.setVisible(on);
     if (!on) return;
     const line = t.context.measureText(first).width;
-    this.helpName.setText(name).setColor(PLAYER_HEX[pi]).setScale(s).setPosition(t.x - (line * s) / 2, t.y - (t.height * s) / 2);
+    this.helpName.setFontSize(String(t.style.fontSize)).setText(name).setColor(NAME_HEX[pi ?? 0]).setPosition(t.x - line / 2, t.y - t.height / 2);
   }
 
   /** Lugar da CPU (-1: dois jogadores). */
@@ -296,7 +355,7 @@ const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
     else {
       sfx('hit');
       this.redraw();
-      this.say(trf('Máximo de {0} poderes por jogador (no MODO TESTE não há limite).', MAX));
+      this.say(trf('Máximo de {0} poderes por jogador (no MODO TESTE não há limite).', MAX), '', pi);
       return;
     }
     sfx('pick');
@@ -305,73 +364,129 @@ const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
 
   private redraw(): void {
     this.cols.forEach((c) => c.destroy());
-    this.cols = [];
-    const P = VIEW.portrait;
-    const { top, list, cols, cellW, rowH, helpY } = this.at;
-    const touch = wantsTouchControls();
-    const small = P ? 23 : 17;
-    const w = cols * cellW;
-    const rows = Math.ceil(OPTS.length / cols);
-    this.help.setY(helpY);
-    for (let pi = 0; pi < 2; pi++) {
-      const items: Phaser.GameObjects.GameObject[] = [];
-      const x0 = P ? (pi === 0 ? 30 : W / 2 + 10) : pi === 0 ? 70 : W / 2 + 30;
-      // VIS-09: o nome padrão traduzido ("JOGADOR 1"), e a CPU com o nível dela (toque ou D troca, V8).
-      const cpu = this.cpuSeat() === pi;
-      const who = cpu ? `${tr('CPU')} ◀ ${tr(CPU_SKILL_NAME[cpuSkill()])} ▶` : tr(defaultName(pi)).toUpperCase();
-      const head = noTr(this.add.text(w / 2, 0, `${who}  ·  ${this.picks[pi].size}${this.test ? '' : '/' + MAX}`, { fontFamily: FONT, fontSize: fpx(P ? 32 : 24, TAG), color: PLAYER_HEX[pi], stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5, 0));
-      boxTr(head, w - 10);
-      items.push(head);
-      if (cpu) {
-        const tap = legible(40, touch ? 40 : 0);
-        items.push(this.add.zone(w / 2, head.height / 2, Math.max(240, head.width), touch ? tap : head.height).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycleCpu()));
-      }
-      OPTS.forEach((o, k) => {
-        const cx = Math.floor(k / rows) * cellW;
-        const cw = cellW - (cols > 1 ? 8 : 0);
-        const y = list + (k % rows) * rowH;
-        const mid = y + (rowH - 8) / 2;
-        const on = this.picks[pi].has(o.id);
-        const avail = this.available(o);
-        const sel = this.cursor[pi] === k;
-        const g = this.add.graphics();
-        g.fillStyle(0x10223a, 1).fillRoundedRect(cx - 3, y - 3, cw + 6, rowH - 2, 10);
-        g.fillStyle(on ? 0xc89858 : avail ? 0x2a4a6a : 0x1a2636, 1).fillRoundedRect(cx, y, cw, rowH - 8, 8);
-        if (sel) g.lineStyle(4, PLAYER_TINT[pi], 1).strokeRoundedRect(cx - 3, y - 3, cw + 6, rowH - 2, 10);
-        items.push(g);
-        const ic = this.add.image(cx + (P ? 40 : 26), mid, o.icon, 0);
-        // Os desenhos das ferramentas têm muita margem: aumenta para encher a linha.
-        const boost = o.icon.startsWith('tool_') ? 2.4 : o.icon === 'skull_avatar' ? 1.5 : o.icon === 'cloud_05' ? 1.6 : 1;
-        const box = Math.min(rowH - 12, 30);
-        ic.setScale(Math.min(box / ic.width, box / ic.height) * boost * (P ? 1.6 : 1));
-        if (o.icon === 'guard_arc') ic.setTint(0x6fb8ff);
-        if (!avail) ic.setTintFill(0x3a4a5a);
-        items.push(ic);
-        const tx = P ? 84 : cols > 1 ? 50 : 56;
-        const one = !P && cols === 1;
-        const nameW = cw - tx - (P ? 60 : avail ? 12 : 34);
-        const name = this.add
-          .text(cx + tx, mid, avail || !one ? o.name : `${o.name}  🔒`, { fontFamily: FONT, fontSize: fpx(small, TAG), color: on ? '#3a2412' : avail ? '#fff7dc' : '#6a7888', ...(one ? {} : { wordWrap: { width: nameW } }) })
-          .setOrigin(0, 0.5);
-        if (one) boxTr(name, cw - tx - 44);
-        else fitInto(name, nameW, rowH - 10);
-        items.push(name);
-        // Visto ou cadeado à direita; no toque deitado, o visto fica no canto e o nome usa a largura toda.
-        const corner = cols > 1 && avail;
-        const chk = this.add.text(cx + cw - (cols > 1 ? 4 : 14), corner ? y + 2 : mid, on ? '✔' : avail || one ? '' : '🔒', { fontFamily: FONT, fontSize: fpx(P ? 30 : 22, TAG), color: '#2e7d32' });
-        items.push(chk.setOrigin(1, corner ? 0 : 0.5));
-        const zone = this.add.zone(cx + cellW / 2 - (cols > 1 ? 4 : 0), mid, cellW, touch ? rowH : rowH - 4).setInteractive({ useHandCursor: true });
-        zone.on('pointerdown', () => this.toggle(pi, k));
-        items.push(zone);
-      });
-      this.cols.push(this.add.container(x0, top, items));
-    }
+    this.cols = [0, 1].map((pi) => this.add.container(0, 0, [...this.header(pi), ...OPTS.flatMap((o, k) => this.power(pi, o, k))]));
     const pi = this.cpuSeat() === this.last ? 1 - this.last : this.last;
     const o = OPTS[this.cursor[pi]];
-    if (touch && !this.picks.some((p) => p.size)) this.say(trf('Toque para marcar até {0}', MAX));
+    if (wantsTouchControls() && !this.picks.some((p) => p.size)) this.say(trf('Toque para marcar até {0}', MAX));
     else this.say(`${tr(o.name)}: ${tr(o.how)}`, tr(o.name), pi);
-    const label = this.testBtn?.list.find((c) => c instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined;
-    label?.setText(this.test ? 'TESTE: SIM' : 'TESTE: NÃO');
+    this.foot[1].obj.setLabel(this.test ? 'TESTE: SIM' : 'TESTE: NÃO');
+  }
+
+  /** Faixa azul-escura do jogador: número, nome (ou a CPU com o nível dela) e o contador. */
+  private header(pi: number): Phaser.GameObjects.GameObject[] {
+    const P = VIEW.portrait;
+    const { x, y, w, h } = this.at.head[pi];
+    const g = this.add.graphics();
+    const r = P ? 20 : 13;
+    const line = P ? 7 : 4;
+    g.fillStyle(0x10223a).fillRoundedRect(x - w / 2, y - h / 2, w, h, { tl: r, tr: r, bl: 0, br: 0 });
+    g.fillStyle(PLAYER_TINT[pi]).fillRect(x - w / 2, y + h / 2 - line, w, line);
+    // Em faixa baixa o número passa um pouco dela, para continuar legível.
+    const br = Math.max(h * 0.36, legible(20, 11.5) / 1.2);
+    const px = legible(P ? 44 : 25, TAG);
+    const cpu = this.cpuSeat() === pi;
+    const style = { fontFamily: FONT, fontSize: `${px}px`, color: '#fff7dc' };
+    const count = noTr(this.add.text(x + w / 2 - (P ? 24 : 16), y - 2, `${this.picks[pi].size}${this.test ? '' : '/' + MAX}`, style).setOrigin(1, 0.5));
+    if (this.picks[pi].size) count.setColor('#ffe066');
+    // VIS-09: o nome padrão traduzido ("JOGADOR 1"), e a CPU com o nível dela (toque ou D troca, V8).
+    const level = `◀ ${tr(CPU_SKILL_NAME[cpuSkill()])} ▶`;
+    const bx = x - w / 2 + Math.max(h / 2, br + 4);
+    const nx = bx + br + (P ? 16 : 10);
+    const who = noTr(this.add.text(nx, y - 2, cpu ? (P ? tr('CPU') : `${tr('CPU')}  ${level}`) : tr(defaultName(pi)).toUpperCase(), style).setOrigin(0, 0.5));
+    boxTr(who, count.x - count.width - nx - 20);
+    const out: Phaser.GameObjects.GameObject[] = [g, playerBadge(this, bx, y + Math.min(-2, h / 2 - br - 4), pi + 1, br), who, count];
+    if (!cpu) return out;
+    if (P) {
+      // Em pé a faixa é baixa demais para o dedo: o nível vai para as casas que sobram na grade.
+      const [gx, gy] = this.at.grid[pi];
+      const { cols, cellW, cellH, gap } = this.at;
+      out.push(...this.cpuTile(gx + cellW * (cols - 1) + gap / 2, gy + cellH * (Math.ceil(OPTS.length / cols) - 1) + gap / 2, cellW - gap, cellH - gap, level));
+    } else {
+      const tall = tapSize(h, 40);
+      const zone = this.add.zone(nx + who.width / 2, y + h / 2 - tall / 2, who.width + 40, tall);
+      out.push(zone.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycleCpu()));
+    }
+    return out;
+  }
+
+  private cpuTile(x: number, y: number, w: number, h: number, level: string): Phaser.GameObjects.GameObject[] {
+    const g = this.add.graphics();
+    g.fillStyle(0x10223a).fillRoundedRect(x, y, w, h, 18);
+    const t = noTr(this.add.text(x + w / 2, y + h / 2, level, { fontFamily: FONT, fontSize: fpx(38, TAG), color: '#fff7dc' }).setOrigin(0.5));
+    boxTr(t, w - 24);
+    const zone = this.add.zone(x + w / 2, y + h / 2, w, h + this.at.gap).setInteractive({ useHandCursor: true });
+    return [g, t, zone.on('pointerdown', () => this.cycleCpu())];
+  }
+
+  /** Um poder: ícone, nome e, à direita, a caixa (vazia, marcada na cor do jogador ou o cadeado). */
+  private power(pi: number, o: Opt, k: number): Phaser.GameObjects.GameObject[] {
+    const P = VIEW.portrait;
+    const { grid, cols, cellW, cellH, gap, tall } = this.at;
+    const small = compact() && wantsTouchControls();
+    const rows = Math.ceil(OPTS.length / cols);
+    const w = cellW - gap;
+    const h = cellH - gap;
+    const x = grid[pi][0] + Math.floor(k / rows) * cellW + gap / 2;
+    const y = grid[pi][1] + (k % rows) * cellH + gap / 2;
+    const mid = y + h / 2;
+    const on = this.picks[pi].has(o.id);
+    const avail = this.available(o);
+    // No toque a moldura só aparece no último poder tocado: é dele a explicação.
+    const sel = this.cursor[pi] === k && (inputMode() !== 'touch' || (this.last === pi && this.picks.some((p) => p.size > 0)));
+    const g = this.add.graphics();
+    const r = P ? 20 : 11;
+    const f = P ? 1.6 : 1;
+    const box = (c: number, grow: number) => g.fillStyle(c).fillRoundedRect(x - grow, y - grow, w + grow * 2, h + grow * 2, Math.max(3, r + grow));
+    if (sel) {
+      box(0x1d1a2b, 5 * f);
+      box(0xffb000, 3.5 * f);
+      box(0x1d1a2b, 0);
+    }
+    if (on) {
+      if (!sel) box(0x10223a, 0);
+      box(PLAYER_TINT[pi], -2 * f);
+      box(pi ? 0xffe3dc : 0xdcefff, -6 * f);
+    } else {
+      if (!sel) box(avail ? 0x8f7a58 : 0xb8ab90, 0);
+      box(avail ? 0xfffaea : 0xd8ccb4, -2.5 * f);
+    }
+    const pad = small ? 5 : 9 * f;
+    const ib = tall ? Phaser.Math.Clamp(h * 0.4 - 20, 48, 86) : P ? Math.min(h - 16, 70) : small ? 32 : 38;
+    const ix = x + ib / 2 + pad;
+    const iy = tall ? y + ib / 2 + 5 : mid;
+    const ic = this.add.image(ix, iy, o.icon, 0);
+    // Os desenhos das ferramentas têm muita margem: aumenta para encher a linha.
+    const boost = o.icon.startsWith('tool_') ? 2.4 : o.icon === 'skull_avatar' ? 1.5 : o.icon === 'cloud_05' ? 1.6 : 1;
+    ic.setScale(Math.min(ib / ic.width, ib / ic.height) * boost * 0.86);
+    if (o.icon === 'guard_arc') ic.setTint(0x6fb8ff);
+    if (!avail) ic.setTintFill(0xa2967e);
+    // Caixa de marcar, ou o cadeado no lugar dela.
+    const s = tall ? Math.min(ib, 60) : P ? 42 : small ? 25 : 28;
+    const bx = x + w - s / 2 - pad;
+    const mark: Phaser.GameObjects.GameObject[] = [];
+    const unit = (t: string, room: number) => {
+      const img = this.add.image(bx, iy, t);
+      return img.setScale(Math.max(1, Math.floor(room / Math.max(img.width, img.height))));
+    };
+    if (avail) {
+      g.fillStyle(on ? 0x10223a : 0x8f7a58).fillRoundedRect(bx - s / 2, iy - s / 2, s, s, 6 * f);
+      g.fillStyle(on ? PLAYER_TINT[pi] : 0xe6d8b6).fillRoundedRect(bx - s / 2 + 2.5 * f, iy - s / 2 + 2.5 * f, s - 5 * f, s - 5 * f, 4 * f);
+      if (on) mark.push(unit('ui_check', s - 4 * f));
+    } else mark.push(unit('ui_lock', s + 2 * f));
+    const px = legible(P ? (tall ? 38 : 30) : 21, TAG);
+    const name = this.add.text(0, 0, o.name, { fontFamily: FONT, color: avail ? CARD_INK : CARD_OFF, lineSpacing: -Math.round(px * (tall ? 0.22 : 0.19)) });
+    if (tall) {
+      const ny = iy + ib / 2;
+      wrapFit(name.setOrigin(0.5).setAlign('center'), w - 4, y + h - ny, px);
+      name.setPosition(x + w / 2, (ny + y + h) / 2);
+    } else {
+      const tx = ix + ib / 2 + (small ? 5 : 8 * f);
+      wrapFit(name.setOrigin(0, 0.5), bx - s / 2 - (small ? 3 : 6 * f) - tx, h - 6, px);
+      name.setPosition(tx, mid);
+    }
+    const zone = this.add.zone(x + w / 2, mid, cellW, cellH).setInteractive({ useHandCursor: true });
+    zone.on('pointerdown', () => this.toggle(pi, k));
+    return [g, ic, ...mark, name, zone];
   }
 
   private go(): void {
@@ -391,13 +506,12 @@ const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
     pads.slice(0, 2).forEach((pad, pi) => {
       const ay = pad.axes[1]?.getValue() ?? 0;
       const b = (i: number) => !!pad.buttons[i]?.pressed;
-      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), y: b(3), lb: b(4), rb: b(5) };
-      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, y: true, lb: true, rb: true };
+      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), lb: b(4), rb: b(5) };
+      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, lb: true, rb: true };
       if (st.u && !pv.u) this.move(pi, -1);
       if (st.d && !pv.d) this.move(pi, 1);
       if (st.a && !pv.a) this.toggle(pi, this.cursor[pi]);
-      if (st.s && !pv.s) this.go();
-      if (st.y && !pv.y) this.toggleTest();
+      if (st.s && !pv.s) this.foot[3].obj.press();
       if (st.lb && !pv.lb) this.shiftLevel(-1);
       if (st.rb && !pv.rb) this.shiftLevel(1);
       if (st.b && !pv.b) {

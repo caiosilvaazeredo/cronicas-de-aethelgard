@@ -1,0 +1,162 @@
+[
+ {
+  "antigo": "ATACAR na hora\ndo golpe: CONTRA!",
+  "novo": "PEGAR no item:\nvire a criatura."
+ },
+ {
+  "antigo": "PULO DUPLO!\npule e, no ar,\npule de novo",
+  "novo": "PULAR 2×:\npulo duplo."
+ },
+ {
+  "antigo": "CORRA! 2× na direção\ne segure. No fim,\npulo duplo.",
+  "novo": "CORRER: segure.\nNo vão, PULAR 2×."
+ },
+ {
+  "antigo": "PEGAR: levanta a\nchave. Leve à PORTA.\n▲ sobe a escada.",
+  "novo": "PEGAR na chave.\nLeve à PORTA.\n▲ sobe a escada."
+ },
+ {
+  "antigo": "Segure DEFENDER.\nATACAR na hora do\ngolpe: CONTRA!",
+  "novo": "Solte a defesa.\nATACAR na hora\ndo golpe: CONTRA!"
+ },
+ {
+  "antigo": null,
+  "novo": "PULAR: salta vãos.\nPULAR 2×: mais alto."
+ },
+ {
+  "antigo": "Segura DEFESA para bloquear. E se apertares ATACAR bem na hora do golpe deles: contra-ataque!",
+  "novo": "Segura DEFESA para bloquear. Larga-a e usa ATACAR na hora do golpe: contra-ataque!"
+ },
+ {
+  "antigo": "ATACAR bem na hora do golpe inimigo: CONTRA! Quebra a defesa e devolve tiros.",
+  "novo": "ATACAR na hora do golpe: CONTRA! Devolve até tiros."
+ },
+ {
+  "antigo": "Para correr: 2× na direção e segure. Há plataformas que só se alcançam assim.",
+  "novo": "Certos vãos só passam correndo."
+ },
+ {
+  "antigo": "Aranhas penduradas descem quando você passa embaixo. Passe correndo.",
+  "novo": "Aranha no teto? Passe correndo."
+ },
+ {
+  "antigo": null,
+  "novo": "PULAR de novo no ar: pulo duplo."
+ },
+ {
+  "antigo": null,
+  "novo": "Um golpe derruba. Você também!"
+ },
+ {
+  "antigo": null,
+  "novo": "Sem defesa, ATACAR na hora do golpe: CONTRA!"
+ },
+ {
+  "antigo": null,
+  "novo": "DESLIZE ▲"
+ },
+ {
+  "antigo": null,
+  "novo": "TOQUE"
+ },
+ {
+  "antigo": null,
+  "novo": "CLIQUE"
+ },
+ {
+  "antigo": null,
+  "novo": "2º DEDO"
+ },
+ {
+  "antigo": null,
+  "novo": "BOTÃO DIREITO"
+ },
+ {
+  "antigo": null,
+  "novo": "SEGURE PARADO"
+ },
+ {
+  "antigo": null,
+  "novo": "ARRASTE LONGE"
+ },
+ {
+  "antigo": null,
+  "novo": "ligue em CONFIGURAÇÕES"
+ },
+ {
+  "antigo": null,
+  "novo": "ANDAR"
+ },
+ {
+  "antigo": null,
+  "novo": "CONTRA"
+ },
+ {
+  "antigo": null,
+  "novo": "MAIS GOLPES"
+ },
+ {
+  "antigo": null,
+  "novo": "O BÁSICO"
+ },
+ {
+  "antigo": null,
+  "novo": "PRONTO  ▶"
+ },
+ {
+  "antigo": null,
+  "novo": "2×: pulo duplo."
+ },
+ {
+  "antigo": null,
+  "novo": "Pegue o item: vire a criatura."
+ },
+ {
+  "antigo": null,
+  "novo": "Protege só a frente."
+ },
+ {
+  "antigo": null,
+  "novo": "Sem defesa: ataque na hora do golpe."
+ },
+ {
+  "antigo": null,
+  "novo": "Foge de tiros."
+ },
+ {
+  "antigo": null,
+  "novo": "2× na direção e segure."
+ },
+ {
+  "antigo": null,
+  "novo": "Segure e ande."
+ },
+ {
+  "antigo": null,
+  "novo": "Arraste longe."
+ },
+ {
+  "antigo": null,
+  "novo": "Agachado, pegue: guarda."
+ },
+ {
+  "antigo": null,
+  "novo": "{0}: solta."
+ },
+ {
+  "antigo": null,
+  "novo": "Agachado: guarda. Toque na caixa: solta."
+ },
+ {
+  "antigo": null,
+  "novo": "Agachado: guarda. Clique na caixa: solta."
+ },
+ {
+  "antigo": null,
+  "novo": "Toque na caixa: o item cai."
+ },
+ {
+  "antigo": null,
+  "novo": "Derrube e corra para o lado dele."
+ }
+]

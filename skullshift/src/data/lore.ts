@@ -1538,7 +1538,7 @@ export const PROLOGUE_SCENES: Record<string, PrologueScene> = {
     self: [X('Vês? Um de vocês. Ossos leves, espada curta e um escudo. Ninguém desconfia de um esqueleto.')],
     ossian: [
       X('◀ ▶ para andar, PULAR para pular. ATACAR golpeia com a espada.'),
-      X('Segura DEFESA para bloquear. E se apertares ATACAR bem na hora do golpe deles: contra-ataque!'),
+      X('Segura DEFESA para bloquear. Larga-a e usa ATACAR na hora do golpe: contra-ataque!'),
       S('Por que você luta como um de nós?'),
       X('Ensinei gerações desta vila. Vai, até o fim do caminho.'),
     ],

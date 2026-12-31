@@ -399,12 +399,11 @@ export const LEVEL_1: LevelDef = {
   screens: [
     // Praia limpa (sem casas nem a árvore oca: ela vira a área bônus no mapa, mais adiante).
     // R2-09: um só vão de 2 tiles (10–11) e o gnoll longe da borda, para ele só acordar depois do pouso.
-    { segments: [[0, 10, 0], [12, 8, 0]], deco: [[6, 'rock2'], [17, 'tree']], enemies: [[18, 'gnoll']], storyItems: [[4, 'crest']] },
+    { segments: [[0, 10, 0], [12, 8, 0]], deco: [[6, 'rock2'], [17, 'tree']], sign: [2, 'PEGAR no item:\nvire a criatura.'], enemies: [[18, 'gnoll']], storyItems: [[4, 'crest']] },
     { ...mirror(SHORE_R1), deco: [[2, 'tree'], [12, 'rock1']], enemies: [[11, 'lizard'], [17, 'goblin']], storyItems: [[2, 'bone']] },
     {
       segments: [[0, 13], [15, 3], [18, 2]],
       deco: [[6, 'rock1'], [11, 'rock2']],
-      sign: [1, 'ATACAR na hora\ndo golpe: CONTRA!'],
       enemies: [[16, 'lizard'], [9, 'gnoll']],
       storyItems: [[4, 'spear']],
       versusItems: [[9, 'bone']],
@@ -564,8 +563,8 @@ const STAIR_DASH: ScreenDef = {
 export const TOUCH_SIGN: Record<string, string> = {
   'Derrotou? Vire ele.\nPasse a forma: tecla\nsob o retrato.': 'Derrotou? Vire ele.\nPASSA joga a forma\nao parceiro.',
 };
-const SIGN_JUMP = 'PULO DUPLO!\npule e, no ar,\npule de novo';
-const SIGN_DASH = 'CORRA! 2× na direção\ne segure. No fim,\npulo duplo.';
+const SIGN_JUMP = 'PULAR 2×:\npulo duplo.';
+const SIGN_DASH = 'CORRER: segure.\nNo vão, PULAR 2×.';
 
 /**
  * Fase 5 — o caminho até o Portão da Maré. Cada cenário pede uma combinação:
@@ -855,7 +854,7 @@ export const LEVEL_KEY1: LevelDef = {
   tiles: 'tiles_prairie',
   winText: 'A chave abriu a porta!',
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 4, 3]], sign: [3, 'PEGAR: levanta a\nchave. Leve à PORTA.\n▲ sobe a escada.'] },
+    { segments: [[0, 20, 0]], floats: [[7, 4, 3]], sign: [3, 'PEGAR na chave.\nLeve à PORTA.\n▲ sobe a escada.'] },
     { segments: [[0, 5, 0], [9, 11, 0]], floats: [[12, 2, 3]], sign: [2, 'Com a chave não há\npulo duplo: pise na\nMOITA ROSA.'] },
   ],
   puzzle: {
@@ -3215,11 +3214,11 @@ export const PROLOGUE_LEVELS: LevelDef[] = [
   // O básico como caveira: pulos, degraus, defesa contra osso, contra-ataque e vãos largos.
   dream('p_vila', 'O Despertar', 'A Vila dos Ossos. Um sino toca, e alguém chama pelo teu nome.', P_SHORE, 'skull', 'pradaria', undefined, [
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[2, 'bush'], [17, 'tree']], enemies: [[16, 'goblin']], sign: [3, 'ATACAR golpeia.\nDEFENDER bloqueia.'] },
-    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'Segure DEFENDER.\nATACAR na hora do\ngolpe: CONTRA!'] },
+    { segments: [[0, 20, 0]], deco: [[3, 'bones'], [18, 'house']], enemies: [[11, 'gnoll'], [16, 'goblin']], sign: [5, 'Solte a defesa.\nATACAR na hora\ndo golpe: CONTRA!'] },
     { segments: [[0, 4, 0], [4, 2, 1], [6, 2, 2], [8, 2, 3], [12, 8, 0]], floats: [[10, 2, 2]], deco: [[16, 'tree']], enemies: [[15, 'goblin']] },
     { segments: [[0, 6, 0], [9, 4, 0], [16, 4, 0]], deco: [[2, 'rock2']], enemies: [[11, 'gnoll']] },
     { segments: [[0, 20, 0]], deco: [[3, 'house'], [12, 'bones'], [18, 'tree']], enemies: [[10, 'goblin'], [14, 'gnoll']] },
-  ], { first: { segments: [[0, 20, 0]], deco: [[1, 'house'], [17, 'tree']] } }),
+  ], { first: { segments: [[0, 20, 0]], deco: [[1, 'house'], [17, 'tree']], sign: [17, 'PULAR: salta vãos.\nPULAR 2×: mais alto.'] } }),
   // Tubarão: inimigos em plataformas altas e tubarões arpoando de volta.
   dream('p_mare', 'Sonho da Maré', 'Hex sopra fumaça roxa. Quando ela some, há areia sob os teus pés.', P_SHORE, 'shark', 'mare', 'harpoon', [
     { segments: [[0, 8, 0], [10, 10, 3]], floats: [[8, 2, 1]], deco: [[3, 'rock2']], enemies: [[13, 'goblin'], [17, 'gnoll']], sign: [4, 'Tubarão: ATACAR\natira o arpão.'] },

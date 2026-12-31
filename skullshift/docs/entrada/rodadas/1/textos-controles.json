@@ -1,0 +1,46 @@
+[
+ {
+  "antigo": null,
+  "novo": "PRONTO  ▶"
+ },
+ {
+  "antigo": null,
+  "novo": "Gestos usam a tela toda"
+ },
+ {
+  "antigo": null,
+  "novo": "Não ligado"
+ },
+ {
+  "antigo": null,
+  "novo": "TECLADO"
+ },
+ {
+  "antigo": null,
+  "novo": "CONTROLE"
+ },
+ {
+  "antigo": null,
+  "novo": "CONTROLE 1"
+ },
+ {
+  "antigo": null,
+  "novo": "CONTROLE 2"
+ },
+ {
+  "antigo": null,
+  "novo": "WASD + F"
+ },
+ {
+  "antigo": null,
+  "novo": "FASE: {0}"
+ },
+ {
+  "antigo": "MODO TESTE: LIGADO",
+  "novo": "TESTE: SIM"
+ },
+ {
+  "antigo": "MODO TESTE: DESLIGADO",
+  "novo": "TESTE: NÃO"
+ }
+]

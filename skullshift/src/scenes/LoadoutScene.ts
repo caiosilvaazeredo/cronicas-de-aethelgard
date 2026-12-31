@@ -7,12 +7,14 @@ import { setSetting, settings, sfx } from '../game/settings';
 import { nextBestOf } from '../game/series';
 import { defaultName } from '../game/names';
 import { CPU_SKILL_NAME, CPU_SKILLS, cpuSkill, setCpuSkill } from '../game/cpu';
+import { LEVELS, versusLevels } from '../game/level';
 import { boxTr, noTr, tr, trf } from '../i18n';
 import { PLAYER_HEX, PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, inputMode, PAD, type InputMode } from '../ui/hotkey';
 import { backdrop } from '../ui/backdrop';
 import { makeUpgradeIcons } from './ShopScene';
-import { fitInto, fpx, legible } from '../ui/fit';
+import { wrapFit } from '../ui/boxtext';
+import { compact, fitInto, fpx, legible, tapSize } from '../ui/fit';
 import { pillRows, pillScale, pillWidth } from '../ui/pillscale';
 
 /**
@@ -81,7 +83,11 @@ export class LoadoutScene extends Phaser.Scene {
   private hintMode?: InputMode;
   private at!: Place;
   private testBtn?: Phaser.GameObjects.Container;
-  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; y: boolean }> = [];
+  private level = 0;
+  private stageName!: Phaser.GameObjects.Text;
+  private stageEnds: Phaser.GameObjects.Text[] = [];
+  private stageRoom = { w: 0, h: 0, px: 0 };
+  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; y: boolean; lb: boolean; rb: boolean }> = [];
 
   constructor() {
     super('loadout');
@@ -93,14 +99,17 @@ export class LoadoutScene extends Phaser.Scene {
     this.prevPad = [];
     this.hintMode = undefined;
     this.last = data.last ?? 0;
+    // Fase que não existe no Versus (ou nenhuma): a primeira da lista.
+    const ok = versusLevels();
+    this.level = ok.includes(data.level ?? -1) ? data.level! : ok[0];
     if (data.picks) this.picks = data.picks.map((p) => new Set(p));
     if (data.cursor) this.cursor = [...data.cursor];
     if (data.test !== undefined) this.test = data.test;
   }
 
-  /** Girou: os poderes marcados, o que cada um olhava e o modo teste continuam. */
+  /** Girou: os poderes marcados, o que cada um olhava, a fase e o modo teste continuam. */
   keep(): Partial<LoadoutData> {
-    return { picks: this.picks.map((p) => [...p]), cursor: [...this.cursor], test: this.test, last: this.last };
+    return { picks: this.picks.map((p) => [...p]), cursor: [...this.cursor], test: this.test, last: this.last, level: this.level };
   }
 
   create(): void {
@@ -110,27 +119,36 @@ export class LoadoutScene extends Phaser.Scene {
     const P = VIEW.portrait;
     const touch = wantsTouchControls();
     // Em pé, duas fileiras de botões de mesma largura; a área de toque delas (40 px) não se encosta.
-    const s1 = P ? pillScale(1.1) : pillScale(0.75);
-    const s2 = P ? pillScale(1.4) : 1;
+    // Deitado, uma fileira só: voltar, teste, rodadas, fase e lutar, com 16 px entre eles.
+    const s0 = compact() ? 1.15 : 1;
+    const s1 = P ? pillScale(1.1) : s0;
+    const s2 = P ? pillScale(1.4) : s0;
+    const wide = (w: number) => Math.round(w / s0);
     const { y1, y2, top: rowsTop } = P ? pillRows(this.scale.height) : { y1: 662, y2: 662, top: 624 };
-    this.testBtn = hotkey(this, pillButton(this, P ? 402 : touch ? 232 : 225, y1, '', () => this.toggleTest(), P ? pillWidth(694, s1, 430) : touch ? 424 : 400, 0xd8b8ff).setScale(s1), 'T', PAD.Y);
+    this.testBtn = hotkey(this, pillButton(this, P ? 402 : 321, y1, '', () => this.toggleTest(), P ? pillWidth(694, s1, 430) : wide(180), 0xd8b8ff).setScale(s1), 'T', PAD.Y);
     // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
-    const bo = hotkey(this, pillButton(this, P ? 992 : 770, y1, '', () => {
+    const bo = hotkey(this, pillButton(this, P ? 992 : 518, y1, '', () => {
       setSetting('bestOf', nextBestOf(settings().bestOf));
       sfx('select');
       label();
-    }, P ? pillWidth(430, s1, 300) : 300, 0x9fe8ff).setScale(s1), 'R', PAD.X);
+    }, P ? pillWidth(430, s1, 300) : wide(186), 0x9fe8ff).setScale(s1), 'R', PAD.X);
     const label = () => (bo.list.find((c) => c instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined)?.setText(settings().bestOf === 1 ? trf('RODADA ÚNICA') : trf('MELHOR DE {0}', settings().bestOf));
     label();
-    hotkey(this, pillButton(this, P ? W / 2 + 290 : W - 200, y2, 'LUTAR  ▶', () => this.go(), 240, 0xffe066).setScale(s2), 'ENTER', PAD.START);
-    hotkey(this, pillButton(this, P ? W / 2 - 290 : 520, y2, '◀ VOLTAR', () => this.scene.start('menu', { stage: 'modes' }), 220).setScale(P ? pillScale(1.3) : pillScale(0.8)), 'ESC', PAD.B);
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : 1123, y2, 'LUTAR  ▶', () => this.go(), P ? 240 : wide(180), 0xffe066).setScale(s2), 'ENTER', PAD.START);
+    hotkey(this, pillButton(this, P ? W / 2 - 290 : 142, y2, '◀ VOLTAR', () => this.back(), P ? 220 : wide(150)).setScale(P ? pillScale(1.3) : s0), 'ESC', PAD.B);
+    // Fase: metade esquerda volta, metade direita avança.
+    const free0 = P ? Math.max(246, free.top - 20) : 0;
+    // Celular curto: faixa mais baixa (a área de toque continua com 40), para sobrar altura à lista.
+    const bandH = P ? Math.min(124, tapSize(100)) : 0;
+    this.stageButton(P ? W / 2 : 822, P ? free0 + bandH / 2 - 6 : 662, P ? 900 : 394, P ? bandH / 68 : s0);
 
     const helpPx = legible(P ? 26 : 16);
     if (P) {
-      const top = Math.max(246, free.top - 20);
+      const top = free0 + bandH + 12;
       const list = Math.max(56, Math.round(legible(32, TAG) * 1.55));
       const helpH = helpPx * 2.25;
-      const end = rowsTop - helpH - 8;
+      // Com teclado ou controle, a linha de teclas fica embaixo da descrição.
+      const end = rowsTop - helpH - 8 - (hasKeyboard() ? 48 : 0);
       const rowH = Math.floor(Phaser.Math.Clamp((end - top - list) / 10, 80, 150));
       const spare = Math.max(0, end - top - list - rowH * 10);
       const y = top + Math.round(Math.min(160, spare * 0.3));
@@ -163,8 +181,43 @@ export class LoadoutScene extends Phaser.Scene {
     kb.on('keydown-T', () => this.toggleTest());
     kb.on('keydown-D', () => this.cycleCpu());
     kb.on('keydown-ENTER', () => this.go());
-    kb.on('keydown-ESC', () => this.scene.start('menu', { stage: 'modes' }));
+    kb.on('keydown-LEFT', () => this.shiftLevel(-1));
+    kb.on('keydown-RIGHT', () => this.shiftLevel(1));
+    kb.on('keydown-ESC', () => this.back());
     this.redraw();
+  }
+
+  /** Botão da fase: o nome no meio e, nas pontas, o que a troca (setas, ou LB e RB no controle). */
+  private stageButton(x: number, y: number, w: number, s: number): void {
+    const inner = Math.round(w / s);
+    const btn = pillButton(this, x, y, '', () => this.shiftLevel(this.input.activePointer.x < x ? -1 : 1), inner, 0xb8e6a0).setScale(s);
+    const end = VIEW.portrait ? 40 : 28;
+    this.stageEnds = [-1, 1].map((d) => noTr(this.add.text(d * (inner / 2 - end), 0, '', { fontFamily: FONT, fontSize: '26px', color: '#10223a' }).setOrigin(0.5)));
+    this.stageRoom = { w: inner - end * 3, h: VIEW.portrait ? 62 : 56, px: Math.max(VIEW.portrait ? 26 : 22, Math.ceil(legible(20, TAG) / s)) };
+    this.stageName = noTr(this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '23px', color: '#10223a', align: 'center', lineSpacing: -5 }).setOrigin(0.5));
+    btn.add([...this.stageEnds, this.stageName]);
+    this.showLevel();
+  }
+
+  private showLevel(): void {
+    const { w, h, px } = this.stageRoom;
+const all = trf('FASE: {0}', tr(LEVELS[this.level].name).toUpperCase());
+    this.stageName.setWordWrapWidth(null).setFontSize(px).setText(all);
+    // Não cabe numa linha: "FASE:" em cima e o nome embaixo, em vez de quebrar no meio dele.
+    if (this.stageName.width > w) this.stageName.setText(all.replace(/([:：])\s*/, '$1\n'));
+    wrapFit(this.stageName, w, h, px);
+  }
+
+  private shiftLevel(d: number): void {
+    const ok = versusLevels();
+    this.level = ok[Phaser.Math.Wrap(ok.indexOf(this.level) + d, 0, ok.length)];
+    sfx('select');
+    this.showLevel();
+  }
+
+  /** Volta à escolha de controle com a mesma dupla e a mesma fase. */
+  private back(): void {
+    this.scene.start('controls', { mode: 'versus', devices: this.lastData.devices, level: this.level });
   }
 
   /** Linha de ajuda por jeito de jogar: teclas, botões do controle ou nada (no toque, tudo já é botão). */
@@ -173,6 +226,7 @@ export class LoadoutScene extends Phaser.Scene {
     if (m === 'kb' && !hasKeyboard()) m = 'touch';
     if (m === this.hintMode) return;
     this.hintMode = m;
+    this.stageEnds.forEach((t, k) => t.setText(m === 'pad' ? ['LB', 'RB'][k] : '◀▶'[k]).setFontSize(m === 'pad' ? 20 : 26));
     const text = m === 'kb' ? (this.cpuSeat() >= 0 ? KEYS_CPU : KEYS_KB) : m === 'pad' ? KEYS_PAD : '';
     this.keysHint?.setText(tr(text));
   }
@@ -317,7 +371,7 @@ export class LoadoutScene extends Phaser.Scene {
     if (touch && !this.picks.some((p) => p.size)) this.say(trf('Toque para marcar até {0}', MAX));
     else this.say(`${tr(o.name)}: ${tr(o.how)}`, tr(o.name), pi);
     const label = this.testBtn?.list.find((c) => c instanceof Phaser.GameObjects.Text) as Phaser.GameObjects.Text | undefined;
-    label?.setText(this.test ? 'MODO TESTE: LIGADO' : 'MODO TESTE: DESLIGADO');
+    label?.setText(this.test ? 'TESTE: SIM' : 'TESTE: NÃO');
   }
 
   private go(): void {
@@ -328,7 +382,7 @@ export class LoadoutScene extends Phaser.Scene {
       ok.slice(0, MAX).forEach((o) => this.picks[1].add(o.id));
     }
     const loadouts = this.picks.map((s) => [...s]);
-    this.scene.start('loading', { next: 'game', data: { mode: 'versus', devices: this.lastData.devices, level: this.lastData.level, loadouts } });
+    this.scene.start('loading', { next: 'game', data: { mode: 'versus', devices: this.lastData.devices, level: this.level, loadouts } });
   }
 
   update(): void {
@@ -337,15 +391,17 @@ export class LoadoutScene extends Phaser.Scene {
     pads.slice(0, 2).forEach((pad, pi) => {
       const ay = pad.axes[1]?.getValue() ?? 0;
       const b = (i: number) => !!pad.buttons[i]?.pressed;
-      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), y: b(3) };
-      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, y: true };
+      const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), y: b(3), lb: b(4), rb: b(5) };
+      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, y: true, lb: true, rb: true };
       if (st.u && !pv.u) this.move(pi, -1);
       if (st.d && !pv.d) this.move(pi, 1);
       if (st.a && !pv.a) this.toggle(pi, this.cursor[pi]);
       if (st.s && !pv.s) this.go();
       if (st.y && !pv.y) this.toggleTest();
+      if (st.lb && !pv.lb) this.shiftLevel(-1);
+      if (st.rb && !pv.rb) this.shiftLevel(1);
       if (st.b && !pv.b) {
-        this.scene.start('menu', { stage: 'modes' });
+        this.back();
         return;
       }
       this.prevPad[pi] = st;

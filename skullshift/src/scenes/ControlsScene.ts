@@ -1,399 +1,540 @@
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, VIEW, W, hasKeyboard, wantsTouchControls } from '../config';
-import { DEVICES, connectedPads, padOrdinal, type DeviceId } from '../game/controls';
-import { backdrop } from '../ui/backdrop';
+import { connectedPads, setSoloChoice, type DeviceId } from '../game/controls';
+import { askName, defaultName, nameMode, nameModes, playerName, setNameMode, tempName } from '../game/names';
 import { isFreePlay } from '../game/progress';
-import { askName, nameMode, nameModes, playerName, setNameMode, tempName } from '../game/names';
-import {
-  PLAYER_TINT,
-  gamepadArt,
-  gestureArt,
-  keyboardArt,
-  panel,
-  phoneArt,
-  pillButton,
-  playerBadge,
-} from '../ui/devices';
-import { compact, cssScale, fpx, scaledPx, tapSize } from '../ui/fit';
-import { hintFor } from '../ui/hint';
-import { hotkey, PAD } from '../ui/hotkey';
-import { boxTr } from '../i18n';
+import { sfx } from '../game/settings';
+import { boxTr, noTr, tr } from '../i18n';
+import { wrapFit } from '../ui/boxtext';
+import { CARD_INK, CARD_SOFT, card, cardButton, type Card } from '../ui/card';
+import { ACT_COLOR, deviceArt, deviceArtId, deviceText, type DeviceArt } from '../ui/deviceart';
+import { PLAYER_TINT, playerBadge } from '../ui/devices';
+import { deviceReady, guessDevice, guessPair, pairOk, rememberDevices, sawHowTo } from '../ui/entry';
+import { compact, fpx, legible } from '../ui/fit';
+import { focusNav, nearest, type Focus, type PadCmd } from '../ui/focus';
+import { footer, type FootItem } from '../ui/footer';
+import { inputMode, PAD, type InputMode } from '../ui/hotkey';
+import { iconButton } from '../ui/icons';
+import { island, type Island } from '../ui/island';
 import { makeUpgradeIcons } from './ShopScene';
 
 type Mode = 'story' | 'versus';
+type From = 'slots' | 'controls' | 'howto';
 
-/** Altura do painel do jogador sem a placa do nome, na arrumação para tela pequena. */
-const BASE_H = 300;
-/** Menor altura da placa do nome (cabe a origem em cima e o nome embaixo). */
-const PLATE_H = 56;
+export interface ControlsData {
+  mode?: Mode;
+  devices?: DeviceId[];
+  level?: number;
+  /** Tela que abriu esta e para onde PRONTO e VOLTAR devolvem. Sem ela, segue para "Como jogar". */
+  from?: From;
+  /** Só no giro: o lugar que estava escolhendo. */
+  active?: number;
+}
+/** Lugar de um jogador no versus. */
+interface Seat {
+  box: Card;
+  art?: DeviceArt;
+  artAt: { y: number; w: number; h: number };
+  /** O que o desenho mostra agora, para não refazê-lo à toa. */
+  drawn: string;
+  name: Phaser.GameObjects.Text;
+  nameW: number;
+  device: Phaser.GameObjects.Text;
+  deviceW: number;
+  arrows: Array<ReturnType<typeof cardButton>>;
+}
+interface Shelf {
+  id: DeviceId;
+  box: Card;
+  art: DeviceArt;
+  /** Prateleira: o nome e a altura, para abrir lugar à faixa do motivo. */
+  name?: Phaser.GameObjects.Text;
+  h?: number;
+}
 
-const STORY_DEVICES: DeviceId[] = ['kb-full', 'pad0', 'pad1', 'touch', 'gesture'];
-const VERSUS_DEVICES: DeviceId[] = ['kb-left', 'kb-right', 'pad0', 'pad1', 'touch', 'gesture', 'cpu'];
+const TWICE = 'Gestos usam a tela toda';
 
 /**
- * Tela de escolha de controle: uma coluna por jogador com ◀ ▶ para trocar o dispositivo.
- * Controles não conectados aparecem cinza na bandeja de baixo e não podem ser escolhidos.
+ * Escolha de controle. Sozinho: um cartão por aparelho, e o cartão marcado é a escolha. Em dois: um
+ * lugar para cada jogador e a prateleira de aparelhos embaixo. Enter, A e START sempre confirmam.
  */
 export class ControlsScene extends Phaser.Scene {
+  lastData: ControlsData = {};
   private mode: Mode = 'story';
+  private level = 0;
+  private from?: From;
   private choice: DeviceId[] = [];
-  private columns: Phaser.GameObjects.Container[] = [];
-  private tray?: Phaser.GameObjects.Container;
-  private padCount = -1;
-  /** Começo da área livre, abaixo do título. */
-  private top = 100;
-  private prevPad: Array<{ l: boolean; r: boolean; a: boolean; b: boolean; x: boolean }> = [];
+  /** Versus: o lugar que recebe o próximo aparelho tocado. */
+  private active = 0;
+  private cards: Shelf[] = [];
+  private seats: Seat[] = [];
+  private help?: Phaser.GameObjects.Text;
+  private isl!: Island;
+  private nav!: Focus;
+  private foot: FootItem[] = [];
+  /** Controles já vistos nesta tela: um que apareça depois foi ligado (ou apertado) agora. */
+  private known: Phaser.Input.Gamepad.Gamepad[] = [];
+  /** Versus: o lugar que o controle k mexe com ◀ ▶, quando não é o do dono. */
+  private drives: Array<number | undefined> = [];
+  private shown?: InputMode;
+  private typing = false;
 
   constructor() {
     super('controls');
   }
 
-  lastData: { mode?: Mode; devices?: DeviceId[]; level?: number } = {};
-  private level = 0;
-
-  init(data: { mode?: Mode; devices?: DeviceId[]; level?: number }): void {
-    this.lastData = { mode: data.mode, level: data.level, devices: data.devices };
-    this.level = data.level ?? 0;
+  init(data: ControlsData): void {
+    this.lastData = { mode: data.mode, level: data.level, devices: data.devices, from: data.from };
     this.mode = data.mode ?? 'story';
-    this.columns = [];
-    this.tray = undefined;
-    this.padCount = -1;
-    this.prevPad = [];
-    // Escolha guardada que não vale mais (ex.: teclado no celular sem teclado): volta ao padrão.
-    this.choice = data.devices && data.devices.every((d) => this.enabled(d)) ? [...data.devices] : this.defaults();
+    this.level = data.level ?? 0;
+    this.from = data.from;
+    this.active = data.active === 1 ? 1 : 0;
+    this.typing = false;
+    this.cards = [];
+    this.seats = [];
+    this.drives = [];
+    this.known = [...connectedPads(this)];
+    // Escolha recebida que não vale mais (ex.: controle desligado): a do aparelho em uso.
+    const got = data.devices;
+    const n = this.mode === 'story' ? 1 : 2;
+    const ok = got?.length === n && got.every((d) => deviceReady(this, d)) && (n === 1 ? this.list().includes(got[0]) : pairOk([got[0], got[1]]));
+    this.choice = ok ? [...got] : n === 1 ? [guessDevice(this)] : guessPair(this);
+    // Dono de meio teclado que vem jogar sozinho ganha o inteiro.
+    if (n === 1 && !this.list().includes(this.choice[0])) this.choice = [hasKeyboard() ? 'kb-full' : 'touch'];
   }
 
   /** Girou: mantém a troca feita aqui. Com a caixa do nome aberta, o giro espera. */
   keep(): object | null {
-    return this.typing ? null : { devices: [...this.choice] };
-  }
-
-  private get players(): number {
-    return this.mode === 'story' ? 1 : 2;
-  }
-
-  private get list(): DeviceId[] {
-    return this.mode === 'story' ? STORY_DEVICES : VERSUS_DEVICES;
-  }
-
-  private enabled(d: DeviceId): boolean {
-    const ord = padOrdinal(d);
-    if (ord !== null) return connectedPads(this).length > ord;
-    if (d === 'touch') return wantsTouchControls();
-    if (d.startsWith('kb')) return hasKeyboard();
-    return true;
-  }
-
-  /** Dispositivos que o jogador i pode escolher agora (o toque pode ser dividido entre os dois). */
-  private options(i: number): DeviceId[] {
-    return this.list.filter(
-      (d) =>
-        this.enabled(d) &&
-        // O computador só joga como P2.
-        (d !== 'cpu' || i === 1) &&
-        (d === 'touch' || !this.choice.some((c, j) => j !== i && c === d)) &&
-        // Gestos usam a tela inteira: não dá para dividir com os botões de toque.
-        !(d === 'gesture' && this.choice.some((c, j) => j !== i && c === 'touch')) &&
-        !(d === 'touch' && this.choice.some((c, j) => j !== i && c === 'gesture')),
-    );
-  }
-
-  private defaults(): DeviceId[] {
-    const pads = connectedPads(this).length;
-    const touch = wantsTouchControls();
-    if (this.mode === 'story') return [pads > 0 ? 'pad0' : touch ? 'touch' : 'kb-full'];
-    if (pads >= 2) return ['pad0', 'pad1'];
-    if (touch && pads === 0) return ['touch', 'touch'];
-    return ['kb-left', pads === 1 ? 'pad0' : 'kb-right'];
+    return this.typing ? null : { devices: [...this.choice], active: this.active };
   }
 
   create(): void {
     // Ícones do Empório também aparecem no Loadout, que sempre vem depois desta tela.
     makeUpgradeIcons(this);
-    this.top = backdrop(this, 'ESCOLHA O CONTROLE').top;
-
-    const P = VIEW.portrait;
-    const HH = this.scale.height;
-    const devices = 'Controle não aparece? Aperte um botão nele.';
-    hintFor(
-      this.add
-        .text(W / 2, P ? this.layout().help : this.roomy ? 519 : 512, '', { fontFamily: BODY_FONT, fontSize: P ? fpx(34) : fpx(18), color: '#fff7dc', wordWrap: { width: P ? W - 100 : 1100 }, align: 'center' })
-        .setOrigin(0.5),
-      { kb: devices, pad: devices, touch: 'Toque em ◀ ▶ para trocar. ✎ muda o nome.' },
-    );
-
-    if (P) {
-      hotkey(this, pillButton(this, W / 2 - 290, HH - 150, '◀  VOLTAR', () => this.back(), 230).setScale(1.7), 'ESC', PAD.B).setDepth(5);
-      hotkey(this, pillButton(this, W / 2 + 270, HH - 150, 'CONFIRMAR  ▶', () => this.confirm(), 285, 0xffe066).setScale(1.7), 'ENTER', PAD.A).setDepth(5);
-    } else {
-      hotkey(this, pillButton(this, 160, 668, '◀  VOLTAR', () => this.back(), 230), 'ESC', PAD.B).setDepth(5);
-      hotkey(this, pillButton(this, W - 170, 668, 'CONFIRMAR  ▶', () => this.confirm(), 250, 0xffe066), 'ENTER', PAD.A).setDepth(5);
-    }
-
-    const kb = this.input.keyboard!;
-    if (this.mode === 'story') {
-      kb.on('keydown-A', () => this.cycle(0, -1));
-      kb.on('keydown-LEFT', () => this.cycle(0, -1));
-      kb.on('keydown-D', () => this.cycle(0, 1));
-      kb.on('keydown-RIGHT', () => this.cycle(0, 1));
-    } else {
-      kb.on('keydown-A', () => this.cycle(0, -1));
-      kb.on('keydown-D', () => this.cycle(0, 1));
-      kb.on('keydown-LEFT', () => this.cycle(1, -1));
-      kb.on('keydown-RIGHT', () => this.cycle(1, 1));
-    }
-    kb.on('keydown-N', () => this.cycleName(0, 1));
-    kb.on('keydown-M', () => this.cycleName(1, 1));
-    kb.on('keydown-ENTER', () => this.confirm());
-    kb.on('keydown-SPACE', () => this.confirm());
-    kb.on('keydown-ESC', () => this.back());
-
-    this.refresh();
+    this.isl = island(this, { title: 'ESCOLHA O CONTROLE' });
+    this.build(true);
+    this.foot = footer(this, {
+      back: { label: 'VOLTAR', key: 'ESC', pad: PAD.B, act: () => this.back() },
+      extra: this.mode === 'versus' ? [{ label: 'COMO JOGAR', key: 'H', pad: PAD.Y, w: 260, act: () => this.howto() }] : [],
+      main: { label: this.from ? 'PRONTO  ▶' : 'CONFIRMAR  ▶', key: 'ENTER', pad: PAD.A, w: 290, act: () => this.confirm() },
+    });
+    // O foco só entrega os comandos: aqui a moldura é a própria escolha e não passeia pelo rodapé.
+    this.nav = focusNav(this, [], { back: () => this.back(), onKey: (e) => this.key(e), onPad: (k, cmd) => this.pad(k, cmd) });
+    // Os outros botões do controle: X troca o nome; de um controle sem dono, qualquer um o escolhe.
+    this.input.gamepad?.on('down', (pad: Phaser.Input.Gamepad.Gamepad, b: Phaser.Input.Gamepad.Button) => {
+      const k = connectedPads(this).indexOf(pad);
+      if (this.typing || k < 0 || k > 1 || [0, 1, 3, 9, 12, 13, 14, 15].includes(b.index)) return;
+      const mine = this.choice.indexOf(this.padId(k));
+      if (mine < 0) this.join(k);
+      else if (b.index === PAD.X && this.mode === 'versus') void this.rename(mine);
+    });
   }
 
   update(): void {
-    // Controle conectado/desconectado: atualiza a tela.
     const pads = connectedPads(this);
-    if (pads.length !== this.padCount) {
-      this.padCount = pads.length;
-      this.choice = this.choice.map((c, i) => (this.enabled(c) ? c : this.options(i)[0] ?? (wantsTouchControls() ? 'touch' : 'kb-full')));
-      this.refresh();
-    }
-    pads.forEach((pad, k) => {
-      const b = (i: number) => !!pad.buttons[i]?.pressed;
-      const ax = pad.axes[0]?.getValue() ?? 0;
-      const st = { l: b(14) || ax < -0.5, r: b(15) || ax > 0.5, a: b(0) || b(9), b: b(1), x: b(2) };
-      const prev = this.prevPad[k] ?? { l: false, r: false, a: false, b: false, x: false };
-      // O controle mexe na coluna de quem já o escolheu; senão, na coluna do seu número.
-      const own = this.choice.findIndex((c) => padOrdinal(c) === k);
-      const col = own !== -1 ? own : Math.min(k, this.players - 1);
-      if (st.l && !prev.l) this.cycle(col, -1);
-      if (st.r && !prev.r) this.cycle(col, 1);
-      if (st.a && !prev.a) this.confirm();
-      if (st.b && !prev.b) this.back();
-      if (st.x && !prev.x) this.cycleName(col, 1);
-      this.prevPad[k] = st;
+    if (pads.length !== this.known.length) this.padsChanged(pads);
+    // Mudou de teclado para toque: MOUSE vira GESTOS. Espera soltar, para não perder o toque em curso.
+    if (inputMode() !== this.shown && !this.input.activePointer.isDown && !this.typing) this.build();
+  }
+
+  private padsChanged(pads: Phaser.Input.Gamepad.Gamepad[]): void {
+    const fresh = pads.findIndex((p) => !this.known.includes(p));
+    this.known = [...pads];
+    this.drives = [];
+    // Desligou: quem o usava fica com o que sobrou.
+    this.choice.forEach((d, i) => {
+      if (!deviceReady(this, d)) this.choice[i] = this.mode === 'story' ? guessDevice(this) : this.free(i)[0] ?? 'gesture';
     });
+    this.build();
+    // O navegador só mostra o controle depois do primeiro botão: apertou, entrou.
+    if (fresh >= 0 && fresh < 2 && !this.choice.includes(this.padId(fresh))) this.join(fresh);
+  }
+
+  private padId(k: number): DeviceId {
+    return k === 0 ? 'pad0' : 'pad1';
+  }
+
+  /** Aparelhos na tela, na ordem. Só o que existe, mais um controle cinza quando não há nenhum. */
+  private list(): DeviceId[] {
+    const solo = this.mode === 'story';
+    const pads: DeviceId[] = connectedPads(this).length > 1 ? ['pad0', 'pad1'] : ['pad0'];
+    const kb: DeviceId[] = hasKeyboard() ? (solo ? ['kb-full'] : ['kb-left', 'kb-right']) : [];
+    // No toque, os dois jeitos do dedo vêm primeiro e o controle (quase sempre desligado) por último.
+    const out: DeviceId[] = wantsTouchControls() ? ['touch', 'gesture', ...kb, ...pads] : [...kb, ...pads, 'gesture'];
+    if (!solo) out.push('cpu');
+    return out;
+  }
+
+  // ---------- montagem ----------
+
+  private build(first = false): void {
+    this.cards.forEach((c) => c.box.destroy());
+    this.seats.forEach((s) => s.box.destroy());
+    this.help?.destroy();
+    this.cards = [];
+    this.seats = [];
+    this.shown = inputMode();
+    const noPad = !connectedPads(this).length;
+    const P = VIEW.portrait;
+    const delay = (i: number) => (first ? i * 40 : undefined);
+    const helpAt = this.mode === 'story' ? this.solo(delay, noPad) : this.duo(delay, noPad);
+    this.help = noPad
+      ? this.add
+          .text(W / 2, helpAt, 'Controle não aparece? Aperte um botão nele.', { fontFamily: BODY_FONT, fontSize: fpx(P ? 36 : 22), color: '#fff7dc', stroke: '#10223a', strokeThickness: P ? 10 : 6, align: 'center', wordWrap: { width: W - 120 } })
+          .setOrigin(0.5)
+      : undefined;
+    this.refresh();
+  }
+
+  /** Um jogador: cartões grandes. Devolve a altura da dica. */
+  private solo(delay: (i: number) => number | undefined, noPad: boolean): number {
+    const ids = this.list();
+    const n = ids.length;
+    const P = VIEW.portrait;
+    const { top, bottom } = this.isl;
+    const full = W - 96;
+    const off = ids.map((id) => !deviceReady(this, id));
+    /** Em pé, até três: um embaixo do outro, com o desenho à esquerda e o texto à direita. */
+    const rows1 = P && n <= 3;
+    let boxes: Array<[x: number, y: number, w: number, h: number]>;
+    let helpAt = 545;
+    if (P) {
+      const helpH = noPad ? 110 : 0;
+      // O selo EM USO passa da borda do primeiro cartão: folga para não tocar no título.
+      const y0 = top + 34;
+      const F = bottom - y0 - helpH;
+      const cols = rows1 ? 1 : 2;
+      const rows = Math.ceil(n / cols);
+      // O que não está ligado ocupa menos.
+      const share = Array.from({ length: rows }, (_, i) => (rows1 && off[i] ? 0.62 : 1));
+      const sum = share.reduce((a, b) => a + b, 0);
+      const unit = Math.min(rows1 ? 620 : 560, (F - 28 * (rows - 1)) / sum);
+      const total = unit * sum + 28 * (rows - 1);
+      let y = y0 + (F - total) * 0.4;
+      boxes = [];
+      share.forEach((k, row) => {
+        const h = unit * k;
+        const inRow = Math.min(cols, n - row * cols);
+        const w = (full - 24 * (inRow - 1)) / inRow;
+        for (let c = 0; c < inRow; c++) boxes.push([48 + w / 2 + c * (w + 24), y + h / 2, w, h]);
+        y += h + 28;
+      });
+      helpAt = y - 28 + 72;
+    } else {
+      const w = Math.min(280, (full - 20 * (n - 1)) / n);
+      const x0 = W / 2 - ((w + 20) * (n - 1)) / 2;
+      boxes = ids.map((_, i) => [x0 + i * (w + 20), 320, w, 380]);
+    }
+    ids.forEach((id, i) => {
+      const [x, y, w, h] = boxes[i];
+      const box = card(this, x, y, { w, h, delay: delay(i), off: off[i] ? 'Não ligado' : undefined, act: () => this.pick(id) });
+      const { name, detail } = deviceText(this, id);
+      /** Meio, largura e altura da área livre (sem a faixa do motivo). */
+      const lift = -box.offH() / 2;
+      const roomH = h - box.offH();
+      const tx = rows1 ? w * 0.2 : 0;
+      const tw = rows1 ? w * 0.54 : w - 40;
+      const art = rows1
+        ? deviceArt(this, -w * 0.28, lift, deviceArtId(id), { w: w * 0.38, h: roomH - 40, px: off[i] ? 5 : 6 })
+        : deviceArt(this, 0, P ? -h * 0.19 : -80, deviceArtId(id), { w: w - 30, h: P ? h * 0.48 : 140 });
+      const ny = rows1 ? (off[i] ? lift : -h * 0.1) : P ? h * 0.16 : 45;
+      box.inner.add([art, wrapFit(this.add.text(tx, ny, name, { fontFamily: FONT, fontSize: fpx(rows1 ? 66 : P ? 50 : 28), color: CARD_INK, align: 'center' }).setOrigin(0.5), tw, P ? h * 0.24 : 64)]);
+      if (!off[i])
+        box.inner.add(
+          wrapFit(this.add.text(tx, rows1 ? h * 0.14 : P ? h * 0.33 : 108, detail, { fontFamily: BODY_FONT, fontSize: fpx(rows1 ? 44 : P ? 38 : 21), color: CARD_SOFT, align: 'center' }).setOrigin(0.5), tw, P ? h * 0.22 : 76),
+        );
+      this.cards.push({ id, box, art });
+    });
+    return helpAt;
+  }
+
+  /** Dois jogadores: dois lugares e a prateleira. Devolve a altura da dica. */
+  private duo(delay: (i: number) => number | undefined, noPad: boolean): number {
+    const ids = this.list();
+    const n = ids.length;
+    const P = VIEW.portrait;
+    const { top, bottom } = this.isl;
+    const full = W - 96;
+    const F = bottom - top;
+    // Celular curto: os lugares cedem altura à prateleira.
+    const share = legible(22, 11.5) > 44 ? 0.265 : 0.3;
+    const shelfH = compact() ? 184 : 172;
+    if (P) {
+      const h = Math.round(F * share);
+      for (const i of [0, 1]) this.seats.push(this.seat(i, W / 2, top + h / 2 + i * (h + 24), full, h, delay(i)));
+    } else for (const i of [0, 1]) this.seats.push(this.seat(i, i ? 948 : 332, 236, 584, 260, delay(i)));
+
+    let boxes: Array<[x: number, y: number, w: number, h: number]>;
+    let helpAt = 392 + shelfH + 26;
+    if (P) {
+      const y0 = top + Math.round(F * share) * 2 + 24 * 2 + 16;
+      const helpH = noPad ? 90 : 0;
+      // Tela mais larga (tablet): uma fileira só, para o desenho não sumir.
+      const cols = bottom - y0 - helpH < 420 ? n : n === 4 ? 2 : Math.min(3, n);
+      const rows = Math.ceil(n / cols);
+      const h = Math.min(330, (bottom - y0 - helpH - 24 * (rows - 1)) / rows);
+      const w = (full - 24 * (cols - 1)) / cols;
+      boxes = ids.map((_, i) => {
+        const row = Math.floor(i / cols);
+        const inRow = row === rows - 1 ? n - row * cols : cols;
+        const rw = (full - 24 * (inRow - 1)) / inRow;
+        return [48 + rw / 2 + (i % cols) * (rw + 24), y0 + h / 2 + row * (h + 24), inRow < cols ? rw : w, h];
+      });
+      helpAt = y0 + rows * h + 24 * (rows - 1) + 62;
+    } else {
+      const w = Math.min(190, (full - 12 * (n - 1)) / n);
+      const x0 = W / 2 - ((w + 12) * (n - 1)) / 2;
+      boxes = ids.map((_, i) => [x0 + i * (w + 12), 392 + shelfH / 2, w, shelfH]);
+    }
+    ids.forEach((id, i) => {
+      const [x, y, w, h] = boxes[i];
+      const box = card(this, x, y, { w, h, delay: delay(i + 2), act: () => this.give(this.active, id) });
+      const art = deviceArt(this, 0, 0, deviceArtId(id), { w: w - (P ? 44 : 16), h: P ? h * 0.6 : 96, px: P ? 4 : 2, tint: ACT_COLOR.move });
+      const name = wrapFit(this.add.text(0, 0, deviceText(this, id).name, { fontFamily: FONT, fontSize: fpx(P ? 38 : 20, 11.3), color: CARD_INK, align: 'center', lineSpacing: -4 }).setOrigin(0.5), w - (P ? 40 : 20), P ? h * 0.28 : 54);
+      box.inner.add([art, name]);
+      this.cards.push({ id, box, art, name, h });
+    });
+    return helpAt;
+  }
+
+  private seat(i: number, x: number, y: number, w: number, h: number, delay?: number): Seat {
+    const P = VIEW.portrait;
+    const line = P ? 8 : 5;
+    const box = card(this, x, y, { w, h, delay, act: () => this.activate(i) });
+    const headH = P ? Phaser.Math.Clamp(h * 0.19, 78, 112) : 54;
+    const rowH = P ? Phaser.Math.Clamp(h * 0.2, 80, 124) : 52;
+    const headY = -h / 2 + line + headH / 2;
+    const rowY = h / 2 - line - rowH / 2 - (P ? 14 : 6);
+    // Faixa do dono: número, nome e o lápis.
+    const g = this.add.graphics();
+    const r = P ? 20 : 13;
+    g.fillStyle(0x10223a).fillRoundedRect(-w / 2 + line, headY - headH / 2, w - line * 2, headH, { tl: r, tr: r, bl: 0, br: 0 });
+    g.fillStyle(PLAYER_TINT[i]).fillRect(-w / 2 + line, headY + headH / 2 - (P ? 8 : 4), w - line * 2, P ? 8 : 4);
+    const br = Math.max(headH * 0.36, legible(20, 11.5) / 1.2);
+    const side = headH - (P ? 16 : 10);
+    const name = noTr(this.add.text(-w / 2 + line + headH / 2 + br + 14, headY - 2, '', { fontFamily: FONT, fontSize: fpx(P ? 46 : 25), color: '#fff7dc' }).setOrigin(0, 0.5));
+    const pencil = iconButton(this, w / 2 - line - side / 2 - (P ? 14 : 8), headY - (P ? 6 : 4), 'pencil', () => void this.rename(i), { size: side });
+    const aw = P ? rowH * 1.3 : 62;
+    const ax = w / 2 - line - aw / 2 - (P ? 22 : 12);
+    const arrows = [-1, 1].map((dir) => cardButton(this, dir * ax, rowY, '', { w: aw, h: rowH - 6, font: legible(P ? 44 : 26, 12), act: () => this.cycle(i, dir) }));
+    const deviceW = w - (aw + 40) * 2;
+    const device = this.add.text(0, rowY, 'M', { fontFamily: FONT, fontSize: fpx(P ? 48 : 27), color: CARD_INK, align: 'center' }).setOrigin(0.5);
+    box.inner.add([g, playerBadge(this, -w / 2 + line + headH / 2, headY - 2, i + 1, br), name, pencil, ...arrows, device]);
+    const t = headY + headH / 2;
+    // As setas ficam nas pontas: no meio, o desenho desce até perto do nome do aparelho.
+    const b = rowY - device.height / 2 - 2;
+    return { box, artAt: { y: (t + b) / 2, w: w - 60, h: b - t }, drawn: '', name, nameW: w - headH * 1.1 - side - 50, device, deviceW, arrows };
+  }
+
+  /** Põe na tela o que mudou, sem refazer os cartões. */
+  private refresh(): void {
+    const solo = this.mode === 'story';
+    for (const c of this.cards) {
+      const owners = this.choice.flatMap((d, i) => (d === c.id ? [i + 1] : []));
+      c.box.setOwners(owners);
+      if (solo) c.box.setFocus(owners.length > 0);
+      else {
+        const why = this.blocked(this.active, c.id);
+        if (c.box.isOff() !== !!why) c.box.setOff(why);
+        this.settle(c);
+      }
+    }
+    const kb = inputMode() === 'kb';
+    this.seats.forEach((s, i) => {
+      const d = this.choice[i];
+      s.box.setFocus(this.active === i);
+      const split = d === 'touch' && this.choice[1 - i] === 'touch';
+      const art = split ? 'phone-half' : deviceArtId(d);
+      if (s.drawn !== art) {
+        s.art?.destroy();
+        s.art = deviceArt(this, 0, s.artAt.y, art, { ...s.artAt, tint: PLAYER_TINT[i], half: i ? 2 : 1 });
+        s.box.inner.add(s.art);
+        if (s.drawn) s.art.wake();
+        s.drawn = art;
+      }
+      s.name.setText(nameMode(i) === 'default' ? tr(defaultName(i)).toUpperCase() : playerName(i));
+      boxTr(s.name, s.nameW);
+      boxTr(s.device.setText(deviceText(this, d).name), s.deviceW);
+      s.arrows.forEach((a, k) => a.setLabel(kb && i === 0 ? 'AD'[k] : '◀▶'[k]));
+    });
+  }
+
+  /** Prateleira: desenho e nome dividem a altura que a faixa do motivo deixa; sem lugar, o nome sai. */
+  private settle({ box, art, name, h }: Shelf): void {
+    if (!name || !h) return;
+    // Em pé o selo EM USO é maior e entra mais no cartão.
+    const pad = VIEW.portrait && !box.offH() ? 26 : 7;
+    const free = h - 7 - pad - box.offH();
+    const spare = free - art.height - name.height;
+    name.setVisible(spare >= 0);
+    const gap = name.visible ? Math.min(spare / 3, VIEW.portrait ? 26 : 12) : 0;
+    const used = name.visible ? art.height + gap + name.height : art.height;
+    const y = -h / 2 + pad + (free - used) / 2;
+    art.y = Math.round(y + art.height / 2);
+    name.y = Math.round(y + used - name.height / 2);
+  }
+
+  // ---------- comandos ----------
+
+  private key(e: KeyboardEvent): boolean {
+    if (e.code === 'Escape') return false;
+    if (e.repeat) return true;
+    if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+      this.foot[this.foot.length - 1].obj.press();
+      return true;
+    }
+    const arrow = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[e.code];
+    const wasd = { KeyA: 'left', KeyD: 'right', KeyW: 'up', KeyS: 'down' }[e.code];
+    const dir = (arrow ?? wasd) as 'left' | 'right' | 'up' | 'down' | undefined;
+    if (this.mode === 'story') {
+      if (dir) this.step(dir);
+    } else if (dir === 'left' || dir === 'right') this.cycle(arrow ? 1 : 0, dir === 'left' ? -1 : 1);
+    else if (e.code === 'KeyN') void this.rename(0);
+    else if (e.code === 'KeyM') void this.rename(1);
+    return true;
+  }
+
+  private pad(k: number, cmd: PadCmd): boolean {
+    if (cmd === 'back') return false;
+    if (k > 1) return true;
+    const mine = this.choice.indexOf(this.padId(k));
+    if (cmd === 'ok') {
+      if (mine < 0) this.join(k);
+      else this.foot[this.foot.length - 1].obj.press();
+      return true;
+    }
+    if (this.mode === 'story') {
+      this.step(cmd);
+      return true;
+    }
+    const at = this.drives[k] ?? mine;
+    if (at < 0) this.join(k);
+    else if (cmd === 'up' || cmd === 'down') {
+      // Um controle só também arruma o outro lugar (ex.: pôr o computador no 2).
+      this.drives[k] = 1 - at;
+      this.activate(1 - at);
+    } else {
+      this.drives[k] = at;
+      this.cycle(at, cmd === 'left' ? -1 : 1);
+    }
+    return true;
+  }
+
+  /** "Apertou, entrou": o controle k passa a ser a escolha, ou ocupa o lugar ativo. */
+  private join(k: number): void {
+    this.drives[k] = undefined;
+    if (this.mode === 'story') this.pick(this.padId(k));
+    else this.give(this.active, this.padId(k));
+  }
+
+  /** Sozinho: marca este cartão. */
+  private pick(d: DeviceId): void {
+    this.choice = [d];
+    this.refresh();
+    this.cards.find((c) => c.id === d)?.art.wake();
+  }
+
+  /** Sozinho: anda para o cartão vizinho que dá para usar. */
+  private step(dir: 'left' | 'right' | 'up' | 'down'): void {
+    const at = this.cards.findIndex((c) => c.id === this.choice[0]);
+    const to = nearest(this.cards.map((c) => (c.box.isOff() ? null : { x: c.box.x, y: c.box.y, w: c.box.width, h: c.box.height })), at, dir);
+    if (to < 0) return;
+    sfx('select');
+    this.pick(this.cards[to].id);
+  }
+
+  private activate(i: number): void {
+    this.active = i;
+    this.refresh();
+  }
+
+  /** Por que o jogador i não pode ficar com este aparelho (vazio = pode). */
+  private blocked(i: number, d: DeviceId): string | undefined {
+    if (!deviceReady(this, d)) return 'Não ligado';
+    const other = this.choice[1 - i];
+    return (d === 'gesture' && other === 'touch') || (d === 'touch' && other === 'gesture') ? TWICE : undefined;
+  }
+
+  /** O que o jogador i pode usar sem mexer no outro. */
+  private free(i: number): DeviceId[] {
+    const other = this.choice[1 - i];
+    return this.list().filter((d) => !this.blocked(i, d) && (d !== 'cpu' || i === 1) && (d !== other || d === 'touch'));
   }
 
   private cycle(i: number, dir: number): void {
-    if (i >= this.players || this.typing) return;
-    const opts = this.options(i);
-    if (opts.length === 0) return;
+    const opts = this.free(i);
+    if (!opts.length) return;
+    this.active = i;
     const at = opts.indexOf(this.choice[i]);
-    this.choice[i] = opts[Phaser.Math.Wrap(at + dir, 0, opts.length)];
+    this.choice[i] = opts[Phaser.Math.Wrap(at < 0 ? 0 : at + dir, 0, opts.length)];
+    if (this.choice[1] === 'cpu') this.active = 0;
+    sfx('select');
     this.refresh();
   }
 
-  /** Tela pequena, de toque ou em pé: a placa do nome tem o tamanho do dedo. */
-  private get roomy(): boolean {
-    return VIEW.portrait || compact() || wantsTouchControls();
-  }
-
-  /**
-   * Em pé: painéis (1 ou 2), a dica e a bandeja de dispositivos, centralizados no espaço entre o
-   * título e os botões de baixo. `air` = altura a mais de cada painel (px dele), quando sobra tela.
-   */
-  private layout(): { sc: number; air: number; col: (i: number) => number; help: number; tray: number } {
-    const HH = this.scale.height;
-    const bottom = HH - 240;
-    const helpH = Math.max(110, 34 / cssScale());
-    const trayH = 112 * 1.6;
-    const gap = 50;
-    const n = this.players;
-    const room = bottom - this.top - (n - 1) * gap - gap - helpH - gap - trayH;
-    // Altura do painel = BASE_H * escala + a placa do nome (que não depende da escala).
-    const sc = Math.min(2.38, (room / n - tapSize(56)) / BASE_H, room / n / (BASE_H + PLATE_H));
-    const bare = BASE_H * sc + Math.max(tapSize(56), PLATE_H * sc);
-    const air = Phaser.Math.Clamp((room / n - bare) / sc, 0, 150);
-    const colH = bare + air * sc;
-    const start = this.top + Math.max(0, (room - n * colH) / 2);
-    const help = start + n * colH + (n - 1) * gap + gap + helpH / 2;
-    return { sc, air, col: (i) => start + colH / 2 + i * (colH + gap), help, tray: help + helpH / 2 + gap + trayH / 2 };
-  }
-
-  private refresh(): void {
-    this.columns.forEach((c) => c.destroy());
-    this.columns = [];
-    for (let i = 0; i < this.players; i++) this.columns.push(this.column(i));
-    this.tray?.destroy();
-    this.tray = this.buildTray();
-  }
-
-  private column(i: number): Phaser.GameObjects.Container {
-    // Monta em coordenadas locais e posiciona/escala o grupo (lado a lado deitado, empilhado em pé).
-    const cx = 0;
-    const cy = 0;
-    const P = VIEW.portrait;
-    const px = P ? W / 2 : this.players === 1 ? W / 2 : i === 0 ? W / 2 - 300 : W / 2 + 300;
-    const L = P ? this.layout() : undefined;
-    const sc = L ? L.sc : 1;
-    const roomy = this.roomy;
-    // Placa do nome: 36 no computador; nas outras telas, do tamanho do dedo depois da escala.
-    const plateH = roomy ? Math.max(compact() ? 77 : PLATE_H, tapSize(56) / sc) : 36;
-    const air = L ? L.air : 0;
-    const h = roomy ? BASE_H + air + plateH : 340;
-    const py = L ? L.col(i) : roomy ? 112 + h / 2 : 300;
-    /** Altura a partir do topo do painel. */
-    const at = (y: number) => y - h / 2;
-    const artY = roomy ? at(134 + air * 0.45) : -30;
-    const d = this.choice[i];
-    const info = DEVICES[d];
-    const items: Phaser.GameObjects.GameObject[] = [panel(this, cx, cy, 500, h)];
-
-    let art: Phaser.GameObjects.Container;
-    if (info.kind === 'keyboard') {
-      const half = d === 'kb-left' ? 'left' : d === 'kb-right' ? 'right' : 'full';
-      art = keyboardArt(this, cx, artY, half, PLAYER_TINT[i], PLAYER_TINT[i]);
-    } else if (info.kind === 'gamepad') {
-      art = gamepadArt(this, cx, artY + 4, PLAYER_TINT[i]);
-    } else if (info.kind === 'gesture') {
-      art = gestureArt(this, cx, artY, true);
-    } else if (info.kind === 'cpu') {
-      art = this.add.container(cx, artY - 4, [
-        this.add.image(0, 0, 'skull_avatar').setScale(0.5).setTint(0xffd0d0),
-        this.add.text(0, 62, 'CPU', { fontFamily: FONT, fontSize: '28px', color: '#ffffff', stroke: '#10223a', strokeThickness: 7 }).setOrigin(0.5),
-      ]);
-    } else {
-      art = phoneArt(this, cx, artY);
-    }
-    items.push(art.setScale(1 + air / 1000));
-    items.push(playerBadge(this, cx - 210, at(38), i + 1));
-    const small = (base: number, min: number) => `${roomy ? scaledPx(base, sc, min, 2.2) : base}px`;
-    items.push(
-      boxTr(this.add.text(cx, roomy ? at(229 + air) : 82, info.name, { fontFamily: FONT, fontSize: small(26, 11), color: '#10223a' }).setOrigin(0.5), 460),
-      boxTr(this.add.text(cx, roomy ? at(263 + air) : 116, info.detail, { fontFamily: BODY_FONT, fontSize: small(19, 12), color: '#3c5368' }).setOrigin(0.5), 470),
-    );
-    // Setas para trocar, dentro do painel: no versus, as do meio não encostam uma na outra.
-    for (const dir of [-1, 1]) {
-      const a = this.add
-        .text(cx + dir * 212, artY + 4, dir < 0 ? '◀' : '▶', {
-          fontFamily: FONT,
-          fontSize: '46px',
-          color: '#fff7dc',
-          stroke: '#10223a',
-          strokeThickness: 8,
-        })
-        .setOrigin(0.5)
-        .setPadding({ x: 12, y: 16 });
-      const side = tapSize(56) / sc;
-      const hit = this.add.zone(a.x, a.y, Math.max(a.width, side), Math.max(a.height, side)).setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycle(i, dir));
-      items.push(a, hit);
-    }
-    // Nome do jogador: ◀ padrão / Steam / novo ▶ e lápis para digitar (tecla N para o P1, M para o P2).
-    const ny = roomy ? at(h - plateH / 2 - 14) : 148;
-    const pw = roomy ? 480 : 440;
-    const plate = this.add.graphics();
-    plate.fillStyle(0x10223a, 1).fillRoundedRect(cx - pw / 2, ny - plateH / 2, pw, plateH, 10);
-    items.push(plate);
-    const mode = nameMode(i);
-    const tag = mode === 'steam' ? 'STEAM' : mode === 'temp' ? 'NOVO' : 'PADRÃO';
-    // Do dedo: ◀ nome ▶ ✎, com a origem do nome em cima dele. No computador, tudo numa linha.
-    const half = Math.min(plateH, 99) / 2;
-    const pen = roomy ? pw / 2 - half : 196;
-    const prev = roomy ? -pw / 2 + half : -110;
-    const next = roomy ? pen - half * 2 - 8 : 130;
-    const mid = roomy ? (prev + next) / 2 : 10;
-    const room = roomy ? next - prev - half * 2 - 2 : 190;
-    const name = this.add.text(cx + mid, ny, playerName(i), { fontFamily: FONT, fontSize: roomy ? small(24, 12) : '20px', color: '#fff7dc' }).setOrigin(0.5);
-    const from = this.add.text(roomy ? cx + mid : cx - 206, ny, tag, { fontFamily: FONT, fontSize: small(14, 11), color: '#8fd9ff' }).setOrigin(roomy ? 0.5 : 0, 0.5);
-    boxTr(name, room);
-    boxTr(from, roomy ? room : 80);
-    if (roomy) {
-      from.setY(ny - name.height / 2);
-      name.setY(ny + from.height / 2);
-    }
-    items.push(from, name);
-    const knob = (x: number, label: string, font: string, size: number, act: () => void) => {
-      const t = this.add.text(cx + x, ny, label, { fontFamily: font, fontSize: `${size}px`, color: '#ffe066' }).setOrigin(0.5);
-      const side = roomy ? half * 2 : t.width + 20;
-      items.push(t, this.add.zone(cx + x, ny, side, roomy ? plateH : t.height + 20).setInteractive({ useHandCursor: true }).on('pointerdown', act));
-    };
-    knob(prev, '◀', FONT, roomy ? 28 : 18, () => this.cycleName(i, -1));
-    knob(next, '▶', FONT, roomy ? 28 : 18, () => this.cycleName(i, 1));
-    knob(pen, '✎', 'Arial, sans-serif', roomy ? 34 : 22, () => void this.typeName(i));
-    return this.add.container(px, py, items).setScale(sc);
-  }
-
-  /** Bandeja com todos os dispositivos: cinza quando não conectado. */
-  private buildTray(): Phaser.GameObjects.Container {
-    const cy = 0;
-    const P = VIEW.portrait;
-    const all: Array<{ ids: DeviceId[]; label: string; art: (x: number, y: number, on: boolean) => Phaser.GameObjects.Container }> = [
-      {
-        ids: this.mode === 'story' ? ['kb-full'] : ['kb-left', 'kb-right'],
-        label: 'Teclado',
-        art: (x, y) => keyboardArt(this, x, y, this.mode === 'story' ? 'full' : 'both'),
-      },
-      { ids: ['pad0'], label: 'Controle 1', art: (x, y, on) => gamepadArt(this, x, y, 0x5a6472, on) },
-      { ids: ['pad1'], label: 'Controle 2', art: (x, y, on) => gamepadArt(this, x, y, 0x5a6472, on) },
-      { ids: ['touch'], label: 'Toque', art: (x, y, on) => phoneArt(this, x, y, on) },
-      { ids: ['gesture'], label: 'Gestos/Mouse', art: (x, y, on) => gestureArt(this, x, y, on) },
-    ];
-    // No toque, só o que está ligado: menos coisas e maiores.
-    const slots = wantsTouchControls() ? all.filter((s) => s.ids.some((id) => this.enabled(id))) : all;
-    const sc = P ? 1.6 : 0.9;
-    const step = slots.length < all.length ? Math.min(260, 750 / slots.length) : 150;
-    const g = this.add.graphics();
-    const tw = step * slots.length;
-    g.fillStyle(0x10223a, 0.9).fillRoundedRect(-tw / 2 - 4, cy - 52, tw + 8, 112, 22);
-    g.fillStyle(0xe7eef2, 0.95).fillRoundedRect(-tw / 2, cy - 48, tw, 104, 18);
-    const items: Phaser.GameObjects.GameObject[] = [g];
-    slots.forEach((s, k) => {
-      const x = -tw / 2 + step * (k + 0.5);
-      const on = s.ids.some((id) => this.enabled(id));
-      const art = s.art(x, cy - 10, on).setScale(0.3).setAlpha(on ? 1 : 0.4);
-      items.push(art);
-      items.push(
-        boxTr(this.add.text(x, cy + 34, s.label, { fontFamily: FONT, fontSize: `${scaledPx(15, sc, 11, 2)}px`, color: on ? '#10223a' : '#9aa3ad' }).setOrigin(0.5), step - 10),
-      );
-      // Números de quem escolheu este dispositivo.
-      const owners = this.choice.map((c, i) => (s.ids.includes(c) ? i : -1)).filter((i) => i >= 0);
-      const r = this.roomy ? Phaser.Math.Clamp(Math.ceil(9.5 / (cssScale() * sc)), 11, 24) : 11;
-      // Tela pequena: número maior, dentro da bandeja, ao lado do desenho (P1 à esquerda, P2 à direita).
-      const spot = (o: number, n: number) => (this.roomy ? [x + (o ? 1 : -1) * (step / 2 - r - 8), cy - 48 + r + 8] : [x - 40 + n * 26 + (owners.length === 1 ? 14 : 0), cy - 44]);
-      owners.forEach((o, n) => items.push(playerBadge(this, spot(o, n)[0], spot(o, n)[1], o + 1, r)));
-    });
-    return this.add.container(W / 2, P ? this.layout().tray : this.roomy ? 590 : 584, items).setScale(sc);
-  }
-
-  /** ◀ ▶ no nome: padrão → Steam (se houver) → novo (abre a caixa para digitar). */
-  private cycleName(i: number, dir: number): void {
-    if (this.typing) return;
-    const modes = nameModes();
-    const at = modes.indexOf(nameMode(i));
-    const next = modes[Phaser.Math.Wrap(at + dir, 0, modes.length)];
-    if (next === 'temp' && !tempName(i)) {
-      void this.typeName(i);
-      return;
-    }
-    setNameMode(i, next);
+  /** Dá o aparelho ao lugar i e passa a vez. O que já é do outro troca os dois de lugar. */
+  private give(i: number, d: DeviceId): void {
+    if (d === 'cpu') i = 1;
+    const other = 1 - i;
+    const had = this.choice[i];
+    const swap = this.choice[other] === d && d !== 'touch';
+    this.choice[i] = d;
+    // O computador nunca vai para o 1: quem perdeu o aparelho fica com o primeiro livre.
+    if (swap) this.choice[other] = other === 0 && had === 'cpu' ? this.free(0)[0] ?? 'gesture' : had;
+    this.active = this.choice[other] === 'cpu' ? i : other;
     this.refresh();
+    this.seats[i]?.art?.wake();
   }
 
-  private typing = false;
+  // ---------- nome ----------
 
-  private async typeName(i: number): Promise<void> {
+  /** Lápis: abre a caixa. Com nome da Steam, alterna padrão, Steam e digitado. */
+  private async rename(i: number): Promise<void> {
     if (this.typing) return;
+    const steam = nameModes().includes('steam');
+    if (steam && nameMode(i) !== 'steam') {
+      setNameMode(i, nameMode(i) === 'temp' ? 'default' : 'steam');
+      return this.refresh();
+    }
     this.typing = true;
+    this.nav.pause(true);
     // Deixa as teclas chegarem na caixa de texto (o jogo costuma capturar WASD/espaço).
     this.input.keyboard?.disableGlobalCapture();
-    const name = await askName(`NOME DO JOGADOR ${i + 1}`, tempName(i) || '');
+    const asked = askName(`NOME DO JOGADOR ${i + 1}`, tempName(i) || '');
+    const field = document.body.lastElementChild?.querySelector('input');
+    const name = await asked;
     this.input.keyboard?.enableGlobalCapture();
     this.typing = false;
     if (name) setNameMode(i, 'temp', name);
-    if (this.scene.isActive()) this.refresh();
+    // Apagou o nome (ou, na Steam, desistiu de digitar): volta o padrão.
+    else if (steam || !field?.value.trim()) setNameMode(i, 'default');
+    if (!this.scene.isActive()) return;
+    this.nav.pause(false);
+    this.refresh();
   }
+
+  // ---------- saída ----------
 
   private confirm(): void {
     if (this.typing) return;
-    this.scene.start('howto', { mode: this.mode, devices: [...this.choice], level: this.level });
+    rememberDevices(this.choice);
+    const data = { mode: this.mode, devices: [...this.choice], level: this.level };
+    if (this.mode === 'story') setSoloChoice(this.choice[0]);
+    if (this.from) this.scene.start(this.from, data);
+    // Quem já viu "Como jogar" no versus vai direto aos poderes.
+    else if (this.mode === 'versus' && sawHowTo('versus')) this.scene.start('loadout', { devices: data.devices, level: this.level });
+    else this.scene.start('howto', data);
+  }
+
+  private howto(): void {
+    if (this.typing) return;
+    this.scene.start('howto', { mode: this.mode, devices: [...this.choice], level: this.level, from: 'controls' });
   }
 
   private back(): void {
     if (this.typing) return;
-    if (this.mode === 'story' && !isFreePlay()) this.scene.start('slots');
+    if (this.from) this.scene.start(this.from, { mode: this.mode, devices: this.lastData.devices, level: this.level });
+    else if (this.mode === 'story' && !isFreePlay()) this.scene.start('slots');
     else this.scene.start('menu', { stage: 'modes', level: this.level });
   }
 }
-

@@ -17,6 +17,7 @@ import { inputMode, PAD, type InputMode } from '../ui/hotkey';
 import { iconButton } from '../ui/icons';
 import { island, type Island } from '../ui/island';
 import { makeUpgradeIcons } from './ShopScene';
+import { stamp } from './stamp';
 
 type Mode = 'story' | 'versus';
 type From = 'slots' | 'controls' | 'howto';
@@ -27,8 +28,9 @@ export interface ControlsData {
   level?: number;
   /** Tela que abriu esta e para onde PRONTO e VOLTAR devolvem. Sem ela, segue para "Como jogar". */
   from?: From;
-  /** Só no giro: o lugar que estava escolhendo. */
+  /** Só no giro: o lugar que estava escolhendo e os que esperam o controle voltar. */
   active?: number;
+  lost?: Array<number | undefined>;
 }
 /** Lugar de um jogador no versus. */
 interface Seat {
@@ -74,6 +76,8 @@ export class ControlsScene extends Phaser.Scene {
   private foot: FootItem[] = [];
   /** Controles já vistos nesta tela: um que apareça depois foi ligado (ou apertado) agora. */
   private known: Phaser.Input.Gamepad.Gamepad[] = [];
+  /** Versus: por lugar, a entrada do navegador do controle que se desligou dele. Religou, volta para lá. */
+  private lost: Array<number | undefined> = [];
   /** Versus: o lugar que o controle k mexe com ◀ ▶, quando não é o do dono. */
   private drives: Array<number | undefined> = [];
   private shown?: InputMode;
@@ -93,6 +97,7 @@ export class ControlsScene extends Phaser.Scene {
     this.cards = [];
     this.seats = [];
     this.drives = [];
+    this.lost = [...(data.lost ?? [])];
     this.known = [...connectedPads(this)];
     // Escolha recebida que não vale mais (ex.: controle desligado): a do aparelho em uso.
     const got = data.devices;
@@ -105,7 +110,7 @@ export class ControlsScene extends Phaser.Scene {
 
   /** Girou: mantém a troca feita aqui. Com a caixa do nome aberta, o giro espera. */
   keep(): object | null {
-    return this.typing ? null : { devices: [...this.choice], active: this.active };
+    return this.typing ? null : { devices: [...this.choice], active: this.active, lost: [...this.lost] };
   }
 
   create(): void {
@@ -132,22 +137,43 @@ export class ControlsScene extends Phaser.Scene {
 
   update(): void {
     const pads = connectedPads(this);
-    if (pads.length !== this.known.length) this.padsChanged(pads);
+    if (pads.length !== this.known.length || pads.some((p, k) => p !== this.known[k])) this.padsChanged(pads);
     // Mudou de teclado para toque: MOUSE vira GESTOS. Espera soltar, para não perder o toque em curso.
     if (inputMode() !== this.shown && !this.input.activePointer.isDown && !this.typing) this.build();
   }
 
   private padsChanged(pads: Phaser.Input.Gamepad.Gamepad[]): void {
-    const fresh = pads.findIndex((p) => !this.known.includes(p));
+    const before = this.known;
+    const fresh = pads.map((_, k) => k).filter((k) => k < 2 && !before.includes(pads[k]));
     this.known = [...pads];
     this.drives = [];
-    // Desligou: quem o usava fica com o que sobrou.
+    // `pad0` é o primeiro ligado: quem continua com o seu controle o segue, mesmo que a ordem mude.
+    const gone: number[] = [];
     this.choice.forEach((d, i) => {
-      if (!deviceReady(this, d)) this.choice[i] = this.mode === 'story' ? guessDevice(this) : this.free(i)[0] ?? 'gesture';
+      const pad = before[['pad0', 'pad1'].indexOf(d)];
+      if (!pad) return;
+      const k = pads.indexOf(pad);
+      if (k === 0 || k === 1) this.choice[i] = this.padId(k);
+      else {
+        gone.push(i);
+        this.lost[i] = pad.index;
+      }
     });
+    // Desligou: quem o usava fica com o que sobrou, e o lugar espera o controle voltar.
+    for (const i of gone) this.choice[i] = this.mode === 'story' ? guessDevice(this) : this.free(i)[0] ?? 'gesture';
+    // Religou: volta para o próprio lugar, sem mexer na vez de ninguém.
+    const back = new Set<number>();
+    for (const k of this.mode === 'versus' ? fresh : []) {
+      const same = this.lost.indexOf(pads[k].index);
+      const i = same >= 0 ? same : this.lost.findIndex((n) => n !== undefined);
+      if (i < 0) continue;
+      this.choice[i] = this.padId(k);
+      this.lost[i] = undefined;
+      back.add(k);
+    }
     this.build();
     // O navegador só mostra o controle depois do primeiro botão: apertou, entrou.
-    if (fresh >= 0 && fresh < 2 && !this.choice.includes(this.padId(fresh))) this.join(fresh);
+    for (const k of fresh) if (!back.has(k) && !this.choice.includes(this.padId(k))) this.join(k);
   }
 
   private padId(k: number): DeviceId {
@@ -258,14 +284,14 @@ export class ControlsScene extends Phaser.Scene {
     const F = bottom - top;
     // Celular curto: os lugares cedem altura à prateleira.
     const share = legible(22, 11.5) > 44 ? 0.265 : 0.3;
-    const shelfH = compact() ? 184 : 172;
+    const shelfH = compact() ? 192 : 172;
     if (P) {
       const h = Math.round(F * share);
       for (const i of [0, 1]) this.seats.push(this.seat(i, W / 2, top + h / 2 + i * (h + 24), full, h, delay(i)));
     } else for (const i of [0, 1]) this.seats.push(this.seat(i, i ? 948 : 332, 236, 584, 260, delay(i)));
 
     let boxes: Array<[x: number, y: number, w: number, h: number]>;
-    let helpAt = 392 + shelfH + 26;
+    let helpAt = 392 + shelfH + (compact() ? 22 : 26);
     if (P) {
       const y0 = top + Math.round(F * share) * 2 + 24 * 2 + 16;
       const helpH = noPad ? 90 : 0;
@@ -282,9 +308,19 @@ export class ControlsScene extends Phaser.Scene {
       });
       helpAt = y0 + rows * h + 24 * (rows - 1) + 62;
     } else {
-      const w = Math.min(190, (full - 12 * (n - 1)) / n);
-      const x0 = W / 2 - ((w + 12) * (n - 1)) / 2;
-      boxes = ids.map((_, i) => [x0 + i * (w + 12), 392 + shelfH / 2, w, shelfH]);
+      // Celular deitado: BOTÕES e GESTOS largos, para a faixa do motivo caber em duas linhas legíveis.
+      const gap = compact() ? 10 : 12;
+      const room = (compact() ? W - 80 : full) - gap * (n - 1);
+      const wide = ids.map((d) => compact() && (d === 'touch' || d === 'gesture'));
+      const k = wide.filter(Boolean).length;
+      const rest = Math.min(292, (room - 292 * k) / (n - k));
+      const same = Math.min(190, room / n);
+      const ws = wide.map((big) => (!k || rest < 150 ? same : big ? 292 : rest));
+      let x = (W - ws.reduce((p, q) => p + q, gap * (n - 1))) / 2;
+      boxes = ws.map((w) => {
+        x += w + gap;
+        return [x - gap - w / 2, 392 + shelfH / 2, w, shelfH];
+      });
     }
     ids.forEach((id, i) => {
       const [x, y, w, h] = boxes[i];
@@ -306,10 +342,12 @@ export class ControlsScene extends Phaser.Scene {
     const headY = -h / 2 + line + headH / 2;
     const rowY = h / 2 - line - rowH / 2 - (P ? 14 : 6);
     // Faixa do dono: número, nome e o lápis.
-    const g = this.add.graphics();
     const r = P ? 20 : 13;
-    g.fillStyle(0x10223a).fillRoundedRect(-w / 2 + line, headY - headH / 2, w - line * 2, headH, { tl: r, tr: r, bl: 0, br: 0 });
-    g.fillStyle(PLAYER_TINT[i]).fillRect(-w / 2 + line, headY + headH / 2 - (P ? 8 : 4), w - line * 2, P ? 8 : 4);
+    const under = P ? 8 : 4;
+    const band = stamp(this, `seat${i}`, 0, headY, w - line * 2, headH, (g, bw, bh) => {
+      g.fillStyle(0x10223a).fillRoundedRect(0, 0, bw, bh, { tl: r, tr: r, bl: 0, br: 0 });
+      g.fillStyle(PLAYER_TINT[i]).fillRect(0, bh - under, bw, under);
+    });
     const br = Math.max(headH * 0.36, legible(20, 11.5) / 1.2);
     const side = headH - (P ? 16 : 10);
     const name = noTr(this.add.text(-w / 2 + line + headH / 2 + br + 14, headY - 2, '', { fontFamily: FONT, fontSize: fpx(P ? 46 : 25), color: '#fff7dc' }).setOrigin(0, 0.5));
@@ -319,7 +357,7 @@ export class ControlsScene extends Phaser.Scene {
     const arrows = [-1, 1].map((dir) => cardButton(this, dir * ax, rowY, '', { w: aw, h: rowH - 6, font: legible(P ? 44 : 26, 12), act: () => this.cycle(i, dir) }));
     const deviceW = w - (aw + 40) * 2;
     const device = this.add.text(0, rowY, 'M', { fontFamily: FONT, fontSize: fpx(P ? 48 : 27), color: CARD_INK, align: 'center' }).setOrigin(0.5);
-    box.inner.add([g, playerBadge(this, -w / 2 + line + headH / 2, headY - 2, i + 1, br), name, pencil, ...arrows, device]);
+    box.inner.add([band, playerBadge(this, -w / 2 + line + headH / 2, headY - 2, i + 1, br), name, pencil, ...arrows, device]);
     const t = headY + headH / 2;
     // As setas ficam nas pontas: no meio, o desenho desce até perto do nome do aparelho.
     const b = rowY - device.height / 2 - 2;
@@ -466,6 +504,7 @@ export class ControlsScene extends Phaser.Scene {
     if (!opts.length) return;
     this.active = i;
     const at = opts.indexOf(this.choice[i]);
+    this.lost[i] = undefined;
     this.choice[i] = opts[Phaser.Math.Wrap(at < 0 ? 0 : at + dir, 0, opts.length)];
     if (this.choice[1] === 'cpu') this.active = 0;
     sfx('select');
@@ -479,6 +518,7 @@ export class ControlsScene extends Phaser.Scene {
     const had = this.choice[i];
     const swap = this.choice[other] === d && d !== 'touch';
     this.choice[i] = d;
+    this.lost[i] = undefined;
     // O computador nunca vai para o 1: quem perdeu o aparelho fica com o primeiro livre.
     if (swap) this.choice[other] = other === 0 && had === 'cpu' ? this.free(0)[0] ?? 'gesture' : had;
     this.active = this.choice[other] === 'cpu' ? i : other;

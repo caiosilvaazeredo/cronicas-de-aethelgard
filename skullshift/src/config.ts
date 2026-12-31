@@ -43,7 +43,12 @@ export const BODY_FONT = '"Matcha Style", "Trebuchet MS", Arial, sans-serif';
  * tecla de verdade (teclado conectado). Assim o celular não oferece "Teclado" sem ter um.
  */
 let keyboardSeen = false;
-if (typeof window !== 'undefined') window.addEventListener('keydown', () => (keyboardSeen = true), { capture: true });
+/** O teclado da tela também manda `keydown`, sempre dentro de uma caixa de texto: esse não conta. */
+export const isRealKey = (target: unknown): boolean => {
+  const el = target as { tagName?: string; isContentEditable?: boolean } | null;
+  return !/^(INPUT|TEXTAREA)$/i.test(el?.tagName ?? '') && !el?.isContentEditable;
+};
+if (typeof window !== 'undefined') window.addEventListener('keydown', (e) => (keyboardSeen ||= isRealKey(e.target)), { capture: true });
 export function hasKeyboard(): boolean {
   return keyboardSeen || !wantsTouchControls();
 }

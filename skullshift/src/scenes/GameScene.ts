@@ -98,7 +98,7 @@ export function trialBook(): TrialBook {
 import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
-import { PICK_LABEL, PlayerController, emptyIntent, soloDevices, type Controller, type DeviceId } from '../game/controls';
+import { pickLabel, PlayerController, emptyIntent, soloDevices, type Controller, type DeviceId } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
 import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea, type LevelDef } from '../game/level';
 import { loadBld } from '../game/bld';
@@ -632,7 +632,7 @@ export class GameScene extends Phaser.Scene {
             scene: this,
             level: this.level,
             player: () => this.players[0],
-            pickLabel: () => PICK_LABEL[this.devices[0]],
+            pickLabel: () => pickLabel(this.devices[0]),
             giftsBefore: giftsOf(levelId),
             gift: (i) => {
               markGift(levelId, i);
@@ -720,7 +720,7 @@ export class GameScene extends Phaser.Scene {
             scene: this,
             level: this.level,
             player: () => this.players[0],
-            pickLabel: () => PICK_LABEL[this.devices[0]],
+            pickLabel: () => pickLabel(this.devices[0]),
             moveTo: (x, feet, checkpoint) => this.teleport(x, feet, checkpoint),
             win: (sub) => this.storyWin(sub),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
@@ -942,7 +942,7 @@ export class GameScene extends Phaser.Scene {
           level: this.level,
           player: () => this.players[0],
           players: all,
-          pickLabel: () => PICK_LABEL[this.devices[0]],
+          pickLabel: () => pickLabel(this.devices[0]),
           giftsBefore: [],
           gift: () => undefined,
           win: () => this.coop?.win(),
@@ -3486,7 +3486,7 @@ export class GameScene extends Phaser.Scene {
         }
         if (!shown) {
           it.prompt
-            .setText(this.pickPrompt(PICK_LABEL[this.devices[i]], CHARS[char].name))
+            .setText(this.pickPrompt(pickLabel(this.devices[i]), CHARS[char].name))
             .setBackgroundColor(PLAYER_HEX[i])
             // Acima da cabeça (e da etiqueta P1) de quem está em cima do item: nunca sobre o chão
             // nem por cima de uma placa no caminho.

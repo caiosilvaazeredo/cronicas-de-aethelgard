@@ -1,6 +1,7 @@
 import { wantsTouchControls } from '../config';
 import Phaser from 'phaser';
 import { GestureInput } from './gesture';
+import { tr } from '../i18n';
 import { settings } from './settings';
 import { PAD_DEFAULT, merged, type PadLayout } from './remap';
 import type { TouchPad } from './touch';
@@ -252,8 +253,9 @@ export class PlayerController implements Controller {
   }
 }
 
-/** Nome curto do botão de pegar, para o aviso sobre o item. */
-export const PICK_LABEL: Record<DeviceId, string> = {
+/** Nome curto do botão de pegar, para o aviso sobre o item (no idioma do jogo). */
+export const pickLabel = (d: DeviceId): string => (d === 'touch' || d === 'gesture' ? tr(PICK_LABEL[d]) : PICK_LABEL[d]);
+const PICK_LABEL: Record<DeviceId, string> = {
   'kb-full': 'E',
   'kb-left': 'E',
   'kb-right': '.',

@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, VIEW, W, hasKeyboard, wantsTouchControls } from '../config';
-import type { DeviceId } from '../game/controls';
+import { connectedPads, type DeviceId } from '../game/controls';
 import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES, hasUpgrade } from '../game/upgrades';
 import { setSetting, settings, sfx } from '../game/settings';
@@ -12,6 +12,7 @@ import { boxTr, noTr, tr, trf } from '../i18n';
 import { PLAYER_TINT, playerBadge } from '../ui/devices';
 import { inputMode, PAD, type InputMode } from '../ui/hotkey';
 import { makeUpgradeIcons } from './ShopScene';
+import { stamp } from './stamp';
 import { wrapFit } from '../ui/boxtext';
 import { CARD_INK, CARD_OFF, card } from '../ui/card';
 import { compact, cssScale, fpx, legible, tapSize } from '../ui/fit';
@@ -58,6 +59,7 @@ interface LoadoutData {
   cursor?: number[];
   test?: boolean;
   last?: number;
+  slots?: number[];
 }
 /** Lugar de cada coisa, conforme o formato da tela (px do jogo). */
 interface Place {
@@ -68,7 +70,7 @@ interface Place {
   cellW: number;
   cellH: number;
   gap: number;
-  /** Celular em pé: ícone e caixa em cima, nome embaixo, para a letra ter a largura toda. */
+  /** Celular em pé: ícone e caixa numa coluna, nome ao lado, e a faixa do jogador numa casa da grade. */
   tall: boolean;
   /** Faixa do nome: meio da altura, altura e largura, no cartão de cada um. */
   head: Array<{ x: number; y: number; w: number; h: number }>;
@@ -101,7 +103,10 @@ export class LoadoutScene extends Phaser.Scene {
   private stageName!: Phaser.GameObjects.Text;
   private stageEnds: Phaser.GameObjects.Text[] = [];
   private stageRoom = { w: 0, h: 0, px: 0 };
-  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; lb: boolean; rb: boolean }> = [];
+  /** Por lugar, a entrada do navegador do controle dele (-1: não usa controle, ou está desligado). */
+  private slots: number[] = [];
+  /** Estado anterior dos botões, pela entrada do navegador. */
+  private prevPad: Array<{ u: boolean; d: boolean; a: boolean; s: boolean; b: boolean; lb: boolean; rb: boolean } | undefined> = [];
 
   constructor() {
     super('loadout');
@@ -119,11 +124,13 @@ export class LoadoutScene extends Phaser.Scene {
     if (data.picks) this.picks = data.picks.map((p) => new Set(p));
     if (data.cursor) this.cursor = [...data.cursor];
     if (data.test !== undefined) this.test = data.test;
+    const pads = connectedPads(this);
+    this.slots = data.slots ? [...data.slots] : this.devices().map((d) => pads[['pad0', 'pad1'].indexOf(d)]?.index ?? -1);
   }
 
   /** Girou: os poderes marcados, o que cada um olhava, a fase e o modo teste continuam. */
   keep(): Partial<LoadoutData> {
-    return { picks: this.picks.map((p) => [...p]), cursor: [...this.cursor], test: this.test, last: this.last, level: this.level };
+    return { picks: this.picks.map((p) => [...p]), cursor: [...this.cursor], test: this.test, last: this.last, level: this.level, slots: [...this.slots] };
   }
 
   create(): void {
@@ -138,9 +145,9 @@ export class LoadoutScene extends Phaser.Scene {
     this.foot = footer(this, {
       back: { label: 'VOLTAR', key: 'ESC', pad: PAD.B, w: 140, act: () => this.back() },
       extra: [
-        { label: ' ', key: 'T', pad: PAD.Y, w: 178, x: 281, act: () => this.toggleTest() },
+        { label: ' ', key: 'T', pad: PAD.Y, w: 174, x: 279, act: () => this.toggleTest() },
         // Quantas rodadas: melhor de 1, 3 ou 5 (fica guardado para a próxima vez).
-        { label: ' ', key: 'R', pad: PAD.X, w: 194, x: 479, act: () => this.nextRounds() },
+        { label: ' ', key: 'R', pad: PAD.X, w: 204, x: 475, act: () => this.nextRounds() },
       ],
       main: { label: 'LUTAR  ▶', key: 'ENTER', pad: PAD.START, w: 188, act: () => this.go() },
     });
@@ -149,33 +156,38 @@ export class LoadoutScene extends Phaser.Scene {
     if (P) {
       // De cima para baixo: fase, um cartão por jogador, explicação e rodapé.
       const tall = cssScale() < 0.42;
-      const cols = tall ? 4 : 3;
+      const cols = 3;
       const rows = Math.ceil(OPTS.length / cols);
-      const w = tall ? W - 64 : W - 96;
+      const w = tall ? W - 48 : W - 96;
       // Celular curto (320x568): tudo mais junto, para as linhas terem 40 px de dedo.
       const short = tall && HH < 2450;
-      const vao = short ? 20 : 26;
+      const vao = short ? 12 : 26;
       const fase = short ? 104 : Phaser.Math.Clamp(tapSize(100), 104, 124);
       const faseY = isl.top - (short ? 18 : 8) + fase / 2;
-      this.stageButton(W / 2, faseY, 1000, fase);
+      this.stageButton(W / 2, faseY, tall ? W - 96 : 1000, fase);
       const top = faseY + fase / 2 + vao;
-      const footTop = HH - 310 - this.foot[1].obj.height / 2 - (hasKeyboard() ? 66 : 14);
-      const helpH = tall ? legible(34) * 3.4 : legible(28) * 2.35 + 12;
+      const footTop = HH - 310 - this.foot[1].obj.height / 2 - (hasKeyboard() ? 66 : short ? 9 : 14);
+      const helpH = tall ? legible(34) * (short ? 3.3 : 3.4) : legible(28) * 2.35 + 12;
       const head = Phaser.Math.Clamp(legible(40, TAG) * 1.4, 62, 96);
-      const extra = 16 + head + 14;
-      const cellH = Math.floor(Math.min(tall ? 270 : 220, ((footTop - helpH - vao * 2 - top) / 2 - extra) / rows));
+      // Três colunas e quatro fileiras deixam duas casas livres: no celular, a faixa do jogador fica nelas.
+      const extra = tall ? 16 : 16 + head + 14;
+      const cellH = Math.floor(Math.min(tall ? 280 : 220, ((footTop - helpH - vao * 2 - top) / 2 - extra) / rows));
       const h = extra + cellH * rows;
       const y0 = top + Math.max(0, (footTop - helpH - vao * 2 - top - h * 2) * 0.4);
       const ys = [y0, y0 + h + vao];
       ys.forEach((y) => this.panel(W / 2, y + h / 2, w, h));
       this.at = {
-        grid: ys.map((y) => [(W - w) / 2 + 11, y + 8 + head + 7]),
+        grid: ys.map((y) => [(W - w) / 2 + 11, y + 8 + (tall ? 0 : head + 7)]),
         cols,
         cellW: (w - 22) / cols,
         cellH,
         gap: tall ? 8 : 12,
         tall,
-        head: ys.map((y) => ({ x: W / 2, y: y + 8 + head / 2, w: w - 16, h: head })),
+        head: ys.map((y) =>
+          tall
+            ? { x: (W - w) / 2 + 11 + (w - 22) / 3, y: y + 8 + cellH / 2, w: ((w - 22) / 3) * 2 - 8, h: cellH - 8 }
+            : { x: W / 2, y: y + 8 + head / 2, w: w - 16, h: head },
+        ),
         help: { y: ys[1] + h + vao + helpH / 2, h: helpH },
       };
     } else {
@@ -201,7 +213,7 @@ export class LoadoutScene extends Phaser.Scene {
       };
     }
     const { y: hy, h: hh } = this.at.help;
-    this.add.graphics().fillStyle(0x10223a).fillRoundedRect(48, hy - hh / 2, W - 96, hh, P ? 24 : 14);
+    stamp(this, 'help', W / 2, hy, W - 96, hh, (g, w, h) => g.fillStyle(0x10223a).fillRoundedRect(0, 0, w, h, P ? 24 : 14));
     this.help = noTr(this.add.text(W / 2, hy, '', { fontFamily: BODY_FONT, color: '#fff7dc', align: 'center' }).setOrigin(0.5));
     this.helpName = noTr(this.add.text(0, 0, '', { fontFamily: BODY_FONT }).setOrigin(0, 0));
     // Linha de teclas entre a explicação e o rodapé.
@@ -212,12 +224,17 @@ export class LoadoutScene extends Phaser.Scene {
     );
     this.refreshKeys();
     const kb = this.input.keyboard!;
-    kb.on('keydown-W', () => this.move(0, -1));
-    kb.on('keydown-S', () => this.move(0, 1));
-    kb.on('keydown-E', () => this.toggle(0, this.cursor[0]));
-    kb.on('keydown-UP', () => this.move(1, -1));
-    kb.on('keydown-DOWN', () => this.move(1, 1));
-    kb.on('keydown-PERIOD', () => this.toggle(1, this.cursor[1]));
+    // Cada metade do teclado só mexe nos poderes de quem joga com ela.
+    const by = (half: 0 | 1, fn: (pi: number) => void) => () => {
+      const pi = this.keySeat(half);
+      if (pi >= 0) fn(pi);
+    };
+    kb.on('keydown-W', by(0, (pi) => this.move(pi, -1)));
+    kb.on('keydown-S', by(0, (pi) => this.move(pi, 1)));
+    kb.on('keydown-E', by(0, (pi) => this.toggle(pi, this.cursor[pi])));
+    kb.on('keydown-UP', by(1, (pi) => this.move(pi, -1)));
+    kb.on('keydown-DOWN', by(1, (pi) => this.move(pi, 1)));
+    kb.on('keydown-PERIOD', by(1, (pi) => this.toggle(pi, this.cursor[pi])));
     kb.on('keydown-D', () => this.cycleCpu());
     kb.on('keydown-ENTER', () => this.foot[3].obj.press());
     kb.on('keydown-LEFT', () => this.shiftLevel(-1));
@@ -281,8 +298,43 @@ export class LoadoutScene extends Phaser.Scene {
     if (m === this.hintMode) return;
     this.hintMode = m;
     this.stageEnds.forEach((t, k) => t.setText(m === 'pad' ? ['LB', 'RB'][k] : '◀▶'[k]).setFontSize(legible((m === 'pad' ? 20 : 26) * (VIEW.portrait ? 1.7 : 1), 11.4)));
-    const text = m === 'kb' ? (this.cpuSeat() >= 0 ? KEYS_CPU : KEYS_KB) : m === 'pad' ? KEYS_PAD : '';
-    this.keysHint?.setText(tr(text));
+    this.keysHint?.setText(m === 'kb' ? this.keysText() : m === 'pad' ? tr(KEYS_PAD) : '');
+  }
+
+  /** As teclas de quem joga no teclado, com o número dele; sem CPU, sai o nível dela. */
+  private keysText(): string {
+    const cut = (s: string) => tr(s).split(/\s*·\s*/);
+    const both = cut(KEYS_KB);
+    const cpu = this.cpuSeat();
+    const out = ([0, 1] as const).flatMap((half) => {
+      const pi = this.keySeat(half);
+      return pi < 0 || pi === cpu ? [] : [both[half].replace(/P[12]/, `P${pi + 1}`)];
+    });
+    return [...out, ...(cpu >= 0 ? [cut(KEYS_CPU)[1]] : []), both[2]].join('  ·  ');
+  }
+
+  private devices(): DeviceId[] {
+    return this.lastData.devices ?? ['pad0', 'pad1'];
+  }
+
+  /**
+   * De quem é a metade do teclado (0: W/S/E, 1: setas e ponto); -1 = de ninguém. Sem dono, serve ao
+   * lugar daquele lado só se ele não tem teclado nem controle (dedo, mouse ou CPU).
+   */
+  private keySeat(half: 0 | 1): number {
+    const d = this.lastData.devices;
+    if (!d) return half;
+    const own = d.indexOf(half ? 'kb-right' : 'kb-left');
+    return own >= 0 ? own : /^(kb|pad)/.test(d[half] ?? '') ? -1 : half;
+  }
+
+  /** De quem é o controle; -1 = de ninguém. Um que se desligou e voltou cai no próprio lugar. */
+  private padSeat(pad: Phaser.Input.Gamepad.Gamepad, pads: Phaser.Input.Gamepad.Gamepad[]): number {
+    const at = this.slots.indexOf(pad.index);
+    if (at >= 0) return at;
+    const i = this.devices().findIndex((d, k) => d.startsWith('pad') && !pads.some((p) => p.index === this.slots[k]));
+    if (i >= 0) this.slots[i] = pad.index;
+    return i;
   }
 
   /**
@@ -375,14 +427,17 @@ export class LoadoutScene extends Phaser.Scene {
   /** Faixa azul-escura do jogador: número, nome (ou a CPU com o nível dela) e o contador. */
   private header(pi: number): Phaser.GameObjects.GameObject[] {
     const P = VIEW.portrait;
+    const { tall } = this.at;
     const { x, y, w, h } = this.at.head[pi];
-    const g = this.add.graphics();
     const r = P ? 20 : 13;
     const line = P ? 7 : 4;
-    g.fillStyle(0x10223a).fillRoundedRect(x - w / 2, y - h / 2, w, h, { tl: r, tr: r, bl: 0, br: 0 });
-    g.fillStyle(PLAYER_TINT[pi]).fillRect(x - w / 2, y + h / 2 - line, w, line);
+    const band = stamp(this, `head${pi}`, x, y, w, h, (g, bw, bh) => {
+      g.fillStyle(0x10223a).fillRoundedRect(0, 0, bw, bh, tall ? r : { tl: r, tr: r, bl: 0, br: 0 });
+      if (tall) g.fillStyle(PLAYER_TINT[pi]).fillRoundedRect(r, bh - line * 2, bw - r * 2, line, line / 2);
+      else g.fillStyle(PLAYER_TINT[pi]).fillRect(0, bh - line, bw, line);
+    });
     // Em faixa baixa o número passa um pouco dela, para continuar legível.
-    const br = Math.max(h * 0.36, legible(20, 11.5) / 1.2);
+    const br = tall ? 42 : Math.max(h * 0.36, legible(20, 11.5) / 1.2);
     const px = legible(P ? 44 : 25, TAG);
     const cpu = this.cpuSeat() === pi;
     const style = { fontFamily: FONT, fontSize: `${px}px`, color: '#fff7dc' };
@@ -390,32 +445,17 @@ export class LoadoutScene extends Phaser.Scene {
     if (this.picks[pi].size) count.setColor('#ffe066');
     // VIS-09: o nome padrão traduzido ("JOGADOR 1"), e a CPU com o nível dela (toque ou D troca, V8).
     const level = `◀ ${tr(CPU_SKILL_NAME[cpuSkill()])} ▶`;
-    const bx = x - w / 2 + Math.max(h / 2, br + 4);
+    const bx = x - w / 2 + (tall ? br + 18 : Math.max(h / 2, br + 4));
     const nx = bx + br + (P ? 16 : 10);
-    const who = noTr(this.add.text(nx, y - 2, cpu ? (P ? tr('CPU') : `${tr('CPU')}  ${level}`) : tr(defaultName(pi)).toUpperCase(), style).setOrigin(0, 0.5));
+    const who = noTr(this.add.text(nx, y - 2, cpu ? `${tr('CPU')}  ${level}` : tr(defaultName(pi)).toUpperCase(), style).setOrigin(0, 0.5));
     boxTr(who, count.x - count.width - nx - 20);
-    const out: Phaser.GameObjects.GameObject[] = [g, playerBadge(this, bx, y + Math.min(-2, h / 2 - br - 4), pi + 1, br), who, count];
+    const by = tall ? y - 2 : y + Math.min(-2, h / 2 - br - 4);
+    const out: Phaser.GameObjects.GameObject[] = [band, playerBadge(this, bx, by, pi + 1, br), who, count];
     if (!cpu) return out;
-    if (P) {
-      // Em pé a faixa é baixa demais para o dedo: o nível vai para as casas que sobram na grade.
-      const [gx, gy] = this.at.grid[pi];
-      const { cols, cellW, cellH, gap } = this.at;
-      out.push(...this.cpuTile(gx + cellW * (cols - 1) + gap / 2, gy + cellH * (Math.ceil(OPTS.length / cols) - 1) + gap / 2, cellW - gap, cellH - gap, level));
-    } else {
-      const tall = tapSize(h, 40);
-      const zone = this.add.zone(nx + who.width / 2, y + h / 2 - tall / 2, who.width + 40, tall);
-      out.push(zone.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycleCpu()));
-    }
+    const th = tall ? h + this.at.gap : tapSize(h, 40);
+    const zone = tall ? this.add.zone(x, y, w, th) : this.add.zone(nx + who.width / 2, y + h / 2 - th / 2, who.width + 40, th);
+    out.push(zone.setInteractive({ useHandCursor: true }).on('pointerdown', () => this.cycleCpu()));
     return out;
-  }
-
-  private cpuTile(x: number, y: number, w: number, h: number, level: string): Phaser.GameObjects.GameObject[] {
-    const g = this.add.graphics();
-    g.fillStyle(0x10223a).fillRoundedRect(x, y, w, h, 18);
-    const t = noTr(this.add.text(x + w / 2, y + h / 2, level, { fontFamily: FONT, fontSize: fpx(38, TAG), color: '#fff7dc' }).setOrigin(0.5));
-    boxTr(t, w - 24);
-    const zone = this.add.zone(x + w / 2, y + h / 2, w, h + this.at.gap).setInteractive({ useHandCursor: true });
-    return [g, t, zone.on('pointerdown', () => this.cycleCpu())];
   }
 
   /** Um poder: ícone, nome e, à direita, a caixa (vazia, marcada na cor do jogador ou o cadeado). */
@@ -426,34 +466,23 @@ export class LoadoutScene extends Phaser.Scene {
     const rows = Math.ceil(OPTS.length / cols);
     const w = cellW - gap;
     const h = cellH - gap;
-    const x = grid[pi][0] + Math.floor(k / rows) * cellW + gap / 2;
-    const y = grid[pi][1] + (k % rows) * cellH + gap / 2;
+    // No celular em pé a faixa do jogador ocupa o alto das duas primeiras colunas.
+    const slot = tall ? k + (k < rows - 1 ? 1 : 2) : k;
+    const x = grid[pi][0] + Math.floor(slot / rows) * cellW + gap / 2;
+    const y = grid[pi][1] + (slot % rows) * cellH + gap / 2;
     const mid = y + h / 2;
     const on = this.picks[pi].has(o.id);
     const avail = this.available(o);
     // No toque a moldura só aparece no último poder tocado: é dele a explicação.
     const sel = this.cursor[pi] === k && (inputMode() !== 'touch' || (this.last === pi && this.picks.some((p) => p.size > 0)));
-    const g = this.add.graphics();
     const r = P ? 20 : 11;
     const f = P ? 1.6 : 1;
-    const box = (c: number, grow: number) => g.fillStyle(c).fillRoundedRect(x - grow, y - grow, w + grow * 2, h + grow * 2, Math.max(3, r + grow));
-    if (sel) {
-      box(0x1d1a2b, 5 * f);
-      box(0xffb000, 3.5 * f);
-      box(0x1d1a2b, 0);
-    }
-    if (on) {
-      if (!sel) box(0x10223a, 0);
-      box(PLAYER_TINT[pi], -2 * f);
-      box(pi ? 0xffe3dc : 0xdcefff, -6 * f);
-    } else {
-      if (!sel) box(avail ? 0x8f7a58 : 0xb8ab90, 0);
-      box(avail ? 0xfffaea : 0xd8ccb4, -2.5 * f);
-    }
-    const pad = small ? 5 : 9 * f;
-    const ib = tall ? Phaser.Math.Clamp(h * 0.4 - 20, 48, 86) : P ? Math.min(h - 16, 70) : small ? 32 : 38;
+    const px = legible(P ? (tall ? 38 : 30) : 21, TAG);
+    const pad = tall ? 8 : small ? 5 : 9 * f;
+    // No celular em pé o nome fica com o que a palavra mais longa pede ("Cambalhota", "Rebatedora").
+    const ib = tall ? Phaser.Math.Clamp(Math.min(w - 18 - px * 7.45, h * 0.46), 46, 84) : P ? Math.min(h - 16, 70) : small ? 32 : 38;
     const ix = x + ib / 2 + pad;
-    const iy = tall ? y + ib / 2 + 5 : mid;
+    const iy = tall ? mid - ib / 2 - 3 : mid;
     const ic = this.add.image(ix, iy, o.icon, 0);
     // Os desenhos das ferramentas têm muita margem: aumenta para encher a linha.
     const boost = o.icon.startsWith('tool_') ? 2.4 : o.icon === 'skull_avatar' ? 1.5 : o.icon === 'cloud_05' ? 1.6 : 1;
@@ -461,24 +490,47 @@ export class LoadoutScene extends Phaser.Scene {
     if (o.icon === 'guard_arc') ic.setTint(0x6fb8ff);
     if (!avail) ic.setTintFill(0xa2967e);
     // Caixa de marcar, ou o cadeado no lugar dela.
-    const s = tall ? Math.min(ib, 60) : P ? 42 : small ? 25 : 28;
-    const bx = x + w - s / 2 - pad;
+    const s = tall ? Math.min(ib, 56) : P ? 42 : small ? 25 : 28;
+    const bx = tall ? ix : x + w - s / 2 - pad;
+    const by = tall ? mid + s / 2 + 5 : mid;
     const mark: Phaser.GameObjects.GameObject[] = [];
     const unit = (t: string, room: number) => {
-      const img = this.add.image(bx, iy, t);
+      const img = this.add.image(bx, by, t);
       return img.setScale(Math.max(1, Math.floor(room / Math.max(img.width, img.height))));
     };
-    if (avail) {
-      g.fillStyle(on ? 0x10223a : 0x8f7a58).fillRoundedRect(bx - s / 2, iy - s / 2, s, s, 6 * f);
-      g.fillStyle(on ? PLAYER_TINT[pi] : 0xe6d8b6).fillRoundedRect(bx - s / 2 + 2.5 * f, iy - s / 2 + 2.5 * f, s - 5 * f, s - 5 * f, 4 * f);
-      if (on) mark.push(unit('ui_check', s - 4 * f));
-    } else mark.push(unit('ui_lock', s + 2 * f));
-    const px = legible(P ? (tall ? 38 : 30) : 21, TAG);
-    const name = this.add.text(0, 0, o.name, { fontFamily: FONT, color: avail ? CARD_INK : CARD_OFF, lineSpacing: -Math.round(px * (tall ? 0.22 : 0.19)) });
+    if (!avail) mark.push(unit('ui_lock', s + 2 * f));
+    else if (on) mark.push(unit('ui_check', s - 4 * f));
+    /** Folga da moldura do cursor em volta da casa. */
+    const m = Math.ceil(5 * f);
+    const tile = stamp(this, `tile${on ? pi + 1 : 0}${sel ? 's' : ''}${avail ? '' : 'x'}`, x + w / 2, mid, w + m * 2, h + m * 2, (g) => {
+      const box = (c: number, grow: number) => g.fillStyle(c).fillRoundedRect(m - grow, m - grow, w + grow * 2, h + grow * 2, Math.max(3, r + grow));
+      if (sel) {
+        box(0x1d1a2b, 5 * f);
+        box(0xffb000, 3.5 * f);
+        box(0x1d1a2b, 0);
+      }
+      if (on) {
+        if (!sel) box(0x10223a, 0);
+        box(PLAYER_TINT[pi], -2 * f);
+        box(pi ? 0xffe3dc : 0xdcefff, -6 * f);
+      } else {
+        if (!sel) box(avail ? 0x8f7a58 : 0xb8ab90, 0);
+        box(avail ? 0xfffaea : 0xd8ccb4, -2.5 * f);
+      }
+      if (!avail) return;
+      const [cx, cy] = [m + bx - x, m + by - y];
+      g.fillStyle(on ? 0x10223a : 0x8f7a58).fillRoundedRect(cx - s / 2, cy - s / 2, s, s, 6 * f);
+      g.fillStyle(on ? PLAYER_TINT[pi] : 0xe6d8b6).fillRoundedRect(cx - s / 2 + 2.5 * f, cy - s / 2 + 2.5 * f, s - 5 * f, s - 5 * f, 4 * f);
+    });
+    const name = this.add.text(0, 0, o.name, { fontFamily: FONT, color: avail ? CARD_INK : CARD_OFF, lineSpacing: -Math.round(px * (tall ? 0.28 : 0.19)) });
     if (tall) {
-      const ny = iy + ib / 2;
-      wrapFit(name.setOrigin(0.5).setAlign('center'), w - 4, y + h - ny, px);
-      name.setPosition(x + w / 2, (ny + y + h) / 2);
+      const tx = ix + ib / 2 + 6;
+      const room = x + w - 4 - tx;
+      // O Phaser conta o espaço do fim da linha: sem devolvê-lo, a letra encolheria à toa.
+      const np = Math.min(px, Math.floor(room / 7.42));
+      wrapFit(name.setOrigin(0, 0.5), room + np * 0.33, h - 4, np);
+      if (name.getWrappedText().some((l) => name.context.measureText(l.trimEnd()).width > room)) wrapFit(name, room, h - 4, np);
+      name.setPosition(tx, mid);
     } else {
       const tx = ix + ib / 2 + (small ? 5 : 8 * f);
       wrapFit(name.setOrigin(0, 0.5), bx - s / 2 - (small ? 3 : 6 * f) - tx, h - 6, px);
@@ -486,7 +538,7 @@ export class LoadoutScene extends Phaser.Scene {
     }
     const zone = this.add.zone(x + w / 2, mid, cellW, cellH).setInteractive({ useHandCursor: true });
     zone.on('pointerdown', () => this.toggle(pi, k));
-    return [g, ic, ...mark, name, zone];
+    return [tile, ic, ...mark, name, zone];
   }
 
   private go(): void {
@@ -502,15 +554,21 @@ export class LoadoutScene extends Phaser.Scene {
 
   update(): void {
     this.refreshKeys();
-    const pads = (this.input.gamepad?.gamepads ?? []).filter((p) => p && p.connected);
-    pads.slice(0, 2).forEach((pad, pi) => {
+    const pads = connectedPads(this).slice(0, 2);
+    // Desligou: ao voltar, os botões já apertados não contam.
+    this.prevPad = this.prevPad.map((pv, k) => (pads.some((p) => p.index === k) ? pv : undefined));
+    pads.forEach((pad) => {
+      const pi = this.padSeat(pad, pads);
       const ay = pad.axes[1]?.getValue() ?? 0;
       const b = (i: number) => !!pad.buttons[i]?.pressed;
       const st = { u: b(12) || ay < -0.5, d: b(13) || ay > 0.5, a: b(0), s: b(9), b: b(1), lb: b(4), rb: b(5) };
-      const pv = this.prevPad[pi] ?? { u: true, d: true, a: true, s: true, b: true, lb: true, rb: true };
-      if (st.u && !pv.u) this.move(pi, -1);
-      if (st.d && !pv.d) this.move(pi, 1);
-      if (st.a && !pv.a) this.toggle(pi, this.cursor[pi]);
+      const pv = this.prevPad[pad.index] ?? { u: true, d: true, a: true, s: true, b: true, lb: true, rb: true };
+      // Só os poderes do dono; LB, RB, START e B valem para a tela toda.
+      if (pi >= 0) {
+        if (st.u && !pv.u) this.move(pi, -1);
+        if (st.d && !pv.d) this.move(pi, 1);
+        if (st.a && !pv.a) this.toggle(pi, this.cursor[pi]);
+      }
       if (st.s && !pv.s) this.foot[3].obj.press();
       if (st.lb && !pv.lb) this.shiftLevel(-1);
       if (st.rb && !pv.rb) this.shiftLevel(1);
@@ -518,7 +576,7 @@ export class LoadoutScene extends Phaser.Scene {
         this.back();
         return;
       }
-      this.prevPad[pi] = st;
+      this.prevPad[pad.index] = st;
     });
   }
 }

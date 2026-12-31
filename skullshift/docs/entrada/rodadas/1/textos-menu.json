@@ -1,0 +1,94 @@
+[
+ {
+  "antigo": "LIVRE  ·  testes",
+  "novo": "LIVRE"
+ },
+ {
+  "antigo": "OFICINA DE FASES",
+  "novo": "OFICINA"
+ },
+ {
+  "antigo": "EDITOR DE FASES",
+  "novo": "EDITOR"
+ },
+ {
+  "antigo": "⬇ INSTALAR",
+  "novo": "INSTALAR"
+ },
+ {
+  "antigo": null,
+  "novo": "ESCOLHA O MODO"
+ },
+ {
+  "antigo": null,
+  "novo": "1 jogador"
+ },
+ {
+  "antigo": null,
+  "novo": "2 jogadores"
+ },
+ {
+  "antigo": null,
+  "novo": "com um amigo"
+ },
+ {
+  "antigo": "Recupere os fragmentos da coroa, fase por fase.",
+  "novo": "Recupere a coroa."
+ },
+ {
+  "antigo": "Um contra o outro. Quem derruba o rival avança até o lado dele.",
+  "novo": "Derrube o rival e avance."
+ },
+ {
+  "antigo": "Dois sentinelas, uma dupla. Um depende do outro.",
+  "novo": "Um depende do outro."
+ },
+ {
+  "antigo": "Crie uma sala e mande o código para um amigo.",
+  "novo": "Mande o código a um amigo."
+ },
+ {
+  "antigo": null,
+  "novo": "ONLINE"
+ },
+ {
+  "antigo": null,
+  "novo": "1 FASE · {0}/{1} FRAGMENTOS"
+ },
+ {
+  "antigo": "Novo jogo — escolha a dificuldade:",
+  "novo": "QUAL DIFICULDADE?"
+ },
+ {
+  "antigo": null,
+  "novo": "Para aprender"
+ },
+ {
+  "antigo": null,
+  "novo": "Recomendado"
+ },
+ {
+  "antigo": "3 vidas · tudo mata",
+  "novo": "Tudo mata"
+ },
+ {
+  "antigo": "ESCOLHA O SAVE",
+  "novo": "JOGOS SALVOS"
+ },
+ {
+  "antigo": "SAVE {0}",
+  "novo": "JOGO {0}"
+ },
+ {
+  "antigo": null,
+  "novo": "NOVO JOGO"
+ },
+ {
+  "antigo": "APAGAR MESMO?",
+  "novo": "Apagar este jogo?"
+ },
+ {
+  "antigo": null,
+  "novo": "CONTROLE"
+ }
+]

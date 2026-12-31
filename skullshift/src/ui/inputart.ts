@@ -171,6 +171,25 @@ function roundPx(g: number, color: number, down: boolean): Px {
   p.outline(INK);
   return p;
 }
+/** O mesmo botão esticado de lado, quando o nome não cabe no redondo. */
+function pillPx(w: number, h: number, color: number, down: boolean): Px {
+  const from = roundPx(h, color, down);
+  const p = new Px(w, h);
+  const mid = Math.floor(h / 2);
+  const more = w - h;
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const c = from.get(x <= mid ? x : x >= mid + more ? x - more : mid, y);
+      if (c !== -1) p.set(x, y, c);
+    }
+  return p;
+}
+/** Largura livre para o nome dentro de um botão redondo de `g` pixels, numa letra de `size` (px do jogo). */
+export function roundRoom(g: number, px: number, size: number): number {
+  const r = Math.floor((g - 3 - DROP) / 2) - 1;
+  const half = (size * 0.36) / px;
+  return half < r ? 2 * Math.sqrt(r * r - half * half) * px - px : 0;
+}
 function dpadPx(g: number, dir: 'x' | 'right' | 'down', color: number, down: boolean): Px {
   const p = new Px(g, g);
   const a = Math.max(3, Math.floor((g - 2 - DROP) / 3)); // braço
@@ -286,6 +305,10 @@ interface Piece {
   img?: Phaser.GameObjects.Image;
   text?: Phaser.GameObjects.Text;
   w: number;
+  /** Altura do desenho em pixels lógicos. */
+  g: number;
+  /** Nome que não pode encolher (botão da tela de toque). */
+  firm?: boolean;
   /** Quanto a letra desce ao afundar (px do jogo). */
   drop: number;
   x: number;
@@ -305,6 +328,8 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
   const tall = parts.some((p) => p.k === 'hand' || p.k === 'mouse');
   while (px > 2 && tall && o.h / px < 24) px--;
   const g = Math.min(26, Math.floor(o.h / px));
+  /** Botão de toque com nome: maior, para a letra respirar dentro dele. */
+  const big = Math.max(g, Math.min(34, Math.floor(o.h / px)));
   const gap = 2 * px;
   const tex = (key: string, make: (down: boolean) => Px): string => {
     const k = `ui_in_${key}`;
@@ -317,13 +342,21 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
   // 1) Quanto cada peça quer de largura.
   const font = Math.max(legible(20, 11.3), Math.round(g * px * 0.42));
   const pieces: Piece[] = parts.map((part) => {
-    const pc: Piece = { part, w: 0, drop: 0, x: 0, y: 0, ty: 0 };
+    const pc: Piece = { part, w: 0, g, drop: 0, x: 0, y: 0, ty: 0 };
     if (part.k === 'key' || part.k === 'wide' || part.k === 'round' || part.k === 'face') {
       const small = part.label.length > 2;
       const ink = part.k === 'wide' || (part.k === 'face' && part.label !== 'Y') ? '#ffffff' : '#10223a';
       pc.text = scene.add.text(0, 0, part.label, { fontFamily: FONT, fontSize: `${small ? Math.max(legible(22, 11.3), Math.round(font * 0.72)) : font}px`, color: ink }).setOrigin(0.5);
       pc.w = part.k === 'round' || part.k === 'face' ? g * px : Math.max(Math.round(g * 0.92) * px, pc.text.width + 9 * px);
       pc.drop = DROP * px;
+      if (part.k === 'round' && small) {
+        // Cabe no redondo? Se não, o botão estica de lado e a letra fica do mesmo tamanho.
+        const size = parseFloat(String(pc.text.style.fontSize));
+        const fits = pc.text.width <= roundRoom(big, px, size);
+        pc.firm = true;
+        pc.g = fits ? big : Math.min(big, 30);
+        pc.w = fits ? big * px : Math.max(pc.g + 2, Math.ceil(pc.text.width / px) + 12) * px;
+      }
     } else if (part.k === 'twice') {
       pc.text = scene.add.text(0, 0, '2×', { fontFamily: FONT, fontSize: `${font}px`, color: '#10223a' }).setOrigin(0.5);
       pc.w = pc.text.width;
@@ -358,7 +391,7 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
   // 2) Não coube? As teclas cedem a folga até onde o nome ainda se lê. Nem assim: sai o que vem depois
   // do tracejado (a tecla de soltar a reserva tem desenho próprio, 'drop').
   const total = () => pieces.reduce((a, p) => a + p.w, 0) + gap * (pieces.length - 1);
-  const least = (p: Piece) => (p.part.k === 'dpad' ? 17 * px : 'label' in p.part ? Math.min(p.w, Math.max(14 * px, (p.text?.width ?? 0) * 0.85 + 6 * px)) : p.w);
+  const least = (p: Piece) => (p.firm ? p.w : p.part.k === 'dpad' ? 17 * px : 'label' in p.part ? Math.min(p.w, Math.max(14 * px, (p.text?.width ?? 0) * 0.85 + 6 * px)) : p.w);
   const floor = () => total() + pieces.reduce((a, p) => a + least(p) - p.w, 0);
   const cut = pieces.findIndex((p) => p.part.k === 'or');
   if (cut > 0 && floor() > o.w) pieces.splice(cut).forEach((p) => (p.img?.destroy(), p.text?.destroy()));
@@ -366,7 +399,13 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
     const spare = total() - floor();
     const k = spare > 0 ? Math.max(0, (o.w - floor()) / spare) : 0;
     for (const p of pieces) p.w = least(p) + (p.w - least(p)) * k;
+    // Ainda sobra? Só então o botão com nome cede.
+    const firm = pieces.find((p) => p.firm);
+    if (firm && total() > o.w) firm.w = Math.max(firm.g * px, firm.w - (total() - o.w));
   }
+
+  /** Largura livre do nome: no redondo, a do círculo naquela altura; no esticado, a folga das pontas. */
+  const firmRoom = (p: Piece) => (p.w > p.g * px ? p.w - 10 * px : roundRoom(p.g, px, parseFloat(String(p.text!.style.fontSize))));
 
   // 3) Desenha e põe em fila, tudo alinhado no pixel.
   const width = total();
@@ -376,12 +415,15 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
     if ('label' in part || part.k === 'dpad') {
       const gw = Math.max(10, Math.floor(pc.w / px));
       const round = part.k === 'round' || part.k === 'face' || part.k === 'dpad';
-      const s = round ? Math.min(gw, g) : gw;
+      const s = round ? Math.min(gw, pc.g) : gw;
+      const long = part.k === 'round' && gw > pc.g;
       const key =
         part.k === 'dpad'
           ? tex(`dpad_${part.dir}_${s}_${pale.toString(16)}`, (dn) => dpadPx(s, part.dir, pale, dn))
           : part.k === 'face'
             ? tex(`face_${part.label}_${s}`, (dn) => roundPx(s, PAD_COLOR[part.label], dn))
+            : long
+              ? tex(`pill_${gw}x${s}_${pale.toString(16)}`, (dn) => pillPx(gw, s, pale, dn))
             : part.k === 'round'
               ? tex(`round_${s}_${pale.toString(16)}`, (dn) => roundPx(s, pale, dn))
               : tex(`${part.k}_${s}x${g}_${hex}`, (dn) => capPx(s, g, color, part.k === 'wide', dn));
@@ -392,7 +434,7 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
     if (pc.img) c.add(pc.img);
     if (pc.text) {
       const cap = part.k === 'key' || part.k === 'wide';
-      const inner = pc.img ? (cap ? pc.img.displayWidth - 5 * px : pc.img.displayWidth * 0.84) : pc.w + 4;
+      const inner = pc.img ? (cap ? pc.img.displayWidth - 5 * px : pc.firm ? firmRoom(pc) : pc.img.displayWidth * 0.84) : pc.w + 4;
       boxTr(pc.text, inner);
       // Centro da face: acima da base e, na tecla, também da faixa de cor.
       pc.ty = pc.img ? Math.round((-(DROP + (cap ? 4 : 0)) * px) / 2) : 0;
@@ -402,7 +444,7 @@ export function inputArt(scene: Phaser.Scene, x: number, y: number, d: DeviceId,
   }
   // A mão e o mouse passam na frente das setas.
   for (const p of pieces) if (p.img && (p.part.k === 'hand' || p.part.k === 'mouse')) c.bringToTop(p.img);
-  c.setSize(Math.round(width), g * px);
+  c.setSize(Math.round(width), Math.max(...pieces.map((p) => p.g)) * px);
 
   // 4) Movimento: cada chamada cancela a anterior.
   let turn = 0;

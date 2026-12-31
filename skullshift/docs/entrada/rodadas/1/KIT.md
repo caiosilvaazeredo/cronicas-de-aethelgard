@@ -167,7 +167,26 @@ k.tap(2);                  // no instante do pulo; hold(900) para andar, defende
 - `inputCodes('...', 'run')` é vazio quando se corre com toque duplo.
 - **No dedo, `reserve` mostra a mão na caixa**: gestos não têm como guardar, só soltar.
 - Altura útil: 45 ou mais deitado; gestos, 72 ou mais. `RESERVA` pede 200 de largura para mostrar também a tecla de soltar.
+- Botão de toque com nome (PULA, PEGA) pede 11 px: cresce até 34 pixels de arte e, se o nome não couber no círculo, estica de lado. A letra só encolhe quando falta largura em `w`.
 - Cada `tap` ou `hold` cancela o anterior. Sem "Efeitos de movimento", a tecla ainda afunda, mas mão e mouse não andam.
+
+## `shape.ts`
+
+Caixa de cantos redondos no lugar de `Graphics` (que refaz as curvas a cada quadro e pesa no celular). Cartão, foco e placas já usam.
+
+```ts
+interface Layer { c: number; a?: number; in: [l, t, r, b]; r?: number | [tl, tr, br, bl]; h?: number }
+shape(scene, x, y, w, h, layers: Layer[]): Shape        // centrada; .draw(layers, w?, h?) troca o desenho
+plate(scene, x, y, w, h, color, radius, alpha?): Shape  // uma cor só
+```
+
+```ts
+const pill = plate(this, x, y, t.width + 40, 60, 0x10223a, 30);
+const ring = shape(this, x, y, 200, 80, [{ c: 0x1d1a2b, in: [0, 0, 0, 0], r: 20 }, { c: 0xffb000, in: [3, 3, 3, 3], r: 17 }]);
+```
+
+- `in` é a folga de cada lado até a borda da peça. As camadas pintam na ordem da lista.
+- Só o miolo estica: a textura é pequena e serve a qualquer tamanho. As que ninguém usa saem quando passam de 64; não precisa soltar nada.
 
 ## `entry.ts`
 

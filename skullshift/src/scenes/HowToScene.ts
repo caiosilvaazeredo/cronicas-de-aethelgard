@@ -16,6 +16,7 @@ import { footer, type FootBtn, type FootItem } from '../ui/footer';
 import { inputMode, PAD } from '../ui/hotkey';
 import { inputArt, inputCodes, inputParts, keyLabel, type InputArt, type MoveId } from '../ui/inputart';
 import { island, type Island } from '../ui/island';
+import { plate } from '../ui/shape';
 import { howtoStage, type Stage, type StageId } from './howtoStage';
 
 type Mode = 'story' | 'versus';
@@ -349,8 +350,8 @@ export class HowToScene extends Phaser.Scene {
     const head = size * (P ? 1.7 : 2);
     const pf = legible(P ? 36 : 20);
     const lines = this.more ? 3 : 2;
-    const ph = Math.round(pf * 1.24 * lines + 8);
-    const kh = P ? Math.min(two ? 250 : 170, h * (two ? 0.34 : 0.24)) : two ? (this.more ? 112 : 124) : this.more ? 84 : 96;
+    const ph = Math.round(pf * 1.24 * lines + (this.more && !P ? 14 : 8));
+    const kh = P ? Math.min(two ? 250 : 170, h * (two ? 0.34 : 0.24)) : two ? (this.more ? 112 : 124) : this.more ? 78 : 96;
     const pad = P ? 22 : 14;
     const sh = h - head - ph - kh - pad * 2;
     const T = -h / 2;
@@ -358,9 +359,9 @@ export class HowToScene extends Phaser.Scene {
     const stage = this.stage(id, 0, T + head + sh / 2, sw, sh);
     const ky = T + head + sh + pad * 0.9 + kh / 2;
     c.inner.add([this.title(id, 0, T + head / 2 + (P ? 6 : 4), size, w - (P ? 90 : 56)), stage.obj]);
-    const keys = this.keys(c, id, 0, ky, w - (P ? 50 : 28), kh);
+    const keys = this.keys(c, id, 0, ky, w - (P ? 50 : 20), kh);
     const say = this.phrase(id);
-    if (say) c.inner.add(this.words(say, 0, ky + kh / 2 + (h / 2 - ky - kh / 2 - 6) / 2, w - (P ? 50 : 26), ph, pf, 0.5));
+    if (say) c.inner.add(this.words(say, 0, ky + kh / 2 + (h / 2 - ky - kh / 2 - 6) / 2, w - (P ? 50 : 20), ph, pf, 0.5));
     this.shows.push({ id, card: c, stage, keys });
   }
 
@@ -384,9 +385,10 @@ export class HowToScene extends Phaser.Scene {
   private band(id: MoveId, x: number, y: number, w: number, h: number, i: number): void {
     const c = card(this, x, y, { w, h, delay: i * 40, act: () => this.play(this.shows.findIndex((s) => s.card === c)) });
     const two = this.hands.length > 1;
-    const sw = Math.min(two ? 340 : 400, Math.max(260, (h - 44) * 1.6));
+    const sw = Math.min(two ? 340 : 330, Math.max(260, (h - 44) * 1.6));
     const stage = this.stage(id, -w / 2 + 22 + sw / 2, 0, sw, h - 44);
-    const kw = two ? 390 : 330;
+    // A RESERVA junta dois botões: leva mais largura.
+    const kw = two || id === 'reserve' ? 390 : 330;
     const L = -w / 2 + 22 + sw + 28;
     const room = w / 2 - kw - 24 - L;
     const pf = legible(34);
@@ -395,7 +397,7 @@ export class HowToScene extends Phaser.Scene {
     const name = this.title(id, L, 0, size, room, 0);
     c.inner.add([stage.obj, name]);
     if (say) {
-      const t = this.words(say, L, 0, room, h - size * 1.3 - 44, pf, 0);
+      const t = this.words(say, L, 0, room, h - size * 1.3 - 30, pf, 0);
       const block = size * 1.25 + t.height;
       name.y = -block / 2 + size * 0.6;
       t.y = block / 2 - t.height / 2;
@@ -475,9 +477,7 @@ export class HowToScene extends Phaser.Scene {
       .text(0, 0, this.mode === 'versus' ? 'Derrube e corra para o lado dele.' : 'Um golpe derruba. Você também!', { fontFamily: BODY_FONT, fontSize: `${legible(P ? 40 : 24, 13)}px`, color: '#fff7dc' })
       .setOrigin(0.5);
     const [w, h] = [t.width + (P ? 80 : 48), t.height + (P ? 20 : 10)];
-    const g = this.add.graphics();
-    g.fillStyle(0x10223a).fillRoundedRect(-w / 2, -h / 2, w, h, h / 2);
-    this.note = this.add.container(W / 2, y, [g, t]);
+    this.note = this.add.container(W / 2, y, [plate(this, 0, 0, w, h, 0x10223a, h / 2), t]);
   }
 
   // ---------- saídas ----------

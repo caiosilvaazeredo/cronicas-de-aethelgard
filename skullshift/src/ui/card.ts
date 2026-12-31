@@ -5,6 +5,7 @@ import { boxTr } from '../i18n';
 import { tagPx, wrapFit } from './boxtext';
 import { playerBadge } from './devices';
 import { cssScale, legible, onFirstRender, restScale } from './fit';
+import { plate, shape, type Layer } from './shape';
 
 /**
  * Cartão e botão das telas de entrada: uma peça só, com os mesmos estados em todas (normal, foco,
@@ -71,8 +72,11 @@ export function card(scene: Phaser.Scene, x: number, y: number, o: CardOpts): Ca
   let down = false;
   let stripH = 0;
 
-  const under = scene.add.graphics();
-  const face = scene.add.graphics();
+  // As duas peças têm a mesma medida em todo estado: o cartão, 10 px em volta para a moldura, e a base.
+  const M = 10;
+  const piece = () => shape(scene, 0, BASE / 2, w + M * 2, h + M * 2 + BASE, []);
+  const under = piece();
+  const face = piece();
   const inner = scene.add.container(0, 0);
   const strip = scene.add.container(0, 0);
   const owners = scene.add.container(0, 0);
@@ -82,30 +86,21 @@ export function card(scene: Phaser.Scene, x: number, y: number, o: CardOpts): Ca
   const c = scene.add.container(x, y, [root]).setSize(w, h) as Card;
   c.inner = inner;
 
-  const box = (g: Phaser.GameObjects.Graphics, color: number, grow: number, dy = 0, tall = 0) =>
-    g.fillStyle(color).fillRoundedRect(-w / 2 - grow, -h / 2 - grow + dy, w + grow * 2, h + grow * 2 + tall, Math.max(4, r + grow));
+  const box = (c: number, grow: number, dy = 0, more = 0): Layer => ({
+    c,
+    in: [M - grow, M - grow + dy, M - grow, M + BASE - grow - dy - more],
+    r: Math.max(4, r + grow),
+  });
 
   const draw = () => {
     const [normal, lit, base] = FACE[off !== undefined ? 'off' : tone];
-    under.clear();
-    if (!down) {
-      box(under, focus ? INK : NAVY, focus ? 6 : 0, focus ? -4 : 0, focus ? BASE + 1 : BASE);
-      box(under, base, -LINE, BASE);
-    }
-    face.clear();
-    if (focus) {
-      // Três riscos (escuro, laranja, escuro): em preto e branco a moldura continua clara.
-      box(face, INK, 6);
-      box(face, FOCUS, 3);
-      box(face, INK, -LINE);
-      box(face, lit, -LINE - 3);
-    } else {
-      box(face, NAVY, 0);
-      box(face, normal, -LINE);
-    }
+    under.setVisible(!down);
+    under.draw([focus ? box(INK, 6, -4, BASE + 1) : box(NAVY, 0, 0, BASE), box(base, -LINE, BASE)]);
     // Luz do alto: um fio claro por dentro da borda de cima.
-    const inset = focus ? LINE + 3 : LINE;
-    face.fillStyle(0xffffff, 0.45).fillRect(-w / 2 + r, -h / 2 + inset, w - r * 2, LINE - 2);
+    const inset = M + (focus ? LINE + 3 : LINE);
+    const light: Layer = { c: 0xffffff, a: 0.45, in: [M + r, inset, M + r, 0], h: LINE - 2 };
+    // No foco, três riscos (escuro, laranja, escuro): em preto e branco a moldura continua clara.
+    face.draw(focus ? [box(INK, 6), box(FOCUS, 3), box(INK, -LINE), box(lit, -LINE - 3), light] : [box(NAVY, 0), box(normal, -LINE), light]);
   };
 
   const rest = () => (down ? BASE - 2 : focus && settings().motionFx ? -4 : 0);
@@ -165,12 +160,9 @@ export function card(scene: Phaser.Scene, x: number, y: number, o: CardOpts): Ca
     const t = scene.add.text(0, 0, off, { fontFamily: BODY_FONT, fontSize: `${legible(20)}px`, color: '#fff7dc', align: 'center' }).setOrigin(0.5);
     wrapFit(t, w - 28, Math.min(h * 0.42, legible(20) * 2.7));
     stripH = Math.ceil(t.height + 12);
-    const g = scene.add.graphics();
-    const sy = h / 2 - LINE - stripH;
     const rr = Math.max(2, r - LINE);
-    g.fillStyle(NAVY).fillRoundedRect(-w / 2 + LINE, sy, w - LINE * 2, stripH, { tl: 0, tr: 0, bl: rr, br: rr });
-    t.y = sy + stripH / 2;
-    strip.add([g, t]);
+    t.y = h / 2 - LINE - stripH / 2;
+    strip.add([shape(scene, 0, t.y, w - LINE * 2, stripH, [{ c: NAVY, in: [0, 0, 0, 0], r: [0, 0, rr, rr] }]), t]);
   };
 
   c.setFocus = (on) => {
@@ -211,10 +203,8 @@ export function card(scene: Phaser.Scene, x: number, y: number, o: CardOpts): Ca
       boxTr(t, Math.min(room, tall ? 330 : 190) - 22);
       const [tw, th] = [t.width + 22, br * 2 - 4];
       const tx = right + br - tw / 2 - 2;
-      const g = scene.add.graphics();
-      g.fillStyle(INK).fillRoundedRect(tx - tw / 2, 7 - h / 2 - th / 2, tw, th, 9);
       t.setPosition(tx, 6 - h / 2);
-      owners.add([g, t]);
+      owners.add([plate(scene, tx, 7 - h / 2, tw, th, INK, 9), t]);
     }
     return c;
   };

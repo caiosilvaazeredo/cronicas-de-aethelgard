@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { connectedPads } from '../game/controls';
 import { sfx } from '../game/settings';
 import { inputMode, setInputMode } from './hotkey';
+import { shape, type Shape } from './shape';
 
 /** Um foco só para as telas de entrada: teclado, controle e mouse andam pelos mesmos itens. */
 export interface FocusItem {
@@ -76,16 +77,16 @@ function boxOf(o: Focusable): Box | null {
   return { x: m ? m.tx : o.x, y: m ? m.ty : o.y, w: (o.width || 1) * s, h: (o.height || 1) * s };
 }
 
-const rings = new WeakMap<Focusable, Phaser.GameObjects.Graphics>();
+const rings = new WeakMap<Focusable, Shape>();
 /** Foco em algo que não é cartão (pillButton): a mesma moldura, por fora. */
 function ring(o: Focusable, on: boolean): void {
   let g = rings.get(o);
   if (!g?.scene) {
     if (!on) return;
-    g = o.scene.add.graphics();
-    const [w, h] = [o.width, o.height];
-    g.fillStyle(0x1d1a2b).fillRoundedRect(-w / 2 - 13, -h / 2 - 8, w + 26, h + 24, 23);
-    g.fillStyle(0xffb000).fillRoundedRect(-w / 2 - 10, -h / 2 - 5, w + 20, h + 18, 20);
+    g = shape(o.scene, 0, 4, o.width + 26, o.height + 24, [
+      { c: 0x1d1a2b, in: [0, 0, 0, 0], r: 23 },
+      { c: 0xffb000, in: [3, 3, 3, 3], r: 20 },
+    ]);
     o.addAt(g, 0);
     rings.set(o, g);
   }

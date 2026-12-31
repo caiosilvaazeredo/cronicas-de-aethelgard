@@ -21,6 +21,39 @@ export interface Island {
 
 type Spot = [x: number, key: string, scale: number, flip?: boolean];
 
+/**
+ * As montanhas, assadas uma vez: são milhares de retângulos, caros de refazer a cada quadro. Um ponto
+ * da textura é um pixel da arte (2x2 na tela); no máximo quatro texturas (deitado e em pé, linha par ou ímpar).
+ */
+function mountains(scene: Phaser.Scene, baseY: number, seed: number): Phaser.GameObjects.Image {
+  baseY = Math.round(baseY);
+  const odd = Math.abs(baseY % 2);
+  const key = `ui_far_${seed}_${odd}`;
+  if (!scene.textures.exists(key)) {
+    const rects: Array<[x: number, y: number, w: number, h: number, c: number]> = [];
+    let c = 0;
+    const pen = {
+      fillStyle: (v: number) => ((c = v), pen),
+      fillRect: (x: number, y: number, w: number, h: number) => (rects.push([x, y, w, h, c]), pen),
+    };
+    drawMountains(pen as unknown as Phaser.GameObjects.Graphics, -120, W + 120, odd, seed, [0x6f9fc8, 0x9cc4e4, 0x527aa6]);
+    const [x0, y0] = [Math.min(...rects.map((r) => r[0])), Math.min(...rects.map((r) => r[1]))];
+    const [x1, y1] = [Math.max(...rects.map((r) => r[0] + r[2])), Math.max(...rects.map((r) => r[1] + r[3]))];
+    const tex = scene.textures.createCanvas(key, (x1 - x0) / 2, (y1 - y0) / 2)!;
+    const ctx = tex.getContext();
+    for (const [x, y, w, h, color] of rects) {
+      ctx.fillStyle = `#${color.toString(16).padStart(6, '0')}`;
+      ctx.fillRect((x - x0) / 2, (y - y0) / 2, w / 2, h / 2);
+    }
+    tex.refresh();
+    spots.set(key, [x0, y0 - odd]);
+  }
+  const [x, y] = spots.get(key)!;
+  return scene.add.image(x, baseY + y, key).setOrigin(0).setScale(2);
+}
+/** Canto de cima à esquerda de cada textura das montanhas, contado da linha da base. */
+const spots = new Map<string, [x: number, y: number]>();
+
 export function island(scene: Phaser.Scene, o: { title?: string; live?: boolean; ground?: number } = {}): Island {
   const P = VIEW.portrait;
   const HH = scene.scale.height;
@@ -68,8 +101,7 @@ export function island(scene: Phaser.Scene, o: { title?: string; live?: boolean;
       foam.tilePositionY = Math.round(Math.sin(t / 560) * 1.5) * 2;
     });
 
-  const far = at(1.2, scene.add.graphics().setAlpha(0.55));
-  drawMountains(far, -120, W + 120, gy + 40, P ? 29 : 31, [0x6f9fc8, 0x9cc4e4, 0x527aa6]);
+  at(1.2, mountains(scene, gy + 40, P ? 29 : 31).setAlpha(0.55));
 
   const S = P ? 2 : 1;
   // Assentados na grama: a base do desenho na linha do chão, com sombra embaixo.

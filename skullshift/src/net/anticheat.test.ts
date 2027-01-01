@@ -64,7 +64,7 @@ describe('partidas honestas: nenhuma prova forte', () => {
       let frames = 0;
       const softKinds = new Set<string>();
       for (let i = 0; i < N; i++) {
-        const o = await play({ ...lab, seed: i + 1, secs: 90, replayAfterEnd: i % 2 === 0 });
+        const o = await play({ ...lab, seed: i + 1, secs: lab.devs?.some((d) => (d.tick ?? 0) >= 200) ? 300 : 90, replayAfterEnd: i % 2 === 0 });
         expect(o.started).toEqual([true, true]);
         frames += o.frames;
         for (const s of [0, 1] as const) {
@@ -74,6 +74,7 @@ describe('partidas honestas: nenhuma prova forte', () => {
           w.forEach((x) => softKinds.add(`${x.kind}:${x.note ?? ''}`));
         }
         if (o.guards.every((g) => g!.confirmed === 'ok')) ok++;
+        expect(o.guards.some((g) => g!.confirmed === 'no')).toBe(false);
       }
       rows.push(`${name} | ${N} partidas | ${frames} quadros | provas falsas ${bad} | sinais ${soft}/${2 * N} ${[...softKinds].join(', ')} | resultado confirmado ${ok}`);
       expect(bad).toBe(0);

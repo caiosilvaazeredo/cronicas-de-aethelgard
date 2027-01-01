@@ -275,6 +275,8 @@ export interface HauntDef {
   candles?: Array<{ screen: number; tile: number; h?: number; big?: boolean }>;
   /** Fase no escuro: só se enxerga perto de luz. */
   dark?: boolean;
+  /** O escuro só começa neste cenário (padrão: a fase inteira). */
+  darkFrom?: number;
   /** Tochas no lugar das velas (caverna escura). */
   torches?: boolean;
 }

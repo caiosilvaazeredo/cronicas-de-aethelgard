@@ -1,5 +1,5 @@
 /**
- * Fases do modo coop "O Elo Partido" (v1): três fases + a arena do Troll do Vau.
+ * Fases do modo coop "O Elo Partido" (v1): quatro fases + a arena do Troll do Vau.
  * Documentação de desenho: docs/coop/FASES.md. Regras: docs/coop/MECANICAS.md. Visão: docs/coop/GDD-COOP.md.
  *
  * Mesmo formato `LevelDef` de level.ts (ids com prefixo `coop_`), só com peças que o jogo já tem:
@@ -20,7 +20,7 @@
  *    a arrancada do Pico (+180 px por arrancada no ar) passa de qualquer vão: regra, não fase (FASES §6.10);
  *  - nada de galho a menos de 8 tiles de um portão da dupla (do galho, a parada de mão passaria por cima).
  *
- * Toda fase de 1 a 3 é um quebra-cabeça (`puzzle`): termina na porta com a chave e tem os três presentes
+ * Toda fase de 1 a 4 é um quebra-cabeça (`puzzle`): termina na porta com a chave e tem os três presentes
  * em lugares que **só a dupla alcança** (degrau). Cada ponto de dupla tem uma alternativa mais lenta
  * (ver `COOP_LEVEL_META[id].points[].slow`), como pede MECANICAS.md (C4).
  */
@@ -29,7 +29,7 @@ import type { ItemId, EnemyId } from './characters';
 import type { Track } from './music';
 
 /** Ids das fases do coop (iguais a `COOP_LEVEL_IDS` de src/data/coop.ts). */
-export type CoopLevelKey = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
+export type CoopLevelKey = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_4' | 'coop_boss';
 
 // ---------------------------------------------------------------------------------------------
 // coop_1 — A Toca da Fronteira (ensina: passe de forma, degrau, reanimar)
@@ -318,6 +318,108 @@ export const COOP_LEVEL_3: LevelDef = {
 };
 
 // ---------------------------------------------------------------------------------------------
+// coop_4 — A Fenda sem Lua (ensina: asas sobre o abismo, tocha no escuro; junta as duas)
+// ---------------------------------------------------------------------------------------------
+
+export const COOP_LEVEL_4: LevelDef = {
+  id: 'coop_4',
+  name: 'A Fenda sem Lua',
+  intro: 'Um voa, o outro ilumina. Nenhum dos dois atravessa a fenda sem o outro.',
+  theme: 'cave',
+  tiles: 'tiles_mine',
+  winText: 'A fenda ficou para trás. A tocha é dos dois.',
+  screens: [
+    // 0 · KI: pegar as asas sem perigo. Vão curto (4 tiles: dá para pular ou voar). Presente no galho (degrau).
+    {
+      segments: [[0, 12, 0], [16, 4, 0]],
+      floats: [[5, 2, 3.5]],
+      deco: [[1, 'dead_tree'], [8, 'rock1'], [18, 'rock2']],
+      enemies: [[10, 'bat']],
+      sign: [3, 'MORCEGO: pule e\nsegure PULAR para\nvoar.'],
+    },
+    // 1 · SHŌ: o abismo de 10 tiles (o pique com pulo duplo não passa). Quem tem as asas voa, pousa e as joga de
+    // volta. Lenta: a alavanca do lado de lá acende pedras azuis, e quem ficou atravessa pulando.
+    {
+      segments: [[0, 5, 0], [15, 5, 0]],
+      deco: [[1, 'rock2'], [19, 'bones']],
+      enemies: [[4, 'bat']],
+      sign: [2, 'Um voa. POUSE do lado\nde lá e só então\nPASSE as asas.'],
+    },
+    // 2 · SHŌ: o breu. O goblin da tocha é a única luz (tile 9: a mais de 520 px da divisa, para não ir atrás de quem
+    // ainda está no cenário 1). Quem tem a tocha ilumina os vãos do outro e a joga adiante.
+    // Lenta: as tochas apagadas do caminho acendem ao encostar. Presente no alto, que só a luz da tocha mostra.
+    {
+      segments: [[0, 11, 0], [13, 2, 0], [17, 3, 0]],
+      floats: [[13, 2, 3.5]],
+      deco: [[19, 'bones']],
+      enemies: [[9, 'torchgob']],
+      sign: [2, 'BREU! Um ilumina, o\noutro anda. Depois\nPASSE a TOCHA.'],
+    },
+    // 3 · TEN: a grade separa a dupla, e a luz passa por ela. Quem segura a placa joga a tocha para quem está do
+    // lado de lá, que ainda tem um vão antes da outra placa. Lenta: placa do fundo (tile 3) e tocha de parede.
+    {
+      segments: [[0, 13, 0], [15, 5, 0]],
+      deco: [[1, 'rock1'], [19, 'rock2']],
+      enemies: [[18, 'spider_jumper']],
+      sign: [5, 'A luz passa pela\ngrade: um segura, o\noutro PEGA a TOCHA.'],
+    },
+    // 4 · KETSU: os dois juntos. A chave fica num pilar no meio do abismo: a tocha na beira a mostra, as asas a
+    // buscam e sobem ao outro lado (h3,5: nem o pulo duplo sobe). As asas voltam; depois, a porta da dupla.
+    {
+      segments: [[0, 5, 0], [8, 1, 0], [12, 8, 3.5]],
+      deco: [[0, 'bones']],
+      storyItems: [[2, 'torch'], [3, 'wing']],
+      sign: [1, 'A TOCHA mostra a\nCHAVE no pilar.\nAs ASAS a levam.'],
+    },
+  ],
+  // Só visual (a regra não lê a luz): escuro do cenário 2 em diante e tochas de parede que acendem ao encostar.
+  haunt: {
+    dark: true,
+    darkFrom: 2,
+    torches: true,
+    candles: [
+      { screen: 2, tile: 6 },
+      { screen: 2, tile: 13 },
+      { screen: 2, tile: 18 },
+      { screen: 3, tile: 1 },
+      { screen: 3, tile: 12 },
+      { screen: 3, tile: 17 },
+      { screen: 4, tile: 4 },
+      { screen: 4, tile: 12, h: 3.5 },
+      { screen: 4, tile: 17, h: 3.5 },
+    ],
+  },
+  puzzle: {
+    key: [4, 8, 0],
+    door: [4, 18, 3.5],
+    gifts: [
+      [0, 5, 4.5],
+      [1, 10, 4.5],
+      [2, 13, 4.5],
+    ],
+    switches: [[1, 18, 0]],
+    blocks: [
+      [1, 7, 0, 'blue'],
+      [1, 10, 0, 'blue'],
+      [1, 13, 0, 'blue'],
+    ],
+    gates: [
+      [3, 10, 0, 5, 'g3'],
+      [4, 15, 3.5, 5, 'g4'],
+    ],
+    plates: [
+      [3, 8, 0, 'g3'],
+      [3, 3, 0, 'g3'],
+      [3, 16, 0, 'g3'],
+      [4, 13, 3.5, 'g4'],
+      [4, 16, 3.5, 'g4'],
+    ],
+  },
+  storyStart: [0, 2],
+  versusStart: [3, 16],
+};
+
+// ---------------------------------------------------------------------------------------------
 // coop_boss — O Troll do Vau (arena da v1)
 // ---------------------------------------------------------------------------------------------
 
@@ -354,7 +456,7 @@ export const COOP_LEVEL_BOSS: LevelDef = {
 };
 
 /** Fases do coop na ordem do mapa. */
-export const COOP_LEVELS: LevelDef[] = [COOP_LEVEL_1, COOP_LEVEL_2, COOP_LEVEL_3, COOP_LEVEL_BOSS];
+export const COOP_LEVELS: LevelDef[] = [COOP_LEVEL_1, COOP_LEVEL_2, COOP_LEVEL_3, COOP_LEVEL_4, COOP_LEVEL_BOSS];
 
 // ---------------------------------------------------------------------------------------------
 // Metadados de dupla (para a cena do coop, os robôs do testador e o revisor)
@@ -560,6 +662,72 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
     maxS: 320,
     vision: [3, 14],
   },
+  coop_4: {
+    id: 'coop_4',
+    starts: [1, 3],
+    arc: { ki: [0], sho: [1, 2], ten: [3], ketsu: [4] },
+    teaches: 'Asas sobre o abismo (quem voa pousa e devolve a forma) e tocha no escuro (a luz troca de mão).',
+    twist: 'A grade separa a dupla, mas não a luz: a tocha passa por ela. No fim, um ilumina para o outro voar.',
+    points: [
+      {
+        id: 'c4_abismo',
+        kind: 'passe',
+        screen: 1,
+        fast: 'Abismo de 10 tiles: o morcego voa, pousa e joga as asas de volta; o outro voa.',
+        slow: 'A alavanca do lado de lá (tile 18) acende três pedras azuis sobre o abismo; se as asas sumirem, reaparecem no tile 2.',
+        slowCostS: [5, 15],
+        exitLine: 15,
+        mandatoryPass: true,
+      },
+      {
+        id: 'c4_breu',
+        kind: 'passe',
+        screen: 2,
+        fast: 'Quem tem a tocha (luz de 300 px) fica e ilumina; o outro atravessa os vãos e recebe a tocha para iluminar a volta.',
+        slow: 'Cada um enxerga 140 px em volta; as tochas de parede (tiles 6, 13 e 18) acendem ao encostar e ficam acesas.',
+        slowCostS: [5, 15],
+        exitLine: 17,
+      },
+      {
+        id: 'c4_grade',
+        kind: 'segura_porta',
+        screen: 3,
+        fast: 'Um segura a placa do tile 8 e joga a tocha pela grade; o outro cruza o vão no claro e pisa a do tile 16.',
+        slow: 'Placa do tile 3 e as tochas de parede dos tiles 12 e 17, sem passe nenhum.',
+        slowCostS: [5, 15],
+        exitLine: 15,
+      },
+      {
+        id: 'c4_chave',
+        kind: 'passe',
+        screen: 4,
+        fast: 'A tocha na beira mostra a chave no pilar; o morcego a leva ao alto (h3,5) e joga as asas de volta; o outro voa.',
+        slow: 'As asas que se perdem reaparecem nos dois lados; a tocha de parede da beira (tile 4) também mostra o pilar.',
+        slowCostS: [5, 20],
+        exitLine: 12,
+        mandatoryPass: true,
+      },
+      {
+        id: 'c4_porta',
+        kind: 'botao_duplo',
+        screen: 4,
+        fast: 'Placa do tile 13 para um, do tile 16 para o outro; chave na porta do tile 18.',
+        slow: 'Sem perigo nenhum no alto: a dupla troca de lugar com calma.',
+        slowCostS: [0, 5],
+        exitLine: 15,
+      },
+    ],
+    formSources: [
+      { at: [1, 2, 0], item: 'wing' },
+      { at: [2, 4, 0], item: 'torch' },
+      { at: [3, 5, 0], item: 'torch' },
+      { at: [4, 2, 0], item: 'torch' },
+      { at: [4, 3, 0], item: 'wing' },
+      { at: [4, 14, 3.5], item: 'wing' },
+    ],
+    parS: 160,
+    maxS: 320,
+  },
   coop_boss: {
     id: 'coop_boss',
     starts: [1, 3],
@@ -584,7 +752,7 @@ export const COOP_LEVEL_META: Record<CoopLevelKey, CoopLevelMeta> = {
 };
 
 /** Trilha de cada fase do coop (a GameScene lê no modo coop; a luta do troll troca para 'boss'). */
-export const COOP_MUSIC: Record<CoopLevelKey, Track> = { coop_1: 'minas', coop_2: 'lagoa', coop_3: 'minas', coop_boss: 'mare' };
+export const COOP_MUSIC: Record<CoopLevelKey, Track> = { coop_1: 'minas', coop_2: 'lagoa', coop_3: 'minas', coop_4: 'minas', coop_boss: 'mare' };
 
 /** O chefe da v1 (o `coopboss.ts` lê daqui onde entra e para onde olha). */
 export const COOP_BOSS: { level: CoopLevelKey; screen: number; char: EnemyId; tile: number; facing: 1 | -1; playerTiles: [number, number] } = {

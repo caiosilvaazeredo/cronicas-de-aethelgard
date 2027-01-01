@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { DESYNC_KEY, NetSession, waitStage, type DesyncRelay, type Transport } from './session';
+import { DESYNC_KEY, listen, NetSession, waitStage, type DesyncRelay, type Transport } from './session';
+import { SUM_KEEP } from './lockstep';
 import { STEP_MS } from './stepper';
 
 function fakeTransport() {
@@ -191,5 +192,64 @@ describe('borda repetida e pacotes (V5, V9)', () => {
     }
     expect(s.flushes).toBeLessThanOrEqual(61);
     expect(s.flushes).toBeGreaterThanOrEqual(55);
+  });
+});
+
+describe('memória da sessão (TEC-12, TEC-13)', () => {
+  it('listen: o Off tira só o próprio ouvinte, e uma vez só', () => {
+    const list: Array<() => void> = [];
+    const cb = () => undefined;
+    const off = listen(list, cb);
+    listen(list, cb);
+    off();
+    off();
+    expect(list).toEqual([cb]);
+  });
+
+  it('10 recomeços de 900 quadros na mesma sessão: sums, detail e ouvintes não crescem', () => {
+    const { a, b, pump } = linked((_s, f) => f);
+    const max = SUM_KEEP / 30;
+    for (let k = 1; k <= 10; k++) {
+      // Cada carga da cena ouve e, no 'shutdown', desliga (como a GameScene.startNet).
+      const offs = [a, b].flatMap((x) => [x.ses.onClose(() => undefined), x.ses.onDesync(() => undefined)]);
+      while (a.ses.lock.frame < 900 * k) (a.step(), b.step(), pump());
+      for (const x of [a, b]) {
+        const z = x.ses.sizes;
+        expect(z).toMatchObject({ close: 1, desync: 1, applied: 0 });
+        expect(z.sums).toBeGreaterThan(max - 2);
+        expect(z.sums).toBeLessThanOrEqual(max);
+        expect(z.detail).toBe(z.sums);
+      }
+      offs.forEach((off) => off());
+    }
+    expect(a.ses.sizes).toMatchObject({ close: 0, desync: 0 });
+    expect(a.ses.desyncs).toEqual([]);
+    // Os que ficam são os últimos.
+    expect(Math.min(...Object.keys(a.ses.sums).map(Number))).toBeGreaterThan(a.ses.lock.frame - SUM_KEEP - 30);
+  });
+
+  it('depuração: com keepAll (ou debugEvery) guarda tudo', () => {
+    const { a, b, pump } = linked((_s, f) => f);
+    expect(a.ses.keepAll).toBe(false);
+    a.ses.keepAll = true;
+    while (a.ses.lock.frame < 3000) (a.step(), b.step(), pump());
+    expect(a.ses.sizes.sums).toBe(100);
+    expect(a.ses.sizes.detail).toBe(100);
+    expect(b.ses.sizes.sums).toBeLessThanOrEqual(SUM_KEEP / 30);
+    expect(new NetSession({ ...match(1), debugEvery: 1 }, fakeTransport().t).keepAll).toBe(true);
+  });
+
+  it('o "amigo saiu" da sessão chega uma vez a quem ouve, e quem desligou não recebe', () => {
+    let gone = () => {};
+    const s = new NetSession(match(5), { ...fakeTransport().t, onClose: (cb) => void (gone = cb) });
+    const seen: string[] = [];
+    const off = s.onClose(() => seen.push('velha'));
+    // Desligar no meio do aviso não pula o próximo.
+    const offB = s.onClose(() => (seen.push('nova'), offB()));
+    s.onClose(() => seen.push('outra'));
+    off();
+    gone();
+    expect(s.closed).toBe(true);
+    expect(seen).toEqual(['nova', 'outra']);
   });
 });

@@ -17,6 +17,8 @@ export interface SignalStore {
   /** O valor agora e a cada mudança. */
   onValue<T>(path: string, cb: (value: T | null) => void): () => void;
   remove(path: string): Promise<void>;
-  /** Apaga o caminho se este jogador cair (feito pelo servidor do Firebase). */
-  removeOnDisconnect(path: string): void;
+  /** Apaga o caminho se este jogador cair (feito pelo servidor do Firebase). Devolve a função que desarma. */
+  removeOnDisconnect(path: string): Promise<() => void>;
+  /** A hora do servidor, para gravar (no Firebase, uma marca que ele troca pela hora: o relógio do aparelho pode estar errado). */
+  stamp(): unknown;
 }

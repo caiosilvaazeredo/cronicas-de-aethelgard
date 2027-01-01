@@ -7,7 +7,7 @@ import { COOP_START, coopCast, coopDef, coopIdAt, coopIndex, isCoopIndex } from 
 import { COOP_LEVEL_IDS } from '../data/coop';
 
 describe('coopslot', () => {
-  it('põe as 4 fases do coop no fim de LEVELS, secretas, na ordem dos ids', () => {
+  it('põe as 5 fases do coop no fim de LEVELS, secretas, na ordem dos ids', () => {
     expect(COOP_START).toBe(2);
     expect(LEVELS.slice(2).map((l) => l.id)).toEqual(COOP_LEVEL_IDS);
     expect(LEVELS.slice(2).every((l) => l.secret)).toBe(true);

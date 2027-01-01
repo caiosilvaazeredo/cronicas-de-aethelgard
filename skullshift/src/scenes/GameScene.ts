@@ -963,6 +963,37 @@ export class GameScene extends Phaser.Scene {
     if (def.field) this.field = new FieldSystem({ scene: this, level: this.level, player: () => this.players[0], players: all, killPlayer: kill, popText: pop }, def.field);
     if (def.sea) this.sea = new SeaSystem({ scene: this, level: this.level, player: () => this.players[0], players: all, killPlayer: kill, popText: pop }, def.sea);
     if (def.winds) this.setupWinds(def.winds);
+    if (def.haunt)
+      // No coop a HauntSystem serve à escuridão e às tochas/velas (só desenho): portas e alavancas dela são da história.
+      this.haunt = new HauntSystem(
+        {
+          scene: this,
+          level: this.level,
+          player: () => this.players[0],
+          players: all,
+          pickLabel: () => pickLabel(this.devices[0]),
+          moveTo: () => undefined,
+          win: () => this.coop?.win(),
+          popText: pop,
+          lights: () => this.coopLights(),
+          foes: () => this.enemies.filter((e) => e.f.alive).map((e) => ({ x: e.f.x, feet: e.f.feet })),
+          foeShots: () => this.projectiles.filter((p) => p.sprite.active && !p.owner.isPlayer).map((p) => ({ x: p.sprite.x, y: p.sprite.y })),
+        },
+        def.haunt,
+      );
+  }
+
+  /** Coop no escuro: goblins-tocha, tocha no chão ou no ar, e o osso-balão de quem caiu (o parceiro precisa achar). */
+  private coopLights(): Array<{ x: number; y: number; r?: number }> {
+    const s = this.coop?.state;
+    const out: Array<{ x: number; y: number; r?: number }> = [];
+    for (const e of this.enemies) if (e.f.alive && (e.f.def.base ?? e.f.def.id) === 'torchgob') out.push({ x: e.f.x, y: e.f.feet - 50 });
+    for (const it of this.items) if (it.active) out.push({ x: it.sprite.x, y: it.sprite.y, r: it.kind === 'torch' ? 130 : 60 });
+    if (s?.pass) out.push({ x: s.pass.x, y: s.pass.y, r: baseOf(CHARS[s.pass.form as CharId]) === 'torchgob' ? 200 : 70 });
+    for (const b of s?.balloons ?? []) if (b) out.push({ x: b.x, y: b.y, r: 90 });
+    const key = (this.puzzle as unknown as { key?: { x: number; y: number; visible?: boolean } } | undefined)?.key;
+    if (key && key.visible !== false) out.push({ x: key.x, y: key.y, r: 46 });
+    return out;
   }
 
   /** O que o diretor do coop usa da cena (coopscene.ts, CoopHost). */
@@ -997,6 +1028,14 @@ export class GameScene extends Phaser.Scene {
         return gs
           .filter((g) => (g.zone.body as Phaser.Physics.Arcade.StaticBody | null)?.enable)
           .map((g) => ({ x1: g.x - TILE / 2, x2: g.x + TILE / 2, top: g.top, bottom: g.top + g.height * TILE }));
+      },
+      lever: () => (this.puzzle as unknown as { active?: string } | undefined)?.active,
+      shotIn: (pi, box) => {
+        const p = this.projectiles.find((q) => q.sprite.active && q.life > 0 && q.owner === this.players[pi] && overlap(projBox(q), box));
+        if (!p) return false;
+        p.life = 0;
+        this.sparks(p.sprite.x, p.sprite.y);
+        return true;
       },
       solidAt: (x, y) => levelSolidAt(solid, x, y),
       deathY: () => this.level.deathY,
@@ -1183,12 +1222,12 @@ export class GameScene extends Phaser.Scene {
     };
     match.done(net.lock.frame);
     const timer = window.setTimeout(decide, 15000);
-    match.onPeerDone(decide);
+    const offs = [match.onPeerDone(decide)];
     // O amigo já tinha saído (a fase terminou aqui com os comandos que já tinham chegado).
     if (match.peerLeft) decide();
-    match.onMismatch(() => mine() && draw());
+    offs.push(match.onMismatch(() => mine() && draw()));
     // MP R3 V6: redesenha quando o amigo pede a próxima.
-    match.onPeerRematch(() => mine() && draw());
+    offs.push(match.onPeerRematch(() => mine() && draw()));
     // O amigo saiu: ninguém mais a esperar (só sobra o MAPA).
     this.coopEndRefresh = () => (stage === 'wait' ? decide() : draw());
     main.setInteractive({ useHandCursor: true }).on('pointerdown', goNext);
@@ -1202,6 +1241,7 @@ export class GameScene extends Phaser.Scene {
     this.input.gamepad?.on('down', pad);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.clearTimeout(timer);
+      offs.forEach((off) => off());
       this.coopEndRefresh = undefined;
       this.events.off('coop-next', goNext);
       this.events.off('coop-map', goMap);
@@ -1362,7 +1402,7 @@ export class GameScene extends Phaser.Scene {
         // Coop: lido SEMPRE (o caído guia o balão); o golpe de quem reanima o parceiro não "vaza".
         const raw = this.controllers[i].read();
         this.coop.noteInput(i, raw);
-        p.intent = !p.alive ? emptyIntent() : this.coop.suppress(i) ? { ...raw, attack: false } : raw;
+        p.intent = !p.alive || this.coop.held(i) ? emptyIntent() : this.coop.suppress(i) ? { ...raw, attack: false } : raw;
       } else p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
       if (i === 0) this.napCheck(p, this.time.now);
       // Corrida e tiro: ATACAR dispara ossos em vez do golpe corpo a corpo.
@@ -4478,7 +4518,7 @@ export class GameScene extends Phaser.Scene {
       this.ui?.banner(title, 2600, sub);
       window.setTimeout(() => mineNow() && leaveOnline(this), 2800);
     };
-    net.onClose(() => {
+    const closed = () => {
       if (!mineNow()) return;
       if (this.coop) {
         // Coop (V4): já venceu aqui → só sobra o MAPA; o outro terminou e os comandos dele até o fim já
@@ -4502,11 +4542,16 @@ export class GameScene extends Phaser.Scene {
       // MP R3 V3: caiu depois de sair da tela do jogo (aba escondida, menu): também é W.O.
       else if (currentOnline()?.leftReason === 'drop' && currentOnline()?.peerAway) end('VITÓRIA POR W.O.!', trf('{0} saiu da tela do jogo', peer));
       else end('O AMIGO CAIU', 'a conexão caiu · partida sem resultado');
-    });
+    };
+    const offs = [net.onClose(closed)];
+    // Saiu enquanto esta fase carregava: o aviso já passou, e a faixa diria "ainda está carregando" por 30 s.
+    if (net.closed) window.setTimeout(closed, 300);
     // Rastro da divergência (V7): guarda os dois detalhes no aparelho (o do outro chega pelo canal de controle).
     net.traceDesyncs({ build: GAME_BUILD, mode: this.mode, level: this.coopArgs?.level ?? this.levelIndex }, currentOnline()?.desyncRelay());
     // Divergiu: ninguém vence. Depois do fim, o resultado já mostrado continua valendo.
-    net.onDesync(() => !this.ended && end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence'));
+    offs.push(net.onDesync(() => !this.ended && end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence')));
+    // O recomeço do coop usa a mesma sessão: a cena velha sai das listas (TEC-12).
+    this.events.once('shutdown', () => offs.forEach((off) => off()));
   }
 
   /** Carga da cena online (sobe a cada startNet): os avisos de uma carga anterior não valem mais. */
@@ -4531,7 +4576,8 @@ export class GameScene extends Phaser.Scene {
     const poll = window.setInterval(() => {
       if (!mineNow() || net.closed) return window.clearInterval(poll);
       if (this.ended) return;
-      const gone = net.waitingMs > COOP_PEER_GONE_MS;
+      // Ainda carregando a fase não é sumiço: a faixa da UIScene já diz.
+      const gone = net.waitingMs > COOP_PEER_GONE_MS && !net.peerLoading;
       if (gone && !bubble) {
         const p = this.players[me];
         bubble = new SpeechBubble(this, () => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: this.cameras.main.worldView.centerX, y: 200 }), COOP_ONLINE_LINES.drop[who], COOP_SPEAKER_NAME[who], PLAYER_TINT[me]);
@@ -4891,7 +4937,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private checkGoal(): void {
-    if (LEVELS[this.levelIndex].haunt) return; // casa assombrada: só pela porta de saída
+    if (LEVELS[this.levelIndex].haunt && !this.coop) return; // casa assombrada: só pela porta de saída
     if (this.mode === 'story' && LEVELS[this.levelIndex].boss) return; // vence derrotando o chefe
     if (this.shmup) return; // voo: vence quando a rolagem termina
     if (this.puzzle || this.mausoleum) return; // chave e porta / mausoléu: vitória própria

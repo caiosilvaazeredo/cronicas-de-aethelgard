@@ -10,7 +10,8 @@ import type { CoopDifficulty } from './coop';
  * - Sem `localStorage` (ou gravação recusada: sem espaço, navegador bloqueando) vale a reserva em memória
  *   enquanto a página estiver aberta, como em progress.ts (reescrito aqui para não depender das funções
  *   privadas de lá). O aviso de save falho é o mesmo (`storageFailed`).
- * - Liberação: `coop_1` sempre; cada fase libera a seguinte (`coop_boss` depois de `coop_3`).
+ * - Liberação: `coop_1` sempre; cada fase libera a seguinte; `coop_3` libera `coop_4` e também o `coop_boss` (quem já
+ *   tinha o troll aberto antes de a fase 4 existir não o perde).
  * - Online: os dois aparelhos chamam markCoopDone, cada um no próprio save (a cena decide); este arquivo não sabe de rede.
  */
 
@@ -130,10 +131,11 @@ export function markCoopGift(id: CoopLevelId, i: number): void {
   saveCoop({ ...s, gifts: { ...s.gifts, [id]: [...(s.gifts?.[id] ?? []), i] } });
 }
 
-/** coop_1 sempre aberta; as outras quando a anterior (na ordem de COOP_LEVEL_IDS) foi vencida. */
+/** coop_1 sempre aberta; as outras quando a anterior (na ordem de COOP_LEVEL_IDS) foi vencida; o troll, já depois de coop_3. */
 export function coopUnlocked(id: CoopLevelId, s: CoopSave = loadCoop()): boolean {
   const i = COOP_LEVEL_IDS.indexOf(id);
   if (i < 0) return false;
+  if (id === 'coop_boss' && s.done.includes('coop_3')) return true;
   return i === 0 || s.done.includes(COOP_LEVEL_IDS[i - 1]) || s.done.includes(id);
 }
 

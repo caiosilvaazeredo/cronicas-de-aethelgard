@@ -582,41 +582,105 @@ function makeVision(scene: Phaser.Scene): void {
   p.toTexture(scene, 'coop_vision', 2);
 }
 
-/** Casulo com Bolota preso (`coop_3`): o `cocoon` do jogo (mesma escala 2×) com gorro vermelho e barba para fora. */
-function makeCocoonBolota(scene: Phaser.Scene): void {
-  if (scene.textures.exists('coop_cocoon_bolota')) return;
-  const SILK_L = 0xffffff;
+/**
+ * Casulos de `coop_3` c2 (o `cocoon` do jogo na mesma escala 2×): vazio (descendo no fio), com Bolota (gorro na
+ * cor do P2, bigode aberto) e com Pico (elmo e orelhas do goblin, lenço na cor do P1). Cores de pele, elmo e aba
+ * tiradas das folhas `goblin_idle`/`gnome_idle`. Refeitos quando a cor do jogador muda (ver `freshColors`).
+ */
+function makeCocoons(scene: Phaser.Scene): void {
   const SILK = 0xeef6f8;
-  const SILK_D = 0xb9c6cc;
-  const p = new Px(22, 34);
-  for (let y = 6; y < 34; y++)
-    for (let x = 0; x < 22; x++) {
-      const dx = (x - 10.5) / 10;
-      const dy = (y - 20) / 13;
-      if (dx * dx + dy * dy <= 1) p.set(x, y, SILK);
+  /** Ovo de seda com o pé na última linha; `bare`: linhas do alto sem faixas (onde a cabeça sai). */
+  const shell = (h: number, bare: number): Px => {
+    const p = new Px(44, h);
+    const cy = h - 16.5;
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < 44; x++) {
+        const dx = (x - 21.5) / 12.5;
+        const dy = (y - cy) / 15.5;
+        if (dx * dx + dy * dy <= 1) p.set(x, y, SILK);
+      }
+    shade(p, SILK, 0xffffff, 0xb9c6cc, 2);
+    for (let k = -24; k < 60; k += 5)
+      for (let x = 0; x < 44; x++) {
+        const y = k + Math.round(x * 0.5);
+        if (y > bare && p.get(x, y) !== -1) p.set(x, y, 0x9aa8b0);
+      }
+    return p;
+  };
+  const done = (p: Px, key: string) => {
+    p.outline(INK);
+    p.toTexture(scene, key, 2);
+  };
+  if (!scene.textures.exists('coop_cocoon')) done(shell(34, 3), 'coop_cocoon');
+  if (!scene.textures.exists('coop_cocoon_bolota')) {
+    const p = shell(46, 25);
+    const pal = palette('bolota');
+    const [cap, capL, capD] = [pal[0xef6735], pal[0xf7bd90], pal[0x975454]];
+    const SKIN = 0xefe1ab;
+    // Gorro alto, com a ponta dobrada.
+    for (let j = 0; j < 10; j++) {
+      const half = 2 + Math.round(j * 0.75);
+      p.rect(22 - half, 5 + j, half * 2, 1, cap);
+      p.rect(22 - half, 5 + j, Math.max(1, Math.round(half * 0.6)), 1, capD);
+      p.set(21 + half, 5 + j, capD);
     }
-  shade(p, SILK, SILK_L, SILK_D, 2);
-  for (let k = -24; k < 40; k += 5)
-    for (let x = 0; x < 22; x++) {
-      const y = k + Math.round(x * 0.5);
-      if (y > 14 && p.get(x, y) !== -1) p.set(x, y, 0x9aa8b0);
+    p.rect(18, 2, 2, 2, cap);
+    p.rect(19, 3, 3, 2, cap);
+    p.rect(23, 8, 1, 3, capL);
+    p.rect(24, 11, 1, 2, capL);
+    // Aba, orelhas e nariz.
+    p.rect(11, 15, 22, 2, 0xc8a876);
+    p.rect(9, 14, 3, 3, SKIN);
+    p.rect(32, 13, 3, 3, SKIN);
+    // Bigode aberto, mais largo que o casulo, e a barba entrando na seda.
+    for (const [x, y, w] of [[6, 17, 6], [9, 18, 11], [14, 19, 7], [24, 17, 9], [24, 18, 11], [32, 16, 6], [36, 15, 3], [24, 19, 6]] as const) p.rect(x, y, w, 1, 0xffffff);
+    p.rect(15, 20, 14, 2, 0x9cbeaa);
+    p.rect(16, 22, 12, 1, 0xffffff);
+    p.rect(18, 23, 8, 1, 0xffffff);
+    p.rect(20, 16, 5, 3, SKIN);
+    p.rect(20, 19, 5, 1, INK);
+    done(p, 'coop_cocoon_bolota');
+  }
+  if (!scene.textures.exists('coop_cocoon_pico')) {
+    const p = shell(46, 27);
+    const [lt, mid, dk] = tones(1);
+    const SKIN = 0x43716b;
+    const EAR = 0x96d562;
+    const IRON = 0x9cbeaa;
+    const IRON_D = 0x698f8c;
+    // Orelhas compridas, para fora.
+    for (const s of [-1, 1]) {
+      const at = (d: number) => (s < 0 ? 12 - d : 31 + d);
+      for (let d = 0; d < 7; d++) p.rect(at(d), 14 - Math.floor(d / 2), 1, d < 4 ? 3 : 2, d < 2 ? SKIN : EAR);
     }
-  // Gorro (tons do BOLOTA_PALETTE) saindo por cima, torto.
-  for (let j = 0; j < 8; j++) p.rect(8 + Math.floor(j / 3), 1 + j, 1 + Math.round(j * 0.8), 1, 0xd8413a);
-  p.rect(7, 8, 9, 2, 0xd8413a);
-  shade(p, 0xd8413a, 0xf28a6e, 0x7a2a3a, 1);
-  // Barba e nariz espiando pela abertura.
-  p.rect(6, 10, 10, 6, 0x6d5e51);
-  p.rect(7, 10, 8, 1, 0xf7bd90);
-  p.rect(9, 11, 3, 2, 0xf7bd90);
-  p.set(8, 11, INK);
-  p.set(13, 11, INK);
-  p.rect(7, 13, 8, 3, 0xffffff);
-  p.rect(8, 16, 6, 1, 0xffffff);
-  p.rect(7, 15, 1, 1, 0x9cbeaa);
-  p.rect(14, 15, 1, 1, 0x9cbeaa);
-  p.outline(INK);
-  p.toTexture(scene, 'coop_cocoon_bolota', 2);
+    // Cara larga.
+    p.rect(13, 13, 18, 9, SKIN);
+    p.rect(14, 22, 16, 1, SKIN);
+    // Elmo redondo, com a crista no meio e rebites.
+    for (let j = 0; j < 11; j++) {
+      const half = [4, 6, 8, 9, 10, 10, 11, 11, 11, 11, 10][j];
+      p.rect(22 - half, 3 + j, half * 2, 1, IRON);
+      p.rect(22 - half, 3 + j, j < 2 ? 1 : 3, 1, IRON_D);
+      p.rect(20 + half, 3 + j, 2, 1, IRON_D);
+    }
+    p.rect(21, 3, 2, 11, IRON_D);
+    p.rect(21, 3, 1, 9, INK);
+    p.rect(16, 6, 3, 2, 0xd3edc3);
+    p.rect(25, 6, 2, 1, 0xd3edc3);
+    for (const x of [15, 18, 25, 28]) p.set(x, 12, INK);
+    // Olhos arregalados e a dentadura.
+    for (const x of [15, 25]) {
+      p.rect(x, 14, 4, 4, INK);
+      p.rect(x + 1, 15, 2, 2, 0xd3edc3);
+    }
+    p.rect(20, 16, 4, 2, 0x2f5450);
+    p.rect(15, 19, 14, 3, INK);
+    for (let x = 16; x < 28; x += 3) p.rect(x, 19, 2, 1, 0xd3edc3), p.rect(x + 1, 21, 2, 1, 0xd3edc3);
+    // Lenço na cor do Pico.
+    p.rect(11, 23, 22, 3, mid);
+    shade(p, mid, lt, dk, 1);
+    done(p, 'coop_cocoon_pico');
+  }
 }
 
 // ------------------------------------------------------------------
@@ -727,7 +791,7 @@ function freshColors(scene: Phaser.Scene): void {
   const now = PLAYER_TINT[1];
   if (lastP2 !== undefined && lastP2 !== now)
     for (const k of scene.textures.getTextureKeys()) {
-      if (!/^bolota_|^(coop_balloon|coop_trail|guard_arc)_p2$|^coop_(lives|bones|bones_p|link)$/.test(k)) continue;
+      if (!/^bolota_|^(coop_balloon|coop_trail|guard_arc)_p2$|^coop_(lives|bones|bones_p|link|cocoon_bolota|cocoon_pico)$/.test(k)) continue;
       if (scene.anims.exists(k)) scene.anims.remove(k);
       scene.textures.remove(k);
     }
@@ -745,7 +809,7 @@ export function makeCoopArt(scene: Phaser.Scene): void {
   makeTarget(scene);
   makeLivesIcon(scene);
   makeVision(scene);
-  makeCocoonBolota(scene);
+  makeCocoons(scene);
   makeCoopSkins(scene);
 }
 
@@ -769,6 +833,8 @@ export const COOP_TEXTURES = [
   'coop_target',
   'coop_lives',
   'coop_vision',
+  'coop_cocoon',
+  'coop_cocoon_pico',
   'coop_cocoon_bolota',
   'pico_idle',
   'pico_run',

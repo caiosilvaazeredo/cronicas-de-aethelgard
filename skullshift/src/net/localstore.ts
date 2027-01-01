@@ -91,6 +91,12 @@ export function localTabStore(): SignalStore {
       return () => listeners.delete(check);
     },
     remove: async (path) => write(path, null),
-    removeOnDisconnect: (path) => window.addEventListener('pagehide', () => write(path, null)),
+    removeOnDisconnect: async (path) => {
+      // A página está saindo: para de ouvir antes (senão a própria sala se refaria ao ver que sumiu).
+      const bye = () => (listeners.clear(), write(path, null));
+      window.addEventListener('pagehide', bye);
+      return () => window.removeEventListener('pagehide', bye);
+    },
+    stamp: () => Date.now(),
   };
 }

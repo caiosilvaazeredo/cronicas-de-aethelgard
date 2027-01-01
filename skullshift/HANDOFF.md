@@ -673,13 +673,10 @@ Só partidas amigáveis de Versus entre 2 jogadores. Não há ranking. Os dois j
     - `node tests/e2e/online-lobby.cjs` faz o caminho de um jogador de verdade: cria a sala, digita o código, liga, começa e o amigo sai.
 - **Testar sem Firebase:** abra o jogo com `?online=local` em duas abas do mesmo navegador. Um "banco" falso no localStorage faz o papel do Firebase.
 - **Ligar de verdade (falta só isto). Enquanto não for feito, o jogo mostra "O online ainda não foi ligado nesta versão do jogo.":**
-  1. Em console.firebase.google.com, crie um projeto (o plano grátis, Spark, basta).
-  2. Em Authentication → Sign-in method, ative **Anônimo**.
-  3. Em Realtime Database, crie o banco e cole as regras de `firebase/database.rules.json` na aba Regras.
-  4. Em Configurações do projeto → Seus apps, adicione um app **Web**. Copie `apiKey`, `authDomain`, `databaseURL`, `projectId` e `appId` para `src/net/firebase-config.ts`.
-  5. Rode `npm run build` e publique.
+  siga `docs/online/LIGAR.md` (criar o projeto Firebase, colar as regras, rodar `node scripts/online/ligar.cjs trecho.txt`).
+  Há também o banco de teste com o SDK real: `?online=emulador` (só em desenvolvimento).
 - **Limites conhecidos:**
-  - Só há servidor STUN, sem TURN. Em algumas redes (certas redes 4G ou de empresa) a ligação direta falha e aparece a mensagem "tente outra rede". Se isso incomodar, dá para pôr um TURN depois.
+  - Só há servidor STUN, sem TURN. Em algumas redes (certas redes 4G ou de empresa) a ligação direta falha e o jogo diz para tentar no wi-fi. Há o campo `TURN_SERVERS` em `firebase-config.ts`, vazio.
   - Os dois jogos precisam estar na mesma versão. A sala recusa versões diferentes, comparando `GAME_BUILD`.
   - Na tela de jogo, os nomes no placar ainda são os nomes locais (Player 1 e Player 2).
 
@@ -1232,4 +1229,12 @@ Rodada 1 em `docs/entrada/rodadas/1/` (`RELATORIO.md`, `KIT.md` com as peças).
 ## Coop v1.3
 
 Regras, troll, sons, cores, presentes e recordes no save, `coop_3` cen. 3 e 4 e textos: ver `docs/coop/REVISAO-v1.3.md`
-(medidas e o que ficou). `PROTO` do online = 3. O online segue desligado fora dos testes até haver `FIREBASE_CONFIG`.
+(medidas e o que ficou). O online segue desligado fora dos testes até haver `FIREBASE_CONFIG`.
+
+## Coop v1.4 e online pronto para ligar
+
+- Coop: fase `coop_4`, casulo de verdade e falas por personagem. Ver `docs/coop/REVISAO-v1.4.md`. `PROTO` = 4.
+- Online: testado com o SDK real no emulador oficial. Banco em `rooms/<código>/info` + `sig`, regras novas
+  (`firebase/database.rules.json`; 63 conferências em `scripts/online/regras.cjs`), sala que se refaz se a internet de quem
+  criou oscilar, TURN opcional. **Falta só o projeto Firebase do dono do jogo:** `docs/online/LIGAR.md`.
+- Ouvintes da partida (`on*`) devolvem a função de desligar; resumos da sessão guardam só os últimos 600 quadros.

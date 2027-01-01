@@ -1,3 +1,4 @@
+import { TURN_SERVERS } from './firebase-config';
 import type { Room } from './room';
 
 /**
@@ -28,28 +29,36 @@ export interface Link {
 export const RECONNECT_MS = 8000;
 
 /** Servidores STUN públicos e gratuitos (só dizem a cada um o próprio endereço na internet). */
-const ICE: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+const STUN: RTCIceServer[] = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }];
+/** STUN e, se a configuração tiver, os TURN (repassam a partida quando a rede não deixa ligar direto). */
+export const iceServers = (turn: RTCIceServer[] = TURN_SERVERS): RTCIceServer[] => [...STUN, ...turn];
 
 type Sig = { sdp: RTCSessionDescriptionInit } | { ice: RTCIceCandidateInit };
 
+/**
+ * Falha com 'timeout' (os dois se falaram, mas a ligação direta não abriu: a rede de um deles não deixa) ou
+ * 'no-answer' (o outro nunca respondeu pela sala: fechou o jogo ou perdeu a internet).
+ */
 export function connectPeer(room: Room, o: { rtc?: RtcFactory; timeoutMs?: number; reconnectMs?: number } = {}): Promise<Link> {
   const make: RtcFactory = o.rtc ?? ((cfg) => new RTCPeerConnection(cfg));
-  const pc = make({ iceServers: ICE });
+  const pc = make({ iceServers: iceServers() });
   const host = room.seat === 0;
   const pendingIce: RTCIceCandidateInit[] = [];
   let haveRemote = false;
 
   pc.onicecandidate = (e) => {
-    if (e.candidate) void room.signal.send({ ice: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate });
+    if (e.candidate) void room.signal.send({ ice: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }).catch(() => {});
   };
 
   return new Promise<Link>((resolve, reject) => {
     let stopSig = () => {};
-    const timer = setTimeout(() => {
+    const giveUp = (why: Error) => {
+      clearTimeout(timer);
       stopSig();
       pc.close();
-      reject(new Error('timeout'));
-    }, o.timeoutMs ?? 20000);
+      reject(why);
+    };
+    const timer = setTimeout(() => giveUp(new Error(haveRemote ? 'timeout' : 'no-answer')), o.timeoutMs ?? 20000);
 
     const chans: Partial<Record<'game' | 'ctrl', RTCDataChannel>> = {};
     let resolved = false;
@@ -177,7 +186,7 @@ export function connectPeer(room: Room, o: { rtc?: RtcFactory; timeoutMs?: numbe
         const offer = await pc.createOffer();
         await pc.setLocalDescription(offer);
         await room.signal.send({ sdp: { type: offer.type, sdp: offer.sdp } });
-      })();
+      })().catch((e) => giveUp(e instanceof Error ? e : new Error('server')));
     } else
       pc.ondatachannel = (e) => {
           // Quem entrou recebe os dois canais, um de cada vez: só segue com os dois abertos.

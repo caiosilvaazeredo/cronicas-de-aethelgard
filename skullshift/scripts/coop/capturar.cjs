@@ -6,7 +6,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i < 0 ?
 process.env.BASE = arg('base', process.env.BASE || 'http://localhost:5174');
 const L = require('./lib.cjs');
 const OUT = path.resolve(arg('saida', 'validacao/coop/telas')); fs.mkdirSync(OUT, { recursive: true });
-const FASES = arg('fases', 'coop_1,coop_2,coop_3,coop_boss').split(',');
+const FASES = arg('fases', 'coop_1,coop_2,coop_3,coop_4,coop_boss').split(',');
 (async () => {
   const erros = [];
   await Promise.all([FASES.filter((_, i) => i % 2 === 0), FASES.filter((_, i) => i % 2)].map(async (lista, w) => {

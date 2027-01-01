@@ -3,8 +3,8 @@ import { DEATH_Y, FLOOR_Y, W } from '../config';
 import type { CharId, ItemId } from './characters';
 import type { Intent } from './controls';
 import type { HitBox } from './Fighter';
-import { BAL, BOSS_HP, LIVES, PULL_F, RESPAWN_F, type CoopDifficulty } from './coop';
-import { BOSS_ENTER_F, COOP_KIT_DROP, CoopDirector, DROP_TTL, DROP_TTL_WATER, SOURCE_F, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
+import { BAL, BOSS_HP, COCOON_APART, COCOON_HOLD, COCOON_WARN, LIVES, PULL_F, RESPAWN_F, type CoopDifficulty } from './coop';
+import { BOSS_ENTER_F, COOP_COCOON, COOP_KIT_DROP, CoopDirector, DROP_TTL, DROP_TTL_WATER, SOURCE_F, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
 import { TROLL, TrollSim, type BossPlayer } from './coopboss';
 import { createBossCoop } from './coop';
 import { COOP_BEATS, COOP_REVIVE_EARLY, COOP_REVIVE_LATE, type CoopLevelId } from '../data/coop';
@@ -478,6 +478,30 @@ describe('CoopDirector: degrau e câmera', () => {
   });
 });
 
+describe('borda do cenário no meio do pulo duplo', () => {
+  it('o corpo é medido de novo depois do reset (pés no lugar) e a subida continua', () => {
+    const { dir, ps } = setup();
+    const f = ps[0];
+    f.feet = FLOOR_Y - 90;
+    f.onGround = false;
+    f.body.velocity.y = -420;
+    // Como no Phaser com o sprite girado: o reset erra os pés e zera a velocidade.
+    f.body.reset = (x) => ((f.x = x), (f.feet = FLOOR_Y + 142), (f.body.velocity.y = 0));
+    f.body.updateFromGameObject = () => {
+      f.feet = FLOOR_Y - 90;
+      f.body.position = { x: f.x, y: 7 };
+    };
+    f.body.prevFrame = { x: 0, y: 149 };
+    for (const [x, want] of [[W + 5, W - 22], [3, 22]]) {
+      f.x = x;
+      f.body.velocity.y = -420;
+      dir.updateScreens();
+      expect([f.x, f.feet, f.body.velocity.y]).toEqual([want, FLOOR_Y - 90, -420]);
+      expect(f.body.prevFrame).toEqual(f.body.position); // nada a somar no sprite no fim do quadro
+    }
+  });
+});
+
 describe('CoopDirector: falas, vitória, determinismo', () => {
   it('falas da fase saem na ordem, Pico no P1 e Bolota no P2', () => {
     const { dir, log } = setup();
@@ -519,8 +543,10 @@ describe('CoopDirector: falas, vitória, determinismo', () => {
 });
 
 describe('falas com gatilho (C1/C5, rodada 4)', () => {
-  const LADO = 'A maré está voltando! Me passa a forma, eu fiquei pra trás!';
-  const PEGOU = 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.';
+  /** Cada um fala com a própria voz: [Pico, Bolota]. */
+  const LADO = ['A maré tá voltando! Joga a forma pra cá! Eu nado igual pedra!', 'A maré está voltando. Você aí, eu aqui. Me passa a forma. Agora.'];
+  const PEGOU = ['Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.', 'Um passe, um acerto. Somos bons nisso. Esse eu não anoto.'];
+  const sem = (texts: string[], falas: string[]) => falas.forEach((f) => expect(texts).not.toContain(f));
   /** Roda passos até nenhum balão novo sair (as falas de chegada dos cenários 0–2 saem em fila). */
   const drain = (dir: CoopDirector, n = 1200) => {
     for (let i = 0; i < n; i++) {
@@ -536,15 +562,15 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     ps[1].x = 2 * W + 6 * 64;
     drain(dir);
     const texts = log.speak.map((l) => l[1]);
-    expect(texts).not.toContain(LADO);
-    expect(texts).not.toContain(PEGOU);
+    sem(texts, LADO);
+    sem(texts, PEGOU);
     expect(texts).toHaveLength(4); // as 4 falas de chegada dos cenários 0 e 1 (nenhuma do 2)
     // Pico (P1) vira lagarto e nada até o caixote 17; Bolota (P2) fica no 5: quem fica pede a forma.
     ps[0].x = 2 * W + 17 * 64;
     ps[1].x = 2 * W + 5 * 64;
     ps[0].def = { id: 'lizard', head: 60 };
     drain(dir, 60);
-    expect(log.speak.at(-1)).toEqual([1, LADO]);
+    expect(log.speak.at(-1)).toEqual([1, LADO[1]]);
     drain(dir, 400);
     // o passe: Pico joga, Bolota pega; "Pegou?" sai de quem jogou (Pico)
     ps[0].x = 2 * W + 7 * 64;
@@ -552,7 +578,7 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     for (let i = 0; i < 80 && ps[1].def.id !== 'lizard'; i++) step(dir);
     expect(ps[1].def.id).toBe('lizard');
     drain(dir, 400);
-    expect(log.speak.filter((l) => l[1] === PEGOU)).toEqual([[0, PEGOU]]);
+    expect(log.speak.filter((l) => PEGOU.includes(l[1]))).toEqual([[0, PEGOU[0]]]);
   });
 
   it('o falante relativo troca com a posição: Bolota na frente → Pico pede a forma', () => {
@@ -563,7 +589,7 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     ps[1].x = 2 * W + 17 * 64;
     ps[1].def = { id: 'lizard', head: 60 };
     drain(dir, 60);
-    expect(log.speak.at(-1)).toEqual([0, LADO]);
+    expect(log.speak.at(-1)).toEqual([0, LADO[0]]);
   });
 
   it("S4-11: separados sem forma na dupla (ou só quem ficou atrás em forma), 'split' não fala; o falante é o de agora", () => {
@@ -581,7 +607,7 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     ps[0].x = 2 * W + 5 * 64;
     ps[1].x = 2 * W + 17 * 64;
     drain(dir, 60);
-    expect(log.speak.at(-1)).toEqual([0, LADO]);
+    expect(log.speak.at(-1)).toEqual([0, LADO[0]]);
   });
 
   it('gatilho que não aconteceu no cenário é descartado ao sair dele; as falas do cenário 3 seguem', () => {
@@ -591,15 +617,21 @@ describe('falas com gatilho (C1/C5, rodada 4)', () => {
     setScreen(3);
     drain(dir);
     const texts = log.speak.map((l) => l[1]);
-    expect(texts).not.toContain(LADO);
-    expect(texts).not.toContain(PEGOU);
+    sem(texts, LADO);
+    sem(texts, PEGOU);
     expect(texts).toHaveLength(6); // 0, 1 e 3
   });
 });
 
-describe("gatilho 'apart' (R5-11, coop_3 c2)", () => {
-  const FICOU = 'Fiquei pra trás! Vai na frente, eu...';
-  const VOLTO = 'Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.';
+describe("gatilho 'apart' (R5-11)", () => {
+  // Hoje nenhuma fase usa (em coop_3 o casulo tomou o lugar): falas de teste.
+  const FICOU = 'fiquei';
+  const VOLTO = 'volto';
+  const COOP_3 = COOP_BEATS.coop_3;
+  beforeEach(() => {
+    COOP_BEATS.coop_3 = [[2, 'f', FICOU, 'apart'], [2, 'x', VOLTO, 'apart']];
+    return () => void (COOP_BEATS.coop_3 = COOP_3);
+  });
   const drain = (dir: CoopDirector, n = 1200) => {
     for (let i = 0; i < n; i++) {
       step(dir);
@@ -645,6 +677,145 @@ describe("gatilho 'apart' (R5-11, coop_3 c2)", () => {
     const texts = log.speak.map((l) => l[1]);
     expect(texts).not.toContain(FICOU);
     expect(texts).not.toContain(VOLTO);
+  });
+});
+
+describe('casulo (coop_3 c2)', () => {
+  const C2 = COOP_COCOON.coop_3!;
+  const TOP = FLOOR_Y - C2.wall[1] * 64;
+  const falas = (on: string, k: string) => COOP_BEATS.coop_3.find((b) => b[3] === on && b[1] === k)![2] as { pico: string; bolota: string };
+  /** `up` em cima do paredão, o outro no fundo; a alavanca começa vermelha. */
+  function cena(up: 0 | 1, diff: CoopDifficulty = 'normal') {
+    const s = setup('coop_3', diff);
+    const st = { lever: 'red', shot: false };
+    s.host.lever = () => st.lever;
+    s.host.shotIn = () => st.shot;
+    s.setScreen(2);
+    (s.dir as unknown as { beats: unknown[] }).beats = COOP_BEATS.coop_3.filter((b) => b[0] === 2);
+    const a = s.ps[up];
+    const b = s.ps[1 - up];
+    a.x = 2 * W + 15 * 64;
+    a.feet = TOP;
+    b.x = 2 * W + 5 * 64;
+    const go = (n: number) => {
+      const k: string[] = [];
+      for (let i = 0; i < n; i++) {
+        k.push(...step(s.dir, { move: 1, attack: true, reserve: up === 1 && i % 7 === 0 }, { move: 1, attack: true, reserve: up === 0 && i % 5 === 0 }).map((e) => e.k));
+        s.dir.updateBeats();
+      }
+      return k;
+    };
+    return { ...s, st, a, b, go, c: () => s.dir.state.cocoon };
+  }
+
+  it('as medidas batem com a fase (paredão e alavanca)', async () => {
+    const { COOP_LEVEL_3 } = await import('./coopLevels');
+    expect(COOP_LEVEL_3.screens[C2.screen].segments[1].slice(0, 3)).toEqual([C2.wall[0], 7, C2.wall[1]]);
+    expect(COOP_LEVEL_3.puzzle!.switches).toEqual([[C2.screen, ...C2.lever]]);
+  });
+
+  it.each([0, 1] as const)('P%i+1 em cima: avisa, prende o outro (parado, sem dano, sem comando) e a alavanca solta', (up) => {
+    const t = cena(up);
+    const k = t.go(COCOON_APART + COCOON_WARN);
+    expect(k).toContain('cocoonWarn');
+    expect(t.c()).toMatchObject({ phase: 'held', who: 1 - up, x: t.b.x, floor: FLOOR_Y });
+    expect(t.dir.held(1 - up)).toBe(true);
+    expect(t.dir.held(up)).toBe(false);
+    expect(t.b.shown).toBe(false);
+    expect(t.b.protectedMs).toBeGreaterThan(0);
+    // RESERVA do preso não vira "NÃO" nem passe.
+    expect(t.go(200)).not.toContain('passDenied');
+    expect(t.dir.state.balloons).toEqual([undefined, undefined]);
+    t.st.lever = 'blue';
+    expect(t.go(1)).toContain('cocoonFree');
+    expect(t.b.shown).toBe(true);
+    expect(t.dir.held(1 - up)).toBe(false);
+    t.go(600);
+    // As falas saem na voz de quem fala: o preso no aviso, quem volta depois, e o agradecimento.
+    const [pres, volta] = up === 0 ? (['bolota', 'pico'] as const) : (['pico', 'bolota'] as const);
+    expect(t.log.speak).toEqual([
+      [1 - up, falas('held', 'f')[pres]],
+      [up, falas('held', 'x')[volta]],
+      [1 - up, falas('freed', 'f')[pres]],
+    ]);
+    // Uma vez por tentativa.
+    t.st.lever = 'red';
+    expect(t.go(600)).not.toContain('cocoonWarn');
+  });
+
+  it('o golpe e o tiro do parceiro no casulo soltam; o do preso não', () => {
+    for (const how of ['golpe', 'tiro']) {
+      const t = cena(0);
+      t.go(COCOON_APART + COCOON_WARN);
+      const box = { x1: t.b.x - 10, x2: t.b.x + 10, y1: FLOOR_Y - 60, y2: FLOOR_Y - 20 };
+      t.b.hit = box;
+      expect(t.go(60)).not.toContain('cocoonFree');
+      if (how === 'golpe') t.a.hit = box;
+      else t.st.shot = true;
+      expect(t.go(1)).toContain('cocoonFree');
+    }
+  });
+
+  it('abre sozinho por tempo e quando o parceiro cai, e então ninguém agradece', () => {
+    for (const how of ['tempo', 'morte']) {
+      const t = cena(1);
+      t.go(COCOON_APART + COCOON_WARN);
+      if (how === 'morte') t.host.hitPlayer(1);
+      const k = t.go(how === 'morte' ? 1 : COCOON_HOLD);
+      expect(k.at(-1) === 'cocoonFree' || k.includes('cocoonFree')).toBe(true);
+      t.go(400);
+      const disse = t.log.speak.map((l) => l[1]);
+      expect(disse).not.toContain(falas('freed', 'f').pico);
+      expect(disse).not.toContain(falas('freed', 'f').bolota);
+    }
+  });
+
+  it('C2: quem subiu de aranha e joga a forma para baixo não leva casulo, e fala a própria linha', () => {
+    const t = cena(0);
+    t.a.def = { id: 'spider', head: 40 };
+    for (let i = 0; i < 150; i++) step(t.dir);
+    expect(t.c().phase).toBe('idle');
+    t.a.x = 2 * W + 13 * 64 + 10;
+    t.b.x = 2 * W + 11 * 64;
+    step(t.dir, { reserve: true });
+    for (let i = 0; i < 80 && t.b.def.id !== 'spider'; i++) step(t.dir);
+    expect(t.b.def.id).toBe('spider');
+    for (let i = 0; i < 400; i++) (step(t.dir), t.dir.updateBeats());
+    expect(t.c().phase).toBe('idle');
+    expect(t.log.speak.at(-1)).toEqual([0, falas('lift', 'x').pico]);
+  });
+
+  it('mesma fita, ritmos de tela diferentes: mesmo hash no mesmo passo, e o casulo muda o hash', () => {
+    const x = cena(0);
+    const y = cena(0);
+    const hx: number[] = [];
+    const hy: number[] = [];
+    const tape = (d: typeof x, out: number[]) => {
+      d.st.lever = d.dir.frame >= 300 ? 'blue' : 'red';
+      step(d.dir);
+      out[d.dir.frame] = d.dir.hash();
+    };
+    for (let i = 0; i < 420; i++) tape(x, hx);
+    for (let i = 0; i < 140; i++) for (let j = 0; j < 3; j++) tape(y, hy);
+    expect(hy).toEqual(hx);
+    expect(x.c().phase).toBe('done');
+    const before = y.dir.hash();
+    y.dir.state.cocoon.left++;
+    expect(y.dir.hash()).not.toBe(before);
+  });
+});
+
+describe('texto por personagem', () => {
+  it("só fala relativa tem duas vozes, com as duas preenchidas e diferentes; cabe no balão (≤ 90 letras)", () => {
+    for (const [id, bs] of Object.entries(COOP_BEATS))
+      for (const [, k, t] of bs) {
+        if (typeof t === 'string') continue;
+        expect(['x', 'f'], id).toContain(k);
+        expect(t.pico).not.toBe(t.bolota);
+        for (const s of [t.pico, t.bolota]) expect(s.length, s).toBeLessThanOrEqual(90);
+        expect(t.pico).not.toMatch(/você/i);
+        expect(t.bolota).not.toMatch(/\btu\b/i);
+      }
   });
 });
 
@@ -756,6 +927,20 @@ describe('testes v1: kit, chão firme, barra do troll', () => {
     ps[0].def = { id: 'goblin', head: 60 };
     step(dir);
     expect(log.transforms.length).toBe(1);
+  });
+
+  it('morcego: o portão fechado tira a forma em qualquer altura (não passa por cima)', () => {
+    const s = setup();
+    s.host.closedGates = () => [{ x1: 768, x2: 832, top: FLOOR_Y - 320, bottom: FLOOR_Y }];
+    s.ps[0].def = { id: 'bat', head: 100 };
+    s.ps[0].x = 700;
+    s.ps[0].feet = FLOOR_Y - 420;
+    step(s.dir);
+    expect(s.log.transforms).toEqual([]);
+    s.ps[0].x = 768 - 20;
+    step(s.dir);
+    expect(s.log.transforms).toEqual([[0, 'goblin']]);
+    expect(s.log.items[0][1]).toBe('wing');
   });
 
   it('S2-3: fim de jogo no chefe esconde a barra do troll antes de recomeçar', () => {

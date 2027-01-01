@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 // game/names.ts traduz o nome padrão (i18n puxa o Phaser): no Node, o Phaser de mentira.
 vi.mock('phaser', async () => await import('../test/phaser-stub'));
+import { NetSession, type Off } from './session';
 import { delayFor, LEVEL_MISMATCH, MAX_DELAY, nextCoopLevel, OnlineMatch, pingBand, rttStats, saneCoopDone, saneMode, saneRoom, saneStart, type RoomChoice, sanePeerName, type StartedMatch } from './match';
 import type { Link } from './peer';
 
@@ -761,5 +762,62 @@ describe('nome padrão vazio no hello (MPV3-01)', () => {
     guest.onHello(() => g++);
     expect([h, g]).toEqual([1, 1]);
     expect(host.peerName).toBe('');
+  });
+});
+
+describe('ouvintes da sala (TEC-12)', () => {
+  /**
+   * Uma ponta como o jogo liga: os ouvintes da sala inteira uma vez (bindOnline) e, a cada partida, uma NetSession e
+   * os das telas, que se desligam no 'shutdown' (GameScene.startNet, coopNetEnd e a tela de fim da UIScene).
+   */
+  function side(l: Link, seat: 0 | 1) {
+    const m = new OnlineMatch(l, seat, seat ? 'Bia' : 'Ana', { pingEveryMs: 0 });
+    const me = { m, games: 0, levels: [] as Array<string | number>, room: 0, closed: [] as number[], endScreen: 0, net: undefined as NetSession | undefined, shutdown: (): void => undefined };
+    m.onPeerLeft(() => me.room++);
+    m.onStart((s) => {
+      me.shutdown();
+      const n = ++me.games;
+      me.levels.push(s.coop?.level ?? s.level);
+      const net = (me.net = new NetSession(s, m.transport()));
+      let offs: Off[] = [];
+      const load = () => {
+        offs = [net.onClose(() => me.closed.push(n)), net.onDesync(() => undefined)];
+        net.traceDesyncs({ build: 't', mode: 'coop', level: 1 }, m.desyncRelay(), undefined);
+      };
+      me.shutdown = () => offs.splice(0).forEach((off) => off());
+      load();
+      // A dupla caiu: a cena recomeça com a mesma sessão.
+      me.shutdown();
+      load();
+      // Fim da fase.
+      offs.push(m.onPeerDone(() => undefined), m.onMismatch(() => undefined), m.onPeerRematch(() => undefined), m.onPeerLeft(() => me.endScreen++));
+    });
+    return me;
+  }
+
+  it('10 fases, recomeços e revanches na mesma sala: nenhuma lista cresce, e quem sai avisa uma vez só', async () => {
+    const [a, b] = linkPair(0, { ctrl: true });
+    const host = side(a, 0);
+    const guest = side(b, 1);
+    await wait();
+    host.m.start(-1, 4, { mode: 'coop', coop: { level: 'coop_1', diff: 'normal' } });
+    await until(() => host.games === 1 && guest.games === 1);
+    const first = [host, guest].map((s) => ({ room: { ...s.m.listeners }, net: s.net!.sizes }));
+    expect(first[0].room).toMatchObject({ start: 1, mismatch: 1, done: 1, rematch: 1, left: 2, session: 1, desync: 1, game: 1 });
+    for (let k = 2; k <= 10; k++) {
+      // PRÓXIMA FASE até o chefe; depois, revanche da mesma.
+      for (const s of [host, guest]) s.m.rematch(nextCoopLevel(s.levels[s.levels.length - 1] as 'coop_1'));
+      await until(() => host.games === k && guest.games === k);
+      expect([host, guest].map((s) => ({ room: { ...s.m.listeners }, net: s.net!.sizes })), `partida ${k}`).toEqual(first);
+    }
+    expect(host.levels.slice(0, 5)).toEqual(['coop_1', 'coop_2', 'coop_3', 'coop_4', 'coop_boss']);
+    expect(guest.levels).toEqual(host.levels);
+    guest.m.leave();
+    await wait(80); // o 'bye' e, depois, o fechamento da conexão
+    // A sala inteira, a sessão desta partida (só a 10ª) e a tela de fim: uma vez cada.
+    expect(host.room).toBe(1);
+    expect(host.closed).toEqual([10]);
+    expect(host.endScreen).toBe(1);
+    expect(host.m.leftReason).toBe('bye');
   });
 });

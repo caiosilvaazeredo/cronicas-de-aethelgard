@@ -39,17 +39,29 @@ describe('coopsave', () => {
     expect(S.coopUnlocked('coop_boss')).toBe(false);
   });
 
-  it('cada fase libera a seguinte; chefe depois de coop_3', () => {
+  it('cada fase libera a seguinte; coop_3 libera coop_4 e o chefe', () => {
     S.markCoopDone('coop_1');
     expect(S.coopUnlocked('coop_2')).toBe(true);
     expect(S.coopUnlocked('coop_3')).toBe(false);
     S.markCoopDone('coop_2');
     S.markCoopDone('coop_3');
+    expect(S.coopUnlocked('coop_4')).toBe(true);
     expect(S.coopUnlocked('coop_boss')).toBe(true);
     expect(S.coopFinished()).toBe(false);
     S.markCoopDone('coop_boss');
     expect(S.coopFinished()).toBe(true);
     expect(S.loadCoop().done).toEqual(['coop_1', 'coop_2', 'coop_3', 'coop_boss']);
+  });
+
+  it('save de antes da coop_4: troll vencido continua valendo e a fase nova aparece aberta', () => {
+    store.data.set(S.COOP_SAVE_KEY, JSON.stringify({ v: 1, done: ['coop_1', 'coop_2', 'coop_3', 'coop_boss'], diff: 'hard', seenIntro: true, best: { coop_boss: 81 } }));
+    expect(S.loadCoop()).toEqual({ v: 1, done: ['coop_1', 'coop_2', 'coop_3', 'coop_boss'], diff: 'hard', seenIntro: true, best: { coop_boss: 81 } });
+    expect(S.coopFinished()).toBe(true);
+    expect(S.coopUnlocked('coop_4')).toBe(true);
+    S.markCoopDone('coop_4', 100);
+    S.markCoopGift('coop_4', 1);
+    expect(S.loadCoop().done).toEqual(['coop_1', 'coop_2', 'coop_3', 'coop_4', 'coop_boss']);
+    expect(S.loadCoop().gifts).toEqual({ coop_4: [1] });
   });
 
   it('usa chave própria e não toca nos saves da história', () => {

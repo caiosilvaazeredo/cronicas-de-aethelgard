@@ -86,6 +86,27 @@ export interface CoopLevelView {
   died?: [CoopPoint | undefined, CoopPoint | undefined];
   /** Só na arena do chefe. */
   boss?: BossView;
+  /** Só no cenário do casulo (coop_3 c2). */
+  cocoon?: CocoonView;
+}
+
+/** O que a cena sabe do cenário do casulo neste quadro. */
+export interface CocoonView {
+  /** Paredão: x onde começa e y do alto. */
+  wallX: number;
+  top: number;
+  /** A saída de quem fica já está acesa (alavanca golpeada): não há quem resgatar. */
+  lit: boolean;
+  /** A alavanca virou desde o passo anterior. */
+  lever: boolean;
+  /** Golpe ou tiro de cada jogador acerta o casulo neste quadro. */
+  cut: [boolean, boolean];
+  /** Cada um está numa forma que escala parede (aranha). */
+  climb: [boolean, boolean];
+  /** A forma em voo escala parede. */
+  passClimb: boolean;
+  /** Cada um está na borda de saída da tela (não está voltando). */
+  away: [boolean, boolean];
 }
 
 export interface Pass {
@@ -174,6 +195,26 @@ export interface BossView {
   busy: boolean;
 }
 
+/**
+ * Casulo de coop_3 c2 (MECANICAS §7.1): 'idle' (à espera da separação) → 'warn' (aviso, segue quem ficou) →
+ * 'held' (preso) → 'done'. Cai uma vez por tentativa da fase.
+ */
+export interface CocoonState {
+  phase: 'idle' | 'warn' | 'held' | 'done';
+  who: Pi;
+  x: number;
+  floor: number;
+  /** Quadros separados no 'idle' (negativo = prazo extra depois de um passe que caiu). */
+  apart: number;
+  /** Quadros que faltam do aviso ou da prisão. */
+  left: number;
+  /** Quadros seguidos do parceiro na borda de saída. */
+  away: number;
+}
+
+/** Por que o casulo abriu. Os três primeiros são resgate do parceiro. */
+export type CocoonFree = 'lever' | 'cut' | 'pass' | 'time' | 'mateDown' | 'mateAway';
+
 export interface CoopState {
   diff: CoopDifficulty;
   lives: number;
@@ -193,6 +234,7 @@ export interface CoopState {
   feetPrev: [number, number];
   cam: { left: number; waitFor?: Pi; pull: number; graceUsed: boolean };
   boss?: BossCoopState;
+  cocoon: CocoonState;
   stats: CoopStats;
 }
 
@@ -217,7 +259,11 @@ export type CoopEvent =
   | { k: 'camAdvance'; left: number }
   | { k: 'bossTurn'; to: Pi }
   | { k: 'bossParry'; by: Pi }
-  | { k: 'bossOpen'; f: number };
+  | { k: 'bossOpen'; f: number }
+  | { k: 'cocoonWarn'; who: Pi; x: number; floor: number }
+  | { k: 'cocoonCancel' }
+  | { k: 'cocoonHold'; who: Pi; x: number; floor: number }
+  | { k: 'cocoonFree'; who: Pi; by: Pi; why: CocoonFree };
 
 // ---------------------------------------------------------------------------------------------
 // Constantes (quadros a 60/s; px; px/f para o osso em voo)
@@ -270,6 +316,21 @@ export const CAM_GRACE = 60;
 export const GRACE_BELOW = 120;
 export const HURT_RECENT = 60;
 
+/** Casulo (MECANICAS §7.1): separados por isto, ele avisa. */
+export const COCOON_APART = 30;
+/** Com a aranha na mão de quem subiu (caminho do passe, C2), espera isto antes de avisar. */
+export const COCOON_GRACE = 300;
+/** Aviso (sombra, fio e casulo descendo) antes de prender; nos últimos COCOON_DROP quadros ele cai (só desenho). */
+export const COCOON_WARN = 60;
+export const COCOON_DROP = 14;
+/** Preso no máximo isto (15 s); parceiro parado na borda de saída por COCOON_AWAY também abre. */
+export const COCOON_HOLD = 900;
+export const COCOON_AWAY = 120;
+/** Golpe no casulo só conta depois disto (o golpe que já estava no ar não abre sem querer). */
+export const COCOON_CUT_MIN = 12;
+/** Proteção de quem acabou de sair. */
+export const COCOON_INVULN = 60;
+
 /** Chefe. */
 export const TURN_LOCK = 90;
 export const TURN_ANIM = 18;
@@ -304,6 +365,7 @@ export function createCoopState(diff: CoopDifficulty, opts: { boss?: boolean; le
     feetPrev: [NaN, NaN],
     cam: { left: opts.left ?? 0, waitFor: undefined, pull: 0, graceUsed: false },
     boss: opts.boss ? createBossCoop(diff) : undefined,
+    cocoon: { phase: 'idle', who: 0, x: 0, floor: 0, apart: 0, left: 0, away: 0 },
     stats: {
       passes: 0,
       passDrops: 0,
@@ -353,6 +415,7 @@ export function cloneCoop(s: CoopState): CoopState {
     feetPrev: [...s.feetPrev],
     cam: { ...s.cam },
     boss: s.boss ? { ...s.boss, threat: [...s.boss.threat], attackAgo: [...s.boss.attackAgo], lastEdge: [...s.boss.lastEdge], parryLock: [...s.boss.parryLock] } : undefined,
+    cocoon: { ...s.cocoon },
     stats: {
       ...s.stats,
       deaths: [...s.stats.deaths],
@@ -390,6 +453,13 @@ export function coopValues(s: CoopState): Val[] {
     s.cam.pull,
     s.cam.graceUsed,
     ...(b ? [1, b.target, b.facing, ...b.threat, ...b.attackAgo, ...b.lastEdge, ...b.parryLock, b.stun, b.turning, b.exposed, b.sinceTurn, b.behindF, b.hp, b.maxHp] : [0]),
+    s.cocoon.phase,
+    s.cocoon.who,
+    s.cocoon.x,
+    s.cocoon.floor,
+    s.cocoon.apart,
+    s.cocoon.left,
+    s.cocoon.away,
     st.passes,
     st.passDrops,
     st.perfectCatches,
@@ -709,6 +779,92 @@ function stepCam(s: CoopState, v: [CoopPlayerView, CoopPlayerView], lvl: CoopLev
 }
 
 // ---------------------------------------------------------------------------------------------
+// Casulo (MECANICAS §7.1)
+// ---------------------------------------------------------------------------------------------
+
+/** Preso no casulo agora: a cena zera os comandos dele e o protege de dano. */
+export const cocooned = (s: CoopState, p: Pi): boolean => s.cocoon.phase === 'held' && s.cocoon.who === p;
+
+/** Pés nesta folga do alto do paredão (ou acima dele, nos galhos) contam como "em cima". */
+const COCOON_TOP = 8;
+/** "Embaixo": pés pelo menos isto abaixo do alto do paredão. */
+const COCOON_BELOW = 100;
+
+function stepCocoon(s: CoopState, v: [CoopPlayerView, CoopPlayerView], lvl: CoopLevelView, ev: CoopEvent[]): void {
+  const c = s.cocoon;
+  if (c.phase === 'done') return;
+  const cv = lvl.cocoon;
+  const died = (p: Pi) => !v[p].alive || !!lvl.died?.[p];
+  if (c.phase === 'held') {
+    const m = other(c.who);
+    c.left--;
+    c.away = cv?.away[m] ? c.away + 1 : 0;
+    // A ordem é a prioridade: resgate do parceiro antes das saídas de segurança.
+    const why: CocoonFree | undefined = cv?.lever
+      ? 'lever'
+      : cv?.cut[m] && COCOON_HOLD - c.left >= COCOON_CUT_MIN
+        ? 'cut'
+        : ev.some((e) => e.k === 'passCatch' && e.to === c.who)
+          ? 'pass'
+          : died(m)
+            ? 'mateDown'
+            : !cv || c.away >= COCOON_AWAY
+              ? 'mateAway'
+              : c.left <= 0 || died(c.who)
+                ? 'time'
+                : undefined;
+    if (!why) return;
+    c.phase = 'done';
+    c.left = c.away = 0;
+    ev.push({ k: 'cocoonFree', who: c.who, by: m, why });
+    return;
+  }
+  const up = (p: Pi) => !!cv && v[p].feet <= cv.top + COCOON_TOP;
+  const below = (p: Pi) => !!cv && v[p].feet >= cv.top + COCOON_BELOW && v[p].x < cv.wallX;
+  const back = () => {
+    if (c.phase === 'warn') ev.push({ k: 'cocoonCancel' });
+    c.phase = 'idle';
+    c.apart = c.left = 0;
+  };
+  if (!cv || cv.lit || died(0) || died(1)) return back();
+  if (c.phase === 'warn') {
+    const m = other(c.who);
+    const me = v[c.who];
+    // O parceiro desceu, a aranha chegou (ou está a caminho) ou quem ficou também subiu: ninguém ficou para trás.
+    if (cv.climb[c.who] || cv.passClimb || (v[m].grounded && !up(m)) || (me.grounded && !below(c.who))) return back();
+    c.x = me.x;
+    if (c.left > 0) c.left--;
+    // Só prende no chão (pulo e escada terminam antes).
+    if (c.left > 0 || !me.grounded) return;
+    c.phase = 'held';
+    c.x = me.x;
+    c.floor = me.feet;
+    c.left = COCOON_HOLD;
+    c.away = 0;
+    ev.push({ k: 'cocoonHold', who: c.who, x: c.x, floor: c.floor });
+    return;
+  }
+  // idle: um no alto do paredão, o outro no fundo.
+  if (ev.some((e) => e.k === 'passDrop')) c.apart = COCOON_APART - COCOON_GRACE;
+  if (cv.passClimb) c.apart = Math.min(c.apart, 0);
+  const stay: Pi | undefined = up(0) && v[0].x >= cv.wallX && below(1) ? 1 : up(1) && v[1].x >= cv.wallX && below(0) ? 0 : undefined;
+  if (stay === undefined || cv.climb[stay]) {
+    c.apart = Math.min(c.apart, 0);
+    return;
+  }
+  if (cv.passClimb) return;
+  c.apart++;
+  if (c.apart < (cv.climb[other(stay)] ? COCOON_GRACE : COCOON_APART) || !v[stay].grounded) return;
+  c.phase = 'warn';
+  c.who = stay;
+  c.x = v[stay].x;
+  c.floor = v[stay].feet;
+  c.apart = 0;
+  c.left = COCOON_WARN;
+  ev.push({ k: 'cocoonWarn', who: stay, x: c.x, floor: c.floor });
+}
+
+// ---------------------------------------------------------------------------------------------
 // Chefe: Troll do Vau (MECANICAS §6)
 // ---------------------------------------------------------------------------------------------
 
@@ -823,7 +979,7 @@ function stepStats(s: CoopState, v: [CoopPlayerView, CoopPlayerView]): void {
   for (const p of [0, 1] as Pi[]) {
     const pv = v[p];
     const i = pv.input;
-    if (pv.alive && !i.reserve && !i.attack && !i.jump && !i.down && i.dirX === 0) st.idleF[p]++;
+    if (pv.alive && !cocooned(s, p) && !i.reserve && !i.attack && !i.jump && !i.down && i.dirX === 0) st.idleF[p]++;
     if (s.balloons[p]) st.balloonF[p]++;
     const out = !!s.balloons[p] || s.respawn[p] > 0;
     st.outF[p] = out ? st.outF[p] + 1 : 0;
@@ -833,7 +989,7 @@ function stepStats(s: CoopState, v: [CoopPlayerView, CoopPlayerView]): void {
 
 /**
  * Um passo da simulação do coop (chamar uma vez por passo fixo, depois da física dos lutadores).
- * Ordem: RESERVA recente → voltas pendentes → balões → mortes do quadro → passe → degrau → câmera →
+ * Ordem: RESERVA recente → voltas pendentes → balões → mortes do quadro → passe → degrau → casulo → câmera →
  * chefe → métricas. Muda `s` no lugar e devolve os eventos do quadro, na ordem em que aconteceram.
  */
 export function coopStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], lvl: CoopLevelView): CoopEvent[] {
@@ -845,6 +1001,7 @@ export function coopStep(s: CoopState, v: [CoopPlayerView, CoopPlayerView], lvl:
   stepDeaths(s, v, lvl, ev);
   stepPass(s, v, lvl, ev);
   stepStep(s, v, ev);
+  stepCocoon(s, v, lvl, ev);
   stepCam(s, v, lvl, ev);
   if (s.boss && lvl.boss) stepBossCoop(s.boss, v, lvl.boss, ev, s.diff);
   stepStats(s, v);

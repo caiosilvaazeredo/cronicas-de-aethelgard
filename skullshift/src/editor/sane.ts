@@ -267,6 +267,7 @@ function haunt(v: unknown, n: number): Record<string, unknown> | null {
     } else if (HAUNT_FIELDS[k]) {
       if (Array.isArray(x)) out[k] = x.map((o) => hauntObj(k, o, n)).filter((o) => o !== null).slice(0, 60);
     } else if (HAUNT_FLAGS.has(k) && isBool(x)) out[k] = x;
+    else if (k === 'darkFrom' && int(x, 1, n - 1)) out[k] = x;
   }
   return out;
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { MemoryStore } from './memstore';
-import { connectPeer, type RtcFactory } from './peer';
+import { connectPeer, iceServers, type RtcFactory } from './peer';
 import { createRoom, joinRoom } from './room';
 import { SeededRng } from './rng';
 
@@ -229,6 +229,27 @@ describe('conexão direta entre os dois jogadores', () => {
   it('desiste depois do tempo limite se o outro nunca responder', async () => {
     const db = new MemoryStore();
     const host = await createRoom(db.as('ana'), { version: 'v1', rng: new SeededRng(1) });
+    await expect(connectPeer(host, { rtc: fakeRtc(), timeoutMs: 50 })).rejects.toThrow('no-answer');
+  });
+
+  it('os dois se falaram mas a ligação direta não abriu: erro diferente ("timeout", a rede não deixa)', async () => {
+    const db = new MemoryStore();
+    const host = await createRoom(db.as('ana'), { version: 'v1', rng: new SeededRng(1) });
+    const guest = await joinRoom(db.as('bia'), host.code, { version: 'v1' });
+    await guest.signal.send({ sdp: { type: 'answer', sdp: 'ninguém' } });
     await expect(connectPeer(host, { rtc: fakeRtc(), timeoutMs: 50 })).rejects.toThrow('timeout');
+  });
+
+  it('a oferta não passou pelo banco: desiste com o motivo, sem esperar o tempo todo', async () => {
+    const db = new MemoryStore();
+    const host = await createRoom(db.as('ana'), { version: 'v1', rng: new SeededRng(1) });
+    const room = { ...host, signal: { ...host.signal, send: () => Promise.reject(new Error('refused')) } };
+    await expect(connectPeer(room, { rtc: fakeRtc(), timeoutMs: 5000 })).rejects.toThrow('refused');
+  });
+
+  it('TURN é opcional: sem ele só STUN; com ele, os dois', () => {
+    expect(iceServers([])).toHaveLength(1);
+    const turn = { urls: 'turn:x:3478', username: 'u', credential: 'c' };
+    expect(iceServers([turn]).at(-1)).toEqual(turn);
   });
 });

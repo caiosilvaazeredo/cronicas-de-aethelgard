@@ -60,6 +60,8 @@ export async function startLocalMatch(o: {
   const coop = o.mode === 'coop' ? { level: o.coop ?? ('coop_1' as CoopLevelId), diff: o.diff ?? ('normal' as CoopDifficulty) } : undefined;
   const level = coop ? (await import('../game/coopslot')).coopIndex(coop.level) : o.level ?? versusLevels()[0];
   const net = new NetSession({ seat: o.seat, seed: o.seed, level, loadouts: [[], []], delay: o.delay ?? 4, debugEvery: o.debugEvery }, broadcastTransport(o.room, o.seat));
+  // O teste compara todos os resumos da partida, não só os últimos.
+  net.keepAll = true;
   const w = window as unknown as { __skullshift: Phaser.Game; __netlog?: unknown };
   const log = { frame: 0, sums: net.sums, detail: net.detail, applied: net.applied, desync: net.desyncs, events: [] as string[] };
   if (o.pacing === false) net.pacing = false;

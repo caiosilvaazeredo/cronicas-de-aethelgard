@@ -436,6 +436,12 @@ export class OnlineScene extends Phaser.Scene {
   private async share(url: string): Promise<void> {
     const nav = navigator as Navigator & { share?: (d: ShareData) => Promise<void> };
     try {
+      // Versão de computador: o endereço (app://) não abre para o amigo. Copia e mostra só o código.
+      if (!/^https?:/.test(location.protocol)) {
+        await navigator.clipboard.writeText(this.room?.code ?? '').catch(() => undefined);
+        this.say(trf('mande o código {0} para o amigo', this.room?.code ?? ''), '#b6f0a0');
+        return;
+      }
       if (nav.share) {
         await nav.share({ title: 'Skullshift', text: trf('Bora jogar Skullshift! {1} · Sala {0}', this.room?.code ?? '', this.choiceLabel()), url });
         return;
@@ -761,7 +767,12 @@ export class OnlineScene extends Phaser.Scene {
       full: 'Essa sala já está cheia.',
       version: 'Vocês estão com versões diferentes do jogo. Atualizem os dois.',
       busy: 'Não deu para criar a sala agora. Tente de novo.',
-      timeout: 'Não deu para ligar direto com o amigo (a rede de um dos dois bloqueou). Tente outra rede.',
+      timeout: 'A ligação direta não abriu: a rede de um dos dois não deixa (comum no 4G/5G). Tentem os dois no wi-fi.',
+      'no-answer': 'O amigo não respondeu. Veja se ele continua na sala e tente de novo.',
+      server: 'O servidor das salas não respondeu. Tente de novo daqui a pouco.',
+      quota: 'Muita gente usando as salas agora. Tente de novo mais tarde.',
+      setup: 'O online desta versão está mal configurado. Avise quem publicou o jogo.',
+      refused: 'O online desta versão está mal configurado. Avise quem publicou o jogo.',
       'not-configured': 'O online ainda não foi ligado nesta versão do jogo.',
       left: 'O amigo saiu.',
     };

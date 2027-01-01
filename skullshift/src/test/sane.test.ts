@@ -22,9 +22,9 @@ const defs = (LEVELS as unknown as AnyDef[]).filter((d) => !d.dungeon);
 const clone = <T>(x: T): T => JSON.parse(JSON.stringify(x));
 
 describe('saneEditable', () => {
-  it('as edições de todas as fases do jogo (130, com as 4 do coop) passam sem mudar nada', () => {
-    expect(defs.length).toBe(130);
-    expect(defs.filter((d) => String(d.id).startsWith('coop_'))).toHaveLength(4);
+  it('as edições de todas as fases do jogo (131, com as 5 do coop) passam sem mudar nada', () => {
+    expect(defs.length).toBe(131);
+    expect(defs.filter((d) => String(d.id).startsWith('coop_'))).toHaveLength(5);
     const changed: string[] = [];
     for (const d of defs) {
       const ed = clone(model.editableOf(d));

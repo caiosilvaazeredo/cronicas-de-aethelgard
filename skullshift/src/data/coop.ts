@@ -42,13 +42,23 @@ export const COOP_SPEAKER_NAME: Record<CoopSpeaker, string> = {
  *   'split'  = quando os dois estão separados neste cenário (vivos, a COOP_SPLIT_PX ou mais um do outro) e o
  *              da frente está numa forma; o falante é lido na hora da fala
  *   'apart'  = como 'split', mas sem exigir forma: basta os dois vivos a COOP_SPLIT_PX ou mais um do outro
- *              (usada em coop_3 c2: um ficou para trás, o outro volta)
+ *   'held'   = o casulo de coop_3: a de 'f' sai no aviso (ele está descendo sobre quem ficou) e a de 'x' depois
+ *              que prendeu; 'x' = quem vai voltar, 'f' = o preso
+ *   'freed'  = o parceiro soltou o preso (alavanca, golpe no casulo ou passe). Se abriu sozinho, não sai
+ *   'lift'   = no cenário do casulo, quem subiu jogou a forma para quem ficou embaixo (caminho sem casulo);
+ *              'x' = quem jogou
+ *   Texto por personagem: uma fala de 'x' ou 'f' pode ser { pico, bolota } em vez de uma só para os dois; sai a de
+ *   quem fala na hora (Pico: "tu", rápido, exagerado; Bolota: "você", conta tudo).
  *   Uma fala com gatilho que não aconteceu até a câmera sair do cenário é descartada.
  * Cenários de 0 a 3 (toda fase do coop tem pelo menos 4).
  */
 export type CoopBeatKind = 'p' | 'b' | 'd' | 'v' | 'x' | 'f';
-export type CoopBeatOn = 'arrive' | 'pass' | 'split' | 'apart';
-export type CoopBeat = [screen: number, kind: CoopBeatKind, text: string, on?: CoopBeatOn];
+export type CoopBeatOn = 'arrive' | 'pass' | 'split' | 'apart' | 'held' | 'freed' | 'lift';
+/** A mesma fala na voz de cada um. */
+export type CoopVoices = Readonly<Record<'pico' | 'bolota', string>>;
+export type CoopBeat =
+  | [screen: number, kind: 'p' | 'b' | 'd' | 'v', text: string, on?: CoopBeatOn]
+  | [screen: number, kind: 'x' | 'f', text: string | CoopVoices, on?: CoopBeatOn];
 
 export const COOP_BEAT_SPEAKER: Record<CoopBeatKind, CoopSpeaker | null> = {
   p: 'pico',
@@ -59,9 +69,9 @@ export const COOP_BEAT_SPEAKER: Record<CoopBeatKind, CoopSpeaker | null> = {
   f: null,
 };
 
-export type CoopLevelId = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_boss';
+export type CoopLevelId = 'coop_1' | 'coop_2' | 'coop_3' | 'coop_4' | 'coop_boss';
 
-export const COOP_LEVEL_IDS: CoopLevelId[] = ['coop_1', 'coop_2', 'coop_3', 'coop_boss'];
+export const COOP_LEVEL_IDS: CoopLevelId[] = ['coop_1', 'coop_2', 'coop_3', 'coop_4', 'coop_boss'];
 
 export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
   // Ato 1 — A Toca da Fronteira: passe de forma, degrau, reanimar. De rivais a trégua.
@@ -69,7 +79,7 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'p', 'Larga o elo, gnomo! Eu vi primeiro!'],
     [0, 'b', 'Viu primeiro, eu peguei primeiro. E você está pisando no meu pé.'],
     [1, 'p', 'Quem derruba o bicho vira ele. Ei... e se eu jogar isso pra tu?'],
-    [1, 'f', '...Ah. Agora eu sou o bicho. Que nojo. Que útil.', 'pass'],
+    [1, 'f', { pico: 'Ha! Agora o bicho sou eu! Tô feio? Tô LINDO.', bolota: '...Ah. Agora eu sou o bicho. Que nojo. Que útil.' }, 'pass'],
     [2, 'b', 'Sobe na minha cabeça. Uma vez. Estou contando.'],
     [2, 'p', 'Tu é baixinha, mas é um degrau ótimo!'],
     [3, 'p', 'Goblin não volta pra buscar ninguém. Regra da mina.'],
@@ -82,8 +92,8 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'p', 'Eu passo! ...Não, espera, quem segura não molha o pé? Eu seguro!'],
     [1, 'p', 'Tu empurra o caixote, eu subo, tu sobe em mim. Viu? Tenho cérebro.'],
     [1, 'b', 'Teve uma ideia. Uma. Vou anotar a data.'],
-    [2, 'f', 'A maré está voltando! Me passa a forma, eu fiquei pra trás!', 'split'],
-    [2, 'x', 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.', 'pass'],
+    [2, 'f', { pico: 'A maré tá voltando! Joga a forma pra cá! Eu nado igual pedra!', bolota: 'A maré está voltando. Você aí, eu aqui. Me passa a forma. Agora.' }, 'split'],
+    [2, 'x', { pico: 'Pegou? Pegou! Somos bons nisso. Não conta pra ninguém.', bolota: 'Um passe, um acerto. Somos bons nisso. Esse eu não anoto.' }, 'pass'],
     [3, 'p', 'Quando chegar na mina, o Rei Goblin vai me dar uma tocha só minha.'],
     [3, 'b', 'Quando chegar na vila, o Rei Gnomo... Pera. Os dois reis querem o elo?'],
   ],
@@ -93,12 +103,26 @@ export const COOP_BEATS: Record<CoopLevelId, CoopBeat[]> = {
     [0, 'b', 'Teia em tudo. O elo esfriou aqui. Ele não gosta deste lugar.'],
     [0, 'p', 'Elo não gosta de nada, é um pedaço de ferro! ...Esfriou mesmo.'],
     [1, 'p', 'Fica com a aranha, tu tá do lado das teias! Não, me devolve! Toma de novo!'],
-    [1, 'f', 'Passou, voltou, passou. E eu aqui, contando oito pernas.', 'pass'],
-    [2, 'f', 'Fiquei pra trás! Vai na frente, eu...', 'apart'],
-    [2, 'x', 'Cala a boca que eu tô voltando. Aqui ninguém fica pra trás.', 'apart'],
+    [1, 'f', { pico: 'Passou, voltou, passou! Já nem sei qual perna é minha!', bolota: 'Passou, voltou, passou. E eu aqui, contando oito pernas.' }, 'pass'],
+    [2, 'f', { pico: 'Ei! O que é isso no teto? Vai na frente, eu...', bolota: 'Um casulo. Em cima de mim. Vai na frente, eu...' }, 'held'],
+    [2, 'x', { pico: 'Cala a boca que eu tô voltando. Regra nova da mina: goblin volta.', bolota: 'Fica aí que eu já volto. Gnomo volta, lembra? Estava anotado.' }, 'held'],
+    [2, 'f', { pico: 'Tu voltou! ...Tá. Da próxima quem volta é o goblin. Anota aí!', bolota: 'Você voltou. Risquei uma dívida sua. Uma.' }, 'freed'],
+    [2, 'x', { pico: 'Achou que eu ia te largar aí? Goblin volta. Ou joga a aranha!', bolota: 'Gnomo volta. Ou manda a aranha, que dá no mesmo. Anotei.' }, 'lift'],
     [3, 'v', 'Lá longe, do outro lado da ilha...'],
     [3, 'b', 'Você viu? Lá longe. Alguém de roxo. E um... esqueleto andando?'],
     [3, 'p', 'Não vi nada. Ninguém viu nada. Anda, que o troll fica pra lá.'],
+  ],
+
+  // Ato 2 (ponte) — A Fenda sem Lua: a "tocha só minha" (coop_2, coop_3) aparece, e Pico aprende a jogá-la.
+  coop_4: [
+    [0, 'b', 'Doze morcegos. Treze. Não caem porque não param de bater as asas.'],
+    [0, 'p', 'Então eu viro morcego e também não paro! O que pode dar errado?'],
+    [1, 'b', 'Isso ninguém pula. Um voa, POUSA, e só depois joga as asas de volta.'],
+    [1, 'f', 'Peguei as asas! Me espera aí que é a minha vez!', 'pass'],
+    [2, 'p', 'Olha lá! Uma TOCHA! Minha! Só minha, finalmente!'],
+    [2, 'f', 'Agora sim dá pra ver o chão. Vem, eu ilumino!', 'pass'],
+    [3, 'b', 'A grade segura a gente. Mas a luz passa. E uma tocha também.'],
+    [3, 'p', 'Tocha só minha, pra quê? Eu no claro e tu no escuro não presta.', 'pass'],
   ],
 
   // Ato 3 — O Troll do Vau: "só passa um". A dupla recusa. (Falas de luta em COOP_BOSS.)
@@ -175,6 +199,16 @@ export const COOP_CHAPTERS: Record<CoopLevelId, CoopChapter> = {
       B('Confissão: eu ia levar para o meu. Ganhar uma cadeira na mesa das contas.'),
       P('Mas o elo não fica leve na mão de rei nenhum. Só na nossa.'),
       B('Então ninguém leva escondido. Combinado? Combinado. Anotei.'),
+    ],
+  },
+  coop_4: {
+    title: 'A Fenda sem Lua',
+    blurb: 'Um rasgo fundo entre a mata e o vau, onde nem a lua entra.',
+    lines: [
+      B('Antes do vau tem a fenda. Não está em mapa nenhum. Agora sei por quê.'),
+      P('Isso é mina velha de goblin! Meu avô perdeu a tocha dele aí dentro.'),
+      B('Perdeu a tocha. Dentro do escuro. Anotei: é de família.'),
+      P('Ri não! Se eu achar, é minha. Uma tocha só minha!'),
     ],
   },
   coop_boss: {

@@ -91,3 +91,39 @@ diferença por faixa. As cordas Lá2 e Si2 do violão saíram do arquivo e agora
 - **Navegador**: testei o tocador real sozinho, fora das cenas do jogo, e não em celular, Safari ou sem internet.
 - **Só um ouvido humano julga**: se o Cisne e o Misirlou se reconhecem, se o prato do jazz incomoda, se guitarra e violino sintetizados
   convencem, se as vizinhas parecidas cansam e se a conversa entre timbres próximos se entende.
+
+# Segunda verificação
+
+**Resposta: APROVADO.** Nada impede publicar. Conferi o commit b499e6e contra d58da54, só na música. Ninguém ouviu.
+
+## Os achados da primeira volta
+
+| Achado | Agora (medido) |
+|---|---|
+| `teias:nest/Teto`, Lago dos Cisnes | resolvido: os 6 intervalos não existem mais, nas duas voltas |
+| `lavatide/L1`, `goblinking/Conta`, `mare/A2`, `versus/A` | resolvidos: "Misirlou", "Jingle Bells", Skyrim e "Sakura" saíram. As notas novas não batem em intervalos e ritmo com nenhum tema da minha lista |
+| Canto na luta | resolvido: a pior seção dos 10 chefes e do `final` está em -2,8 dB (`boss:sharkking`); era -9,3. Nenhuma abaixo de -5 |
+| Canto no modo normal | nas que apontei, a pior seção é -4,4 dB (`boss:sharkking`); era -6,6 |
+| Voos | pior seção na luta: `stormflight` -2,4 e `duskflight` -2,3; no normal, -4,3 e -4,0 |
+| `gnomevillage/P5` e `noite2` | resolvidos: percussão 1,4 a 2,9 dB e 2,3 a 2,6 dB abaixo do canto |
+| `acorngun/C` | melhorou: bateria entre 0,1 e 1,3 dB acima do canto (era até 2,7); canto menos resto a -3,9 |
+| Brilho do jazz, acima de 4 kHz | `boss:treasury` 11,8 -> 5,5%, `flight:plane` 10,8 -> 5,2%, `dynamite` 7,9 -> 5,1%: na faixa das outras |
+
+Medi seção por seção, nas duas voltas, 35 músicas, e não as 148. Meus números são piores que os da mesa porque ela só olha os compassos
+mais fortes e os mais calmos. Testes de música (98) e `tsc` passam. Pico na luta: até 0,26. No navegador, a mesma sequência de trocas correu sem erro
+e terminou em silêncio total. Na corrida longa o contador ainda marcava 4 vozes mudas; numa curta, sem carga na máquina, marcou zero.
+
+**Trocas de conjunto** (leitura): ocarina e sanfona no cais abrem bem a primeira fase, o oboé separa `nest` de `webbridge`, a gaita separa `gun2`
+de `cavein` e o piano com banda separa `magma` de `volcano`. O órgão em `geysers` faz sentido, com a ressalva abaixo.
+
+## Pode ficar para a rodada 2 (os três primeiros são de uma linha; vale fazer logo)
+1. **`themes/forja.ts`, `lavatide/L1` c1 e c3 (média, criado pelo conserto)**: a nota longa da trompa raspa um semitom nas cordas seguradas por
+   0,8 s (Si contra Lá# no c1; Dó# contra Ré no c3, este só na volta par). Só 8 das 5348 notas longas da trilha fazem isso. Saída: acabar
+   em nota do acorde, como `1 3 2 4 5:3 3` e `2 4 3 5 6:3 5`. Pode soar como tensão flamenca; é caso de ouvido.
+2. **`themes/teias.ts`, `nest/Teto` c2 (baixa, criado pelo conserto)**: o `2'` é Fá#5 (MIDI 78), um semitom acima do teto do guia (77). O
+   `1':2` que estava antes serve e não traz o Cisne de volta. Já havia outros dois 78: `mushrooms/M1` e `boneyard/UL`.
+3. **`ensembles.ts`, `forja:geysers` (média, criado pela troca)**: o órgão canta mais fraco que a guitarra de antes. Mediana de -4,1 dB, e
+   `E2` a -5,4 na volta ímpar. Subir o órgão ou dobrar com a guitarra. `D` marca -8,8, mas ali quem canta é a guitarra do `gui`.
+4. **`ensemble.ts`, teto de força 124 (baixa)**: com o ganho novo, em 16 músicas mais de um quarto das notas do canto bate no teto (`caravan` 75%,
+   `gun1` 66%, `pradaria:dungeon` 64%). A melodia perde parte da diferença entre nota forte e fraca. Melhor subir o ganho do instrumento.
+5. `teias:dungeon/C` (-5,0) e `reino:dungeon/C` (-4,8) continuam no limite. `swampgun/S` e `queen/veneno` seguem como semelhanças fracas.

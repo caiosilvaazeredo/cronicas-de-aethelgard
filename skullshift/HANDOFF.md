@@ -100,6 +100,7 @@ originais (extraídas com PIL do PNG).
   no meio com a troca, anel e faíscas no fim). O corpo real fica com `Fighter.shiftHide`.
 - **Água**: textura `waves` = reflexos retos de pixel (nada de arcos); duas camadas correm devagar em sentidos opostos e cintilam em contratempo; texturas `water_top` (espuma ondulada) e `water_grad` (profundidade) em `BootScene`; camadas e
   brilhos em `Level.water`. **Farol**: `SeaSystem.drawLighthouse` empilha duas `bld_red_tower` + fogueira.
+- **Equipe de música**: rodada 1 aprovada (`docs/musica/rodadas/1/RELATORIO.md`); rodada 2 (sete escolas) em `rodadas/2/`.
 - **Instrumentos da trilha** (vale sobre o que segue): a partitura é a duas vozes, mas cada música toca com o conjunto dela
   (`ensembles.ts` -> `vestir` em `ensemble.ts`), por pedido do dono. Amostras em `public/assets/sf`, baixadas só quando a música
   usa (`learn`/`prepareMusic` em `music.ts`; sem internet o duo cobre). Só o menu é fixo em ocarina e violão.

@@ -104,7 +104,7 @@ export const ENSEMBLES: Record<string, Ensemble | null> = {
   'forja:chase': metal({ beat: { style: 'metal', kit: 'bateria', lift: 0.2 } }),
   'forja:key3': grupo({ solo: 'vibrafone', lead: 'guitarra_jazz', comp: 'piano_eletrico', bass: 'baixo' }),
   'forja:lavatide': banda({ lead: 'trompa', pad: { by: 'cordas', from: 0.5, vel: 50 } }),
-  'forja:geysers': banda({ lead: 'orgao_rock', octave: 0, solo: 'guitarra_solo', second: 'guitarra_solo', comp: 'guitarra_limpa', compUntil: 0.7 }),
+  'forja:geysers': banda({ lead: 'orgao_rock', octave: 0, solo: 'guitarra_solo', second: 'guitarra_solo', double: { by: 'guitarra_solo', from: 0.5 }, comp: 'guitarra_limpa', compUntil: 0.7 }),
   'forja:forgegun': metal({ lead: 'guitarra_solo', leadAlt: 'violino' }),
   'forja:obsidian': { lead: 'violoncelo', comp: 'guitarra_limpa', bass: 'baixo', pad: { by: 'coral', from: 0.5, vel: 42 }, beat: { style: 'balada', kit: 'bateria' }, lp: 4800 },
   // Bigorna: percussão de oficina e metais.

@@ -21,12 +21,10 @@ const mood = args.includes('--tenso') ? 'tense' : args.includes('--calmo') ? 'ca
 const max = Number(opt('--segundos') ?? 0);
 
 const entry = `
-import { Band, loadBank } from './band';
-import { THEMES, spaceOf } from './music';
-import { compile } from './score';
-import { menuSong } from './themes/menu';
+import { Band, loadBank, glue } from './band';
+import { instrumentsFor, songFor, spaceOf } from './music';
 window.render = async ({ track, level, mood, max, dry }) => {
-  const c = track === 'menu' ? menuSong() : compile(THEMES[track], level);
+  const c = songFor(track, level);
   const seq = [...c.intro.map((b) => ({ b, et: -1 })), ...c.stages.flatMap((s, i) => (c.stages.length > 1 ? s : [...s, ...c.alts[i]]).map((b) => ({ b, et: i })))];
   const e8 = 60 / (c.bpm * (mood === 'tense' ? 1.08 : 1)) / 2;
   const sr = 44100;
@@ -34,20 +32,20 @@ window.render = async ({ track, level, mood, max, dry }) => {
   if (max) total = Math.min(total, max);
   const N = Math.ceil((total + 2.5) * sr), L = new Float32Array(N), R = new Float32Array(N);
   const bankCtx = new OfflineAudioContext(2, 1, sr);
-  window.bank ??= await loadBank(bankCtx);
+  window.bank ??= await loadBank(bankCtx, instrumentsFor(track, level));
   // De 8 em 8 compassos, somando as caudas: uma música inteira de uma vez leva minutos.
   const STEP = 8;
   for (let k = 0; k < seq.length && at[k] < total; k += STEP) {
     const t0 = at[k], part = seq.slice(k, k + STEP), len = part.reduce((s, x) => s + x.b.size * e8, 0) + 2.5;
     const ctx = new OfflineAudioContext(2, Math.ceil(len * sr), sr);
     const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = c.lp ?? 3600; lp.Q.value = 0.4; lp.connect(ctx.destination);
+    lp.type = 'lowpass'; lp.frequency.value = c.lp ?? 3600; lp.Q.value = 0.4; lp.connect(window.semCola ? ctx.destination : glue(ctx, ctx.destination));
     const band = new Band(ctx, window.bank, lp, dry ? 0 : spaceOf(track));
     let t = 0;
     for (const { b } of part) {
       for (const e of b.events) {
         const on = mood === 'calm' ? e.layer === 'calm' : e.layer !== 'calm' && (e.layer !== 'tense' || mood === 'tense');
-        if (on) band.play({ inst: e.inst, midi: e.midi, time: Math.max(0, t + e.at * e8), dur: e.len * e8, vel: mood === 'tense' && e.inst !== 'ocarina' ? Math.min(127, Math.round(e.vel * 1.15)) : e.vel, lead: e.lead });
+        if (on) band.play({ inst: e.inst, midi: e.midi, time: Math.max(0, t + e.at * e8), dur: e.len * e8, vel: mood === 'tense' && !e.lead && e.inst !== 'ocarina' ? Math.min(127, Math.round(e.vel * 1.15)) : e.vel, lead: e.lead });
       }
       t += b.size * e8;
     }

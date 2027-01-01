@@ -15,6 +15,7 @@ export const WORLD: Theme = {
     A: {
       chords: '1 3 7 4 1 3 4/5m 1',
       lead: '1:2 5:3 4 | 3:3 4 3 2 | 2:2 6:3 5 | 4:5 - | 1:2 5:3 6 | 7:3 6 5:2 | 6:2 4 5 2:2 | 1:4 -:2',
+      leadAlt: "1:2 5:3 4 | 3:3 4 3 2 | 4:2 7:3 6 | 6:3 4:2 - | - 1 5:3 6 | 5:2 7 5 3:2 | 4:2 6 5:2 2 | 1:4 -:2",
       groove: 'arpejo', dyn: 0.45,
     },
     // Segunda estrofe: o mesmo passo, outra estrada (Fá maior emprestado) até o Lá de cima.
@@ -27,13 +28,15 @@ export const WORLD: Theme = {
     B: {
       chords: '3 7 1 4 3 7 b6M 5M',
       lead: "5:3 3':2 2' | 2':3 7:3 | 1':3 5:2 4 | 6:4 -:2 | 5:3 3':2 1' | 2':2 1' 7:3 | 1':2 7 b6:2 5 | 5:4 -:2",
-      groove: 'valsa', dyn: 0.5,
+      leadAlt: "5:3 3':2 2' | 2':3 7:3 | 5:3 1':2 3' | 4':3 1':2 - | 3':3 5:2 7 | 2':2 1' 7:3 | b6:2 1' 3':2 1' | 5:2 #7:2 -:2",
+      groove: 'valsa', dyn: [0.42, 0.56],
     },
-    // Parada para olhar: violão, com dois chamados distantes da ocarina.
+    // Parada para olhar: o violão canta, com o baixo descendo por grau, e a ocarina só chama de longe.
     G: {
-      chords: '1 5m b6M 3 4 1 2m 5M',
+      chords: '1 5m.7 b6M 3.5 4 1.3 2m 5M',
       lead: "-:6 | -:6 | -:6 | -:2 5:2 3:2 | 4:5 - | -:6 | -:2 6:2 4:2 | 5:4 -:2",
-      groove: ['campanella', 'campanella', 'campanella', 'lento'], dyn: 0.3,
+      gui: "1':1 3':1 5':3 4':1 | 2':2 5':3 4':1 | 3':2 1':1 b6:3 | 5:4 -:2 | -:6 | 1':1 2':1 3':4 | -:6 | -:4 5,:1 #7,:1",
+      groove: ['arpejo', 'arpejo', 'arpejo', 'lento'], dyn: 0.32,
     },
     // Subida: a figura anda de degrau em degrau até o ponto mais alto da música.
     D: {

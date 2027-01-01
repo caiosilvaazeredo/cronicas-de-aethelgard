@@ -100,6 +100,9 @@ originais (extraídas com PIL do PNG).
   no meio com a troca, anel e faíscas no fim). O corpo real fica com `Fighter.shiftHide`.
 - **Água**: textura `waves` = reflexos retos de pixel (nada de arcos); duas camadas correm devagar em sentidos opostos e cintilam em contratempo; texturas `water_top` (espuma ondulada) e `water_grad` (profundidade) em `BootScene`; camadas e
   brilhos em `Level.water`. **Farol**: `SeaSystem.drawLighthouse` empilha duas `bld_red_tower` + fogueira.
+- **Instrumentos da trilha** (vale sobre o que segue): a partitura é a duas vozes, mas cada música toca com o conjunto dela
+  (`ensembles.ts` -> `vestir` em `ensemble.ts`), por pedido do dono. Amostras em `public/assets/sf`, baixadas só quando a música
+  usa (`learn`/`prepareMusic` em `music.ts`; sem internet o duo cobre). Só o menu é fixo em ocarina e violão.
 - **Música** (`music.ts` + `score.ts` + `themes/`): só OCARINA e VIOLÃO clássico (amostras FluidR3_GM em
   `public/assets/sf`, essa pasta VAI para o git), mais a batida na caixa do violão (`golpe`, sintetizada).
   Nada mais é gerado por família de arranjo: cada área/chefe/voo tem uma **partitura escrita** em `src/game/themes/`

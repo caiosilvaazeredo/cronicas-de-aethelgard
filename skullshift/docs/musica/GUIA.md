@@ -1,6 +1,12 @@
 # Guia de composição da trilha
 
-Todas as músicas do jogo são um **dueto de ocarina e violão clássico** (mais o golpe no tampo), como
+**Cada música tem o seu conjunto** (`src/game/ensembles.ts`): grupo regional, orquestra, jazz, banda, metal melódico, piano sozinho.
+A partitura é escrita a duas vozes, `lead` (o canto, escrito na região da ocarina) e violão; `vestir` (`ensemble.ts`) entrega o canto,
+o acompanhamento, o baixo e as respostas (`gui`) aos instrumentos e acrescenta cama, guitarras de peso e percussão conforme o `dyn`
+do trecho. Os desenhos de percussão estão em `beats.ts`, os instrumentos e ganhos em `instruments.ts`, e o acerto de volume entre
+músicas em `volumes.ts` (gerado por `mesa.cjs --volumes`). O menu não passa por isso: é sempre ocarina e violão.
+
+A escrita a duas vozes segue um **dueto de ocarina e violão clássico** (mais o golpe no tampo), como
 a tela inicial, que o dono do jogo aprovou. Referências de espírito (nunca copiar melodias): dança da
 tempestade em roda, flamenco de deserto, Tárrega e Villa-Lobos no violão, aventura de fantasia.
 O formato está comentado no topo de `src/game/score.ts`; leia o arquivo inteiro antes de compor.

@@ -24,6 +24,13 @@ Tipo não registrado na sessão: lance `general-purpose` com "Você é o agente 
 5. **Compor** em paralelo, arquivos exclusivos. 6. Testes. 7. **Verificar** (no máximo 2 voltas).
 8. `RELATORIO.md`, `HANDOFF.md`, commit, e gravações de antes e depois para o dono ouvir: só ele julga o som.
 
+## Instrumentos (pedido do dono: pluralidade)
+A partitura (`src/game/themes/`) é escrita a duas vozes; quem toca é decidido em `src/game/ensembles.ts`, um conjunto por música:
+regional, orquestra, câmara, jazz, banda, metal melódico, piano ou viola sozinhos. O menu continua ocarina e violão.
+Antes de fechar: `node scripts/musica/mesa.cjs <tema>` (o canto não pode ficar mais de 5 dB abaixo do resto) e, mudando conjunto,
+`--volumes`. Em seção com `gui`, as duas vozes precisam de timbres bem diferentes. Instrumento novo: `scripts/musica/amostras.py`.
+Cada escola cuida também dos conjuntos das suas músicas. As composições da rodada 1 agradaram ao dono: mudar só com motivo.
+
 ## Rodada das escolas (arranjos de jogos clássicos e famosos)
 Depois de uma rodada comum. As sete escolas aprendem a técnica de um compositor, sem copiar nada dele:
 **estudo** -> **crítica** dos próprios temas -> **criação** (arquivos exclusivos, na ficha de cada uma) -> **revisão por afinidade** ->

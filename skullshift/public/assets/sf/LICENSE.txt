@@ -1,3 +1,4 @@
 Amostras: FluidR3_GM (Frank Wen), convertidas por midi-js-soundfonts (Benjamin Gleitzman).
 Licença: Creative Commons Attribution 3.0 / MIT — https://github.com/gleitz/midi-js-soundfonts
-Recortadas para as notas usadas no jogo.
+Recortadas para as notas usadas no jogo. Os demais instrumentos foram gravados direto de FluidR3_GM (MIT, Frank Wen)
+por scripts/musica/amostras.py; as guitarras distorcidas foram montadas a partir das limpas.

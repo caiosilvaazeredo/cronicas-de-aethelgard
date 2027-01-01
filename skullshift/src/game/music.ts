@@ -1,6 +1,10 @@
-import { Band, loadBank } from './band';
+import { Band, glue, loadBank, loadInst, type Bank, type Sampled } from './band';
+import { instrumentsOf, vestir } from './ensemble';
+import { ensembleOf } from './ensembles';
+import { isDrum } from './instruments';
+import { VOLUMES } from './volumes';
 import { audio, settings } from './settings';
-import { compile, type Bar, type Compiled, type Inst, type Theme } from './score';
+import { compile, type Bar, type Compiled, type Theme } from './score';
 import { composeMenu, menuSong } from './themes/menu';
 import { WORLD } from './themes/world';
 import { MARE } from './themes/mare';
@@ -21,9 +25,9 @@ import { VERSUS } from './themes/versus';
 import { FLIGHT } from './themes/flight';
 
 /**
- * Trilha do jogo: em todas as músicas, um DUETO de ocarina e violão clássico dedilhado, com amostras
- * de instrumentos de verdade (FluidR3_GM, em public/assets/sf) tocadas por band.ts. A
- * única batida é o golpe: a mão no tampo do violão.
+ * Trilha do jogo, com amostras de instrumentos de verdade (FluidR3_GM, em public/assets/sf) tocadas por band.ts.
+ * O menu é um dueto de ocarina e violão clássico dedilhado; cada outra música tem o seu conjunto (ensembles.ts):
+ * grupo regional, orquestra, trio de jazz, banda, metal melódico, piano sozinho.
  *
  * As músicas são partituras escritas: um tema por mundo em src/game/themes/ e, dentro dele, o jeito
  * de cada fase. O formato está em score.ts. Este arquivo só toca.
@@ -42,8 +46,17 @@ export const THEMES: Record<Exclude<Track, 'menu'>, Theme> = {
 };
 
 function songOf(track: Track, variant?: string): Compiled {
-  return track === 'menu' ? menuSong() : compile(THEMES[track], variant);
+  if (track === 'menu') return menuSong();
+  const e = ensembleOf(track, variant);
+  const c = compile(THEMES[track], variant);
+  return e ? vestir(c, e, VOLUMES[variant ? `${track}:${variant}` : track]) : c;
 }
+/** A música como ela toca: partitura mais conjunto (ferramentas e testes usam a mesma). */
+export const songFor = songOf;
+export const instrumentsFor = (track: Track, variant?: string): Sampled[] => {
+  const e = ensembleOf(track, variant);
+  return e ? instrumentsOf(e) : [];
+};
 
 // ------------------------------------------------------------------
 // Tocador: um relógio contínuo. Trocar de música não para nada.
@@ -53,8 +66,8 @@ let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
 /** Saída das vinhetas: fora do duckGain (a trilha abaixa, a vinheta não) e com volume próprio. */
 let jingleGain: GainNode | null = null;
-type Sampled = Exclude<Inst, 'golpe'>;
-/** O duo da trilha e o das vinhetas (mesmas amostras, outra saída, sem sala). */
+/** A banda da trilha e a das vinhetas (mesmas amostras, outra saída, sem sala). */
+let bank: Bank | null = null;
 let band: Band | null = null;
 let jband: Band | null = null;
 let lowpass: BiquadFilterNode | null = null;
@@ -81,6 +94,57 @@ let timer: number | undefined;
 interface Song extends Compiled {
   key: string;
   track: Track;
+  needs: Sampled[];
+  /** Instrumentos prontos (ou desistimos de esperar): só então a troca acontece. */
+  loaded: boolean;
+}
+
+/** Instrumentos baixando ou já na banda. */
+const learning = new Map<Sampled, Promise<void>>();
+/** Mais que isto na memória, os que nenhuma música próxima usa saem. */
+const KEEP = 14;
+let soon: Sampled[] = [];
+function learn(a: AudioContext, list: Sampled[]): Promise<unknown> {
+  return Promise.all(
+    list.map((i) => {
+      if (bank?.[i] && !learning.has(i)) return undefined;
+      if (!learning.has(i)) {
+        learning.set(
+          i,
+          loadInst(a, i)
+            .then((s) => void (bank ? (bank[i] = s) : undefined))
+            // Sem internet: o duo cobre, e a próxima música tenta de novo.
+            .catch(() => void learning.delete(i)),
+        );
+      }
+      return learning.get(i);
+    }),
+  );
+}
+function forget(): void {
+  if (!bank) return;
+  const keep = new Set<Sampled>(['guitar', 'ocarina', ...(current?.needs ?? []), ...(pending?.needs ?? []), ...soon]);
+  for (const i of [...learning.keys()]) {
+    if (learning.size <= KEEP) return;
+    if (keep.has(i) || !bank[i]) continue;
+    delete bank[i];
+    learning.delete(i);
+  }
+}
+/** Junta os instrumentos de uma música; a que está tocando segue até lá (no máximo 8 s). */
+function gather(a: AudioContext, s: Song): void {
+  const go = () => {
+    s.loaded = true;
+  };
+  if (!bank) return;
+  void learn(a, s.needs).then(go);
+  window.setTimeout(go, 8000);
+}
+/** Baixa antes da hora os instrumentos de uma música que vem aí (a do chefe da fase). */
+export function prepareMusic(track: Track, variant?: string): void {
+  soon = instrumentsFor(track, variant);
+  const a = audio();
+  if (a && bank) void learn(a, soon);
 }
 
 /** Etapa tocando (forma da partitura) e a pedida: a troca espera o próximo par de compassos. */
@@ -147,18 +211,22 @@ function setup(a: AudioContext): void {
   lp.frequency.value = 3600;
   lp.Q.value = 0.4;
   lowpass = lp;
-  duckGain.connect(bus).connect(lp).connect(a.destination);
+  duckGain.connect(bus).connect(lp).connect(glue(a, a.destination));
   // Vinhetas: direto no passa-baixa, sem passar pelo duckGain nem pelo volume da música.
   jingleGain = a.createGain();
   jingleGain.gain.value = jingleVol();
   jingleGain.connect(lp);
   void loadBank(a)
-    .then((bank) => {
+    .then((b) => {
+      bank = b;
       band = new Band(a, bank, duckGain!, spaceOf((pending ?? current)?.track ?? 'menu'));
       jband = new Band(a, bank, jingleGain!, 0);
       ready = true;
       barStart = a.currentTime + 0.1;
       evIdx = 0;
+      if (current) gather(a, current);
+      if (pending) gather(a, pending);
+      void learn(a, soon);
     })
     .catch(() => {
       /* sem amostras: fica em silêncio */
@@ -202,6 +270,12 @@ function eighth(): number {
 function schedule(): void {
   const a = audio();
   if (!a || !bus || !current || !ready) return;
+  // Só acontece quando o jogo abre direto numa fase: espera a banda chegar.
+  if (!current.loaded) {
+    barStart = a.currentTime + 0.1;
+    evIdx = 0;
+    return;
+  }
   if (a.state === 'suspended') {
     void a.resume();
     return;
@@ -223,9 +297,9 @@ function schedule(): void {
       if (t > horizon) return;
       const on = mood === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || mood === 'tense');
       if (on && t >= a.currentTime - 0.02) {
-        const vel = mood === 'tense' && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
+        const vel = mood === 'tense' && !ev.lead && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
         band?.play({ inst: ev.inst, midi: ev.midi, time: Math.max(t, a.currentTime), dur: ev.len * e8, vel, lead: ev.lead });
-        if (ev.inst !== 'golpe') played.push({ t, midi: ev.midi, inst: ev.inst });
+        if (!isDrum(ev.inst)) played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();
       }
       evIdx++;
@@ -236,13 +310,14 @@ function schedule(): void {
     barStart = end;
     evIdx = 0;
     barIdx++;
-    if (pending) {
+    if (pending?.loaded) {
       current = pending;
       pending = null;
       barIdx = 0;
       stage = wantStage;
       opened = !ENTERS.includes(current.track);
       tone(a, end);
+      forget();
     }
     if (!opened && barIdx >= current.intro.length && intensity !== 'calm') {
       opened = true;
@@ -275,7 +350,8 @@ export function playMusic(track: Track, variant?: string): void {
   const a = audio();
   if (!a) return;
   setup(a);
-  const song: Song = { key, track, ...songOf(track, variant) };
+  const song: Song = { key, track, ...songOf(track, variant), needs: instrumentsFor(track, variant), loaded: false };
+  gather(a, song);
   wantStage = 0;
   if (!current) {
     current = song;
@@ -326,7 +402,7 @@ export function duckMusic(ms: number, to = 0.3): void {
   g.setTargetAtTime(1, plan.until, 0.5);
 }
 
-type JNote = { inst: Sampled; midi: number; at: number; len: number; vel: number };
+type JNote = { inst: 'guitar' | 'ocarina'; midi: number; at: number; len: number; vel: number };
 
 /**
  * Notas de uma vinheta no tom da música que está tocando ('pc' = classe da tônica, 0 = Dó;
@@ -396,7 +472,7 @@ export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
 export function __notesUsed(): Record<string, number[]> {
   const out: Record<string, Set<number>> = {};
   const put = (i: Sampled, m: number) => (out[i] ??= new Set()).add(m);
-  const all = (c: Compiled) => [c.intro, ...c.stages, ...c.alts].forEach((bars) => bars.forEach((b) => b.events.forEach((e) => e.inst !== 'golpe' && put(e.inst, e.midi))));
+  const all = (c: Compiled) => [c.intro, ...c.stages, ...c.alts].forEach((bars) => bars.forEach((b) => b.events.forEach((e) => e.inst !== 'golpe' && put(e.inst as Sampled, e.midi))));
   all(menuSong());
   for (const th of Object.values(THEMES)) for (const v of [undefined, ...Object.keys(th.levels ?? {})]) all(compile(th, v));
   for (let pc = 0; pc < 12; pc++) {

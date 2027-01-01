@@ -320,12 +320,13 @@ export class FlightBoss implements BossRig {
   // ---------- dano ----------
 
   /** Grito sônico: fere e atordoa o chefe, se ele estiver no raio. Devolve se atordoou. */
-  blast(x: number, y: number, r: number, dmg: number): boolean {
+  blast(x: number, y: number, r: number): boolean {
     const b = this.state;
     if (b.dying) return false;
     this.bee?.blast(x, y, r);
-    if (!b.sprite.visible || Math.hypot(b.sprite.x - x, b.sprite.y - y) >= r + 60) return false;
-    this.damage(dmg);
+    if (!b.sprite.visible || Math.hypot(b.sprite.x - x, b.sprite.y - y) >= r + b.def.hitR) return false;
+    // 5% da barra: um golpe grande de verdade.
+    this.damage(Math.ceil(b.max * 0.05));
     // Entrando, trocando de parte ou caindo ele não se atordoa.
     if (b.dying || this.w.scene.time.now < b.safe) return false;
     this.stun();
@@ -607,7 +608,8 @@ export class FlightBoss implements BossRig {
   private echo(): number {
     const { w } = this;
     const sp = this.state.sprite;
-    const side = Math.random() < 0.5 ? 1 : -1;
+    // Um lado de cada vez (e a luta se repete igual).
+    const side = this.state.k % 2 ? 1 : -1;
     let gap = 0;
     this.tint(0xffa0a8);
     for (let r = 0; r < 2; r++)

@@ -21,7 +21,12 @@ export interface CoopSave {
   seenIntro: boolean;
   /** Melhor tempo (s) por fase. */
   best?: Partial<Record<CoopLevelId, number>>;
+  /** Presentes já achados por fase (índices). */
+  gifts?: Partial<Record<CoopLevelId, number[]>>;
 }
+
+/** Presentes por fase. */
+export const COOP_GIFTS = 3;
 
 export const COOP_SAVE_KEY = 'skullshift.coop.v1';
 
@@ -80,6 +85,15 @@ export function sanitizeCoop(raw: unknown): CoopSave {
       if (isId(k) && typeof v === 'number' && Number.isFinite(v) && v > 0) best[k] = v;
     if (Object.keys(best).length) d.best = best;
   }
+  if (o.gifts && typeof o.gifts === 'object') {
+    const gifts: Partial<Record<CoopLevelId, number[]>> = {};
+    for (const [k, v] of Object.entries(o.gifts as Record<string, unknown>)) {
+      if (!isId(k) || !Array.isArray(v)) continue;
+      const got = [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < COOP_GIFTS))].sort();
+      if (got.length) gifts[k] = got;
+    }
+    if (Object.keys(gifts).length) d.gifts = gifts;
+  }
   return d;
 }
 
@@ -108,6 +122,12 @@ export function markCoopDone(id: CoopLevelId, timeS?: number): CoopSave {
   }
   saveCoop(s);
   return s;
+}
+
+/** Presente `i` da fase achado (vale mesmo que a dupla caia depois). */
+export function markCoopGift(id: CoopLevelId, i: number): void {
+  const s = loadCoop();
+  saveCoop({ ...s, gifts: { ...s.gifts, [id]: [...(s.gifts?.[id] ?? []), i] } });
 }
 
 /** coop_1 sempre aberta; as outras quando a anterior (na ordem de COOP_LEVEL_IDS) foi vencida. */

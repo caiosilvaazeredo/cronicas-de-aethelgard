@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../../config';
+import { warnSfx } from '../boss';
 import { sfx } from '../settings';
-import { shotKind } from './art';
+import { makeFlightArt, shotKind, type ShotKind } from './art';
 import { SCRIPTS, diveAt, gunOf, members, stopAt, sway, troopHp, waveAt, type Member, type Troop, type Wave } from './scripts';
 import { semSombra } from './ridersheets';
 import { SCROLL, type FlightWorld } from './world';
@@ -17,8 +18,10 @@ export interface Foe {
   r: number;
   /** Cor própria (volta depois do clarão do acerto). */
   tint?: number;
-  /** Tropa de roteiro (scripts.ts); sem isto, movimento antigo (gerador e ajudantes do chefe). */
+  /** Tropa de roteiro (scripts.ts); sem isto, movimento antigo (ajudantes do chefe). */
   plan?: Plan;
+  /** Tiro que o atirador traz na frente, à vista: de longe já se sabe quem atira. */
+  ammo?: Phaser.GameObjects.Image;
 }
 
 interface Plan {
@@ -46,14 +49,17 @@ interface Group {
   /** Quantos ainda vão entrar. */
   due: number;
   down: number;
-  lost: boolean;
+  total: number;
+  paid?: boolean;
 }
 
 const WARN_TINT = 0xff5c5c;
 /** Raio de quem ainda não apareceu: tiro nenhum acerta. */
 const OFF = -200;
+/** Vida de quem foi embora sem cair. */
+const GONE = -99;
 
-/** Ondas de inimigos do voo: roteiro da fase (ou sorteado pela semente), entrada e movimento. */
+/** Ondas de inimigos do voo: roteiro da fase, entrada e movimento. */
 export class FlightSquad {
   foes: Foe[] = [];
   waves: Array<{ at: number; spawn: () => void }> = [];
@@ -65,34 +71,9 @@ export class FlightSquad {
 
   constructor(
     private w: FlightWorld,
-    private o: { width: number; seed?: string; density?: number },
+    width: number,
   ) {
-    const script = Object.hasOwn(SCRIPTS, w.level) ? SCRIPTS[w.level] : undefined;
-    if (script) this.waves = script.map((v) => ({ at: waveAt(v.t, o.width, w.halfView), spawn: () => this.call(v) }));
-    else this.planWaves();
-  }
-
-  /** Roteiro das ondas ao longo da fase (fica mais apertado no fim). */
-  private planWaves(): void {
-    const rng = new Phaser.Math.RandomDataGenerator([this.o.seed ?? 'skullshift-night-flight']);
-    const dens = this.o.density ?? 1;
-    const end = this.o.width - 900;
-    // A primeira onda só entra depois da dica (≈5 s de rolagem): antes ela já nascia na tela.
-    let at = 1280 + SCROLL * 5.5;
-    let k = 0;
-    while (at < end) {
-      const level = at / end;
-      const kind = k % 5;
-      const y0 = rng.between(this.w.top + 80, this.w.bottom - 80);
-      const more = this.w.hard ? 2 : 0;
-      if (kind === 0) this.waves.push({ at, spawn: () => this.line('bat', 3 + more + Math.round(level * 2), y0) });
-      else if (kind === 1) this.waves.push({ at, spawn: () => (this.vee(y0), this.w.hard && this.line('imp', 2, y0 > 300 ? y0 - 160 : y0 + 160)) });
-      else if (kind === 2) this.waves.push({ at, spawn: () => (this.pair('bee'), this.w.hard && this.spawn('bee', this.w.right + 60, (this.w.top + this.w.bottom) / 2, 600)) });
-      else if (kind === 3) this.waves.push({ at, spawn: () => this.line('imp', 2 + more + Math.round(level * 2), y0) });
-      else this.waves.push({ at, spawn: () => (this.pair('bee'), this.line('bat', 3 + more, y0)) });
-      at += ((rng.between(380, 520) - level * 120) * (this.w.hard ? 0.72 : 1)) / dens;
-      k++;
-    }
+    this.waves = (SCRIPTS[w.level] ?? SCRIPTS.plane).map((v) => ({ at: waveAt(v.t, width, w.halfView), spawn: () => this.call(v) }));
   }
 
   /** Desenho do inimigo: 'bat' = voador, 'bee' = atirador (os dois do reino inimigo), 'imp' = diabrete. */
@@ -127,7 +108,7 @@ export class FlightSquad {
   private call(v: Wave): void {
     const team = members(v, this.w.pact, this.w.halfView);
     // Só formação de verdade conta como esquadrão (o anfitrião entra na conta).
-    const g: Group = { foes: [], due: team.length, down: 0, lost: false };
+    const g: Group = { foes: [], due: team.length, down: 0, total: team.length };
     if (team.length >= 3) this.groups.push(g);
     let host: Foe | undefined;
     for (const m of team) {
@@ -155,21 +136,23 @@ export class FlightSquad {
       hp: troopHp(m.who, this.w.pact, this.w.level, m.who === v.who ? v.hp : undefined),
       plan: { m, gx: m.x, gy: m.y, r, host, shot: gun?.first ?? 0, warn: false },
     };
+    if (gun) {
+      makeFlightArt(this.w.scene);
+      f.ammo = this.w.scene.add.image(sprite.x, sprite.y, `${this.shot}0`).setDepth(DEPTH.fighters + 0.2).setVisible(false);
+      if (this.shot !== 'bloodorb') f.ammo.setRotation(Math.PI);
+      sprite.once('destroy', () => f.ammo?.destroy());
+    }
     this.foes.push(f);
     return f;
   }
 
+  /** Tiro da tropa: no céu de brasa é o frio (o quente some no laranja). */
+  private get shot(): ShotKind {
+    return this.w.ember ? 'coldbolt' : shotKind(this.w.enemy === 'bee' ? 0xffd36b : 0xff6a7a);
+  }
+
   line(kind: Foe['kind'], n: number, y: number): void {
     for (let i = 0; i < n; i++) this.spawn(kind, this.w.right + 60, y, i * 280);
-  }
-  private vee(y: number): void {
-    for (let i = 0; i < 5; i++) this.spawn('bat', this.w.right + 60 + Math.abs(i - 2) * 60, y + (i - 2) * 60);
-  }
-  private pair(kind: Foe['kind']): void {
-    const t = this.w.top + 90;
-    const b = this.w.bottom - 90;
-    this.spawn(kind, this.w.right + 60, t);
-    this.spawn(kind, this.w.right + 60, b, 300);
   }
 
   /** Move um inimigo de roteiro (contas em coordenadas da tela: a câmera parada não muda o passo). */
@@ -187,7 +170,21 @@ export class FlightSquad {
     f.sprite.setPosition(this.w.right + p.gx + o.x, p.gy + o.y);
     // Fora da tela ninguém é acertado: a formação sempre chega a ser vista.
     f.r = f.sprite.x < this.w.right - 10 ? p.r : OFF;
+    this.carry(f, p);
     if (f.sprite.x < this.w.left - 120 || f.sprite.y < -90 || f.sprite.y > 760) this.leave(f);
+  }
+
+  /** O tiro armado na frente do atirador: pequeno em repouso, cresce no aviso e some logo depois da salva. */
+  private carry(f: Foe, p: Plan): void {
+    if (!f.ammo) return;
+    const gun = gunOf(p.m.who, this.w.pact, this.w.level)!;
+    const left = p.shot - f.t;
+    const big = p.m.who === 'C' ? 1.4 : 1;
+    f.ammo
+      .setVisible(p.exit === undefined && left < gun.every - 0.35)
+      .setPosition(f.sprite.x - p.r - 4, f.sprite.y + 4)
+      .setTexture(`${this.shot}${Math.floor(f.t * (p.warn ? 14 : 5)) % 2}`)
+      .setScale(p.warn ? big * (1 + 0.6 * (1 - Math.max(0, left) / gun.warn)) : big * 0.75);
   }
 
   /** Atirador e capitão: entram, param, avisam, atiram e vão embora pela borda mais perto. */
@@ -210,7 +207,7 @@ export class FlightSquad {
     this.warn(f, p, false);
     if (!this.w.playerAlive) return;
     const a = Math.atan2(this.w.playerY - f.sprite.y, this.w.playerX - f.sprite.x);
-    for (const da of gun.fan) this.w.enemyShot(f.sprite.x - 30, f.sprite.y, a + da, 360, shotKind(this.w.enemy === 'bee' ? 0xffd36b : 0xff6a7a));
+    for (const da of gun.fan) this.w.enemyShot(f.sprite.x - 30, f.sprite.y, a + da, 360, this.shot);
   }
 
   /** Aviso do tiro: cora e incha, sem piscar. */
@@ -242,33 +239,37 @@ export class FlightSquad {
       if (p.gx > -60 || this.w.right + p.gx - this.w.playerX > diveAt(this.w.halfView)) return;
       p.stopped = f.t;
       this.w.popText(f.sprite.x, f.sprite.y - 50, '!', '#ff5c5c');
-      sfx('select', 1.6);
+      warnSfx();
     }
   }
 
   private leave(f: Foe): void {
-    f.hp = -1;
-    for (const g of this.groups) if (g.foes.includes(f)) g.lost = true;
+    f.hp = GONE;
   }
 
-  /** Quedas da formação: cada uma sobe um tom; a formação inteira rende a recompensa. */
+  /**
+   * Quedas da formação: cada uma sobe um tom; a formação inteira rende a recompensa. Na rota da
+   * abelha (um ferrão por vez contra mais gente) bastam três quartos dela.
+   */
   private score(): void {
     for (const g of this.groups) {
+      const need = this.w.pact === 'bee' ? Math.ceil(g.total * 0.75) : g.total;
+      let last: Foe | undefined;
       for (const f of g.foes) {
-        if (f.hp > 0) continue;
+        // Quem fugiu sai com -1 (ver leave): não conta como queda.
+        if (f.hp > 0 || f.hp === GONE) continue;
         g.down++;
-        if (g.lost) continue;
-        if (g.due > 0 || g.foes.some((o) => o.hp > 0) || !this.w.playerAlive) sfx('select', 0.8 + 0.1 * g.down);
-        else {
-          sfx('coin');
-          this.w.popText(Math.max(this.w.left + 120, Math.min(this.w.right - 120, f.sprite.x)), f.sprite.y - 50, 'ESQUADRÃO!', '#ffe066');
-          this.onSquad?.(f.sprite.x, f.sprite.y);
-          break;
-        }
+        last = f;
+        if (g.down < need) sfx('pick', 0.7 + 0.08 * g.down);
       }
       g.foes = g.foes.filter((f) => f.hp > 0);
+      if (!last || g.down < need || g.paid || !this.w.playerAlive) continue;
+      g.paid = true;
+      sfx('coin');
+      this.w.popText(Math.max(this.w.left + 120, Math.min(this.w.right - 120, last.sprite.x)), last.sprite.y - 50, 'ESQUADRÃO!', '#ffe066');
+      this.onSquad?.(last.sprite.x, last.sprite.y);
     }
-    this.groups = this.groups.filter((g) => !g.lost && (g.due > 0 || g.foes.length > 0));
+    this.groups = this.groups.filter((g) => g.due > 0 || g.foes.length > 0);
   }
 
   /** Solta as ondas que a rolagem alcançou e move a tropa. */
@@ -308,7 +309,7 @@ export class FlightSquad {
           f.shootAt = time + (this.w.hard ? 950 : 1300);
           const a = Phaser.Math.Angle.Between(f.sprite.x, f.sprite.y, this.w.playerX, this.w.playerY);
           for (const da of this.w.hard ? [-0.22, 0, 0.22] : [0]) {
-            this.w.enemyShot(f.sprite.x - 30, f.sprite.y, a + da, 360, shotKind(this.w.enemy === 'bee' ? 0xffd36b : 0xff6a7a));
+            this.w.enemyShot(f.sprite.x - 30, f.sprite.y, a + da, 360, this.shot);
           }
         }
       }

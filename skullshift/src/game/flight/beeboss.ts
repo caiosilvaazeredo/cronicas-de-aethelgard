@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { DEPTH } from '../../config';
+import { warnSfx } from '../boss';
 import type { Difficulty } from '../progress';
 import { sfx } from '../settings';
 import type { ShotKind } from './art';
@@ -157,7 +158,7 @@ export function rain(rig: BossRig, o: { waves: number; warn: number; every: numb
   const gaps = rainGaps(cols, w.playerX, o.waves, o.gap, o.gap === 2 && cols.length > 8 ? 2 : 1);
   gaps.forEach((g, i) =>
     rig.after(i * o.every, () => {
-      sfx('select', 0.7);
+      warnSfx();
       const xs = cols.filter((_, c) => c < g || c >= g + o.gap);
       const warn = xs.map((x) => ({
         line: warnLine(rig, x, y0 + 16, Math.PI / 2, w.bottom - y0),
@@ -275,7 +276,7 @@ export class BeeFight {
     const obj = rig.keep(w.scene.add.image(w.playerX, w.playerY - 14, 'fb_aim0').setDepth(DEPTH.fx));
     this.aim = { obj, locked: false };
     rig.pose('aim');
-    sfx('select', 1.4);
+    warnSfx();
     for (let i = 0; i < n; i++) {
       const at = warn + i * every;
       rig.after(at - 200, () => {

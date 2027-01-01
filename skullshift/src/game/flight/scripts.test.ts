@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import '../../test/setup-node';
-import { GATE_ROWS, SCRIPTS, diveAt, members, stopAt, troopHp, waveAt, waveHp } from './scripts';
+import { GATE_ROWS, SCRIPTS, diveAt, gunOf, members, pace, stopAt, troopHp, waveAt, waveHp } from './scripts';
 import type { Foe, FlightSquad as Squad } from './waves';
 import { SCROLL, type FlightWorld } from './world';
 vi.mock('phaser', async () => await import('../../test/phaser-stub'));
@@ -15,7 +15,7 @@ const dur = (id: string) => (WIDTH(id) - 1280) / SCROLL;
 /** Mundo de mentira: rola a câmera e deixa a tropa andar. */
 function fly(id: string, pact: 'bat' | 'bee', half: number, each?: (w: ReturnType<typeof world>, sq: Squad, t: number) => void, secs = 70) {
   const w = world(id, pact, half);
-  const sq = new FlightSquad(w as unknown as FlightWorld, { width: WIDTH(id) });
+  const sq = new FlightSquad(w as unknown as FlightWorld, WIDTH(id));
   const dt = 1 / 60;
   let ended = Infinity;
   for (let t = 0; t < secs; t += dt) {
@@ -34,7 +34,7 @@ function fly(id: string, pact: 'bat' | 'bee', half: number, each?: (w: ReturnTyp
 function sprite(x: number, y: number, key: string) {
   const o: Record<string, unknown> = { x, y, active: true, texture: { key } };
   o.setPosition = (a: number, b: number) => ((o.x = a), (o.y = b), o);
-  for (const k of ['setScale', 'setFlipX', 'setDepth', 'play', 'setTint', 'clearTint', 'setRotation']) o[k] = () => o;
+  for (const k of ['setScale', 'setFlipX', 'setDepth', 'play', 'setTint', 'clearTint', 'setRotation', 'setVisible', 'setTexture', 'once', 'destroy']) o[k] = () => o;
   return o;
 }
 function world(level: string, pact: 'bat' | 'bee', half: number) {
@@ -46,7 +46,7 @@ function world(level: string, pact: 'bat' | 'bee', half: number) {
     get left() { return this.cam - half; },
     get right() { return this.cam + half; },
     get playerX() { return this.left + 220; },
-    scene: { time: { now: 0 }, add: { sprite }, textures: { exists: () => false }, anims: { exists: () => false } },
+    scene: { time: { now: 0 }, add: { sprite, image: sprite }, textures: { exists: (k: string) => k === 'sonic_wave' }, anims: { exists: () => false } },
     enemyShot: (x: number) => void shots.push(x),
     popText: (_x: number, _y: number, s: string) => void texts.push(s),
   };
@@ -156,9 +156,45 @@ describe('tropa em voo', () => {
     expect(got).toBe(2);
   });
 
+  it('na abelha, três quartos da formação já rendem a recompensa; no morcego, só ela inteira', () => {
+    for (const [pact, want] of [['bee', 1], ['bat', 0]] as const) {
+      let got = 0;
+      const w = world('skyroute', pact, 640);
+      const sq = new FlightSquad(w as unknown as FlightWorld, WIDTH('skyroute'));
+      sq.onSquad = () => got++;
+      sq.waves = sq.waves.slice(2, 3); // a lança de 5
+      sq.waves[0].at = 0;
+      let down = 0;
+      for (let i = 0; i < 60 * 8; i++) {
+        sq.update(i * 16, 1 / 60);
+        for (const f of sq.foes) if (f.hp > 0 && f.sprite.x < w.right - 100 && down < 4) (down++, (f.hp = 0));
+        sq.foes = sq.foes.filter((f) => f.hp > 0);
+      }
+      expect(down).toBe(4);
+      expect(got).toBe(want);
+    }
+  });
+
+  it('em pé a tropa dá tempo de leitura parecido com o da tela deitada', () => {
+    expect(pace(640)).toBe(1);
+    expect(pace(335)).toBeCloseTo(0.6);
+    const v = SCRIPTS.duskflight[0];
+    const secs = (half: number) => (2 * half + 60 - Math.min(220, half * 0.36)) / -members(v, 'bat', half)[0].vx;
+    expect(secs(335)).toBeGreaterThan(secs(640) * 0.7);
+  });
+
+  it('todo atirador avisa por 450 ms ou mais, e fora do 1º voo atira em leque nos dois pactos', () => {
+    for (const pact of PACTS)
+      for (const who of ['A', 'C'] as const) {
+        expect(gunOf(who, pact, 'flight')!.warn).toBeGreaterThanOrEqual(0.45);
+        expect(gunOf(who, pact, 'flight')!.fan).toHaveLength(3);
+      }
+    expect(gunOf('A', 'bat', 'plane')!.fan).toEqual([0]);
+  });
+
   it('a fase não acaba com gente ainda por entrar', () => {
     const w = world('skyroute', 'bat', 640);
-    const sq = new FlightSquad(w as unknown as FlightWorld, { width: WIDTH('skyroute') });
+    const sq = new FlightSquad(w as unknown as FlightWorld, WIDTH('skyroute'));
     sq.waves = [];
     sq.line('bat', 3, 300);
     sq.update(0, 1 / 60);

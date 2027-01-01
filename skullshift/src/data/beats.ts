@@ -377,8 +377,9 @@ export const BEATS: Record<string, Beat[]> = {
     [2, 'x', 'Para manter algo do lado de dentro, talvez. Pega a chave.'],
   ],
   plane: [
-    [1, 's', 'O Diabrete Gigante. Ele quer o céu todo para ele.'],
-    [2, 'x', 'O céu é de quem chega primeiro. E eu cheguei muito antes dele.'],
+    // Depois da 1ª travessia da sombra (13,7 a 18,7 s): a pergunta antes da resposta.
+    [2, 's', 'Tudo foge daquela sombra. E eu estou voando na direção dela.'],
+    [3, 'x', 'O céu é de quem chega primeiro. E eu cheguei muito antes dele.'],
   ],
 
   // ---------------- Reino das Asas ----------------
@@ -388,7 +389,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   skyroute: [
     [1, 's', 'Voar é fácil. Difícil é lembrar que eu não devia saber fazer isso.'],
-    [2, 'f', 'Um papagaio de papel sobre a casa azul. Eu na linha, alguém rindo.'],
+    [2, 'f', 'Papagaio de papel sobre a casa azul. Eu na linha, alguém pequeno rindo.'],
   ],
   wingcastle: [
     [1, 's', 'Salões enormes, vazios. Os guardas voam em círculos sem saber por quê.'],
@@ -396,7 +397,7 @@ export const BEATS: Record<string, Beat[]> = {
   ],
   stormflight: [
     [1, 's', 'Trovão, raio, chuva. E eu no meio, feito de material condutor.'],
-    [2, 'f', 'Trovão longe. Uma vela na janela. "Conta comigo até o trovão passar."'],
+    [2, 'f', 'Trovão longe. Uma vela. Uma vozinha: "Conta comigo até o trovão passar."'],
     [3, 'x', 'Não olhes para a lua, Ossian. Olha para a frente.'],
   ],
   wingkey: [
@@ -422,7 +423,7 @@ export const BEATS: Record<string, Beat[]> = {
     [3, 'x', 'Tu estás tremendo. Caveiras não tremem. Entra.'],
   ],
   flight: [
-    [1, 's', 'O Rei das Asas. O céu fica pequeno com ele dentro.'],
+    [1, 's', 'O rei deles. O céu fica pequeno com ele dentro.'],
     [2, 'x', 'Derruba-o. As contas vão fechando.'],
   ],
 

@@ -9,9 +9,10 @@ import { coopIndex } from '../game/coopslot';
 import { makeCoopArt } from '../game/coopart';
 import { finishBeasts, makeLazy, queueBeasts } from '../game/lazytex';
 import { watchLoader } from '../game/health';
-import { coopUnlocked, loadCoop, saveCoop, type CoopSave } from '../game/coopsave';
+import { onlineReady } from '../net/ready';
+import { COOP_GIFTS, coopUnlocked, loadCoop, saveCoop, type CoopSave } from '../game/coopsave';
 import { playMusic } from '../game/music';
-import { sfx, typeDelay } from '../game/settings';
+import { sfx, textPx, typeDelay } from '../game/settings';
 import {
   COOP_CHAPTERS,
   COOP_ENDING,
@@ -555,8 +556,14 @@ export class CoopScene extends Phaser.Scene {
     hotkey(this, pillButton(this, P ? W / 2 - 290 : 170, y2, '◀ DUPLA', () => this.back(), wide(220)).setScale(pillScale(P ? 1.3 : 0.85)), 'ESC', PAD.B, () => this.back());
     hotkey(this, pillButton(this, P ? W / 2 - 290 : 470, y1, 'HISTÓRIA', () => this.go('intro'), wide(220), 0xd8b8ff).setScale(s1), 'H', PAD.Y, () => this.go('intro'));
     // Atalho para jogar o coop pela internet: a sala já abre com COOP escolhido.
-    const online = () => (sfx('pick'), this.scene.start('online', { mode: 'coop' }));
-    hotkey(this, pillButton(this, P ? W / 2 + 290 : 760, y1, 'JOGAR ONLINE', online, wide(P ? 300 : 270), 0x9fe8ff).setScale(s1), 'O', PAD.X, online);
+    const ready = onlineReady();
+    const online = () => {
+      // Sem o servidor ligado, o botão fica cinza e só avisa (a tela do online explica).
+      if (!ready) return void sfx('click');
+      sfx('pick');
+      this.scene.start('online', { mode: 'coop', coop: { level: COOP_LEVEL_IDS[this.sel], diff: this.diff } });
+    };
+    hotkey(this, pillButton(this, P ? W / 2 + 290 : 760, y1, 'JOGAR ONLINE', online, wide(P ? 300 : 270), ready ? 0x9fe8ff : 0x8a96a8).setScale(s1).setAlpha(ready ? 1 : 0.75), 'O', PAD.X, online);
     hotkey(this, pillButton(this, P ? W / 2 + 290 : W - 180, y2, 'ENTRAR  ▶', () => this.enter(), 240, 0xffe066).setScale(pillScale(P ? 1.5 : 0.95)), 'ENTER', PAD.A, () => this.enter());
     const kb = this.input.keyboard!;
     for (const k of ['LEFT', 'A']) kb.on(`keydown-${k}`, () => this.moveSel(-1));
@@ -583,7 +590,7 @@ export class CoopScene extends Phaser.Scene {
     const parts: Phaser.GameObjects.GameObject[] = [g, skull ? this.add.image(0, 0, 'sym_skull').setScale(P ? 3 : 2).setTint(open ? 0xffffff : 0x8a98a8) : label];
     if (!skull) label.setText(boss ? '☠' : String(i + 1));
     else label.destroy();
-    if (!open) parts.push(this.add.image(Math.round(r * 0.55), Math.round(r * 0.55), 'coop_lock').setScale(isc));
+    if (!open) parts.push(this.add.image(Math.round(r * (P ? 0.85 : 0.55)), Math.round(r * (P ? 0.85 : 0.55)), 'coop_lock').setScale(P ? 1.5 : 1));
     if (won) parts.push(this.add.image(Math.round(r * 0.62), Math.round(-r * 0.62), 'icon_check').setScale(isc));
     const name = this.add
       .text(0, r + (P ? 34 : 22), COOP_CHAPTERS[id].title, { fontFamily: FONT, fontSize: fpx(P ? 28 : 18, TAG), color: open ? CREAM : '#8a98a8', stroke: '#10223a', strokeThickness: 6, align: 'center', wordWrap: { width: P ? 310 : 220 } })
@@ -632,7 +639,13 @@ export class CoopScene extends Phaser.Scene {
     const tag = id === 'coop_boss' ? tr('CHEFE') : trf('FASE {0}', this.sel + 1);
     const t = this.mapInfoTitle?.setText(`${tag}  ·  ${tr(ch.title)}`);
     if (t && this.mapInfoCheck) this.mapInfoCheck.setPosition(Math.round(t.x + t.width + 16), Math.round(t.y + t.height / 2)).setVisible(this.done.includes(id));
-    this.mapInfo?.setText(open ? ch.blurb : id === 'coop_boss' ? 'Trancada: vençam A Mata das Teias para chegar ao Vau Fundo.' : 'Trancada: vençam a fase anterior juntos.');
+    // Fase já jogada: presentes achados e melhor tempo na linha de baixo.
+    const save = readSave();
+    const got = save.gifts?.[id]?.length ?? 0;
+    const best = save.best?.[id];
+    const marks = [id !== 'coop_boss' && (got || best) ? trf('Presentes {0}/{1}', got, COOP_GIFTS) : '', best ? trf('Melhor tempo {0} s', best.toFixed(1)) : ''].filter(Boolean).join('  ·  ');
+    const about = tr(open ? ch.blurb : id === 'coop_boss' ? 'Trancada: vençam A Mata das Teias para chegar ao Vau Fundo.' : 'Trancada: vençam a fase anterior juntos.');
+    if (this.mapInfo) noTr(this.mapInfo).setText(open && marks ? `${about}\n${marks}` : about);
   }
 
   private enter(): void {
@@ -681,9 +694,9 @@ export class CoopScene extends Phaser.Scene {
     g.fillStyle(INK, 0.95).fillRoundedRect(36, boxTop, W - 72, boxH, 18);
     g.lineStyle(4, 0xfff7dc, 0.9).strokeRoundedRect(36, boxTop, W - 72, boxH, 18);
     this.dlgPlate = this.add.graphics().setDepth(9);
-    this.dlgName = this.add.text(90, boxTop - 4, '', { fontFamily: FONT, fontSize: fpx(P ? 44 : 26), color: '#ffffff', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(10);
+    this.dlgName = this.add.text(90, boxTop - 4, '', { fontFamily: FONT, fontSize: fpx(parseFloat(textPx(P ? 44 : 26, 1.25))), color: '#ffffff', stroke: '#10223a', strokeThickness: 6 }).setOrigin(0, 0.5).setDepth(10);
     this.dlgText = this.add
-      .text(76, boxTop + (P ? 76 : 36), '', { fontFamily: BODY_FONT, fontSize: fpx(P ? 52 : 26), color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
+      .text(76, boxTop + (P ? 76 : 36), '', { fontFamily: BODY_FONT, fontSize: fpx(parseFloat(textPx(P ? 52 : 26, 1.25))), color: CREAM, wordWrap: { width: W - 160 }, lineSpacing: 6 })
       .setDepth(10);
     this.dlgArrow = this.add.text(W - 80, boxTop + boxH - 30, '▼', { fontFamily: FONT, fontSize: fpx(P ? 36 : 24, TAG), color: '#ffe066' }).setOrigin(0.5).setDepth(10);
     this.tweens.add({ targets: this.dlgArrow, y: this.dlgArrow.y + 8, duration: 420, yoyo: true, repeat: -1 });

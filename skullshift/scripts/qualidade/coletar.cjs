@@ -181,6 +181,17 @@ async function fases() {
   const r = await rodar(process.execPath, [path.join(ROOT, 'scripts/validar/capturar.cjs'), '--fases', lista, '--base', BASE, '--saida', path.relative(ROOT, path.join(OUT, 'fases'))], { cwd: ROOT });
   fs.writeFileSync(path.join(OUT, 'fases_log.txt'), r.o);
   log(`- fases (capturador): saída ${r.c}, ${lista.split(',').length} fases em fases/`);
+  // Voo: o capturador comum teleporta um corpo que o voo não usa. Estes dois mostram tiro, tropa e chefe, e medem
+  // os toques de um robô parado e de um que desvia (voo/medidas.txt).
+  if (!FASES) {
+    const voo = path.join(OUT, 'voo');
+    const [f, m] = await Promise.all([
+      rodar(process.execPath, [path.join(ROOT, 'scripts/voo/capturar.cjs'), '--base', BASE, '--saida', voo, '--so', 'fase,chefe'], { cwd: ROOT }),
+      rodar(process.execPath, [path.join(ROOT, 'scripts/voo/medir.cjs'), '--base', BASE, '--saida', path.join(OUT, 'voo.json')], { cwd: ROOT }),
+    ]);
+    fs.writeFileSync(path.join(voo, 'medidas.txt'), m.o + (f.c ? '\nCAPTURAS: ' + f.o : ''));
+    log(`- voo: capturas (saída ${f.c}) e medidas (saída ${m.c}) em voo/ e voo.json`);
+  }
 }
 
 // ---------- robôs jogadores em todas as fases ----------

@@ -429,8 +429,11 @@ export function center(v: CoopPlayerView): CoopPoint {
   return { x: v.x, y: v.feet - v.bodyH / 2 };
 }
 
+/** O corpo de alguém: pés, altura e x. */
+export type CoopBody = Pick<CoopPlayerView, 'x' | 'feet' | 'bodyH'>;
+
 /** Distância² do ponto ao corpo do jogador (segmento vertical dos pés à cabeça): o raio de reanimar. */
-export function reviveDist2(v: CoopPlayerView, b: CoopPoint): number {
+export function reviveDist2(v: CoopBody, b: CoopPoint): number {
   const y = clamp(b.y, v.feet - v.bodyH, v.feet);
   return dist2({ x: v.x, y }, b);
 }
@@ -448,9 +451,11 @@ export function aimPass(from: CoopPoint, to: CoopPoint, fixedT?: number): { vx: 
 }
 
 /** A cena suprime o golpe de `p` enquanto ele reanima o parceiro (o ATAQUE não "vaza"). */
-export function suppressAttack(s: CoopState, p: Pi): boolean {
+export function suppressAttack(s: CoopState, p: Pi, at?: CoopBody): boolean {
   const b = s.balloons[other(p)];
-  return !!b && b.revive > 0;
+  if (!b) return false;
+  const r = BAL[s.diff][2];
+  return b.revive > 0 || (!!at && reviveDist2(at, b) <= r * r);
 }
 
 function spendLife(s: CoopState, ev: CoopEvent[]): void {

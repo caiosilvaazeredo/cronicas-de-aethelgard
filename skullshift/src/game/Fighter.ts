@@ -375,6 +375,13 @@ export class Fighter {
    * Esticar/achatar: começa em (sx, sy) e volta a 1 com um quique. Só visual (os pés ficam no
    * mesmo lugar) e só nos jogadores; desliga com "Efeitos de movimento".
    */
+  /** Degrau do coop: impulso para cima que repõe o pulo duplo (sem o corte de quem não segura PULAR). */
+  springJump(vy: number): void {
+    this.body.setVelocityY(vy);
+    this.jumps = this.carrying ? 2 : 1;
+    this.squash(0.8, 1.24, 260);
+  }
+
   squash(sx: number, sy: number, dur: number): void {
     if (!this.isPlayer || !settings().motionFx || this.crouching || this.swimming) return;
     this.sqFrom = [sx, sy];

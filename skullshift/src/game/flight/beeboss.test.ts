@@ -234,10 +234,10 @@ describe('luta inteira', () => {
         }
         expect(f.log.max).toBeLessThanOrEqual(B.SHOT_CAP);
         f.boss.hp = 1;
-        f.boss.blast(f.boss.sprite.x, f.boss.sprite.y, 9999, 3);
+        f.boss.blast(f.boss.sprite.x, f.boss.sprite.y, 9999);
         f.run(300);
         // Pode ter pego o Rei dos Morcegos desfeito em revoada: espera ele voltar.
-        for (let i = 0; i < 40 && !f.boss.dying; i++) (f.run(100), f.boss.blast(0, 0, 9999, 3));
+        for (let i = 0; i < 40 && !f.boss.dying; i++) (f.run(100), f.boss.blast(0, 0, 9999));
         expect(f.boss.dying).toBe(true);
         const n = f.log.fired.length;
         f.run(6000);
@@ -272,11 +272,11 @@ describe('luta inteira', () => {
     f.run(17);
     expect(f.boss.hp).toBe(200);
     expect(f.boss.stage).toBe(1);
-    f.boss.blast(sp.x, sp.y, 380, 3);
+    f.boss.blast(sp.x, sp.y, 380);
     expect(f.boss.hp).toBe(200);
     f.run(1250);
-    f.boss.blast(sp.x, sp.y, 380, 3);
-    expect(f.boss.hp).toBe(197);
+    f.boss.blast(sp.x, sp.y, 380);
+    expect(f.boss.hp).toBe(185);
   });
 
   it('grito de perto atordoa: corta o ataque, tiro vale o dobro, e depois ele volta a atacar', () => {
@@ -286,14 +286,15 @@ describe('luta inteira', () => {
       const sp = f.boss.sprite;
       // Longe demais: nada acontece.
       const hp = f.boss.hp;
-      expect(f.boss.blast(sp.x - 441, sp.y, 380, 3)).toBe(false);
+      const blow = kind === 'imp' ? 12 : 15; // 5% da barra
+      expect(f.boss.blast(sp.x - 531, sp.y, 380)).toBe(false);
       expect(f.boss.hp).toBe(hp);
-      expect(f.boss.blast(sp.x - 300, sp.y, 380, 3)).toBe(true);
-      expect(f.boss.hp).toBe(hp - 3);
+      expect(f.boss.blast(sp.x - 300, sp.y, 380)).toBe(true);
+      expect(f.boss.hp).toBe(hp - blow);
       const n = f.log.fired.length;
       f.w.shots.push({ obj: new Obj(sp.x, sp.y, 'sonic_wave') as never, vx: 0, vy: 0, r: 16, enemy: false });
       f.run(17);
-      expect(f.boss.hp).toBe(hp - 5);
+      expect(f.boss.hp).toBe(hp - blow - 2);
       f.run(STUN_MS - 100);
       expect(f.log.fired.length).toBe(n);
       expect(f.objs.filter((o) => o.active && o.tex === 'fb_star')).toHaveLength(3);
@@ -301,7 +302,7 @@ describe('luta inteira', () => {
       expect(f.objs.filter((o) => o.active && o.tex === 'fb_star')).toHaveLength(0);
       f.w.shots.push({ obj: new Obj(sp.x, sp.y, 'sonic_wave') as never, vx: 0, vy: 0, r: 16, enemy: false });
       f.run(17);
-      expect(f.boss.hp).toBe(hp - 6);
+      expect(f.boss.hp).toBe(hp - blow - 3);
       f.run(9000);
       expect(f.log.fired.length).toBeGreaterThan(n);
     }

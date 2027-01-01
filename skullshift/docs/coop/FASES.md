@@ -127,6 +127,9 @@ robôs de `scripts/coop/` pisam nesses tiles.
 
 ## 4. `coop_3` — A Mata das Teias
 
+> **v1.3:** cen. 3 sem aranha, com mirante fixo no tile 12 (h2); cen. 4 com a CHAVE no galho do tile 7 (h3,5), que pede o
+> degrau. Vale o que está em `coopLevels.ts`.
+
 `tiles_forest`, tema caverna, tábuas de teia (`web_plank`) e casulos (`cocoon`). 5 cenários. Ensina: **passe sob
 pressão** (a aranha troca de lado três vezes). Torce: **quem vai na frente precisa voltar** (paga "goblin volta").
 Referência 160 s, teto 320 s.

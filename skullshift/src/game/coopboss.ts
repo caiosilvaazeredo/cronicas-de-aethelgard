@@ -438,6 +438,10 @@ export interface CoopBossHost {
   bar?: () => BossBar | undefined;
   sfx?: (key: string, rate?: number) => void;
   shake?: (ms: number, k: number) => void;
+  /** Clarões de tela ligados? (ajuste de acessibilidade) */
+  flashes?(): boolean;
+  /** Estouro grande em (x, y). */
+  boom?(x: number, y: number): void;
 }
 
 /** Cor do jogador-alvo (igual a PLAYER_TINT de ui/devices.ts). */
@@ -537,9 +541,12 @@ export class CoopBoss {
     const anim = sim.phase === 'charge' || sim.phase === 'walk' ? `${this.char}_run` : sim.phase === 'slamWarn' || sim.phase === 'stompWarn' ? `${this.char}_attack` : `${this.char}_idle`;
     if (s.anims.exists(anim) && this.sprite.anims?.currentAnim?.key !== anim) this.sprite.play(anim);
     if (this.flashF > 0) this.flashF--;
+    if (this.falling) this.sprite.setPosition(sim.x + this.falling.x, sim.feet).setFlipX(false);
     if (sim.phase === 'dead') this.sprite.setTint(0xff9a9a);
     else if (b.stun > 0) this.sprite.setTint(0xb8c8ff);
-    else if (this.flashF > 0 && this.flashF % 4 < 2) this.sprite.setTintFill(0xffffff);
+    // Um clarão só por golpe (4 quadros), depois rosado: nada pisca. Sem clarões, só o rosado.
+    else if (this.flashF > 8 && (this.host.flashes?.() ?? true)) this.sprite.setTintFill(0xffffff);
+    else if (this.flashF > 0) this.sprite.setTint(0xffc8c8);
     else this.sprite.clearTint();
     // Meia-lua da frente na cor do alvo (some atordoado, virando, exposto e na derrota).
     const open = !this.shown || sim.phase === 'enter' || b.stun > 0 || b.turning > 0 || b.exposed > 0 || sim.phase === 'dead';
@@ -556,7 +563,11 @@ export class CoopBoss {
     const tv = sim.seen[b.target];
     const aim = this.shown && sim.phase !== 'enter' && sim.phase !== 'dead' && tv.alive;
     // 34 px a mais: o "!" fica acima da plaquinha P1/P2, sem encostar nela (VIS-17).
-    this.target?.setVisible(aim).setPosition(Math.round(tv.x), Math.round(tv.top - 40 - 34));
+    // Na investida ele vai para quem está no caminho e cresce quando é hora de pular (22 quadros antes).
+    const hit = sim.phase === 'charge' ? sim.seen.filter((q) => q.alive && (q.x - sim.x) * sim.dir > 0).sort((p, q) => Math.abs(p.x - sim.x) - Math.abs(q.x - sim.x))[0] : undefined;
+    const now = !!hit && (Math.abs(hit.x - sim.x) - TROLL.hurtW / 2) / TROLL.chargeV <= 22;
+    const at = hit ?? tv;
+    this.target?.setVisible(aim || now).setScale(now ? 2 : 1).setPosition(Math.round(at.x), Math.round(at.top - 40 - 34 - (now ? 14 : 0)));
 
     // Pancada: faixa de listras no chão da área, mais cheia a cada terço da espera (troca de quadro, sem alpha).
     const slam = sim.phase === 'slamWarn';
@@ -626,7 +637,8 @@ export class CoopBoss {
           this.host.shake?.(220, 0.01);
           break;
         case 'wall':
-          this.host.sfx?.('wall', 0.6);
+          this.host.sfx?.('slam', 0.6);
+          this.host.sfx?.('wall', 0.7);
           this.host.shake?.(300, 0.012);
           break;
         case 'stage':
@@ -651,11 +663,30 @@ export class CoopBoss {
           break;
         case 'defeated':
           this.host.sfx?.('defeated', 0.5);
+          this.host.sfx?.('boss', 0.6);
+          this.fall();
           this.host.shake?.(600, 0.014);
           this.host.bar?.()?.setBossHp(0);
           break;
       }
     }
+  }
+
+  /** Derrota (só desenho): três estouros pelo corpo e o troll sai da frente, pela direita. */
+  private falling?: { x: number };
+  private fall(): void {
+    const s = this.host.scene;
+    if (!s?.time || !this.sprite) return;
+    const { x, feet } = this.sim;
+    [[-40, 60], [36, 110], [0, 40]].forEach(([dx, up], i) =>
+      s.time.delayedCall(i * 260, () => {
+        if (!this.sprite?.active) return;
+        this.host.boom?.(x + dx, feet - up);
+        if (i) this.host.sfx?.('defeated', 0.7 + i * 0.2);
+      }),
+    );
+    this.falling = { x: 0 };
+    s.tweens.add({ targets: this.falling, x: 900, delay: 1100, duration: 2200, ease: 'Sine.easeIn' });
   }
 
   hideBar(): void {

@@ -49,7 +49,7 @@ import {
   type CoopState,
   type Pi,
 } from './coop';
-import { COOP_BEATS, COOP_BOSS as BOSS_LINES, COOP_PASS, COOP_REVIVE, COOP_WAIT, COOP_WIPE, type CoopBeat, type CoopLevelId, type CoopLine } from '../data/coop';
+import { COOP_BEATS, COOP_BOSS as BOSS_LINES, COOP_PASS, COOP_REVIVE, COOP_REVIVE_EARLY, COOP_REVIVE_LATE, COOP_WAIT, COOP_WIPE, type CoopBeat, type CoopLevelId, type CoopLine } from '../data/coop';
 import { COOP_BOSS as BOSS_SPOT, COOP_LEVEL_META, type CoopLevelMeta } from './coopLevels';
 import { CoopBoss, type BossAct, type BossPlayer } from './coopboss';
 import { markCoopDone } from './coopsave';
@@ -89,18 +89,19 @@ export const COOP_SFX: Record<string, Sfx> = {
   throw: 'attack',
   catch: 'pick',
   perfect: 'coin',
-  drop: 'step',
+  drop: 'door',
   deny: 'click',
-  revive: 'select',
+  revive: 'coin',
   pop: 'hit',
   death: 'death',
+  // Aparar estala; bater na guarda soa pedra: o ouvido separa o acerto do erro.
   parry: 'clack',
-  guard: 'clack',
+  guard: 'door',
   hit: 'hit',
   boss: 'boss',
   slam: 'boom',
-  wall: 'boom',
-  rock: 'boom',
+  wall: 'door',
+  rock: 'hit',
   defeated: 'boom',
   jump: 'jump',
 };
@@ -127,6 +128,10 @@ export const coopKit = (all: readonly string[]): string[] => all.filter((id) => 
 // ---------------------------------------------------------------------------------------------
 
 export interface CoopFighter {
+  /** Salto do degrau, empurrão e esticada (o Fighter tem; dublês de teste podem não ter). */
+  springJump?(vy: number): void;
+  knockback?(dir: number, power?: number): void;
+  squash?(sx: number, sy: number, dur: number): void;
   readonly x: number;
   readonly feet: number;
   readonly onGround: boolean;
@@ -216,13 +221,16 @@ export interface CoopHost {
   speak(who: CoopSpeakerAt, text: string, ms: number): void;
   sfx?(key: string, rate?: number): void;
   shake?(ms: number, k: number): void;
+  /** Clarões ligados (ajuste) e estouro grande: só desenho do troll. */
+  flashes?(): boolean;
+  boom?(x: number, y: number): void;
   /** HUD: forma atual de cada jogador. */
   setChar?(pi: Pi, char: CharId): void;
   bar?(): BossBar | undefined;
   /** Recomeça a fase (fim de jogo). */
   restart(): void;
   /** Fase vencida: falas de fim e volta ao mapa do coop. */
-  win(text: string, timeS: number): void;
+  win(timeS: number): void;
   fx?: CoopFx;
 }
 
@@ -391,7 +399,10 @@ export class CoopDirector {
 
   /** Zera o golpe de `pi` enquanto ele reanima o parceiro (o ATAQUE não "vaza"). */
   suppress(pi: number): boolean {
-    return (pi === 0 || pi === 1) && suppressAttack(this.state, pi);
+    if (pi !== 0 && pi !== 1) return false;
+    const f = this.fs[pi];
+    // Perto do balão o 1º aperto já é de reanimar: não sai golpe nem tiro junto.
+    return suppressAttack(this.state, pi, f ? { x: f.x, feet: f.feet, bodyH: f.body.height } : undefined);
   }
 
   /** Levou dano (Fighter.onHurt ou golpe que derrubou). */
@@ -676,7 +687,7 @@ export class CoopDirector {
   private finish(): void {
     const t = Math.round((this.frame / 60) * 10) / 10;
     if (this.save) markCoopDone(this.id, t);
-    this.host.win('Passaram os dois.', t);
+    this.host.win(t);
   }
 
   /** Resumo para o online (somar ao `misc` do netState). */
@@ -799,7 +810,7 @@ export class CoopDirector {
     const x = this.host.tileX(BOSS_SPOT.screen, BOSS_SPOT.tile);
     const floor = this.host.groundY(x) ?? FLOOR_Y;
     this.boss = new CoopBoss(
-      { scene: this.host.scene, bar: () => this.host.bar?.(), sfx: (k, r) => this.host.sfx?.(k, r), shake: (ms, k) => this.host.shake?.(ms, k) },
+      { scene: this.host.scene, bar: () => this.host.bar?.(), sfx: (k, r) => this.host.sfx?.(k, r), shake: (ms, k) => this.host.shake?.(ms, k), flashes: () => this.host.flashes?.() ?? true, boom: (x, y) => this.host.boom?.(x, y) },
       BOSS_SPOT.char,
       { x0: a + 50, x1: a + W - 10, floor, x, seed: (this.rng.state ^ 0x7a011) >>> 0, enterF: BOSS_ENTER_F },
       this.diff,
@@ -831,7 +842,12 @@ export class CoopDirector {
     this.boss?.play(acts, this.state.boss);
     for (const a of acts) {
       if (a.k === 'hurt') this.host.hitPlayer(a.p);
-      else if (a.k === 'defended') this.host.popText(a.x, a.y - 30, 'DEFENDEU!', '#9fe3ff');
+      else if (a.k === 'defended') {
+        this.host.popText(a.x, a.y - 30, 'DEFENDEU!', '#9fe3ff');
+        // MECANICAS §6: o golpe na guarda empurra quem bateu de perto (o tiro da Bolota não).
+        const f = this.fs[a.p];
+        if (f?.alive && Math.abs(f.x - a.x) < 120) f.knockback?.(f.x < a.x ? -1 : 1, 160);
+      }
       else if (a.k === 'damage' && a.dmg > 1) this.host.popText(a.x, a.y - 40, `×${a.dmg}`, '#ffe066');
       else if (a.k === 'stage') this.bossLines.push(...(a.stage === 1 ? BOSS_LINES.phase2 : BOSS_LINES.phase3));
       else if (a.k === 'defeated') {
@@ -871,7 +887,7 @@ export class CoopDirector {
           const f = fs[e.from];
           this.host.transform(e.from, f.baseChar, true);
           f.protect(THROW_INVULN * STEP_MS);
-          this.host.sfx?.('throw');
+          this.host.sfx?.('throw', 1.5);
           const o = this.state.pass;
           if (o) this.host.fx?.passStart?.(e.form, o.x, o.y, e.from);
           break;
@@ -902,7 +918,7 @@ export class CoopDirector {
         }
         case 'passDrop': {
           this.host.fx?.passEnd?.();
-          this.host.sfx?.('drop');
+          this.host.sfx?.('drop', 1.5);
           const kind = itemOf(e.form);
           if (!kind) break;
           const wet = e.y > this.host.deathY() - 8 || this.host.groundY(e.x) === null;
@@ -923,8 +939,12 @@ export class CoopDirector {
           const m = fs[e.by];
           if (m) this.host.fx?.link?.((f.x + m.x) / 2, (f.feet - f.def.head / 2 + m.feet - m.def.head / 2) / 2);
           f.protect(REVIVE_INVULN * STEP_MS);
-          this.host.sfx?.('revive');
-          this.quip(e.by, this.pick(COOP_REVIVE[COOP_BASES[e.by]]));
+          this.host.sfx?.('revive', 0.7);
+          {
+            // O sorteio não muda (o rng está no resumo); só o texto, conforme a fase.
+            const line = this.pick(COOP_REVIVE[COOP_BASES[e.by]]);
+            this.quip(e.by, line === COOP_REVIVE_LATE && this.id !== 'coop_boss' ? COOP_REVIVE_EARLY : line);
+          }
           break;
         }
         case 'balloonPop':
@@ -974,12 +994,16 @@ export class CoopDirector {
           this.host.banner('A dupla caiu', 1800, 'De novo, do começo da fase. Junto.');
           break;
         case 'step': {
-          fs[e.top].body.setVelocityY(e.vy);
+          // Mola: repõe o pulo duplo, estica quem subiu e achata quem serviu de degrau.
+          if (fs[e.top].springJump) fs[e.top].springJump!(e.vy);
+          else fs[e.top].body.setVelocityY(e.vy);
+          fs[e.base].squash?.(1.15, 0.82, 140);
+          this.host.fx?.puff?.(fs[e.top].x, fs[e.top].feet);
           if (e.pushVy) {
             const b = fs[e.base].body;
             b.setVelocityY(b.velocity.y + e.pushVy);
           }
-          this.host.sfx?.('jump', 1.2);
+          this.host.sfx?.('jump', 0.9);
           break;
         }
         case 'camWait': {
@@ -1026,7 +1050,7 @@ export class CoopDirector {
         case 'bossParry': {
           const f = fs[e.by];
           this.host.popText(f.x, f.feet - f.def.head - 30, 'APAROU!', '#ffe066');
-          this.host.sfx?.('parry');
+          this.host.sfx?.('parry', 1.4);
           break;
         }
         case 'bossOpen':

@@ -32,7 +32,7 @@ type Ctrl =
  * estiver diferente) e quem criou só começa depois da confirmação. Sem o campo (peer antigo), quem criou
  * começa na hora, como antes.
  */
-export const PROTO = 2;
+export const PROTO = 3;
 
 /**
  * Aviso (sala e fim do coop) quando a fase escolhida não é igual nos dois aparelhos (V6). Passa por tr() na tela. Sem

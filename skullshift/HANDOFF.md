@@ -1126,6 +1126,12 @@ teste de alcance; coletor com `--anterior` (FASES NOVAS PARADAS); caranguejo fer
 separação do coop com gatilho `apart`. Achados do voo e da música para a outra sessão no §4 do PRIORIDADES.
 Backlog em `docs/qualidade/rodadas/5/RELATORIO.md`.
 
+### Voo: achados da rodada 5 resolvidos
+Quem fica parado não vence mais (leque ±70, atiradores em leque, escudo de 20 s no chefe), atirador com o tiro
+armado à vista, colisão = bolha ou brasa no peito, ferrão que atravessa 3, em pé mais lento. Medidor
+`scripts/voo/medir.cjs` (parado/desvia, ~1 min). Detalhes e o que ficou de fora (música) em
+`docs/qualidade/rodadas/5/VOO.md`.
+
 ## Arte (rodadas, dezembro de 2026)
 Skill `arte-jogo` (12 agentes: 5 validadores, coordenador, 5 artistas, verificador). Só a arte feita em
 código entra; os sprites originais do Tiny Swords ficam fora. Catálogo: `scripts/arte/catalogo.cjs` +
@@ -1222,3 +1228,8 @@ Rodada 1 em `docs/entrada/rodadas/1/` (`RELATORIO.md`, `KIT.md` com as peças).
 - **Como jogar**: `howtoStage.ts` encena cada golpe com o próprio personagem; as teclas vêm do `remap`.
 - **Controle**: `setSoloChoice`/`soloDevices` (`controls.ts`) lembram o aparelho entre as cenas; `isRealKey` (`config.ts`) ignora o
   teclado da tela.
+
+## Coop v1.3
+
+Regras, troll, sons, cores, presentes e recordes no save, `coop_3` cen. 3 e 4 e textos: ver `docs/coop/REVISAO-v1.3.md`
+(medidas e o que ficou). `PROTO` do online = 3. O online segue desligado fora dos testes até haver `FIREBASE_CONFIG`.

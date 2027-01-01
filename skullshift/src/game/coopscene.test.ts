@@ -7,7 +7,7 @@ import { BAL, BOSS_HP, LIVES, PULL_F, RESPAWN_F, type CoopDifficulty } from './c
 import { BOSS_ENTER_F, COOP_KIT_DROP, CoopDirector, DROP_TTL, DROP_TTL_WATER, SOURCE_F, GAMEOVER_F, coopKit, MAX_STEPS, STEP_MS, WIN_F, levelSolidAt, toCoopInput, type CoopFighter, type CoopHost, type CoopSpeakerAt } from './coopscene';
 import { TROLL, TrollSim, type BossPlayer } from './coopboss';
 import { createBossCoop } from './coop';
-import type { CoopLevelId } from '../data/coop';
+import { COOP_BEATS, COOP_REVIVE_EARLY, COOP_REVIVE_LATE, type CoopLevelId } from '../data/coop';
 
 vi.mock('./health', () => ({ storageFailed: () => undefined }));
 
@@ -313,7 +313,12 @@ describe('CoopDirector: balão, reanimar, volta', () => {
     step(dir);
     expect(dir.state.balloons[0]).toBeDefined();
     expect(ps[0].shown).toBe(false);
+    // SEN5-12: perto do balão, já no 1º aperto; longe dele, o golpe sai normal.
+    expect(dir.suppress(1)).toBe(true);
+    const near = ps[1].x;
+    ps[1].x = near + 400;
     expect(dir.suppress(1)).toBe(false);
+    ps[1].x = near;
     const need = BAL.normal[1];
     for (let i = 0; i < need + 2 && !ps[0].alive; i++) {
       step(dir, {}, { attackHeld: true });
@@ -640,6 +645,44 @@ describe("gatilho 'apart' (R5-11, coop_3 c2)", () => {
     const texts = log.speak.map((l) => l[1]);
     expect(texts).not.toContain(FICOU);
     expect(texts).not.toContain(VOLTO);
+  });
+});
+
+describe('coop v1.3: a fala certa na hora certa', () => {
+  it('"Goblin volta, lembra?" só depois da coop_3; antes, Pico disfarça', () => {
+    for (const [level, want] of [['coop_1', COOP_REVIVE_EARLY], ['coop_boss', COOP_REVIVE_LATE]] as const) {
+      const { dir, ps, log } = setup(level);
+      const d = dir as unknown as { pick(a: readonly string[]): string; apply(ev: unknown[]): void; beatBusy: number };
+      d.pick = (a) => (a.includes(COOP_REVIVE_LATE) ? COOP_REVIVE_LATE : a[0]);
+      d.beatBusy = 0;
+      ps[1].alive = false;
+      d.apply([{ k: 'revive', owner: 1, by: 0, x: 300, y: 300 }]);
+      expect(log.speak.at(-1)).toEqual([0, want]);
+    }
+  });
+
+  it('coop_1: "Agora eu sou o bicho" só sai de quem pegou o passe', () => {
+    const b = COOP_BEATS.coop_1.filter((q) => q[0] === 1);
+    expect(b.map((q) => [q[1], q[3] ?? 'arrive'])).toEqual([['p', 'arrive'], ['f', 'pass']]);
+  });
+
+  it('degrau: usa o salto de mola de quem sobe e achata a base', () => {
+    const { dir, ps } = setup();
+    const calls: string[] = [];
+    Object.assign(ps[0], { springJump: (v: number) => calls.push(`mola ${v}`) });
+    Object.assign(ps[1], { squash: () => calls.push('base') });
+    (dir as unknown as { apply(ev: unknown[]): void }).apply([{ k: 'step', top: 0, base: 1, vy: -600 }]);
+    expect(calls).toEqual(['mola -600', 'base']);
+  });
+
+  it('bater na guarda do troll empurra quem está perto, para longe dele', () => {
+    const { dir, ps } = setup('coop_boss');
+    const got: number[] = [];
+    for (const f of ps) Object.assign(f, { knockback: (d: number) => got.push(d) });
+    const d = dir as unknown as { applyBoss(a: unknown[]): void };
+    d.applyBoss([{ k: 'defended', p: 0, x: ps[0].x + 40, y: 300 }]);
+    d.applyBoss([{ k: 'defended', p: 1, x: ps[1].x + 500, y: 300 }]); // tiro de longe
+    expect(got).toEqual([-1]);
   });
 });
 

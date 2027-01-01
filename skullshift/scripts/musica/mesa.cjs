@@ -6,6 +6,8 @@
 //
 //   node scripts/musica/mesa.cjs --volumes [tema ...]  grava em src/game/volumes.ts o acerto de volume entre as músicas
 //
+//   --tenso: como na luta e na fuga (percussão a mais e todos mais fortes)
+//
 // Volume em LUFS aproximado (filtro K). "canto" é quanto a melodia fica acima do resto somado: abaixo de -3 ela some.
 const fs = require('fs');
 const http = require('http');
@@ -17,7 +19,7 @@ try { ({ chromium } = require('playwright')); } catch { ({ chromium } = require(
 
 const entry = `
 import { Band, loadInst, glue } from './band';
-import { THEMES, songFor, instrumentsFor, spaceOf } from './music';
+import { THEMES, songFor, instrumentsFor, spaceOf, strength } from './music';
 import { INSTRUMENTS, infoOf, isDrum } from './instruments';
 import { ensembleOf } from './ensembles';
 const sr = 22050, bank = {};
@@ -52,7 +54,7 @@ window.inst = async () => {
   }
   return out;
 };
-window.mix = async ([t, v]) => {
+window.mix = async ([t, v, tenso]) => {
   const c = songFor(t, v ?? undefined), e = ensembleOf(t, v ?? undefined);
   await need(['ocarina', 'guitar', ...instrumentsFor(t, v ?? undefined)]);
   const bars = [...c.stages.flat()].filter((b) => b.events.some((x) => x.lead));
@@ -60,7 +62,7 @@ window.mix = async ([t, v]) => {
   const e8 = 30 / c.bpm, r = { k: v ? t + ':' + v : t, lead: e?.lead ?? 'duo' };
   for (const [n, set] of Object.entries(sets)) {
     const secs = set.reduce((s, b) => s + b.size * e8, 0.4);
-    const run = (only, cola) => lufs(secs, (band) => { let at = 0.05; for (const b of set) { for (const x of b.events) if (!x.layer && only(x)) band.play({ inst: x.inst, midi: x.midi, time: at + x.at * e8, dur: x.len * e8, vel: x.vel, lead: x.lead }); at += b.size * e8; } }, c.lp ?? 3600, spaceOf(t), cola);
+    const run = (only, cola) => lufs(secs, (band) => { let at = 0.05; for (const b of set) { for (const x of b.events) if ((!x.layer || (tenso && x.layer === 'tense')) && only(x)) band.play({ inst: x.inst, midi: x.midi, time: at + x.at * e8, dur: x.len * e8, vel: strength(x, tenso), lead: x.lead }); at += b.size * e8; } }, c.lp ?? 3600, spaceOf(t), cola);
     const role = (x) => (x.lead ? 'canto' : isDrum(x.inst) ? 'bateria' : x.inst.startsWith('guitarra_a') || x.inst === 'guitarra_base' ? 'peso' : x.inst === e?.bass ? 'baixo' : x.inst === e?.pad?.by ? 'cama' : 'acomp');
     r[n] = { total: await run(() => true, true), canto: await run((x) => x.lead), resto: await run((x) => !x.lead) };
     for (const q of ['acomp', 'baixo', 'cama', 'peso', 'bateria']) if (set.some((b) => b.events.some((x) => !x.layer && !x.lead && role(x) === q))) r[n][q] = await run((x) => !x.lead && role(x) === q);
@@ -88,7 +90,8 @@ window.mix = async ([t, v]) => {
   const b = await chromium.launch();
   try {
     const open = async () => { const p = await b.newPage(); p.on('pageerror', (e) => console.error('erro:', e.message)); await p.goto(`http://127.0.0.1:${srv.address().port}/`); return p; };
-    const args = process.argv.slice(2).filter((a) => a !== '--volumes');
+    const args = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+    const tenso = process.argv.includes('--tenso');
     const grava = process.argv.includes('--volumes');
     const p0 = await open();
     if (args[0] === 'instrumentos') {
@@ -97,7 +100,7 @@ window.mix = async ([t, v]) => {
     }
     const jobs = (await p0.evaluate(() => window.lista())).filter(([t, v]) => !args.length || args.includes(t) || args.includes(`${t}:${v}`));
     const out = [];
-    await Promise.all([p0, await open(), await open()].map(async (p) => { for (let j; (j = jobs.shift()); ) out.push(await p.evaluate((x) => window.mix(x), j)); }));
+    await Promise.all([p0, await open(), await open()].map(async (p) => { for (let j; (j = jobs.shift()); ) out.push(await p.evaluate((x) => window.mix(x), [...j, tenso])); }));
     if (grava) {
       // Metade da diferença até -24: a fase calma continua mais calma que a luta, só que sem obrigar a mexer no volume.
       const f = path.join(ROOT, 'src/game/volumes.ts');

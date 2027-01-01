@@ -90,13 +90,14 @@ export function vestir(c: Compiled, e: Ensemble, volume = 1): Compiled {
           const who = ev.lead || ev.layer === 'calm' ? lead : (e.second ?? lead);
           const midi = ev.midi + shift(who);
           // Dedilhado ou tecla cantando precisa de mais mão para passar por cima do acompanhamento.
-          put(ev, who, midi, ev.lead && infoOf(who)?.kind === 'toque' ? 1.16 : 1);
+          // Com a banda cheia, qualquer cantor também.
+          put(ev, who, midi, !ev.lead ? 1 : (infoOf(who)?.kind === 'toque' ? 1.16 : 1) * (e.beat || e.heavy ? 1 + 0.16 * dyn : 1));
           if (ev.lead && e.double && dyn >= e.double.from && ev.len > 0.2) put({ ...ev, lead: undefined }, e.double.by, midi + 12 * (e.double.octave ?? 0), 0.8);
         } else if (ev.layer === 'calm') {
           // Conversa e pausa: o mesmo arpejo, em quem acompanha; sem acompanhante, na cama.
           put(ev, e.comp ?? e.pad?.by ?? 'guitar');
         } else if (ev.layer === 'tense') {
-          if (!e.heavy) put(ev, comp);
+          if (!e.heavy) put(ev, comp, ev.midi, 0.85);
         } else if (ev.solo) put(ev, e.solo ?? (comp === lead && e.second ? e.second : comp));
         else if (e.bass && ev.midi <= 52) {
           if (!galloping) put(ev, e.bass, ev.midi - 12 >= 28 ? ev.midi - 12 : ev.midi);
@@ -135,7 +136,7 @@ export function vestir(c: Compiled, e: Ensemble, volume = 1): Compiled {
         }
       }
       if (e.beat) {
-        const full = Math.max(0, Math.min(1, dyn + (e.beat.lift ?? 0)));
+        const full = Math.max(0, Math.min(1, dyn + 1.6 * (e.beat.lift ?? 0) * dyn));
         // Quatro degraus de energia: nada, leve, cheio, disparado. A tensão sobe um degrau.
         const level = full < 0.28 ? 0 : full < 0.52 ? 1 : full < 0.78 ? 2 : 3;
         const draw = (n: number) => BEATS[e.beat!.style][b.size === 8 ? 4 : 3][Math.min(3, n)];
@@ -148,7 +149,7 @@ export function vestir(c: Compiled, e: Ensemble, volume = 1): Compiled {
         const add = (h: (typeof now)[number], layer?: 'tense') => {
           if (fill && h.k >= from && h.piece !== 36) return;
           const v = (h.ch === 'X' ? 104 : h.ch === 'x' ? 84 : 58) * (0.72 + 0.36 * full);
-          put({ inst: 'golpe', at: h.k / 2, midi: h.piece, len: 0.5, vel: v, ...(layer ? { layer } : {}) }, e.beat!.kit);
+          put({ inst: 'golpe', at: h.k / 2, midi: h.piece, len: 0.5, vel: v, ...(layer ? { layer } : {}) }, e.beat!.kit, undefined, layer ? 0.85 : 1);
         };
         now.forEach((h) => add(h));
         more.forEach((h) => add(h, 'tense'));

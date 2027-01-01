@@ -263,6 +263,9 @@ function tone(a: AudioContext, at: number): void {
   band?.space(spaceOf(current.track), Math.max(at, a.currentTime));
 }
 
+/** Tensão: todos tocam mais forte, e quem canta mais que os outros, senão a banda cheia o encobre. */
+export const strength = (e: { vel: number; lead?: boolean }, tense: boolean) => (tense ? Math.min(127, Math.round(e.vel * (e.lead ? 1.16 : 1.05))) : e.vel);
+
 function eighth(): number {
   return 60 / bpm / 2;
 }
@@ -297,7 +300,7 @@ function schedule(): void {
       if (t > horizon) return;
       const on = mood === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || mood === 'tense');
       if (on && t >= a.currentTime - 0.02) {
-        const vel = mood === 'tense' && !ev.lead && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
+        const vel = strength(ev, mood === 'tense');
         band?.play({ inst: ev.inst, midi: ev.midi, time: Math.max(t, a.currentTime), dur: ev.len * e8, vel, lead: ev.lead });
         if (!isDrum(ev.inst)) played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();

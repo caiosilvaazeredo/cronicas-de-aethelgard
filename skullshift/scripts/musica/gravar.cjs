@@ -22,7 +22,7 @@ const max = Number(opt('--segundos') ?? 0);
 
 const entry = `
 import { Band, loadBank, glue } from './band';
-import { instrumentsFor, songFor, spaceOf } from './music';
+import { instrumentsFor, songFor, spaceOf, strength } from './music';
 window.render = async ({ track, level, mood, max, dry }) => {
   const c = songFor(track, level);
   const seq = [...c.intro.map((b) => ({ b, et: -1 })), ...c.stages.flatMap((s, i) => (c.stages.length > 1 ? s : [...s, ...c.alts[i]]).map((b) => ({ b, et: i })))];
@@ -45,7 +45,7 @@ window.render = async ({ track, level, mood, max, dry }) => {
     for (const { b } of part) {
       for (const e of b.events) {
         const on = mood === 'calm' ? e.layer === 'calm' : e.layer !== 'calm' && (e.layer !== 'tense' || mood === 'tense');
-        if (on) band.play({ inst: e.inst, midi: e.midi, time: Math.max(0, t + e.at * e8), dur: e.len * e8, vel: mood === 'tense' && !e.lead && e.inst !== 'ocarina' ? Math.min(127, Math.round(e.vel * 1.15)) : e.vel, lead: e.lead });
+        if (on) band.play({ inst: e.inst, midi: e.midi, time: Math.max(0, t + e.at * e8), dur: e.len * e8, vel: strength(e, mood === 'tense'), lead: e.lead });
       }
       t += b.size * e8;
     }

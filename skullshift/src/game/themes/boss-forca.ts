@@ -41,7 +41,7 @@ const mordida: Section = {
   lead2: 'tercas', groove: 'rasgueado', golpe: 'X.xX.x X.xXxx', dyn: [0.86, 1],
 };
 // O recurso dele: antes da mordida, o mar some. Uma pancada, silêncio, e a barbatana subindo.
-const some: Section = { chords: 'b2M 5M', lead: "b2':1 -:5 | -:3 5 6 #7", groove: 'respiro', golpe: 'X..... ......', dyn: 0.18 };
+const some: Section = { chords: 'b2M 5M', lead: "b2':1 -:5 | -:3 5 6 #7", groove: 'respiro', golpe: 'X..... ......', dyn: 0.18, corte: true };
 const cercoMar: Section = {
   chords: '1 6.1 4.1 5M.1 1 6.1 4.1 5M',
   lead: "5:4 3:2 | 6:3 5 4 3 | 4:3 6:2 1' | #7:4 -:2 | 1':4 5:2 | 3':3 1':2 6 | 4':3 1':2 6 | #7:3 2':2 -",
@@ -79,7 +79,7 @@ const dobra: Section = {
   chords: '1 2 1 2 1 5M', lead: "5:3 4 5:4 | 4:3 6 2:4 | 3:3 4 1':4 | 6:2 4:2 2:3 - | 3 5 1' 5 3':2 1':2 | 2' #7 2' #7 5:4",
   groove: ['marcha', 'marcha', 'marcha', 'marcha', 'campanella', 'tremolo'], golpe: G1, dyn: [0.66, 0.9],
 };
-const corte: Section = { chords: '1 2', lead: "1':1 -:7 | -:5 2 4 b5", groove: 'respiro', golpe: 'X....... ........', dyn: 0.18 };
+const corte: Section = { chords: '1 2', lead: "1':1 -:7 | -:5 2 4 b5", groove: 'respiro', golpe: 'X....... ........', dyn: 0.18, corte: true };
 
 // ---------- Troll do Vau (coop): passos pesados, e duas ocarinas como a dupla (frente e costas) ----------
 const pedagio = calmo('1 1 2 1 4 1 2 1',

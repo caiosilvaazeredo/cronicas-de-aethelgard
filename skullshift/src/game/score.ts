@@ -38,6 +38,8 @@ export interface Ev {
   lead?: boolean;
   /** Voz escrita do violão (`gui`). */
   solo?: boolean;
+  /** Reforço da melodia (segunda voz, dobra): a mesa conta como canto. */
+  voz?: boolean;
 }
 /** Um acorde dentro do compasso. */
 export interface Harm {
@@ -57,6 +59,7 @@ export interface Bar {
   /** Energia escrita (0 a 1) e fim de frase: quem orquestra usa para entrar, sair e virar. */
   dyn?: number;
   end?: boolean;
+  corte?: boolean;
 }
 
 /**
@@ -67,9 +70,10 @@ export interface Bar {
  *  rasgueado  acordes varridos com acento 3+3+2           campanella cascata de semicolcheias
  *  marcha     baixo no tempo, acorde seco no contratempo  pedal      tônica insistente e acordes cortantes
  *  sincopa    acorde sincopado sobre baixo firme          respiro    um acorde arpejado e silêncio
+ *  silencio   nada: só o que estiver escrito em `gui` e `golpe`
  */
 export type Groove =
-  | 'arpejo' | 'lento' | 'valsa' | 'alternado' | 'galope' | 'tremolo' | 'rasgueado' | 'campanella' | 'marcha' | 'pedal' | 'sincopa' | 'respiro';
+  | 'arpejo' | 'lento' | 'valsa' | 'alternado' | 'galope' | 'tremolo' | 'rasgueado' | 'campanella' | 'marcha' | 'pedal' | 'sincopa' | 'respiro' | 'silencio';
 
 export interface Section {
   chords: string;
@@ -91,6 +95,8 @@ export interface Section {
   gui?: string;
   /** Batidas no tampo do violão (golpe), por compasso: uma casa por colcheia, X grave, x aguda, . nada. */
   golpe?: string;
+  /** A banda cala: nem percussão, nem cama, nem guitarra de peso, nem a camada de tensão. Para o corte antes do golpe. */
+  corte?: boolean;
 }
 
 /** O jeito de uma fase: tudo opcional, por cima do tema do mundo. */
@@ -336,6 +342,8 @@ function strumOn(
       if (span > 3) p(span / 2, b, 1.5, 84);
       for (const h of [0, 1, 2.5, 4, 5, 6.5]) if (h < span) chordAt(h, 0.9, h % 1 ? 70 : 58, 0.02);
       break;
+    case 'silencio':
+      break;
     case 'respiro':
       p(0, b, span, 74);
       [f, i, m, a].forEach((n, k) => p(0.2 * (k + 1), n, span, 56 - k * 3));
@@ -487,7 +495,7 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
       while (low < 40) low += 12;
       return { at: k * span, span, bass: low, pcs: pcsOf(ch) };
     });
-    return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name, harm, dyn: d, end };
+    return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name, harm, dyn: d, end, ...(sec.corte ? { corte: true } : {}) };
   });
 }
 

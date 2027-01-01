@@ -40,10 +40,10 @@ export const INSTRUMENTS = {
   // Dedilhados, teclas e lâminas
   piano: t('toque', 28, 86, 0.55, -0.14, 0.9), piano_eletrico: t('toque', 36, 82, 0.62, -0.16, 0.8), harpa: t('toque', 36, 84, 0.64, -0.18, 1.2),
   pizzicato: t('toque', 36, 79, 0.55, -0.14, 1.1), vibrafone: t('toque', 50, 82, 0.57, -0.16, 1.1), marimba: t('toque', 40, 82, 0.54, -0.18, 0.9),
-  salterio: t('toque', 48, 82, 0.59, -0.16, 1), viola_caipira: t('toque', 38, 79, 0.59, -0.18, 0.7), guitarra_limpa: t('toque', 38, 79, 0.54, -0.24, 0.9),
+  salterio: t('toque', 48, 82, 0.59, -0.16, 1), viola_caipira: t('toque', 38, 79, 0.66, -0.18, 0.7), guitarra_limpa: t('toque', 38, 79, 0.54, -0.24, 0.9),
   guitarra_jazz: t('toque', 38, 79, 0.56, -0.2, 0.8), sitar: t('toque', 43, 79, 0.56, -0.1, 1), banjo: t('toque', 43, 79, 0.68, -0.22, 0.6),
-  shamisen: t('toque', 43, 79, 0.63, -0.18, 0.9), koto: t('toque', 43, 79, 0.56, -0.18, 1.1), kalimba: t('toque', 48, 82, 1.19, -0.12, 1),
-  tambor_aco: t('toque', 50, 82, 0.57, 0.1, 0.9),
+  shamisen: t('toque', 43, 79, 0.75, -0.18, 0.9), koto: t('toque', 43, 79, 0.56, -0.18, 1.1), kalimba: t('toque', 48, 82, 1.19, -0.12, 1),
+  tambor_aco: t('toque', 50, 82, 0.64, 0.1, 0.9),
   // Baixos
   baixo: t('toque', 26, 55, 0.51, 0, 0.15), baixo_palheta: t('toque', 26, 55, 0.55, 0, 0.1), baixo_acustico: t('toque', 26, 57, 0.36, 0, 0.3),
   // Peso

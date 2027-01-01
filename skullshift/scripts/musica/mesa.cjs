@@ -60,12 +60,15 @@ window.mix = async ([t, v, tenso]) => {
   const bars = [...c.stages.flat()].filter((b) => b.events.some((x) => x.lead));
   const sets = { forte: [...bars].sort((a, b) => b.dyn - a.dyn).slice(0, 4), calmo: [...bars].sort((a, b) => a.dyn - b.dyn).slice(0, 4) };
   const e8 = 30 / c.bpm, r = { k: v ? t + ':' + v : t, lead: e?.lead ?? 'duo' };
+  // Segunda voz e dobra reforçam o canto; a resposta escrita conduz onde ninguém canta.
+  for (const b of c.stages.flat()) if (!b.events.some((x) => x.lead)) for (const x of b.events) if (x.solo) x.voz = true;
+  for (const b of bars) for (const x of b.events) if (x.solo && !b.events.some((l) => l.lead && l.at < x.at + x.len && l.at + l.len > x.at)) x.voz = true;
   for (const [n, set] of Object.entries(sets)) {
     const secs = set.reduce((s, b) => s + b.size * e8, 0.4);
     const run = (only, cola) => lufs(secs, (band) => { let at = 0.05; for (const b of set) { for (const x of b.events) if ((!x.layer || (tenso && x.layer === 'tense')) && only(x)) band.play({ inst: x.inst, midi: x.midi, time: at + x.at * e8, dur: x.len * e8, vel: strength(x, tenso), lead: x.lead }); at += b.size * e8; } }, c.lp ?? 3600, spaceOf(t), cola);
     const role = (x) => (x.lead ? 'canto' : isDrum(x.inst) ? 'bateria' : x.inst.startsWith('guitarra_a') || x.inst === 'guitarra_base' ? 'peso' : x.inst === e?.bass ? 'baixo' : x.inst === e?.pad?.by ? 'cama' : 'acomp');
-    r[n] = { total: await run(() => true, true), canto: await run((x) => x.lead), resto: await run((x) => !x.lead) };
-    for (const q of ['acomp', 'baixo', 'cama', 'peso', 'bateria']) if (set.some((b) => b.events.some((x) => !x.layer && !x.lead && role(x) === q))) r[n][q] = await run((x) => !x.lead && role(x) === q);
+    r[n] = { total: await run(() => true, true), canto: await run((x) => x.lead || x.voz), resto: await run((x) => !x.lead && !x.voz) };
+    for (const q of ['acomp', 'baixo', 'cama', 'peso', 'bateria']) if (set.some((b) => b.events.some((x) => !x.layer && !x.lead && !x.voz && role(x) === q))) r[n][q] = await run((x) => !x.lead && !x.voz && role(x) === q);
   }
   return r;
 };`;

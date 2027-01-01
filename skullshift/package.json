@@ -11,8 +11,7 @@
   },
   "dependencies": {
     "firebase": "^13.3.0",
-    "phaser": "^3.90.0",
-    "smplr": "^0.16.1"
+    "phaser": "^3.90.0"
   },
   "devDependencies": {
     "typescript": "~5.8.2",

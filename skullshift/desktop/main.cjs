@@ -1,5 +1,5 @@
 // Skullshift para computador: abre o build da web numa janela e liga a Steam (se estiver aberta).
-const { app, BrowserWindow, ipcMain, protocol, net } = require('electron');
+const { app, BrowserWindow, ipcMain, protocol, net, screen } = require('electron');
 const { pathToFileURL } = require('url');
 
 // O jogo é servido por app://skullshift/ (e não file://): módulos JS, fetch das fontes e o
@@ -75,6 +75,68 @@ function loadSteam(id) {
 const steam = loadSteam(appId());
 if (steam) console.log('Steam ligada via', steam.kind);
 
+// Ajustes da janela (TELA): num arquivo daqui, porque a moldura e a sincronia vertical só podem ser
+// escolhidas antes de a janela existir. Arquivo estragado = padrão.
+const WINDOW_FILE = path.join(app.getPath('userData'), 'janela.json');
+const WIN_DEFAULT = { mode: 0, monitor: 0, w: 0, h: 0, vsync: true };
+function saneWindow(o) {
+  const int = (v, a, b, d) => (Number.isInteger(v) && v >= a && v <= b ? v : d);
+  const size = Number.isInteger(o && o.w) && Number.isInteger(o && o.h) && o.w >= 640 && o.h >= 360 && o.w <= 7680 && o.h <= 4320;
+  return { mode: int(o && o.mode, 0, 2, 0), monitor: int(o && o.monitor, 0, 7, 0), w: size ? o.w : 0, h: size ? o.h : 0, vsync: !(o && o.vsync === false) };
+}
+let wish = { ...WIN_DEFAULT };
+try {
+  wish = saneWindow(JSON.parse(fs.readFileSync(WINDOW_FILE, 'utf8')));
+} catch {
+  /* primeira vez */
+}
+/** Como o jogo foi aberto (o resto muda na hora). */
+const opened = { frameless: wish.mode === 1, vsync: wish.vsync };
+// Sincronia vertical desligada: o navegador para de esperar o monitor. Só vale antes de abrir.
+if (!wish.vsync) {
+  app.commandLine.appendSwitch('disable-gpu-vsync');
+  app.commandLine.appendSwitch('disable-frame-rate-limit');
+}
+function monitorOf(i) {
+  const all = screen.getAllDisplays();
+  const main = screen.getPrimaryDisplay();
+  // 0 é sempre o principal; os outros, na ordem do sistema. Monitor desligado: volta ao principal.
+  return [main, ...all.filter((d) => d.id !== main.id)][i] || main;
+}
+
+/** Põe a janela no monitor, no tamanho e no modo pedidos. */
+function placeWindow() {
+  if (!win) return;
+  const d = monitorOf(wish.monitor);
+  if (opened.frameless && wish.mode === 1) return void win.setBounds(d.bounds);
+  const put = () => {
+    const a = d.workArea;
+    const here = screen.getDisplayMatching(win.getBounds()).id === d.id;
+    const now = win.getContentSize();
+    const w = wish.w || now[0];
+    const h = wish.h || now[1];
+    if (here && w === now[0] && h === now[1]) return;
+    win.setContentSize(w, h);
+    const b = win.getBounds();
+    win.setPosition(Math.round(a.x + Math.max(0, (a.width - b.width) / 2)), Math.round(a.y + Math.max(0, (a.height - b.height) / 2)));
+  };
+  if (wish.mode !== 2) {
+    if (!win.isFullScreen()) return put();
+    // O tamanho só pega depois que a janela saiu mesmo da tela cheia.
+    win.once('leave-full-screen', () => setTimeout(put, 50));
+    return void win.setFullScreen(false);
+  }
+  const here = screen.getDisplayMatching(win.getBounds()).id === d.id;
+  if (win.isFullScreen() && here) return;
+  const enter = () => {
+    if (!here) win.setPosition(d.workArea.x + 40, d.workArea.y + 40);
+    win.setFullScreen(true);
+  };
+  if (!win.isFullScreen()) return enter();
+  win.once('leave-full-screen', () => setTimeout(enter, 50));
+  win.setFullScreen(false);
+}
+
 let win;
 function createWindow() {
   win = new BrowserWindow({
@@ -83,6 +145,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 540,
     useContentSize: true,
+    frame: !opened.frameless,
     backgroundColor: '#0e1a2b',
     autoHideMenuBar: true,
     title: 'Skullshift',
@@ -95,6 +158,15 @@ function createWindow() {
   win.webContents.on('before-input-event', (_e, input) => {
     if (input.type === 'keyDown' && input.key === 'F11') win.setFullScreen(!win.isFullScreen());
   });
+  // O F11 (ou o sistema) mudou o modo: os ajustes do jogo acompanham.
+  const tell = (mode) => {
+    wish.mode = mode;
+    saveWindow();
+    win.webContents.send('window:mode', mode);
+  };
+  win.on('enter-full-screen', () => tell(2));
+  win.on('leave-full-screen', () => wish.mode === 2 && tell(opened.frameless ? 1 : 0));
+  placeWindow();
 }
 
 ipcMain.on('steam:name', (e) => {
@@ -151,6 +223,32 @@ ipcMain.on('window:resolution', (_e, w, h) => {
   if (!win || win.isFullScreen() || !Number.isInteger(w) || !Number.isInteger(h) || w < 640 || h < 360) return;
   win.setContentSize(w, h);
   win.center();
+});
+function saveWindow() {
+  try {
+    fs.writeFileSync(WINDOW_FILE, JSON.stringify(wish));
+  } catch (err) {
+    console.warn('Ajuste da janela não foi salvo:', err && err.message);
+  }
+}
+ipcMain.on('window:set', (_e, o) => {
+  wish = saneWindow(o);
+  saveWindow();
+  placeWindow();
+});
+ipcMain.on('window:state', (e) => {
+  const main = screen.getPrimaryDisplay();
+  const list = [main, ...screen.getAllDisplays().filter((d) => d.id !== main.id)];
+  e.returnValue = {
+    mode: win && win.isFullScreen() ? 2 : opened.frameless ? 1 : 0,
+    frameless: opened.frameless,
+    vsync: opened.vsync,
+    monitors: list.map((d) => ({ w: Math.round(d.size.width * d.scaleFactor), h: Math.round(d.size.height * d.scaleFactor), hz: Math.round(d.displayFrequency) || 0 })),
+  };
+});
+ipcMain.on('app:relaunch', () => {
+  app.relaunch();
+  app.exit(0);
 });
 ipcMain.on('app:quit', () => app.quit());
 

@@ -435,6 +435,42 @@ export const CHARS: Record<CharId, CharDef> = {
   },
 };
 
+/**
+ * FOR5-03: o que a forma ganha na mão do jogador (o inimigo de mesmo nome não muda). A abelha voa um
+ * pouco (1,1 s contra 2 s do morcego, no lugar do pulo duplo) e o ferrão sai antes e vai mais longe.
+ */
+const PLAYER_FORM: Partial<Record<CharId, Partial<CharDef>>> = {
+  bee: { fly: 1100, melee: { from: 4, to: 8, reach: 72, back: 30 } },
+};
+const playerDefs = new Map<CharId, CharDef>();
+
+/** Ficha da forma como o jogador a usa. */
+export function playerDef(id: CharId): CharDef {
+  const extra = PLAYER_FORM[id];
+  if (!extra) return CHARS[id];
+  let d = playerDefs.get(id);
+  if (!d) playerDefs.set(id, (d = { ...CHARS[id], ...extra }));
+  return d;
+}
+
+/** FOR5-07: camadas de armadura que o golpe desta forma tira (o do minotauro é lento e vale por dois). */
+export const armorPower = (id: CharId): number => (id === 'minotaur' ? 2 : 1);
+
+/** FOR5-05: dica curta na hora de virar cada forma (só o que a forma faz de verdade). */
+export const SHIFT_TIP: Partial<Record<CharId, string>> = {
+  bat: 'Segure PULAR no ar: voa',
+  bee: 'Segure PULAR no ar: voa um pouco',
+  spider: 'Encoste na parede: sobe',
+  lizard: 'Nada! ▼ mergulha, PULAR sai da água',
+  goblin: 'Comece a correr: dá uma arrancada',
+  shark: 'ATACAR joga o arpão. Na água, salta alto',
+  gnoll: 'ATACAR joga o osso para longe',
+  sgnome: 'ATACAR atira bolotas para longe',
+  torchgob: 'ATACAR acerta na frente e atrás',
+  imp: 'ATACAR solta fogo comprido',
+  minotaur: 'Golpe lento, mas vale por dois',
+};
+
 /** Pegar o item transforma no personagem correspondente. */
 export const ITEM_TO_CHAR: Record<ItemId, CharId> = {
   bone: 'gnoll',

@@ -7,6 +7,9 @@ const { chromium, devices } = require('playwright');
 const fs = require('fs');
 const profile = process.argv[2] || 'agressivo';
 const SECS = Number(process.argv[3] || 9);
+// Rodada 6 (R5-04): nas fases de rei, mortes e progresso fecham em SECS, mas o robô segue até a arena (ou até
+// SECS_REI): o cauteloso anda 1/3 da fase em 20 s, e a arena começa em 2/3 dela.
+const SECS_REI = Number(process.env.SECS_REI || 60);
 const OFFSET = Number(process.argv[4] || 0);
 const COUNT = Number(process.argv[5] || 0);
 const TAG = process.argv[6] || profile;
@@ -88,16 +91,51 @@ let hop;
         const dy = b.img.y - ((pl.feet ?? pl.y) - 30);
         if (dx > -20 && dx < 480 && b.vx < 0 && Math.abs(dy) < 260) rockIn = Math.min(rockIn, Math.max(0, dx));
       }
+      // tiro: osso, bolota etc. vindo de frente (até 320 px), ou quem atira já armando o golpe (até 460 px), na
+      // altura do corpo (rodada 6, R5-05). Quem atira mantém 200 px ou mais de distância: só olhar o inimigo a
+      // menos de 170 fazia o cauteloso baixar a defesa e andar para dentro do osso.
+      let tiro = false;
+      const pes = pl.feet ?? pl.y;
+      for (const q of s.projectiles ?? []) {
+        if (!q.sprite?.active || q.owner?.isPlayer) continue;
+        const dx = q.sprite.x - pl.x;
+        if (dx > 0 && dx < 320 && q.vx < 0 && q.sprite.y > pes - 110 && q.sprite.y < pes + 20) tiro = true;
+      }
+      for (const e of s.enemies ?? []) {
+        const dx = e.f.x - pl.x;
+        if (e.f.alive && e.f.def.projectile && e.f.state === 'attack' && dx > 0 && dx < 460 && Math.abs((e.f.feet ?? e.f.y) - pes) < 50) tiro = true;
+      }
+      // Rodada 6 (R5-07): portão trancado ("limpe a área") e a caveira encostada nele. alvo: o inimigo vivo mais
+      // perto na tela, para qualquer lado (dx com sinal; null se não houver).
+      const trava = (s.lockedScreen ?? -1) >= 0 && pl.x > (s.lockedScreen + 1) * 1280 - 120;
+      let alvo = null;
+      if (trava) for (const e of s.enemies ?? []) {
+        if (!e.f.alive || e.f.team === pl.team || hanging(e.f) || s.level.screenOf(e.f.x) !== s.lockedScreen) continue;
+        const dx = e.f.x - pl.x;
+        if (alvo === null || Math.abs(dx) < Math.abs(alvo)) alvo = dx;
+      }
       // Voo: a caveira fica escondida e quem anda é a câmera do ShmupSystem (só leitura).
       const sh = s.shmup;
       const x = sh ? sh.camX : pl.x;
       const alive = sh ? !!sh.alive : pl.alive;
-      return { x, y: Math.round(pl.feet ?? pl.y), w: s.level.width, alive, deaths: s.deaths, wounds: typeof s.wounds === 'number' ? s.wounds : null, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh };
+      return { x, y: Math.round(pl.feet ?? pl.y), w: s.level.width, alive, deaths: s.deaths, wounds: typeof s.wounds === 'number' ? s.wounds : null, ended: !!s.ended, char: pl.def.id, near, drop, above, cut: !!s.cutscene, boss: !!s.boss, arena: !!s.bossStarted, gap, gapIn, hazIn, rockIn, shmup: !!sh, trava, alvo, tiro, gun: !!s.level.def.gun };
     });
 
   // Um "turno" de cada perfil (~0,25–0,5 s de entradas).
+  // Rodada 6 (R5-07): encostado no portão trancado, quem só segura a direita morre de costas para o inimigo, e quem
+  // nunca ataca não passa. A placa manda derrotar todos: vira para o alvo, anda até ele e golpeia (sem defender).
+  const portao = async (st) => {
+    if (!st?.trava || st.alvo === null) return false;
+    const lado = st.alvo < 0 ? 'a' : 'd';
+    await kb.up('Shift'); await kb.up(lado === 'a' ? 'd' : 'a');
+    await kb.down(lado); await sleep(Math.abs(st.alvo) > 90 ? 220 : 50); await kb.up(lado);
+    await kb.press('j'); await sleep(120); await kb.press('j');
+    await sleep(120);
+    return true;
+  };
   const turns = {
     async agressivo(st) {
+      if (await portao(st)) return;
       await kb.down('d'); await kb.down('Shift');
       // Vão à frente: pula segurando a direita (os 30% ao acaso continuam).
       if (st && st.gapIn < 150) await hop();
@@ -111,6 +149,14 @@ let hop;
         await kb.down('j'); await kb.down('d'); await sleep(260); await kb.up('d');
         await sleep(80);
         return;
+      }
+      // Rodada 6 (LD5-08): corrida e tiro. A intro e a placa mandam SEGURAR atacar; com toques soltos o cauteloso
+      // só chegava a golpear colado. Com inimigo a < 300 px, para e atira; senão, segue (e pula o vão) atirando.
+      if (st?.gun) {
+        await kb.down('j');
+        guardTurns = st.near < 300 ? guardTurns + 1 : 0;
+        if (guardTurns > 0 && guardTurns < 7) { await kb.up('d'); await sleep(340); return; }
+        guardTurns = 0;
       }
       // Rocha rolando para cá: para e pula por cima, para a frente, quando ela está a ~190 px (a rocha anda
       // 230 px/s e um turno do robô atrasa; golpear na hora certa errava quase sempre).
@@ -138,6 +184,14 @@ let hop;
         await kb.down('Shift'); await kb.down('d');
         if (st.gapIn < 150) await hop(); else await sleep(420);
         await kb.up('d'); await kb.up('Shift');
+        await sleep(40);
+        return;
+      }
+      // Tiro vindo (ou sendo armado) e ninguém colado: para e segura a defesa até ele bater nela.
+      if (st?.tiro && st.near >= 80) {
+        guardTurns += 1;
+        await kb.up('d');
+        await kb.down('q'); await sleep(420); await kb.up('q');
         await sleep(40);
         return;
       }
@@ -187,7 +241,8 @@ let hop;
       }
       await sleep(80);
     },
-    async explorador() {
+    async explorador(st) {
+      if (await portao(st)) return;
       await kb.down('d');
       await kb.down('w'); await sleep(200); await kb.up('w'); await sleep(40); await hop(); // pulo duplo
       if (rand() < 0.4) await kb.press('e');
@@ -255,7 +310,37 @@ let hop;
     let perdidas = 0, prevD = 0, feridas = 0, prevW = 0;
     // R5-09: onde cada ferida aconteceu [x, y], como o mapa de mortes (para o ajuste por trecho).
     const listaFeridas = [];
-    while (Date.now() - t0 < SECS * 1000) {
+    /** O relatório da fase, lido na hora em que é chamado. */
+    const fechar = async () => {
+      const fin = (await state().catch(() => null)) ?? st ?? {};
+      // R5-09: a última leitura (não a do turno anterior) fecha a conta.
+      if (fin.deaths > prevD) perdidas += fin.deaths - prevD;
+      if (fin.wounds > prevW) { feridas += fin.wounds - prevW; for (let k = prevW; k < fin.wounds; k++) listaFeridas.push([Math.round(fin.x), fin.y]); }
+      const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
+      // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
+      const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
+      // R4-12: cada morte [x, y, causa], para os aceites por trecho ("nenhuma morte de água em x < 1280").
+      const lista = await p.evaluate((id) => { try { return JSON.parse(localStorage.getItem('skullshift.deaths.v1') || '{}')[id] ?? []; } catch { return []; } }, id).catch(() => []);
+      // R5-09: o portão do rei (R4-06) e o fim da fase zeram `deaths` e `wounds` no jogo; uma morte entre duas
+      // leituras some da soma. Cada morte do mapa e cada ferida gastaram uma vida: a soma não fica abaixo delas.
+      perdidas = Math.max(perdidas, lista.length + feridas);
+      return {
+        lv, id, rodada: RODADA, semente: seed, causas, lista, listaFeridas, rei,
+        progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
+        // Mortes de verdade: o mapa de mortes do jogo (só grava quando a caveira morre). As feridas do mar
+        // (R4-02) tiram vida mas não matam: vão em `feridas` (s.wounds; sem ele, vidas perdidas − mortes).
+        mortes: lista.length,
+        feridas: prevW || feridas ? feridas : Math.max(0, perdidas - lista.length),
+        vidasPerdidas: perdidas,
+        terminou: !!fin.ended,
+        travadoMax: maxStuck, // turnos seguidos sem sair do lugar
+        forma: fin.char,
+        erros: [...new Set(errs)].slice(0, 3),
+      };
+    };
+    let arenaEm = null, rel = null;
+    while (Date.now() - t0 < SECS * 1000 || (rei && vidasNaArena === null && Date.now() - t0 < SECS_REI * 1000)) {
+      if (!rel && Date.now() - t0 >= SECS * 1000) rel = await fechar();
       st = await state().catch(() => null);
       if (st) {
         if (startX === null) startX = st.x;
@@ -280,37 +365,15 @@ let hop;
             const g = window.__skullshift.scene.getScene('game');
             return m.deathLimit(lv) - g.deaths - (g.wounds ?? 0);
           }, lv).catch(() => null);
+        if (vidasNaArena !== null && arenaEm === null) arenaEm = Math.round((Date.now() - t0) / 1000);
         if (st.cut) await kb.press('j'); // passa as falas
         if (process.env.BOT_DEBUG) console.log(Math.round((Date.now() - t0) / 100) / 10, JSON.stringify(st));
       }
       await turn(st);
     }
+    if (!rel) rel = await fechar();
     for (const k of ['d', 'a', 'Shift', 'q', 's', 'w', 'j']) await kb.up(k).catch(() => {});
-    const fin = (await state().catch(() => null)) ?? st ?? {};
-    // R5-09: a última leitura (não a do turno anterior) fecha a conta.
-    if (fin.deaths > prevD) perdidas += fin.deaths - prevD;
-    if (fin.wounds > prevW) { feridas += fin.wounds - prevW; for (let k = prevW; k < fin.wounds; k++) listaFeridas.push([Math.round(fin.x), fin.y]); }
-    const id = await p.evaluate(() => window.__skullshift.scene.getScene('game').level?.def.id).catch(() => '?');
-    // Causa e lugar das mortes da fase (mapa de mortes do jogo, se existir).
-    const causas = await p.evaluate((id) => { const r = window.__skullshiftDeaths?.() ?? []; return r.find((x) => x.level === id) ?? null; }, id).catch(() => null);
-    // R4-12: cada morte [x, y, causa], para os aceites por trecho ("nenhuma morte de água em x < 1280").
-    const lista = await p.evaluate((id) => { try { return JSON.parse(localStorage.getItem('skullshift.deaths.v1') || '{}')[id] ?? []; } catch { return []; } }, id).catch(() => []);
-    // R5-09: o portão do rei (R4-06) e o fim da fase zeram `deaths` e `wounds` no jogo; uma morte entre duas
-    // leituras some da soma. Cada morte do mapa e cada ferida gastaram uma vida: a soma não fica abaixo delas.
-    perdidas = Math.max(perdidas, lista.length + feridas);
-    report.push({
-      lv, id, rodada: RODADA, semente: seed, causas, lista, listaFeridas, vidasNaArena, rei,
-      progresso: fin.w ? Math.min(100, Math.round(((maxX - (startX ?? 0)) / fin.w) * 100)) : 0,
-      // Mortes de verdade: o mapa de mortes do jogo (só grava quando a caveira morre). As feridas do mar
-      // (R4-02) tiram vida mas não matam: vão em `feridas` (s.wounds; sem ele, vidas perdidas − mortes).
-      mortes: lista.length,
-      feridas: prevW || feridas ? feridas : Math.max(0, perdidas - lista.length),
-      vidasPerdidas: perdidas,
-      terminou: !!fin.ended,
-      travadoMax: maxStuck, // turnos seguidos sem sair do lugar
-      forma: fin.char,
-      erros: [...new Set(errs)].slice(0, 3),
-    });
+    report.push({ ...rel, vidasNaArena, arenaEm });
     fs.writeFileSync(`rel_${TAG}.json`, JSON.stringify(report, null, 1));
   }
   await b.close();

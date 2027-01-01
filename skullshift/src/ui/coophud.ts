@@ -137,7 +137,7 @@ const BONE = 0xfff7dc;
 /** Contorno da arte em pixel (o mesmo dos sprites). */
 const PX_INK = 0x1d1a2b;
 /** Quadradinho apagado do anel do balão. */
-const RING_OFF = 0x445566;
+const RING_OFF = 0x8a98a8;
 /** Tons (luz, base, sombra) das fitinhas da dupla: Pico azul, Bolota vermelho. */
 const KNOT = (i: number): readonly [number, number, number] => tonesFor(PLAYER_TINT[i]);
 

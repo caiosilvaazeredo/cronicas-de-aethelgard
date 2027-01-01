@@ -1,3 +1,5 @@
+import { initBounty } from './game/bounty';
+import { BountyScene } from './scenes/BountyScene';
 import { VillageScene } from './scenes/VillageScene';
 import { MakerScene } from './scenes/MakerScene';
 import { MinigameScene } from './scenes/MinigameScene';
@@ -19,6 +21,7 @@ import { ControlsScene } from './scenes/ControlsScene';
 import { HowToScene } from './scenes/HowToScene';
 import { MenuScene } from './scenes/MenuScene';
 import { OnlineScene } from './scenes/OnlineScene';
+import { ReportScene } from './scenes/ReportScene';
 import { MapScene } from './scenes/MapScene';
 import { WorldScene } from './scenes/WorldScene';
 import { MemoryScene } from './scenes/MemoryScene';
@@ -27,7 +30,9 @@ import { SlotsScene } from './scenes/SlotsScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { RemapScene } from './scenes/RemapScene';
 import { applySettings, settings } from './game/settings';
-import { applyResolution } from './game/platform';
+import { bootWindow } from './game/screenmode';
+import { gfx, installQuality, SCALES } from './game/quality';
+import { installMeter } from './ui/meter';
 import { initPwa } from './game/pwa';
 import { installLazyGame } from './game/gamechunk';
 import { LEVELS } from './game/level';
@@ -35,12 +40,12 @@ import { applyStoredEdits, refreshPublished } from './editor/store';
 import { checkStorage, markReady, watchCanvas, watchErrors } from './game/health';
 import { LanguageScene } from './scenes/LanguageScene';
 import { hookText, initI18n, langInfo } from './i18n';
-import { sharpenText } from './ui/sharptext';
-import { installHiRes } from './ui/hires';
+import { retext, sharpenText } from './ui/sharptext';
+import { installHiRes, updateHiRes } from './ui/hires';
 
 applyView(computeView());
 // Textos em resolução maior e suavizados (sem borrar nem serrilhar).
-sharpenText();
+sharpenText(() => gfx().textRes);
 initPwa();
 // A fase vem num arquivo à parte (src/game/gamechunk.ts).
 installLazyGame();
@@ -108,7 +113,7 @@ function boot(): void {
     scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
     physics: { default: 'arcade', arcade: { gravity: { x: 0, y: GRAVITY }, debug: false } },
     input: { gamepad: true, activePointers: 5 },
-    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, MakerScene, CoopScene, TRANSITION_SCENE],
+    scene: [PreloadScene, BootScene, MenuScene, OnlineScene, SlotsScene, ControlsScene, HowToScene, MapScene, WorldScene, MemoryScene, StoryScene, SettingsScene, RemapScene, LoadingScene, ShopScene, LoadoutScene, JournalScene, CreditsScene, LanguageScene, DungeonScene, VillageScene, MinigameScene, MakerScene, CoopScene, ReportScene, BountyScene, TRANSITION_SCENE],
   });
   installTransitions(game);
   (window as unknown as { __skullshift: Phaser.Game }).__skullshift = game;
@@ -118,10 +123,14 @@ function boot(): void {
     watchErrors();
     watchCanvas(game.canvas);
     void checkStorage();
+    void initBounty();
     applySettings();
-    applyResolution(settings().resolution);
+    // Versão de computador: janela, monitor e tamanho salvos.
+    bootWindow();
     // Computador: desenha na resolução da janela (até 2×).
-    installHiRes(game, () => settings().hires);
+    installHiRes(game, () => gfx().hires, () => SCALES[gfx().renderScale] ?? 1);
+    installQuality(game, Phaser, { rescale: updateHiRes, retext: () => retext(game) });
+    installMeter(game);
   });
 }
 // Fases editadas publicadas no GitHub depois desta versão: busca junto com o idioma (até 2,5 s).

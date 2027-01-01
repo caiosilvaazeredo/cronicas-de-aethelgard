@@ -4,7 +4,7 @@ import type { DeviceId } from '../game/controls';
 import { CRACKS, MEMORIES } from '../data/lore';
 import { AREAS, areaCleared, areaOfLevel, areaTitle, areaUnlocked, levelIndex } from '../game/areas';
 import { LEVELS } from '../game/level';
-import { getCoins, giftsOf, hasAch, hasSeen, isDone, isFreePlay, isSecretDone, ownedUpgrades } from '../game/progress';
+import { getCoins, giftsOf, hasSeen, isDone, isFreePlay, isSecretDone, ownedUpgrades } from '../game/progress';
 import { ABILITIES, hasAbility } from '../game/abilities';
 import { UPGRADES } from '../game/upgrades';
 import { sfx } from '../game/settings';
@@ -14,7 +14,7 @@ import { cssScale, legible } from '../ui/fit';
 import { modeHint, wrapFit } from '../ui/boxtext';
 import { boxTr, noTr, tr, trf } from '../i18n';
 import { backdrop } from '../ui/backdrop';
-import { ACHIEVEMENTS, achDesc } from '../game/achievements';
+import { achDesc, achOn, shownAchievements } from '../game/achievements';
 
 const legible11 = (n: number): number => legible(n, 11.3);
 
@@ -366,8 +366,9 @@ export class JournalScene extends Phaser.Scene {
   private drawAchievements(top: number, small: boolean): void {
     const P = VIEW.portrait;
     const low = P && this.scale.height < 2000;
-    const got = ACHIEVEMENTS.filter((a) => hasAch(a.id)).length;
-    const y0 = this.count(`${got}/${ACHIEVEMENTS.length} conquistadas`, top, small);
+    const list = shownAchievements();
+    const got = list.filter(achOn).length;
+    const y0 = this.count(`${got}/${list.length} conquistadas`, top, small);
     const cols = P ? (low ? 3 : 1) : small ? 2 : 3;
     const cw = P ? (low ? 388 : W - 100) : small ? 590 : 388;
     const nameSize = P ? (low ? 23 : legible(32)) : small ? legible(18, 11.3) : 14;
@@ -375,8 +376,8 @@ export class JournalScene extends Phaser.Scene {
     const star = P && !low ? 84 : 48;
     const tw = cw - star - 12;
     const gap = P ? 10 : small ? 8 : 4;
-    const maxH = this.tallest(ACHIEVEMENTS.map((a) => tr(a.name).toUpperCase()), FONT, nameSize, 9999) + this.tallest(ACHIEVEMENTS.map((a) => tr(achDesc(a, hasAch(a.id)))), BODY_FONT, size, tw) + (P ? 14 : 6);
-    const n = ACHIEVEMENTS.length;
+    const maxH = this.tallest(list.map((a) => tr(a.name).toUpperCase()), FONT, nameSize, 9999) + this.tallest(list.map((a) => tr(achDesc(a, achOn(a)))), BODY_FONT, size, tw) + (P ? 14 : 6);
+    const n = list.length;
     const wide = !P && !small;
     // Uma página só quando todas cabem (computador e tablet em pé); senão, tantas fileiras quantas couberem.
     const fits = (paged: boolean) => Math.floor((this.footTop(paged) - y0 + gap) / (maxH + gap));
@@ -385,8 +386,8 @@ export class JournalScene extends Phaser.Scene {
     const [from, to] = this.slice(n, rows * cols);
     const ch = Math.min(P ? 190 : 92, (this.footTop(this.subs > 1) + (wide ? 4 : 0) - y0 + gap) / rows - gap);
     const x0 = W / 2 - (cols * (cw + 12) - 12) / 2;
-    ACHIEVEMENTS.slice(from, to).forEach((a, i) => {
-      const on = hasAch(a.id);
+    list.slice(from, to).forEach((a, i) => {
+      const on = achOn(a);
       const x = x0 + (i % cols) * (cw + 12);
       const y = y0 + Math.floor(i / cols) * (ch + gap);
       const g = this.add.graphics();

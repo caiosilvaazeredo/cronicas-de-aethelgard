@@ -1,5 +1,6 @@
+import { dress } from '../game/ossianskin';
 import { steamPresence } from '../game/platform';
-import { sfx } from '../game/settings';
+import { flashesOn, sfx } from '../game/settings';
 import { seat } from '../game/foot';
 import Phaser from 'phaser';
 import { Px } from '../ui/pixelart';
@@ -196,7 +197,7 @@ export class WorldScene extends Phaser.Scene {
 
     // Abaixo da placa com o nome (11): o anel não risca a área escolhida.
     this.ring = this.add.graphics().setDepth(10.5);
-    this.hero = this.add.sprite(0, 0, 'skull_idle').play('skull_idle').setScale(0.6).setDepth(20);
+    this.hero = dress(this.add.sprite(0, 0, 'skull_idle')).play('skull_idle').setScale(0.6).setDepth(20);
     const [hx, hy] = this.anchor(this.list[this.sel]);
     this.hero.setPosition(hx, hy);
     cam.centerOn(hx, MH / 2);
@@ -857,7 +858,7 @@ export class WorldScene extends Phaser.Scene {
       const c2 = a === CENTER ? 0x1c0f30 : 0x101a2a;
       fog.add([ellipseImage(this, x - 40, y - 20, 140, 60, c2, 0.55), ellipseImage(this, x + 50, y + 16, 130, 50, c2, 0.55)]);
       this.tweens.add({ targets: fog, alpha: 0.8, duration: 2200 + i * 140, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
-      if (a === CENTER) {
+      if (a === CENTER && flashesOn()) {
         // Relâmpagos roxos, de vez em quando, dentro da tempestade.
         const bolt = this.add.graphics().setDepth(9.5);
         this.time.addEvent({

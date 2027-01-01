@@ -21,6 +21,8 @@ import type { SignalStore } from '../net/store';
 import { GAME_BUILD } from '../net/version';
 import { inviteUrl, parseInvite, seatNames } from '../net/invite';
 import { onlineReady } from '../net/ready';
+import { blockedList, isBlocked, lastEncounter, readBan, setEncounter, type Ban } from '../net/report';
+import type { ReportData } from './ReportScene';
 
 /** Convite aberto pelo link (?sala=...): usado uma vez, ao abrir o jogo. */
 let invite = parseInvite(location.search);
@@ -31,6 +33,12 @@ export function takeInvite(): string | null {
 }
 
 type Stage = 'home' | 'host' | 'join';
+/** O dono do jogo suspendeu este jogador (scripts/online/denuncias.cjs). */
+class Suspended extends Error {
+  constructor(readonly ban: Ban, readonly store: SignalStore) {
+    super('suspended');
+  }
+}
 const TITLE = 'ONLINE · AMIGÁVEL';
 const CODE_LEN = 5;
 const KEYS = [...CODE_ALPHABET.split(''), '⌫', 'OK'];
@@ -271,6 +279,7 @@ export class OnlineScene extends Phaser.Scene {
     if (!ready) this.ui.slice(-2).forEach((b) => (b as Phaser.GameObjects.Container).setAlpha(0.55));
     this.button(W / 2, mid - 20 * K() + gap * 2, '◀  VOLTAR', () => this.back(), 'ESC', PAD.B, 240);
     this.addStatus(mid + gap * 3, '', 24, '#ffb3a8');
+    this.peopleButtons();
     if (!ready)
       this.say(
         this.from === 'coop'
@@ -280,6 +289,27 @@ export class OnlineScene extends Phaser.Scene {
       );
     else if (this.ended) this.say('a sala acabou — CRIAR SALA de novo', '#fff7dc');
     this.ended = false;
+  }
+
+  /** Embaixo da tela inicial: denunciar o último jogador e a lista de bloqueados (só quando há o que mostrar). */
+  private peopleButtons(): void {
+    const P = VIEW.portrait;
+    const open = (o: ReportData['open']) => () => {
+      if (this.busy || this.stage !== 'home') return;
+      this.openReport({ from: 'online', open: o });
+    };
+    const list: Array<[string, () => void, string, number]> = [];
+    if (lastEncounter()) list.push(['DENUNCIAR / BLOQUEAR', open('report'), 'D', PAD.Y]);
+    if (blockedList().length) list.push(['BLOQUEADOS', open('blocks'), 'B', PAD.LB]);
+    list.forEach(([label, act, key, pad], i) => {
+      const b = P ? this.button(W / 2, this.H - 330 + i * 170, label, act, key, pad, 360) : this.button(i ? W - 210 : 210, this.H - 70, label, act, key, pad, 300);
+      if (!P) b.setScale(0.85);
+    });
+  }
+
+  private openReport(data: ReportData): void {
+    this.scene.launch('report', data);
+    this.scene.bringToTop('report');
   }
 
   /** Pisca a linha de status (botão apagado, código incompleto). */
@@ -293,6 +323,13 @@ export class OnlineScene extends Phaser.Scene {
   }
 
   private async store(): Promise<SignalStore> {
+    const store = await this.openStore();
+    const ban = await readBan(store);
+    if (ban) throw new Suspended(ban, store);
+    return store;
+  }
+
+  private async openStore(): Promise<SignalStore> {
     // ?online=local: duas abas do mesmo navegador, sem Firebase (desenvolvimento e testes).
     if (new URLSearchParams(location.search).get('online') === 'local') return (await import('../net/localstore')).localTabStore();
     const fb = await import('../net/firebase');
@@ -327,7 +364,11 @@ export class OnlineScene extends Phaser.Scene {
     try {
       const store = await this.store();
       if (stale()) return;
-      const room = await createRoom(store, { version: GAME_BUILD });
+      const room = await createRoom(store, {
+        version: GAME_BUILD,
+        blocked: isBlocked,
+        onBlocked: () => !stale() && this.say('Alguém que você bloqueou tentou entrar e ficou de fora.', '#ffb3a8'),
+      });
       // Cancelou enquanto criava: a sala nova não serve para ninguém.
       if (stale()) return void room.close().catch(() => {});
       this.room = room;
@@ -335,7 +376,7 @@ export class OnlineScene extends Phaser.Scene {
       await room.waitGuest();
       if (stale()) return;
       this.say('o amigo entrou! ligando direto…');
-      await this.connect(room, my);
+      await this.connect(store, room, my);
       if (stale()) return;
       const rtt = await this.match!.measure(5);
       if (stale()) return;
@@ -675,11 +716,11 @@ export class OnlineScene extends Phaser.Scene {
     try {
       const store = await this.store();
       if (stale()) return;
-      const room = await joinRoom(store, this.code, { version: GAME_BUILD });
+      const room = await joinRoom(store, this.code, { version: GAME_BUILD, blocked: isBlocked });
       if (stale()) return void room.close().catch(() => {});
       this.room = room;
       this.say('achei! ligando direto…', '#fff7dc');
-      await this.connect(room, my);
+      await this.connect(store, room, my);
       if (stale()) return;
       const m = this.match!;
       this.joined();
@@ -697,14 +738,21 @@ export class OnlineScene extends Phaser.Scene {
     }
   }
 
-  private async connect(room: Room, my: number): Promise<void> {
+  private async connect(store: SignalStore, room: Room, my: number): Promise<void> {
     const { connectPeer } = await import('../net/peer');
-    const link = await connectPeer(room, { timeoutMs: 20000 });
+    const link = await connectPeer(room, { timeoutMs: 20000 }).catch((e: unknown) => {
+      // A sinalização foi recusada: quem criou fechou a sala ou tirou este jogador. Não é defeito do jogo.
+      throw e instanceof Error && e.message === 'refused' ? new Error('no-answer') : e;
+    });
     // Cancelou enquanto ligava: desliga a conexão que chegou atrasada.
     if (my !== this.attempt) return link.close();
     // Nome padrão vai vazio (MPJ3-01): cada aparelho mostra o "Jogador N" traduzido do lugar.
     const match = new OnlineMatch(link, room.seat, nameMode(0) === 'default' ? '' : playerName(0), { coopDone: loadCoop().done });
     this.match = match;
+    // Continua valendo depois que a partida e a sala acabam: é contra ele que dá para denunciar (report.ts).
+    setEncounter({ store, code: room.code, peer: room.peer(), name: () => peerLabel(match), mode: () => match.mode, left: () => match.leftReason, proof: () => match.evidence() });
+    // A chave que assina os resumos desta sala, guardada em nome de cada um: sem isso, quem denuncia poderia inventar a prova.
+    void match.signer.pub.then(async (k) => (k ? store.push(`keys/${store.uid}/${room.code}`, k) : undefined)).catch(() => {});
     // A sala fica aberta durante a partida (V4: a reconexão combina o caminho novo pela sinalização); sai com a
     // partida (leaveOnline) ou quando quem criou cai (removeOnDisconnect).
     match.onPeerLeft(() => {
@@ -775,6 +823,8 @@ export class OnlineScene extends Phaser.Scene {
       refused: 'O online desta versão está mal configurado. Avise quem publicou o jogo.',
       'not-configured': 'O online ainda não foi ligado nesta versão do jogo.',
       left: 'O amigo saiu.',
+      blocked: 'Você bloqueou quem criou essa sala. Para jogar, desbloqueie em BLOQUEADOS.',
+      suspended: 'Seu online está suspenso.',
     };
     const text = msg[kind] ?? 'Sem conexão com a internet. Tente de novo.';
     if (kind === 'cancelled') return;
@@ -785,6 +835,7 @@ export class OnlineScene extends Phaser.Scene {
     // O convidado já tinha ligado (a grade saiu): volta a grade para digitar outro código.
     else if (this.stage === 'join' && wasJoined) this.join();
     this.say(text, '#ffb3a8');
+    if (e instanceof Suspended) this.openReport({ from: 'online', open: 'ban', ban: e.ban, store: e.store });
   }
 
   private back(): void {

@@ -159,3 +159,43 @@ describe('CPU que disputa a vez (V8)', () => {
     expect(run()).toBe(run());
   });
 });
+
+describe('CPU que defende, agacha e atira (SOC-13)', () => {
+  const seq = (...v: number[]) => { let k = 0; return () => v[Math.min(k++, v.length - 1)]; };
+  const mk = (me: object, foe: object, rand: () => number, shots: Array<{ x: number; y: number; vx: number }> = []) =>
+    new CpuController({ level: level() as never, self: () => me as never, foe: () => foe as never, goal: -1, itemNear: () => false, dt: () => 1 / 60, rand, shots: () => shots, skill: 'normal' });
+
+  it('sem contra, às vezes levanta a guarda (agachada no golpe baixo)', () => {
+    const foe = fighter(900, { state: 'attack', attackId: 3 });
+    const it1 = mk(fighter(1000), foe, seq(0.9, 0)).read();
+    expect([it1.guard, it1.crouch, it1.attack, it1.move]).toEqual([true, false, false, 0]);
+    expect(mk(fighter(1000), { ...foe, crouching: true }, seq(0.9, 0)).read().crouch).toBe(true);
+    expect(mk(fighter(1000), fighter(950, { state: 'attack', attackId: 3 }), seq(0.9, 0)).read().guard).toBe(false); // colado: a guarda quebraria
+  });
+
+  it('tiro na cabeça: agacha; no corpo: defende; decide uma vez por tiro', () => {
+    const go = (y: number) => mk(fighter(1000), fighter(3000), seq(0), [{ x: 900, y, vx: 500 }]).read();
+    expect(go(450).crouch).toBe(true);
+    expect(go(475).guard).toBe(true);
+    const c = mk(fighter(1000), fighter(3000), seq(0.99, 0), [{ x: 900, y: 450, vx: 500 }]);
+    c.read();
+    expect(c.read().crouch).toBe(false);
+  });
+
+  it('no alto do pulo contra uma parede de 2 blocos, ou caindo no vazio: segundo pulo', () => {
+    const air = (ground: number | null, vy: number, jumps: number, land: number | null) =>
+      new CpuController({ level: { groundY: () => ground, landingY: () => land } as never, self: () => fighter(1000, { onGround: false, feet: 400, jumps, body: { velocity: { y: vy } } }) as never, foe: () => fighter(3000) as never, goal: -1, itemNear: () => false, dt: () => 1 / 60, rand: () => 0.99 }).read().jump;
+    expect(air(372, 0, 1, 500)).toBe(true);
+    expect(air(372, -300, 1, 500)).toBe(false); // ainda subindo
+    expect(air(372, 0, 2, 500)).toBe(false); // já gastou
+    expect(air(null, 200, 1, null)).toBe(true);
+    expect(air(500, 200, 1, 500)).toBe(false); // tem chão embaixo
+  });
+
+  it('forma que atira dispara de longe', () => {
+    const c = mk(fighter(1000, { def: { projectile: {} } }), fighter(700), seq(0.99));
+    let hit = false;
+    for (let k = 0; k < 90 && !hit; k++) hit = c.read().attack;
+    expect(hit).toBe(true);
+  });
+});

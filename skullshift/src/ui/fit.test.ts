@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { applyView, VIEW } from '../config';
-import { atLeast, fitInto, readMs, scaledPx, scaleFor, worldPx } from './fit';
+import { atLeast, contrast, fitInto, readable, readMs, scaledPx, scaleFor, worldPx } from './fit';
 
 const screen = (innerWidth: number, innerHeight: number) => vi.stubGlobal('window', { innerWidth, innerHeight });
 afterEach(() => {
@@ -49,5 +49,12 @@ describe('responsividade: contas de tamanho', () => {
     screen(844, 390);
     expect(scaledPx(26, 0.7) * 0.7 * 0.542).toBeGreaterThanOrEqual(11);
     expect(scaledPx(26, 0.1)).toBe(42);
+  });
+});
+
+describe('cor de texto legível', () => {
+  it('azul, vermelho e laranja dos jogadores chegam a 4,5:1 sobre o contorno; o que já se lê não muda', () => {
+    for (const c of [0x2f7de1, 0xe5463a, 0xff9f1c]) expect(contrast(parseInt(readable(c).slice(1), 16), 0x10223a)).toBeGreaterThanOrEqual(4.5);
+    expect(readable(0xff9f1c)).toBe('#ff9f1c');
   });
 });

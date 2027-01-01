@@ -19,6 +19,17 @@ O jogo está pronto. Falta só um projeto no Firebase, que apresenta os dois jog
 7. **Publicar.** Rode `npm run build` e publique como sempre. Os dois jogadores precisam da **mesma versão publicada**: dois builds diferentes não jogam juntos, mesmo com o mesmo código. Navegador e computador (Steam) têm de sair do mesmo build.
 8. **Testar com dois aparelhos.** Um cria a sala, o outro digita o código. Teste primeiro com os dois no mesmo wi-fi e depois com um no 4G.
 
+9. **Ligar as denúncias.** As regras do passo 4 já as incluem. Para ler e decidir, você precisa da chave de administrador: no console, engrenagem → **Configurações do projeto** → **Contas de serviço** → **Gerar nova chave privada**. Guarde o arquivo **fora da pasta do projeto** e aponte para ele ao rodar:
+
+   ```
+   GOOGLE_APPLICATION_CREDENTIALS=/caminho/chave.json node scripts/online/denuncias.cjs listar
+   ```
+
+   **Essa chave abre o banco inteiro.** Não mande a ninguém e não ponha no repositório. Se vazar, apague-a no mesmo lugar e gere outra. Combine consigo mesmo um dia da semana para olhar as denúncias e, uma vez por mês, rode `limpar --valer`, que apaga o que venceu. Tudo está em [DENUNCIAS.md](DENUNCIAS.md).
+10. **Política de privacidade.** Publique o texto que está no fim de [DENUNCIAS.md](DENUNCIAS.md), com o seu contato, antes de abrir o online ao público.
+
+Se as regras mudarem numa versão nova do jogo, repita o passo 4 **antes** de publicar o jogo.
+
 Outros comandos: `node scripts/online/ligar.cjs --conferir` testa de novo o que está gravado; `--desligar` volta tudo a como era.
 
 ## Restringir a chave (recomendado)
@@ -35,7 +46,7 @@ Não é preciso mexer em "Domínios autorizados" do Authentication: isso não va
 ## Limites
 
 - **Plano grátis.** O limite que mais importa é o de **conexões ao mesmo tempo** no Realtime Database. Cada jogador ocupa uma desde que cria ou entra numa sala até fechar o jogo ou a página. Os números mudam: confira em https://firebase.google.com/pricing. Os dados trocados são pouquíssimos.
-- **Salas esquecidas.** A sala some quando quem criou sai ou cai. Uma sobra rara deixa de valer em 12 horas. Se quiser limpar tudo, apague `rooms` no console, na aba Dados, quando ninguém estiver jogando.
+- **Salas esquecidas.** A sala some quando quem criou sai ou cai. Um convite vale 2 horas (o jogo renova a hora enquanto quem criou espera), e uma sobra rara pode ser apagada por qualquer um depois de 12 horas. Se quiser limpar tudo, apague `rooms` no console, na aba Dados, quando ninguém estiver jogando.
 - **Abuso.** As regras limitam o tamanho de cada mensagem, mas não quantas salas uma pessoa mal-intencionada cria. Se acontecer, o próximo passo é o App Check do Firebase (não está feito).
 
 ## Quando a ligação direta não abre (TURN)
@@ -54,7 +65,8 @@ npx firebase-tools@14 emulators:start --only auth,database --project demo-skulls
 
 (As versões 16 em diante pedem Java 25.) Com os emuladores ligados, na pasta `skullshift`:
 
-- `node scripts/online/regras.cjs`: o que as regras deixam e o que negam.
+- `node scripts/online/regras.cjs`: o que as regras deixam e o que negam (salas, denúncias, suspensões).
+- `node scripts/online/e2e-denuncia.cjs`: da denúncia à suspensão, no navegador (precisa do jogo no ar; veja o começo do arquivo).
 - `EMU=1 npx vitest run src/net/firebase.emu.test.ts`: o SDK de verdade, com queda e volta da internet.
 - `npx vite --port 5173` e abrir `http://localhost:5173/?online=emulador` em duas janelas (só funciona em desenvolvimento).
 - `BANCO=emulador node tests/e2e/online-lobby.cjs` e `BANCO=emulador node scripts/multiplayer/e2e-coop-online.cjs`: partidas inteiras.

@@ -83,3 +83,32 @@ describe('nome do amigo (MPJ3-01)', () => {
     expect(onlinePeerName(null)).toBe('');
   });
 });
+
+describe('regras iguais nos dois (AC-10)', () => {
+  it('RULES_HASH muda quando a ficha de um personagem muda, e não com o nome', async () => {
+    const { computeRules } = await import('./online');
+    const { CHARS } = await import('../game/characters');
+    const base = computeRules();
+    expect(computeRules()).toBe(base);
+    const { name, speed } = CHARS.skull;
+    try {
+      CHARS.skull.name = 'Skull';
+      expect(computeRules()).toBe(base);
+      CHARS.skull.speed = speed + 1;
+      expect(computeRules()).not.toBe(base);
+    } finally {
+      Object.assign(CHARS.skull, { name, speed });
+    }
+  });
+
+  it("o outro tem regras diferentes (ou não diz quais): a sala avisa 'versões diferentes' antes de começar", () => {
+    for (const rules of [1, undefined]) {
+      let receive: (d: string) => void = () => {};
+      const l = link();
+      const m = new OnlineMatch({ ...l, onMessage: (cb) => void (receive = cb) }, 0, '', { pingEveryMs: 0 });
+      receive(JSON.stringify({ t: 'hello', name: 'x', v: 5, rules }));
+      expect(m.leftReason).toBe('version');
+      expect(l.sent.some((d) => d.includes('"why":"version"'))).toBe(true);
+    }
+  });
+});

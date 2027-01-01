@@ -1,7 +1,9 @@
+import { dress, firefly } from '../game/ossianskin';
 import { watchLoader } from '../game/health';
 import { DEATH_Y } from '../config';
 import { getCoins } from '../game/progress';
-import { buzz, textPx } from '../game/settings';
+import { buzz, speechMs, textPx } from '../game/settings';
+import { Assists } from '../game/assist';
 import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
@@ -98,10 +100,10 @@ export function trialBook(): TrialBook {
     set: (v) => localStorage.setItem('skullshift.trial.v1', v),
   }));
 }
-import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, type CharId, type EnemyId, type ItemId } from '../game/characters';
+import { CHARS, CHAR_TO_ITEM, ITEM_TEXTURE, ITEM_TO_CHAR, SHIFT_TIP, armorPower, type CharId, type EnemyId, type ItemId } from '../game/characters';
 import { say, setButtonDevice } from '../game/buttons';
 import { GRUMPY_LINES, openDoor, type HouseDoor } from '../game/houses';
-import { pickLabel, PlayerController, emptyIntent, soloDevices, type Controller, type DeviceId } from '../game/controls';
+import { pickLabel, PlayerController, emptyIntent, soloDevices, type Controller, type DeviceId, type Intent } from '../game/controls';
 import { Fighter, type HitBox } from '../game/Fighter';
 import { LEVELS, Level, SKY_FALL_Y, bldKeysForLevel, levelFor, setDecoArea, type LevelDef } from '../game/level';
 import { loadBld } from '../game/bld';
@@ -116,8 +118,9 @@ import { GnomeKingBoss, GoblinKingBoss, LizardKingBoss } from '../game/kings';
 import { abilityOf, accessoryOffset, baseOf, variantColor, variantOf, variantTexture, type Accessory } from '../game/variants';
 import { CENTER, areaOfLevel, areaTier, areaTitle } from '../game/areas';
 import { levelUpBanner } from '../ui/levelup';
-import { ngPlus, smithLevel, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, getDifficulty, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
+import { ngPlus, smithLevel, storyGold, addCoins, addStat, addXp, completeLevel, isDone, isSecretDone, getLevel, deathLimit, getDifficulty, findSecret, getPact, getReserve, ownedUpgrades, setReserve, giftsOf, hasSecret, hasSeen, markGift, markSeen, setPact } from '../game/progress';
 import { getRun, saveRun } from '../game/dungeon';
+import { clearGold, KING_LEVELS, PAY, paysAsKing, pocketItem } from '../game/upgrades';
 import { SpeechBubble } from '../game/speech';
 import { HauntSystem } from '../game/haunt';
 import { ShmupSystem } from '../game/shmup';
@@ -140,6 +143,7 @@ import { cloudRider } from '../game/cloudrider';
 import { Culler } from '../game/cull';
 import { MerchantBoss } from '../game/merchantboss';
 import { steamPresence, steamSaveNow } from '../game/platform';
+import { burst, castShadows, gfx, sceneryMark, solid, trackScenery } from '../game/quality';
 import { makeFloatPlank, makeLockGate } from '../game/backdropart';
 import { AreaTriggers } from '../game/areatrigger';
 import { levelTriggers } from '../editor/triggers';
@@ -226,6 +230,9 @@ interface Hanger {
   /** Sombra no chão sob a aranha, do aviso até ela pousar. */
   shadow?: Phaser.GameObjects.Ellipse;
 }
+/** SEN5-03: pausa (ms) por tipo de acerto, e a folga mínima entre duas. */
+const HIT_STOP = { hit: 50, boss: 40, guard: 30, break: 70, parry: 70 };
+const STOP_GAP_MS = 200;
 const FACE_RANGE = 460;
 const SCREEN_TWEEN = 550;
 /** Distância (entre os centros) em que o golpe quebra a defesa. */
@@ -394,11 +401,15 @@ export class GameScene extends Phaser.Scene {
   /** Nomes vindos de fora (online: o nome de cada um, igual nos dois aparelhos). */
   private names?: string[];
   private nameOf(i: number): string {
+    // Opção "Esconder o nome do amigo": só o que aparece aqui (a sala e a regra não mudam).
+    if (this.net && i !== this.net.seat && settings().hideNames) return trf('JOGADOR {0}', i + 1);
     return this.names?.[i] ?? (this.devices?.[i] === 'cpu' ? 'CPU' : playerName(i));
   }
 
   /** Habilidades e aprimoramentos de cada jogador (história: o save; versus: o que foi escolhido). */
   private perks: Array<Set<string>> = [];
+  /** Casca de Osso já gasta nesta tentativa da fase. */
+  private shellUsed = false;
   private loadouts?: string[][];
 
   /** Luta final: em que mundo está (uma barra de vida do Xamã por mundo). */
@@ -537,7 +548,11 @@ export class GameScene extends Phaser.Scene {
     // A letra das placas conta o zoom, que em pé não é 1: a câmera já o recebe antes de a fase ser montada.
     if (this.split) computeSplit(VIEW.h);
     this.cameras.main.setZoom(this.viewZoom);
+    const before = sceneryMark(this);
     this.level = new Level(this, def);
+    // Opções de GRÁFICOS: só o enfeite que a fase acabou de criar (nada de regra).
+    trackScenery(this, before);
+    castShadows(this, () => this.fighters, DEPTH.fighters - 1.5);
     // A da partida anterior morreu com a cena: guardada, deixaria o jogador 2 sem mundo no JOGAR DE NOVO.
     this.cam2 = undefined;
     this.culler = new Culler(this, () => (this.cam2 ? [this.cameras.main, this.cam2] : [this.cameras.main]));
@@ -551,12 +566,16 @@ export class GameScene extends Phaser.Scene {
     this.beatBusyUntil = 0;
     this.talk = [];
     this.talkOn = false;
+    this.talkCut = undefined;
     this.sideBars = [];
     this.flashRedraw = undefined;
     this.beatT0 = this.time.now;
     if (this.mode === 'story') {
       const r = getReserve() as ItemId | undefined;
       this.reserves = [r && r in ITEM_TO_CHAR ? r : undefined];
+      // Bolso Fundo (Empório): caixa vazia começa com a forma daquele mundo (só grava se for usada).
+      if (!this.reserves[0] && this.reserveOn && !this.makerUid && ownedUpgrades().includes('pocket')) this.reserves[0] = pocketItem(areaOfLevel(this.levelIndex)?.id);
+      this.shellUsed = false;
     } else this.reserves = [undefined, undefined];
     // Trilha: tema da área (voo tem o seu; versus, o duelo).
     const moodMusic = levelMood(def as unknown as Record<string, unknown>).music;
@@ -592,11 +611,12 @@ export class GameScene extends Phaser.Scene {
       if (def.trial && def.trial.char !== 'skull' && this.mode === 'story') this.time.delayedCall(250, () => this.players[0]?.alive && this.transform(0, def.trial!.char));
       // O Despertar: outros esqueletos da vila assistem ao escolhido (cada um de uma cor).
       if (def.id === 'p_vila') {
-        const tints = [0xffd0a0, 0xa0d8ff, 0xc8ffb0, 0xffb0d8, 0xe0c8ff];
+        // Apagados, sem azul (a cor do Ossian), atrás das placas e longe delas: a regra se lê inteira (VIS-05).
+        const tints = [0xc09c78, 0xb0a890, 0x96bf84, 0xbf84a2, 0xa896bf];
         [[7, -1], [11, -1], [14, 1], [23, -1], [27, 1]].forEach(([t, dir], k) => {
           const x = this.level.tileX(0, 0) + t * 64 + 32;
           const feet = this.level.groundY(x);
-          if (feet === null) return;
+          if (feet === null || this.level.signSpots.some((q) => Math.abs(q.x - x) < 150)) return;
           const d = CHARS.skull;
           const sk = this.add
             .sprite(x, feet - (d.feetY - d.frame / 2), 'skull_idle')
@@ -604,7 +624,7 @@ export class GameScene extends Phaser.Scene {
             .setTint(tints[k])
             .setFlipX(dir < 0)
             .setAlpha(0.95)
-            .setDepth(DEPTH.fighters - 3);
+            .setDepth(DEPTH.deco - 0.5);
           // De vez em quando um deles acena (pulinho).
           this.tweens.add({ targets: sk, y: sk.y - 10, duration: 180, yoyo: true, repeat: -1, repeatDelay: 1800 + k * 700, delay: k * 400 });
         });
@@ -638,8 +658,15 @@ export class GameScene extends Phaser.Scene {
             pickLabel: () => pickLabel(this.devices[0]),
             giftsBefore: giftsOf(levelId),
             gift: (i) => {
+              // Repetindo a fase, os presentes já guardados reaparecem: pagam pouco, e a trinca é uma vez só.
+              const again = giftsOf(levelId).includes(i);
               markGift(levelId, i);
-              this.earn(3, this.players[0].x, this.players[0].feet - 120);
+              const p = this.players[0];
+              this.earn(again ? PAY.giftAgain : PAY.gift, p.x, p.feet - 120);
+              // PR5-08: os três presentes da fase valem um prêmio a mais.
+              if (again || giftsOf(levelId).length !== 3) return;
+              this.earn(PAY.trio, p.x, p.feet - 150);
+              this.popText(p.x, p.feet - 195, 'TRINCA DE PRESENTES!', '#ffe066');
             },
             win: (n) => this.storyWin(`${def.winText ?? 'Porta aberta!'}   ·   Presentes: ${n}/3`),
             popText: (x, y, text, color) => this.popText(x, y, text, color),
@@ -811,6 +838,8 @@ export class GameScene extends Phaser.Scene {
     this.idleSince = -1;
     this.napping = undefined;
     this.comboN = 0;
+    this.stopMs = this.stopNextAt = 0;
+    this.stopEdges = [];
   }
 
   /** Quanto a frase de abertura fica na tela (a mesma conta da faixa, em UIScene.banner). */
@@ -1095,12 +1124,15 @@ export class GameScene extends Phaser.Scene {
   private coopSpeak(who: CoopSpeakerAt, text: string, ms: number): void {
     if (this.ended) return;
     this.talk.push([who, text, ms]);
+    this.talkCut?.();
     this.nextTalk();
   }
 
   /** Falas do coop, uma de cada vez: a próxima só abre depois que a anterior fechou de verdade. */
   private talk: Array<[CoopSpeakerAt, string, number]> = [];
   private talkOn = false;
+  /** Fecha já o balão que só está aberto pelo tempo a mais do texto lento. */
+  private talkCut?: () => void;
   private nextTalk(): void {
     if (this.talkOn || !this.talk.length || this.ended) return;
     this.talkOn = true;
@@ -1112,12 +1144,22 @@ export class GameScene extends Phaser.Scene {
     const wait = 2500 - (this.ui?.bannerAge() ?? Infinity);
     if (wait > 0) return void this.time.delayedCall(wait, go);
     const [who, text, ms] = this.talk.shift()!;
-    this.coopSay(who, text, ms);
-    this.time.delayedCall(ms + 200, go);
+    const bubble = this.coopSay(who, text);
+    let open = true;
+    const end = () => {
+      if (!open) return;
+      open = false;
+      this.talkCut = undefined;
+      bubble.close();
+      this.time.delayedCall(200, go);
+    };
+    // Velocidade do texto: no lento o balão fica mais, mas só enquanto ninguém tem o que dizer. A regra da dupla
+    // conta o tempo de sempre (`beatBusy`), igual nos dois aparelhos.
+    this.time.delayedCall(ms, () => open && (this.talk.length ? end() : (this.talkCut = end)));
+    this.time.delayedCall(speechMs(ms), end);
   }
 
-  private coopSay(who: CoopSpeakerAt, text: string, ms: number): void {
-    if (this.ended) return;
+  private coopSay(who: CoopSpeakerAt, text: string): SpeechBubble {
     this.ui?.clearBanner();
     const cam = this.cameras.main;
     const at = (p: Fighter | undefined) => (p ? { x: p.x, y: p.feet - p.labelHeight - 56 } : { x: cam.worldView.centerX, y: cam.worldView.y + 120 });
@@ -1138,7 +1180,7 @@ export class GameScene extends Phaser.Scene {
           : new SpeechBubble(this, () => at(this.players[who as Pi]), text, COOP_SPEAKER_NAME[who === 0 ? 'pico' : 'bolota'], PLAYER_TINT[who as number]);
     // Na luta, nenhum balão encosta na barra do troll nem nas marcas I/II/III.
     if (this.coop?.boss) b0.floorTop = () => cam.worldView.y + 178;
-    this.time.delayedCall(ms, () => b0.close());
+    return b0;
   }
 
   /** Fase do coop vencida: faixa e volta ao mapa do coop (o save já foi marcado pelo diretor). */
@@ -1187,6 +1229,10 @@ export class GameScene extends Phaser.Scene {
         .setDepth(DEPTH.fx + 50);
     const main = line(90, 34, '#ffe066');
     const sub = line(150, 26, '#fff7dc');
+    const rep = line(206, 22, '#bfe9ff').setText(tr('DENUNCIAR / BLOQUEAR (X/D/toque)'));
+    /** Com o painel de denúncia aberto, as teclas são dele. */
+    const reporting = () => this.scene.isActive('report');
+    const report = () => this.ui?.openReport();
     let stage: 'wait' | 'menu' | 'asked' = 'wait';
     main.setText(trf('esperando {0}…', peer));
     const draw = () => {
@@ -1206,15 +1252,17 @@ export class GameScene extends Phaser.Scene {
       sub.setText(wants ? `${trf('{0} quer a próxima!', peer)}   ·   ${tr('MAPA (B/Esc)')}` : tr('MAPA (B/Esc)'));
     };
     const goNext = () => {
-      if (stage !== 'menu' || !mine() || match.peerLeft || match.mismatch || !next) return;
+      if (stage !== 'menu' || reporting() || !mine() || match.peerLeft || match.mismatch || !next) return;
       stage = 'asked';
       match.rematch(next);
       draw();
     };
-    const goMap = () => stage !== 'wait' && toMap();
+    const goMap = () => stage !== 'wait' && !reporting() && toMap();
     const decide = () => {
       if (stage !== 'wait' || !mine()) return;
       window.clearTimeout(timer);
+      // Depois do chefe sai sozinho: espera fechar a denúncia.
+      if (!next && reporting()) return void window.setTimeout(decide, 300);
       // Depois do chefe não há próxima fase: os dois vão ao mapa (o final vem com justDone: 'coop_boss').
       if (!next) return void toMap();
       stage = 'menu';
@@ -1232,12 +1280,14 @@ export class GameScene extends Phaser.Scene {
     this.coopEndRefresh = () => (stage === 'wait' ? decide() : draw());
     main.setInteractive({ useHandCursor: true }).on('pointerdown', goNext);
     sub.setInteractive({ useHandCursor: true }).on('pointerdown', goMap);
+    rep.setInteractive({ useHandCursor: true }).on('pointerdown', report);
     this.events.on('coop-next', goNext);
     this.events.on('coop-map', goMap);
     const kb = this.input.keyboard;
     kb?.on('keydown-ENTER', goNext);
     kb?.on('keydown-ESC', goMap);
-    const pad = (_p: unknown, b: { index: number }) => (b.index === 0 ? goNext() : b.index === 1 ? goMap() : undefined);
+    kb?.on('keydown-D', report);
+    const pad = (_p: unknown, b: { index: number }) => (b.index === 0 ? goNext() : b.index === 1 ? goMap() : b.index === 2 ? report() : undefined);
     this.input.gamepad?.on('down', pad);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       window.clearTimeout(timer);
@@ -1247,6 +1297,7 @@ export class GameScene extends Phaser.Scene {
       this.events.off('coop-map', goMap);
       kb?.off('keydown-ENTER', goNext);
       kb?.off('keydown-ESC', goMap);
+      kb?.off('keydown-D', report);
       this.input.gamepad?.off('down', pad);
     });
   }
@@ -1287,10 +1338,18 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  /** Quem aqui é o Ossian da pessoa deste aparelho (-1 no coop: lá são Pico e Bolota). */
+  get skinSeat(): number {
+    return this.mode === 'coop' ? -1 : (this.net?.seat ?? 0);
+  }
+
   private addPlayer(f: Fighter, device: DeviceId): void {
     f.sprite.setCollideWorldBounds(true);
     f.onProjectile = (s) => this.spawnProjectile(s);
-    f.onDoubleJump = (ff) => this.fx('dust', ff.x, ff.feet - 4, 1, ff.color);
+    // SEN5-11: pulo duplo = duas nuvens pequenas (o pisão faz quatro, a corrida uma rala).
+    f.onDoubleJump = (ff) => {
+      for (const s of [-10, 10]) this.fx('dust', ff.x + s, ff.feet - 4, 0.75, ff.color);
+    };
     if (this.goalSt && this.players.length === 0) f.onJump = () => this.makerEvent('jump');
     f.onStep = (ff, kind, power) => this.stepFx(ff, kind, power);
     f.onHurt = (ff) => this.hurtFx(ff);
@@ -1298,6 +1357,11 @@ export class GameScene extends Phaser.Scene {
     this.setupSwim(f);
     this.physics.add.collider(f.sprite, this.level.ground);
     const i = this.players.length;
+    if (i === this.skinSeat) {
+      // Roupa de Caça-Falhas: só desenho (ossianskin.ts). Transformado, um vaga-lume o acompanha.
+      dress(f.sprite);
+      firefly(this, () => (f.sprite.active ? f.sprite : undefined), ['villager_']);
+    }
     this.players.push(f);
     if (device === 'cpu')
       this.controllers.push(
@@ -1311,6 +1375,7 @@ export class GameScene extends Phaser.Scene {
           // MP R3 V8: sorteio com semente (mesma semente, mesma partida), a vez e o nível escolhido no Loadout.
           rand,
           leader: () => this.leader,
+          shots: () => this.projectiles.filter((p) => p.owner.team !== f.team).map((p) => ({ x: p.sprite.x, y: p.sprite.y, vx: p.vx })),
           skill: cpuSkill(),
         }),
       );
@@ -1386,6 +1451,7 @@ export class GameScene extends Phaser.Scene {
       this.applyCamera();
       return;
     }
+    if (this.hitStopTick(delta)) return;
     const dt = delta / 1000;
     if (this.mode === 'story') this.trialTick(delta);
     if (this.goalSt) {
@@ -1403,7 +1469,7 @@ export class GameScene extends Phaser.Scene {
         const raw = this.controllers[i].read();
         this.coop.noteInput(i, raw);
         p.intent = !p.alive || this.coop.held(i) ? emptyIntent() : this.coop.suppress(i) ? { ...raw, attack: false } : raw;
-      } else p.intent = p.alive ? this.controllers[i].read() : emptyIntent();
+      } else p.intent = p.alive ? this.withStopEdges(i, this.controllers[i].read()) : emptyIntent();
       if (i === 0) this.napCheck(p, this.time.now);
       // Corrida e tiro: ATACAR dispara ossos em vez do golpe corpo a corpo.
       if (i === 0 && this.mode === 'story' && LEVELS[this.levelIndex].gun) {
@@ -1460,6 +1526,7 @@ export class GameScene extends Phaser.Scene {
 
     this.updateSpiderSense();
     if (this.waterMaskG) this.waterMaskG.y = -Math.round(this.level.tide);
+    this.updateAssists();
     for (const f of this.fighters) {
       if (!f.alive || f.zipping) continue;
       if (f.waterY !== undefined) f.waterY = this.level.waterY;
@@ -1470,6 +1537,8 @@ export class GameScene extends Phaser.Scene {
         if (f.feet > this.level.waterY + 4 && f.body.velocity.y >= 0) this.sharkLeap(f);
         continue;
       }
+      const fell = this.level.hasWater ? f.feet > this.level.deathY : f.feet > SKY_FALL_Y;
+      if (fell && this.netCatch(f)) continue;
       if (this.level.hasWater && f.feet > this.level.deathY) this.killFighter(f, null, 'water');
       else if (!this.level.hasWater && f.feet > SKY_FALL_Y) this.killFighter(f, null, 'fall');
     }
@@ -1657,22 +1726,35 @@ export class GameScene extends Phaser.Scene {
         a.attackHits.add(b);
         if (b.invulnerable) continue;
         const dir = Math.sign(b.x - a.x) || a.facing;
+        if (parry && a.isPlayer && a['attackPressAt'] === b['attackPressAt']) {
+          // Os dois apertaram no mesmo quadro: choque. Sem isto o segundo jogador aparava sempre (a ordem da lista decidia).
+          b.attackHits.add(a);
+          a.knockback(-dir, 360);
+          b.knockback(dir, 360);
+          this.sparks((a.x + b.x) / 2, b.feet - 34);
+          this.hitStop(HIT_STOP.guard, a, b);
+          continue;
+        }
         if (parry) {
-          this.parryFx(b, a.x);
+          this.parryFx(b, a.x, HIT_STOP.parry);
           this.guardBreak(a, -dir, b);
+          this.hitStop(HIT_STOP.parry, a, b, true);
           continue;
         }
         if (b.blocksFrom(a.x, hb.low)) {
           if (Math.abs(a.x - b.x) <= guardBreakRange(a.isPlayer, a.def.melee?.reach)) {
             // À queima-roupa: o golpe quebra a defesa e deixa o outro tonto.
             this.guardBreak(b, dir, a);
+            this.hitStop(HIT_STOP.break, a, b, true);
             continue;
           }
           a.knockback(-dir, 360);
           b.knockback(dir, 180);
           this.sparks((a.x + b.x) / 2, b.feet - 34);
+          this.hitStop(HIT_STOP.guard, a, b);
           continue;
         }
+        this.hitStop(HIT_STOP.hit, a, b);
         this.killFighter(b, a, 'hit');
       }
       for (const p of this.projectiles) {
@@ -1682,8 +1764,57 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  /** SEN5-03: quanto falta da pausa do acerto (ms) e quando outra pode começar. */
+  private stopMs = 0;
+  private stopNextAt = 0;
+  /** Toques dados durante a pausa: valem no primeiro quadro depois dela. */
+  private stopEdges: Array<Pick<Intent, 'jump' | 'attack' | 'pick' | 'reserve'>> = [];
+
+  /**
+   * SEN5-03: pausa curta no acerto, na defesa e no contra (só com jogador no meio). Na história e no
+   * Versus local param a física e os lutadores. No coop e no online é só visual (a animação dos dois
+   * segura): a regra segue igual nos dois aparelhos, cada um com a sua opção de movimento. Golpes em
+   * sequência não somam: entre uma pausa e outra passam pelo menos STOP_GAP_MS (menos contra e quebra).
+   */
+  private hitStop(ms: number, a: Fighter, b: Fighter, strong = false): void {
+    const now = this.time.now;
+    if (!settings().motionFx || !(a.isPlayer || b.isPlayer)) return;
+    if (this.stopMs > 1 || (!strong && now < this.stopNextAt)) return;
+    this.stopNextAt = now + ms + STOP_GAP_MS;
+    b.deathHold = ms;
+    if (this.net || this.coop) {
+      a.holdAnim(ms);
+      b.holdAnim(ms);
+      return;
+    }
+    this.stopMs = ms;
+    // A física dorme pelo mesmo tempo sem ser pausada (pausa de conversa e de menu não se misturam).
+    (this.physics.world as unknown as { _elapsed: number })._elapsed -= ms;
+    for (const f of this.fighters) f.holdAnim(ms);
+  }
+
+  /** Um quadro da pausa: true = nada anda agora (os toques ficam guardados). */
+  private hitStopTick(delta: number): boolean {
+    if (this.stopMs <= 1) return false;
+    this.stopMs -= delta;
+    this.players.forEach((_, i) => {
+      const it = this.controllers[i]?.read();
+      const e = this.stopEdges[i];
+      if (it) this.stopEdges[i] = { jump: it.jump || !!e?.jump, attack: it.attack || !!e?.attack, pick: it.pick || !!e?.pick, reserve: it.reserve || e?.reserve };
+    });
+    this.applyCamera();
+    return true;
+  }
+
+  private withStopEdges(i: number, it: Intent): Intent {
+    const e = this.stopEdges[i];
+    if (!e) return it;
+    delete this.stopEdges[i];
+    return { ...it, jump: it.jump || e.jump, attack: it.attack || e.attack, pick: it.pick || e.pick, reserve: it.reserve || e.reserve };
+  }
+
   /** Brilho do contra-golpe: meia-lua dourada piscando e "CONTRA!". */
-  private parryFx(f: Fighter, fromX: number): void {
+  private parryFx(f: Fighter, fromX: number, stop = 0): void {
     this.seriesStat(this.players.indexOf(f), 'counters');
     if (this.mode === 'story' && f === this.players[0]) this.stat('parries');
     const dir = Math.sign(fromX - f.x) || f.facing;
@@ -1700,7 +1831,8 @@ export class GameScene extends Phaser.Scene {
     buzz([20, 30, 40]);
     // Um instante de câmera lenta para o momento ficar claro.
     this.physics.world.timeScale = 2.5;
-    this.time.delayedCall(90, () => (this.physics.world.timeScale = 1));
+    // (com a pausa do acerto antes, ela começa depois da pausa.)
+    this.time.delayedCall(90 + (settings().motionFx && !this.net && !this.coop ? stop : 0), () => (this.physics.world.timeScale = 1));
   }
 
   /** Quebra a defesa de `b`. `by` é quem quebrou (define o tempo de tontura). */
@@ -1789,9 +1921,9 @@ export class GameScene extends Phaser.Scene {
     const scale = kind === 'step' ? 0.35 + power * 0.25 : kind === 'skid' ? 0.9 : 0.7 + power * 1.1;
     const x = kind === 'skid' ? f.x + f.facing * 14 : f.x - (kind === 'step' ? f.facing * 12 : 0);
     const tint = def.swamp ? 0x9fd8ff : undefined;
-    // Passo e derrapada: nuvenzinha; pouso: nuvem grande.
+    // Passo e derrapada: nuvenzinha; pouso: nuvem grande. Com poucas partículas, o passo não levanta poeira.
     const key = kind === 'land' ? 'fx_dust2' : 'fx_dust1';
-    const d = playFx(this, key, x, f.feet - 10 * scale, kind === 'land' ? scale : scale * 1.5, DEPTH.fighters - 1);
+    const d = kind === 'step' && gfx().particles === 0 ? undefined : playFx(this, key, x, f.feet - 10 * scale, kind === 'land' ? scale : scale * 1.5, DEPTH.fighters - 1);
     if (d) {
       d.setAlpha(kind === 'step' ? 0.75 : 1);
       if (tint !== undefined) d.setTint(tint);
@@ -1896,7 +2028,7 @@ export class GameScene extends Phaser.Scene {
       }
     }
     // Riscos de vento saindo do golpe.
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < (gfx().trails ? 3 : 0); i++) {
       const y = cy - 30 + i * 26 + Phaser.Math.Between(-6, 6);
       const line = this.add.rectangle(cx, y, 40, 3, 0xffffff, 0.5).setDepth(DEPTH.fx);
       this.tweens.add({ targets: line, x: cx + dir * 120, width: 10, alpha: 0, duration: 260, delay: i * 30, ease: 'Quad.easeOut', onComplete: () => line.destroy() });
@@ -1937,7 +2069,7 @@ export class GameScene extends Phaser.Scene {
     // Oficina: as moedas contam para a condição de vitória, mas não viram ouro.
     if (this.makerUid) {
       if (coin) this.makerEvent('coin', n);
-    } else if (ngPlus()) n = Math.ceil(n * 1.5);
+    } else n = storyGold(n);
     if (rn) rn.gold += n;
     else if (!this.makerUid) addCoins(n);
     // As moedas voam até o contador de ouro (na interface, em coordenadas de tela).
@@ -1975,7 +2107,11 @@ export class GameScene extends Phaser.Scene {
     // Não fala no meio da entrada do chefe (faixa PERIGO); depois a fila volta a andar.
     if (time < this.bossWarnUntil) return;
     const [, kind, text] = this.beatQueue[0];
-    const ms = Math.max(2800, text.length * 58);
+    const base = Math.max(2800, text.length * 58);
+    // O voo só tem vãos curtos para a lembrança, que cobre a tela: lá ela não estica.
+    const ms = this.shmup && (kind === 'f' || kind === 'c') ? base : speechMs(base);
+    // Chefe: nenhuma fala disputa a atenção com a hora de atacar.
+    if (this.bossStarted && this.boss && !this.boss.calmFor(time, ms)) return;
     if (this.shmup && !this.shmup.quietFor(kind === 'f' || kind === 'c' ? ms : 2400)) return;
     this.beatQueue.shift();
     this.beatBusyUntil = time + ms + 900;
@@ -2579,6 +2715,7 @@ export class GameScene extends Phaser.Scene {
     if (!p.alive || p.invulnerable || this.ended) return;
     const def = LEVELS[this.levelIndex];
     const limit = deathLimit(this.levelIndex);
+    if (this.boneSaves(p, Math.sign(p.x - fromX) || 1)) return;
     if (def.village || def.dungeon || this.makerUid || this.endless || hazardOutcome(limit, this.livesUsed) === 'death') return this.killFighter(p, null, 'hazard');
     this.wounds++;
     this.ui?.setLives(livesLeft(limit, this.livesUsed), limit - 1);
@@ -2592,6 +2729,62 @@ export class GameScene extends Phaser.Scene {
     this.popText(p.x, p.feet - 150, tr('AI! −1 VIDA'), '#ff9f7a');
   }
 
+  /** Ajudas motoras: só na história a pé (fora de voo, vila, dungeon, prova, Oficina e online). */
+  private readonly assists = new Assists();
+  private get assistOk(): boolean {
+    const d = LEVELS[this.levelIndex];
+    return this.mode === 'story' && !this.net && !this.makerUid && !this.endless && !d.shmup && !d.village && !d.dungeon && !d.trial;
+  }
+
+  /** Por quadro: recarrega no ponto de volta novo e guarda a última borda firme e seca. */
+  private updateAssists(): void {
+    const { safetyNet, boneShield } = settings();
+    if ((!safetyNet && !boneShield) || !this.assistOk) return;
+    this.assists.used = true;
+    const p = this.players[0];
+    if (!p?.alive) return this.assists.refill();
+    if (this.assists.checkpoint(this.checkpointX) && boneShield) this.popText(p.x, p.feet - 150, 'ESCUDO PRONTO!', '#fff1c8');
+    if (!p.onGround) return;
+    const firm = (x: number) => this.level.landingY(x, p.feet - 8, p.feet + 8) !== null;
+    if (firm(p.x - 26) && firm(p.x + 26) && this.dryFeet(p.feet)) this.assists.safe = { x: p.x, feet: p.feet };
+  }
+
+  /** Pés nesta altura ficam secos agora e com a maré cheia. */
+  private dryFeet(feet: number): boolean {
+    if (!this.level.hasWater) return true;
+    return feet < this.level.deathY - 12 && feet < DEATH_Y - (LEVELS[this.levelIndex].sea?.tide?.high ?? 0) - 12;
+  }
+
+  /** Rede de segurança: a queda devolve à última borda firme do cenário (ou ao ponto de volta). */
+  private netCatch(f: Fighter): boolean {
+    if (f !== this.players[0] || this.ended || !this.assistOk || !settings().safetyNet) return false;
+    const s = this.assists.safe;
+    const x = s && this.level.screenOf(s.x) === this.screen && this.dryFeet(s.feet) ? s.x : this.safeSpawnX(this.checkpointX);
+    const feet = s && x === s.x ? s.feet : this.level.groundY(x);
+    if (feet === null || !this.dryFeet(feet) || !this.assists.take('net', true)) return false;
+    this.smokeBurst(f.x, Math.min(f.feet, H - 40) - 20, 0xffffff, 1);
+    f.body.reset(x, feet - (f.def.feetY - f.def.frame / 2));
+    f.body.setVelocity(0, 0);
+    f.protect(INVULN_TIME);
+    this.fx('dust', x, feet - 20, 1.4);
+    sfx('pick');
+    this.popText(x, feet - 150, 'A REDE SEGUROU!', '#9fffb0');
+    return true;
+  }
+
+  /** Escudo de osso: o golpe quebra o escudo, empurra e não derruba. */
+  private boneSaves(p: Fighter, dir: number): boolean {
+    if (p !== this.players[0] || this.ended || !this.assistOk || !this.assists.take('bone', settings().boneShield)) return false;
+    p.knockback(dir, 380);
+    p.protect(1500);
+    sfx('hit');
+    buzz(30);
+    this.sparks(p.x, p.feet - 34);
+    this.cameras.main.shake(100, 0.005);
+    this.popText(p.x, p.feet - 150, 'ESCUDO QUEBRADO!', '#fff1c8');
+    return true;
+  }
+
   private killFighter(victim: Fighter, killer: Fighter | null, why: 'hit' | 'water' | 'fall' | 'eaten' | 'hazard'): void {
     if (!victim.alive) return;
     // R4-02: `hazard` (perigo de um sistema) age como golpe; só o mapa de mortes guarda a causa própria.
@@ -2599,10 +2792,12 @@ export class GameScene extends Phaser.Scene {
     // Recém-revivido: 1 s imune a tudo (inclusive água, lava e quedas).
     if (this.players.includes(victim) && this.time.now < victim.reviveGraceUntil) return;
     const dir = killer ? Math.sign(victim.x - killer.x) || 1 : 1;
+    if (cause === 'hit' && this.boneSaves(victim, dir)) return;
     // Elite: o golpe tira uma "camada" de armadura em vez de derrubar.
     if (cause === 'hit' && victim.armor > 0) {
       // Dungeon: nível alto (ou a bênção da Fúria) tira mais de uma camada por golpe.
-      const power = killer && this.players.includes(killer) ? (LEVELS[this.levelIndex].dungeon?.power ?? 1) : 1;
+      // FOR5-07: o golpe do minotauro vale por dois.
+      const power = killer && this.players.includes(killer) ? (LEVELS[this.levelIndex].dungeon?.power ?? 1) * armorPower(baseOf(killer.def)) : 1;
       victim.armor -= power;
       this.dropWings(victim);
       if (victim.armor < 0) {
@@ -2610,6 +2805,11 @@ export class GameScene extends Phaser.Scene {
         return this.killFighter(victim, killer, cause);
       }
       sfx('hit', this.comboPitch(killer));
+      // C10: acertou o elite ainda no preparo: o golpe dele não sai.
+      if (victim.interrupt() && !victim.interruptShown) {
+        victim.interruptShown = true;
+        this.popText(victim.x, victim.feet - victim.labelHeight - 30, 'INTERROMPEU!', '#ffe066');
+      }
       victim.knockback(dir, 420);
       victim.sprite.setTintFill(0xffffff);
       this.time.delayedCall(90, () => victim.sprite.active && victim.sprite.clearTint());
@@ -2635,6 +2835,16 @@ export class GameScene extends Phaser.Scene {
       this.cameras.main.shake(120, 0.006);
       return;
     }
+    // Casca de Osso (Empório): fase de rei, o primeiro golpe que derrubaria não tira vida (1 por tentativa).
+    if (story && cause === 'hit' && victim === this.players[0] && !this.shellUsed && KING_LEVELS.includes(LEVELS[this.levelIndex].id) && this.hasPerk(0, 'shell')) {
+      this.shellUsed = true;
+      if (!this.shmup) victim.knockback(dir, 380);
+      victim.protect(1500);
+      sfx('hit');
+      this.popText(victim.x, victim.feet - 150, 'CASCA DE OSSO!', '#d8b8ff');
+      this.cameras.main.shake(120, 0.006);
+      return;
+    }
     // Ouro: cada inimigo derrotado pela caveira vale 1 (2 com o Dente de Ouro).
     if (story && victim.team !== 0 && killer === this.players[0]) this.stat('kills');
     if (story && victim.team !== 0 && killer === this.players[0]) this.makerEvent('kill');
@@ -2644,6 +2854,8 @@ export class GameScene extends Phaser.Scene {
     const x = victim.x;
     sfx(victim.isPlayer ? 'death' : 'hit', victim.isPlayer ? 1 : this.comboPitch(killer));
     if (victim.isPlayer) buzz([40, 30, 60]);
+    // C7: tentou o contra e apertou antes da hora: diz por que não valeu.
+    if (cause === 'hit' && killer && victim.counterEarly) this.popText(x, victim.feet - victim.labelHeight - 40, 'CEDO!', '#cfd6df');
     if (killer && killer !== victim && this.players.includes(victim)) {
       this.seriesStat(this.players.indexOf(killer), 'kos');
       if (this.replay) this.replay.lastKo = this.time.now;
@@ -3445,7 +3657,7 @@ export class GameScene extends Phaser.Scene {
       this.houseBubble?.close();
       const b = new SpeechBubble(this, () => ({ x: h.x, y: h.top - 6 }), text, tr('Morador'), 0x8a6a4a);
       this.houseBubble = b;
-      this.time.delayedCall(Math.max(2400, text.length * 55), () => {
+      this.time.delayedCall(speechMs(Math.max(2400, text.length * 55)), () => {
         b.close();
         if (this.houseBubble === b) this.houseBubble = undefined;
       });
@@ -3585,7 +3797,7 @@ export class GameScene extends Phaser.Scene {
     this.quip?.close();
     const b = new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
     this.quip = b;
-    this.time.delayedCall(Math.max(2600, text.length * 55), () => {
+    this.time.delayedCall(speechMs(Math.max(2600, text.length * 55)), () => {
       b.close();
       if (this.quip === b) this.quip = undefined;
     });
@@ -3630,7 +3842,7 @@ export class GameScene extends Phaser.Scene {
           ? new SpeechBubble(this, () => ({ x: rig.x, y: rig.y - 84 }), line.text, SPEAKER_NAME.shaman, 0x9b6bf0)
           : new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), line.text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
         if (shamanLine && asShaman) shaman.play('shaman_attack').once('animationcomplete', () => asShaman && shaman.play('shaman_idle'));
-        await this.lineWait(Math.max(2400, line.text.length * 60));
+        await this.lineWait(speechMs(Math.max(2400, line.text.length * 60)));
         bubble.close();
         await this.waitP(140);
       }
@@ -3694,7 +3906,7 @@ export class GameScene extends Phaser.Scene {
         ? new SpeechBubble(this, () => ({ x: rig.x, y: rig.y - 74 }), line.text, SPEAKER_NAME.shaman, 0x9b6bf0)
         : new SpeechBubble(this, () => ({ x: p.x, y: p.feet - p.labelHeight - 56 }), line.text, SPEAKER_NAME.skull, PLAYER_TINT[0]);
       if (shamanLine) shaman.play('shaman_attack').once('animationcomplete', () => shaman.play('shaman_idle'));
-      await this.lineWait(Math.max(2400, line.text.length * 60));
+      await this.lineWait(speechMs(Math.max(2400, line.text.length * 60)));
       bubble.close();
       await this.waitP(140);
     }
@@ -3757,13 +3969,7 @@ export class GameScene extends Phaser.Scene {
       .setDepth(DEPTH.fx);
     this.tweens.add({ targets: t, y: t.y - 40, alpha: 0, duration: 900, onComplete: () => t.destroy() });
     // Dica do poder especial.
-    const tip = CHARS[char].fly
-      ? 'Segure PULAR no ar: voa'
-      : CHARS[char].climb
-        ? 'Encoste na parede: sobe'
-        : CHARS[char].swim
-          ? 'Nada! ▼ mergulha, PULAR sai da água'
-          : '';
+    const tip = SHIFT_TIP[char] ?? '';
     if (tip) {
       const text = say(tip);
       const h = noTr(this.add.text(p.x, p.feet - 80, '', { fontFamily: BODY_FONT, fontSize: `${worldPx(16, this.cameras.main.zoom)}px`, color: '#ffffff', stroke: '#10223a', strokeThickness: 5 }))
@@ -3786,6 +3992,7 @@ export class GameScene extends Phaser.Scene {
     p.protect(DUR + 250);
     const src = p.sprite;
     const clone = this.add.sprite(src.x, src.y, src.texture.key, src.frame.name).setDepth(DEPTH.fighters + 1).setOrigin(src.originX, src.originY);
+    if (p === this.players[this.skinSeat]) dress(clone);
     const back = this.add.graphics().setDepth(DEPTH.fighters + 0.5).setBlendMode(Phaser.BlendModes.ADD);
     const front = this.add.graphics().setDepth(DEPTH.fighters + 1.5).setBlendMode(Phaser.BlendModes.ADD);
     const glow = this.add.image(p.x, p.feet - 40, 'aura').setTint(PURPLE).setBlendMode(Phaser.BlendModes.ADD).setDepth(DEPTH.fighters + 0.4).setAlpha(0);
@@ -3915,8 +4122,7 @@ export class GameScene extends Phaser.Scene {
   private pound(f: Fighter): void {
     this.cameras.main.shake(220, 0.01);
     sfx('boom');
-    this.fx('dust', f.x - 40, f.feet - 6, 1);
-    this.fx('dust', f.x + 40, f.feet - 6, 1);
+    for (const s of [-70, -40, 40, 70]) this.fx('dust', f.x + s, f.feet - 6, Math.abs(s) > 50 ? 0.8 : 1.2);
     this.puzzle?.pound(f);
     for (const e of this.enemies) {
       if (e.f.alive && Math.abs(e.f.x - f.x) < 150 && Math.abs(e.f.feet - f.feet) < 60) e.f.stun(1400);
@@ -3935,7 +4141,8 @@ export class GameScene extends Phaser.Scene {
       sfx('attack');
     }
     if (time >= this.nextGunSpawn && p.alive) {
-      this.nextGunSpawn = time + g.every;
+      // LD5-08: no 1º cenário a onda pode vir mais espaçada (a tela que ensina).
+      this.nextGunSpawn = time + (this.screen === 0 && g.first ? g.first : g.every);
       const near = this.enemies.filter((e) => e.f.alive && Math.abs(e.f.x - p.x) < W).length;
       const x = this.camX + this.halfView + 30;
       const ground = this.level.groundY(x);
@@ -4193,8 +4400,8 @@ export class GameScene extends Phaser.Scene {
       vent.fillStyle(0x1d1a2b, 1).fillRect(x0 + 2, gy - 12, x1 - x0 - 4, 14);
       vent.fillStyle(0x7a8aa0, 1).fillRect(x0 + 6, gy - 9, x1 - x0 - 12, 8);
       for (let x = x0 + 12; x < x1 - 10; x += 12) vent.fillStyle(0x1d1a2b, 1).fillRect(x, gy - 9, 3, 8);
-      this.add
-        .particles(0, 0, 'streak', {
+      // (Mostra onde o vento sobe: não muda com a opção de partículas.)
+      solid(this.add.particles(0, 0, 'streak', {
           x: { min: x0 + 8, max: x1 - 8 },
           y: { min: 440, max: 520 },
           speedY: { min: -520, max: -380 },
@@ -4204,7 +4411,7 @@ export class GameScene extends Phaser.Scene {
           rotate: 90,
           alpha: { start: 0.7, end: 0 },
           frequency: 60,
-        })
+        }))
         .setDepth(DEPTH.deco + 0.5);
     }
   }
@@ -4322,7 +4529,7 @@ export class GameScene extends Phaser.Scene {
             return { x: a.x, y: Math.max(a.y, this.cameras.main.worldView.y + 250) };
           };
           const b = new SpeechBubble(this, low, text, name, color);
-          await this.lineWait(Math.max(2400, text.length * 60));
+          await this.lineWait(speechMs(Math.max(2400, text.length * 60)));
           b.close();
           await this.waitP(140);
         },
@@ -4366,7 +4573,11 @@ export class GameScene extends Phaser.Scene {
       if (k === 'shaman') setMusicStage(Math.floor(this.finalePhase / 3));
       void this.boss.intro();
     }
+    const bossHp = this.boss?.hp ?? 0;
     this.boss?.update(time, dt);
+    // SEN5-03: o acerto no chefe também pesa (o golpe final já tem a pausa dele).
+    const hitter = this.players[0];
+    if (this.boss && this.boss.hp > 0 && this.boss.hp < bossHp && hitter?.activeHitBox()) this.hitStop(HIT_STOP.boss, hitter, hitter);
   }
 
   /** Teia (ou rede) prendendo o jogador: segue o corpo até soltar. */
@@ -4376,14 +4587,15 @@ export class GameScene extends Phaser.Scene {
     if (time >= this.rootedUntil || !p?.alive) {
       this.rootWeb.destroy();
       this.rootWeb = undefined;
-    } else this.rootWeb.setPosition(p.x, p.feet - 40);
+    } else this.rootWeb.setPosition(p.x, p.feet - 32);
   }
 
   private rootPlayer(ms: number, tex = 'web_ball', text = 'PRESO!'): void {
     this.rootedUntil = this.time.now + ms;
     this.rootWeb?.destroy();
     const p = this.players[0];
-    this.rootWeb = this.add.image(p.x, p.feet - 40, tex).setScale(tex === 'web_ball' ? 2.2 : 1.6).setAlpha(0.85).setDepth(DEPTH.fighters + 0.5);
+    // Atrás de quem está preso: a pose dele e o golpe que vem continuam à vista.
+    this.rootWeb = this.add.image(p.x, p.feet - 32, tex).setScale(tex === 'web_ball' ? 2 : 1.6).setAlpha(0.6).setDepth(DEPTH.fighters - 0.5);
     this.popText(p.x, p.feet - 150, text, '#ffffff');
   }
 
@@ -4500,7 +4712,7 @@ export class GameScene extends Phaser.Scene {
     const mine = this.controllers[net.seat];
     this.controllers = [0, 1].map((i) => ({ read: () => net.inputs[i] as ReturnType<Controller['read']> }));
     // Com o menu de pausa (ou os ajustes) aberto, as setas são do menu: o personagem fica parado.
-    const quiet = () => !!this.ui?.paused || this.scene.isActive('settings');
+    const quiet = () => !!this.ui?.paused || this.scene.isActive('settings') || this.scene.isActive('report');
     const readLocal = this.netLocal ?? (() => (quiet() ? emptyIntent() : mine.read()));
     net.attach(this, readLocal, () => this.netState());
     // Coop online: a cena recomeça com a mesma sessão (restartMatch); só os avisos desta carga valem.
@@ -4516,7 +4728,10 @@ export class GameScene extends Phaser.Scene {
       // Ninguém ganha depois do aviso (a partida já não vale).
       this.ended = true;
       this.ui?.banner(title, 2600, sub);
-      window.setTimeout(() => mineNow() && leaveOnline(this), 2800);
+      this.ui?.reportButton();
+      // Está denunciando: espera fechar o painel para sair.
+      const go = (): unknown => mineNow() && (this.scene.isActive('report') ? window.setTimeout(go, 300) : leaveOnline(this));
+      window.setTimeout(go, 2800);
     };
     const closed = () => {
       if (!mineNow()) return;
@@ -4550,6 +4765,15 @@ export class GameScene extends Phaser.Scene {
     net.traceDesyncs({ build: GAME_BUILD, mode: this.mode, level: this.coopArgs?.level ?? this.levelIndex }, currentOnline()?.desyncRelay());
     // Divergiu: ninguém vence. Depois do fim, o resultado já mostrado continua valendo.
     offs.push(net.onDesync(() => !this.ended && end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence')));
+    // Prova forte da vigia (anticheat.ts): anula sem acusar. Depois do fim, a tela de vitória fica; só o aviso muda.
+    if (net.guard)
+      offs.push(
+        net.guard.onVoid(() => {
+          if (!mineNow()) return;
+          if (this.ended && !this.coop) return void (over || this.ui?.voidLine());
+          if (!this.ended) end('PARTIDA ANULADA', this.coop ? 'os dois jogos ficaram diferentes' : 'os dois jogos ficaram diferentes · ninguém vence');
+        }),
+      );
     // O recomeço do coop usa a mesma sessão: a cena velha sai das listas (TEC-12).
     this.events.once('shutdown', () => offs.forEach((off) => off()));
   }
@@ -4595,13 +4819,13 @@ export class GameScene extends Phaser.Scene {
   /** Resumo de tudo que importa na partida (os dois computadores têm que dar o mesmo). */
   private netState(): { hash: number; detail: unknown } {
     const r = (v: number) => Math.round(v * 1000) / 1000;
-    const fighter = (f: Fighter) => [f.def.id, r(f.x), r(f.feet), r(f.body.velocity.x), r(f.body.velocity.y), f.alive, f.state, f.facing, f.armor];
+    const fighter = (f: Fighter) => [f.def.id, r(f.x), r(f.feet), r(f.body.velocity.x), r(f.body.velocity.y), f.alive, f.state, f.facing, f.armor, ...f.netState()];
     const players = this.players.map(fighter);
     const enemies = this.enemies.map((e) => fighter(e.f));
     const items = this.items.filter((it) => it.active).map((it) => [it.kind, r(it.sprite.x), r(it.floor)]);
     const c = this.chaos;
     // Coop: o diretor, e o quebra-cabeça e o mar quando a fase tem (V2; o Versus não tem nenhum dos três).
-    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now), ...(this.coop ? [this.coop.hash()] : []), ...(this.puzzle?.netValues() ?? []), ...(this.sea?.netValues() ?? [])];
+    const misc = [this.screen, this.leader, c.event ?? '-', c.nextDrop, c.nextEvent, c.windDir, this.projectiles.length, c.hazards.length, c.orbs.length, randState(), r(this.time.now), this.reserves.map((i) => i ?? '-').join(), this.perks.map((p) => [...p].join()).join('|'), this.winner ? this.players.indexOf(this.winner) : -1, ...(this.coop ? [this.coop.hash()] : []), ...(this.puzzle?.netValues() ?? []), ...(this.sea?.netValues() ?? [])];
     const flat = [...players.flat(), '|', ...enemies.flat(), '|', ...items.flat(), '|', ...misc] as Array<number | string | boolean>;
     return { hash: hashValues(flat), detail: { players, enemies: enemies.length, items, misc } };
   }
@@ -4892,23 +5116,24 @@ export class GameScene extends Phaser.Scene {
     // Experiência: cresce com a área; chefe vale o triplo; repetir fase já vencida dá 25%.
     const def = LEVELS[this.levelIndex];
     const first = def.secret ? !isSecretDone(def.id) : !isDone(def.id);
-    let xp = (20 + 8 * areaTier(areaOfLevel(this.levelIndex))) * (def.boss ? 3 : 1);
+    let xp = (20 + 8 * areaTier(areaOfLevel(this.levelIndex))) * (paysAsKing(def) ? 3 : 1);
     if (!first) xp = Math.max(1, Math.round(xp * 0.25));
     const ups = addXp(xp);
     sub = `${sub}   ·   +${xp} XP`;
-    if (ups > 0) levelUpBanner(this.ui ?? this, getLevel(), 900);
+    if (ups > 0) levelUpBanner(this.ui ?? this, getLevel(), 900, ups);
     // Prova de domínio: ouro na primeira vez e medalha (mais ouro) abaixo da meta de tempo.
     if (def.trial) {
       const medal = Number(secs) <= def.trial.par;
-      if (first) addCoins(60);
+      if (first) addCoins(PAY.trial);
       if (medal && !hasSeen(`medal-${def.id}`)) {
         markSeen(`medal-${def.id}`);
-        addCoins(40);
+        addCoins(PAY.medal);
       }
       sub = medal ? `MEDALHA!   ·   ${sub}` : `Meta da medalha: ${def.trial.par}s   ·   ${sub}`;
     }
     // Contra-relógio: medalha pelo tempo e recorde (com o fantasma do caminho).
-    if (this.trialEligible) {
+    if (this.trialEligible && this.assists.used) sub = `COM AJUDA: SEM RECORDE   ·   ${sub}`;
+    else if (this.trialEligible) {
       const r = trialBook().submit(def.id, Math.round(this.runMs), this.level.width, this.ghostRec);
       const parts = [];
       if (r.record && r.prevMs !== undefined) parts.push('NOVO RECORDE!');
@@ -4917,7 +5142,7 @@ export class GameScene extends Phaser.Scene {
     }
     completeLevel(this.levelIndex);
     this.time.delayedCall(600, () => announceAchievements(this.ui ?? this));
-    addCoins(LEVELS[this.levelIndex].boss ? 15 : 5);
+    addCoins(clearGold(def, first));
     this.victory(0, `${this.levelTag().toUpperCase()} CONCLUÍDA!`, `${sub}   ·   Tempo: ${secs}s   ·   Mortes: ${this.deaths}`);
   }
 
@@ -4985,7 +5210,7 @@ export class GameScene extends Phaser.Scene {
     if (won) jingle('win');
     const title = won ? (v.kind === 'arena' ? 'ARENA LIMPA!' : 'CHEGOU!') : 'FIM DA TENTATIVA';
     this.ui?.banner(title, 1600, trf('+{0} ouro · +{1} XP', r.gold, r.xp));
-    if (r.ups > 0) levelUpBanner(this.ui ?? this, getLevel(), 600);
+    if (r.ups > 0) levelUpBanner(this.ui ?? this, getLevel(), 600, r.ups);
     this.time.delayedCall(2000, () => this.scene.start('village', { from: v.kind }));
   }
 
@@ -5127,6 +5352,9 @@ export class GameScene extends Phaser.Scene {
       },
     });
 
+    // AC-06: os dois anunciam o mesmo fim, no mesmo quadro (o Versus; no coop não há vencedor).
+    if (this.net) this.net.guard?.result(this.net.lock.frame, pi, this.netState().hash);
+
     this.victoryInfo = { pi, title, sub, series: this.series };
     this.ui?.showVictory(this.victoryInfo);
   }
@@ -5153,6 +5381,7 @@ export class GameScene extends Phaser.Scene {
 
   private setupTrial(): void {
     this.runMs = 0;
+    this.assists.reset();
     this.ghostRec = [];
     this.ghost = undefined;
     this.setupMakerGhost();
@@ -5165,7 +5394,7 @@ export class GameScene extends Phaser.Scene {
     }
     const tick = () => {
       if (this.ended) return;
-      const rec = best ? trf('   ·   recorde {0}s', (best.ms / 1000).toFixed(1)) : '';
+      const rec = this.assists.used ? `   ·   ${tr('COM AJUDA: SEM RECORDE')}` : best ? trf('   ·   recorde {0}s', (best.ms / 1000).toFixed(1)) : '';
       this.ui?.setVillageInfo(`${(this.runMs / 1000).toFixed(1)}s${rec}`);
     };
     this.time.addEvent({ delay: 100, loop: true, callback: tick });
@@ -5269,6 +5498,7 @@ export class GameScene extends Phaser.Scene {
       ring: this.add.image(0, 0, markerTextures(this, (i + 1) as 1 | 2, PLAYER_TINT[i]).ring).setDepth(DEPTH.fighters - 1),
       spr: this.add.sprite(0, 0, frames[0].p[i]?.tex ?? 'skull_idle').setDepth(DEPTH.fighters),
     }));
+    if (ghosts[this.skinSeat]) dress(ghosts[this.skinSeat].spr);
     const P = VIEW.portrait;
     const top = P ? PORTRAIT.hudH + 30 : 30;
     const dot = this.add.circle(40, top + 4, P ? 14 : 10, 0xe5533d).setScrollFactor(0).setDepth(DEPTH.hud);
@@ -5311,6 +5541,7 @@ export class GameScene extends Phaser.Scene {
       if (done) return;
       done = true;
       this.events.off(Phaser.Scenes.Events.UPDATE, tick);
+      this.events.off('shutdown', stop);
       this.input.keyboard?.off('keydown', skip);
       this.input.off('pointerdown', skip);
       this.input.gamepad?.off('down', skip);
@@ -5325,6 +5556,9 @@ export class GameScene extends Phaser.Scene {
     };
     draw();
     this.events.on(Phaser.Scenes.Events.UPDATE, tick);
+    // TEC-06: saiu no meio do replay: sem isto o ouvinte seguia vivo na partida seguinte.
+    const stop = () => void this.events.off(Phaser.Scenes.Events.UPDATE, tick);
+    this.events.once('shutdown', stop);
     // Pular: espera um instante para a tecla que abriu o replay não fechá-lo.
     this.time.delayedCall(300, () => {
       if (done) return;
@@ -5379,7 +5613,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Fumaça (bolinhas cinza que crescem e sobem) + faíscas na cor do jogador + anel no chão. */
   private smokeBurst(x: number, feet: number, tint: number, size: number): void {
-    const n = Math.round(14 * size);
+    const n = burst(14 * size);
     for (let i = 0; i < n; i++) {
       const px = x + Phaser.Math.Between(-30, 30) * size;
       const py = feet - Phaser.Math.Between(4, 70) * size;
@@ -5399,7 +5633,7 @@ export class GameScene extends Phaser.Scene {
         onComplete: () => puff.destroy(),
       });
     }
-    for (let i = 0; i < Math.round(10 * size); i++) {
+    for (let i = 0; i < burst(10 * size); i++) {
       const s = this.add.image(x, feet - 36, 'spark').setTint(tint).setDepth(DEPTH.fighters + 3).setScale(0.45);
       const a = Phaser.Math.FloatBetween(0, Math.PI * 2);
       const r = Phaser.Math.Between(40, 80) * size;
@@ -5418,7 +5652,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private sparks(x: number, y: number): void {
-    for (let i = 0; i < 6; i++) {
+    for (let i = 0; i < burst(6); i++) {
       const s = this.add.image(x, y, 'spark').setDepth(DEPTH.fx).setScale(0.5);
       const a = Phaser.Math.FloatBetween(0, Math.PI * 2);
       const r = Phaser.Math.Between(20, 44);

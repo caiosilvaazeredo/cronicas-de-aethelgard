@@ -49,6 +49,13 @@ contextBridge.exposeInMainWorld('skullshiftSteam', {
   personaName: ipcRenderer.sendSync('steam:name') || undefined,
   activateAchievement: (api) => ipcRenderer.send('steam:achievement', String(api)),
   setResolution: (w, h) => ipcRenderer.send('window:resolution', Number(w), Number(h)),
+  setWindow: (o) => ipcRenderer.send('window:set', { mode: Number(o.mode), monitor: Number(o.monitor), w: Number(o.w), h: Number(o.h), vsync: !!o.vsync }),
+  windowState: () => ipcRenderer.sendSync('window:state'),
+  onWindowMode: (cb) => ipcRenderer.on('window:mode', (_e, m) => cb(Number(m))),
+  relaunch: () => {
+    push(true);
+    ipcRenderer.send('app:relaunch');
+  },
   setPresence: (text) => ipcRenderer.send('steam:presence', String(text ?? '')),
   saveNow: () => push(false),
   quit: () => {

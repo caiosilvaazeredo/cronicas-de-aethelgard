@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config';
-import { Boss, type BossHost } from './boss';
+import { Boss, HAZARD, MIN_WARN, highY, rootedWait, type BossHost } from './boss';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
@@ -19,6 +19,8 @@ const ECHOES: CharId[] = ['shark_coral', 'goblin_pirate', 'lizard_tide', 'gnoll_
  */
 export class ShamanBoss extends Boss {
   private hoverY: number;
+  /** Surgindo no alto, antes da queda: ainda não machuca. */
+  private fading = false;
   private echoes: Fighter[] = [];
   private aura: Phaser.GameObjects.Image;
 
@@ -28,7 +30,7 @@ export class ShamanBoss extends Boss {
   constructor(host: BossHost, world = 0) {
     const w = FINALE_WORLDS[world];
     // Golpes por barra conforme a dificuldade (Fácil 4, Padrão 6, Difícil 8).
-    super(host, getDifficulty() === 'easy' ? 4 : getDifficulty() === 'hard' ? 8 : 6, 'shaman_idle', 2.2, 133, 192, 120, 170, 'XAMÃ HEX', `Barra ${world + 1}/${FINALE_WORLDS.length} · ${w.name}`, w.color);
+    super(host, getDifficulty() === 'easy' ? 4 : getDifficulty() === 'hard' ? 8 : 6, 'shaman_idle', 2.2, 133, 192, 120, 170, 'XAMÃ HEX', `Mundo ${world + 1}/${FINALE_WORLDS.length} · ${w.name}`, w.color);
     this.world = world;
     this.hoverY = host.floor - 40;
     this.feet = this.hoverY;
@@ -48,6 +50,10 @@ export class ShamanBoss extends Boss {
 
   protected bob(time: number): number {
     return Math.sin(time / 340) * 10;
+  }
+
+  protected touches(p: Fighter): boolean {
+    return !this.fading && super.touches(p);
   }
 
   private flyTo(x: number, feet: number, ms: number): Promise<void> {
@@ -140,6 +146,10 @@ export class ShamanBoss extends Boss {
   private async bolts(t: number): Promise<void> {
     const s = this.scene;
     const n = this.phase2 ? 5 : 3;
+    // O primeiro tiro também avisa: o cajado junta luz antes.
+    this.faceToPlayer();
+    this.exclaim();
+    await this.wait(MIN_WARN + 40);
     for (let i = 0; i < n && this.ok(t); i++) {
       this.faceToPlayer();
       this.replay('shaman_attack');
@@ -299,7 +309,7 @@ export class ShamanBoss extends Boss {
       const low = Math.random() < 0.5;
       const fromLeft = this.player.x > this.x;
       const dir = fromLeft ? 1 : -1;
-      const o = s.add.image(fromLeft ? this.host.x0 : this.host.x1, this.host.floor - (low ? 20 : 80), tex, 0).setScale(1.4).setFlipX(dir < 0).setDepth(DEPTH.projectiles);
+      const o = s.add.image(fromLeft ? this.host.x0 : this.host.x1, low ? this.host.floor - 20 : highY(this.host.floor, 26), tex, 0).setScale(1.4).setFlipX(dir < 0).setDepth(DEPTH.projectiles);
       this.addHazard({
         x: o.x,
         y: o.y,
@@ -347,11 +357,15 @@ export class ShamanBoss extends Boss {
     await this.wait(260);
     if (!this.ok(t)) return;
     const tx = Phaser.Math.Clamp(this.player.x, this.host.x0 + 80, this.host.x1 - 80);
+    // Ao aparecer no alto ela ainda não machuca: só a queda (quem estava no pulo duplo morria sem aviso).
+    this.fading = true;
     this.x = tx;
     this.feet = this.host.ceiling + 220;
-    this.warnMark(tx, 500);
+    const ms = rootedWait(this.phase2 ? 380 : 520, this.rootedFor);
+    this.warnMark(tx, ms + 200, 100);
     s.tweens.add({ targets: this.sprite, alpha: 1, duration: 200 });
-    await this.wait(this.phase2 ? 380 : 520);
+    await this.wait(ms);
+    this.fading = false;
     if (!this.ok(t)) return;
     await this.flyTo(tx, this.host.floor, 260);
     s.cameras.main.shake(220, 0.012);
@@ -361,17 +375,17 @@ export class ShamanBoss extends Boss {
       const g = s.add.graphics().setDepth(DEPTH.projectiles);
       this.addHazard({
         x: tx,
-        y: this.host.floor - 20,
+        y: this.host.floor - HAZARD.waveY,
         w: 40,
-        h: 40,
+        h: HAZARD.waveH,
         until: s.time.now + 2400,
         obj: g,
         step: (dt, h) => {
           h.x += dir * 480 * dt;
           g.clear();
-          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 22, h.y + 20, h.x + 22, h.y + 20, h.x, h.y - 26);
-          g.fillStyle(0x9b6bf0, 1).fillTriangle(h.x - 16, h.y + 18, h.x + 16, h.y + 18, h.x, h.y - 18);
-          g.fillStyle(0xe2d2ff, 1).fillTriangle(h.x - 6, h.y + 16, h.x + 6, h.y + 16, h.x, h.y - 6);
+          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 22, h.y + 12, h.x + 22, h.y + 12, h.x, h.y - 24);
+          g.fillStyle(0x9b6bf0, 1).fillTriangle(h.x - 16, h.y + 10, h.x + 16, h.y + 10, h.x, h.y - 16);
+          g.fillStyle(0xe2d2ff, 1).fillTriangle(h.x - 6, h.y + 8, h.x + 6, h.y + 8, h.x, h.y - 6);
           if (h.x < this.host.x0 || h.x > this.host.x1) h.dead = true;
         },
       });
@@ -384,19 +398,21 @@ export class ShamanBoss extends Boss {
   /** Correntes roxas varrendo a arena: as baixas se pula, as altas se agacha. */
   private async chains(t: number): Promise<void> {
     const s = this.scene;
+    if (this.rootedFor) await this.wait(this.rootedFor);
+    if (!this.ok(t)) return;
     this.replay('shaman_attack');
     const n = this.phase2 ? 4 : 3;
     for (let i = 0; i < n && this.ok(t); i++) {
       const low = i % 2 === 0;
       const fromLeft = this.player.x > this.x;
       const dir = fromLeft ? 1 : -1;
-      const y = low ? this.host.floor - 18 : this.host.floor - 78;
+      const y = low ? this.host.floor - 15 : highY(this.host.floor, 30);
       const g = s.add.graphics().setDepth(DEPTH.projectiles);
       this.addHazard({
         x: fromLeft ? this.host.x0 : this.host.x1,
         y,
         w: 50,
-        h: low ? 30 : 40,
+        h: 30,
         until: s.time.now + 3600,
         obj: g,
         step: (dt, h) => {

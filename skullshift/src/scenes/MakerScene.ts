@@ -198,13 +198,18 @@ export class MakerScene extends Phaser.Scene {
     vv?.addEventListener('resize', fitModal);
     vv?.addEventListener('scroll', fitModal);
     // Editor aberto por cima (pausa a cena): o painel some; ao voltar, reaparece.
-    this.events.on('pause', () => this.root && (this.root.style.display = 'none'));
-    this.events.on('resume', () => {
+    const hide = () => void (this.root && (this.root.style.display = 'none'));
+    const show = () => {
       if (!this.root) return;
       this.root.style.display = '';
       this.render();
-    });
+    };
+    this.events.on('pause', hide);
+    this.events.on('resume', show);
     this.events.once('shutdown', () => {
+      // TEC-06: sem tirar os dois, cada visita à Oficina somava um render() ao voltar do editor.
+      this.events.off('pause', hide);
+      this.events.off('resume', show);
       window.removeEventListener('keydown', esc);
       vv?.removeEventListener('resize', fitModal);
       vv?.removeEventListener('scroll', fitModal);

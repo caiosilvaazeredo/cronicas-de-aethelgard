@@ -4,11 +4,15 @@ import { LEVELS, versusLevels } from '../game/level';
 import { coopIndex } from '../game/coopslot';
 import { COOP_LEVEL_IDS } from '../data/coop';
 import { inputMode } from '../ui/hotkey';
-import { levelSigOf } from './hash';
+import { gameplayJSON, hashValues, levelSigOf } from './hash';
 import { loadEdits } from '../editor/store';
 import { coopSeatArgs, type LevelSig, type MatchMode, type OnlineMatch } from './match';
 import { seatNames } from './invite';
 import { NetSession } from './session';
+import { setRules } from './anticheat';
+import type { MatchEvidence } from './evidence';
+import { CHARS, ITEM_TO_CHAR, playerDef, type CharId } from '../game/characters';
+import * as coopRules from '../game/coop';
 
 /**
  * A partida online ativa (amigável, entre duas pessoas): liga o "começar" da sala/revanche à cena
@@ -19,6 +23,23 @@ let active: OnlineMatch | null = null;
 let activeRoom: { close(): Promise<void> } | null = null;
 /** Fechar a aba ou o navegador avisa o amigo na hora ('bye'), em vez de 30 s de espera (V3). */
 let stopHide: (() => void) | null = null;
+
+/** A última partida online desta sessão (a prova continua disponível depois de sair; ver lastEvidence). */
+let last: OnlineMatch | null = null;
+
+/**
+ * RULES_HASH (AC-10): o resumo do que decide uma luta (fichas dos personagens, formas, itens e constantes do coop).
+ * Vai no 'hello'; se for diferente nos dois, a sala diz "versões diferentes" em vez de a partida ser anulada no
+ * meio. As fases ficam de fora: cada uma tem a própria assinatura (levelSig), com um aviso que fala do editor.
+ */
+export function computeRules(): number {
+  const consts = Object.entries(coopRules).filter(([, v]) => typeof v !== 'function');
+  return hashValues([gameplayJSON({ CHARS, player: (Object.keys(CHARS) as CharId[]).map((id) => playerDef(id)), ITEM_TO_CHAR, consts: Object.fromEntries(consts) })]);
+}
+setRules(computeRules);
+
+/** Prova da partida online de agora ou da última (até fechar o jogo); null se nenhuma começou. */
+export const lastEvidence = (): MatchEvidence | null => (active ?? last)?.evidence() ?? last?.evidence() ?? null;
 
 export const currentOnline = (): OnlineMatch | null => active;
 
@@ -34,7 +55,7 @@ export function localDevice(): DeviceId {
 }
 
 function topScene(game: Phaser.Game): Phaser.Scene {
-  const list = game.scene.getScenes(true).filter((s) => !['ui', 'fade', 'settings'].includes(s.sys.settings.key));
+  const list = game.scene.getScenes(true).filter((s) => !['ui', 'fade', 'settings', 'report'].includes(s.sys.settings.key));
   return list[0] ?? game.scene.getScenes(true)[0];
 }
 
@@ -97,6 +118,7 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch, room?: { close
   activeRoom = room ?? null;
   match.sigOf = levelSig;
   match.editedOf = editedHere;
+  match.levelIdOf = (s) => (levelOf(s) as { id?: string } | undefined)?.id ?? String(s.level);
   watchAway(match);
   watchHide(match);
   match.onPeerLeft(() => closeRoom());
@@ -109,6 +131,9 @@ export function bindOnline(game: Phaser.Game, match: OnlineMatch, room?: { close
     const level = coop ? coopIndex(coop.level) : m.level;
     const net = new NetSession({ ...m, level }, match.transport());
     net.peerAway = () => match.peerAway;
+    net.rtt = () => match.rttNow;
+    net.guard = match.guard ?? undefined;
+    last = match;
     const mine = localDevice();
     // O outro jogador é comandado pela rede; o controle dele aqui só serve para os rótulos.
     const other: DeviceId = mine === 'touch' ? 'kb-right' : mine;

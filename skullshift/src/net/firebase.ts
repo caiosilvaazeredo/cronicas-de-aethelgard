@@ -89,6 +89,7 @@ export async function openFirebase(cfg: FirebaseConfig, emu = false, name?: stri
       ),
     get: async <T>(path: string) => ((await within(db.get(r(path)))).val() as T | null) ?? null,
     set: (path, value) => within(db.set(r(path), value)),
+    update: (values) => within(db.update(r('/'), values)),
     push: async (path, value) => {
       await within(Promise.resolve(db.push(r(path), value)));
     },

@@ -10,6 +10,10 @@ import type { SignalStore } from './store';
  *   rooms/<CODE>/sig/host  → mensagens de quem criou para quem entrou
  *   rooms/<CODE>/sig/guest → mensagens de quem entrou para quem criou
  *
+ *   met/<EU>/<O OUTRO>/<CODE> → "estive nesta sala com ele" (só vale se for verdade: as regras conferem a sala)
+ *
+ * O 'met' fica depois que a sala some: é ele que deixa denunciar (report.ts) só quem jogou junto.
+ *
  * 'info' e 'sig' são separados por causa das regras (firebase/database.rules.json): quem tem o código lê a 'info',
  * mas a sinalização leva endereços de internet e só os dois da sala a leem.
  */
@@ -18,7 +22,7 @@ import type { SignalStore } from './store';
 export const CODE_ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 const CODE_LEN = 5;
 
-export type RoomErrorKind = 'not-found' | 'full' | 'version' | 'busy' | 'cancelled';
+export type RoomErrorKind = 'not-found' | 'full' | 'version' | 'busy' | 'cancelled' | 'blocked';
 export class RoomError extends Error {
   constructor(readonly kind: RoomErrorKind) {
     super(kind);
@@ -33,8 +37,13 @@ interface RoomRecord {
   at: unknown;
 }
 
-/** Sala mais velha que isto é sobra (o navegador de quem criou morreu): qualquer um pode apagar e ninguém entra. */
+/**
+ * Sala mais velha que isto é sobra (o navegador de quem criou morreu): qualquer um pode apagar e ninguém entra.
+ * O convite vale menos, 2 h, e quem decide é a regra do banco (o relógio do aparelho pode estar errado); enquanto
+ * espera, quem criou renova a hora da sala.
+ */
 export const ROOM_TTL_MS = 12 * 3600 * 1000;
+const RENEW_MS = 30 * 60 * 1000;
 const expired = (r: RoomRecord): boolean => typeof r.at === 'number' && r.at < Date.now() - ROOM_TTL_MS;
 
 export interface SignalChannel {
@@ -48,6 +57,8 @@ export interface Room {
   /** 0 = quem criou, 1 = quem entrou (vira o jogador 1 e 2 da partida). */
   seat: 0 | 1;
   signal: SignalChannel;
+  /** Identidade (login anônimo) do outro; '' enquanto ninguém entrou. */
+  peer(): string;
   close(): Promise<void>;
 }
 export interface HostRoom extends Room {
@@ -122,7 +133,21 @@ function channel(store: SignalStore, code: string, me: 'host' | 'guest', open: (
   };
 }
 
-export async function createRoom(store: SignalStore, o: { version: string; rng?: SeededRng }): Promise<HostRoom> {
+/** Deixa registrado que os dois estiveram nesta sala (ver o cabeçalho). Tenta de novo em segundo plano; nunca atrapalha a partida. */
+async function markMet(store: SignalStore, code: string, peer: string, open: () => boolean): Promise<void> {
+  for (let i = 0; i < 6 && open(); i++) {
+    try {
+      // Já registrado (voltou para a mesma sala): a regra recusa repetir, e não faz falta.
+      return await store.set(`met/${store.uid}/${peer}/${code}`, store.stamp());
+    } catch (e) {
+      if (e instanceof Error && e.message === 'refused' && i > 1) return;
+      await wait(400 * (i + 1));
+    }
+  }
+}
+
+/** `blocked`: quem este jogador bloqueou não fica na sala (`onBlocked` avisa), e a espera continua. */
+export async function createRoom(store: SignalStore, o: { version: string; rng?: SeededRng; blocked?: (uid: string) => boolean; onBlocked?: () => void }): Promise<HostRoom> {
   const r = o.rng ?? new SeededRng((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0);
   for (let tries = 0; tries < 20; tries++) {
     const code = makeCode(r);
@@ -173,6 +198,8 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
       }
       healing = false;
     };
+    const renew = setInterval(() => !closed && !guest && void store.set(`${infoPath(code)}/at`, store.stamp()).catch(() => {}), RENEW_MS);
+    (renew as { unref?: () => void }).unref?.();
     const offInfo = store.onValue<RoomRecord>(infoPath(code), (v) => {
       if (closed) return;
       if (v) guest = v.guest;
@@ -192,10 +219,12 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
       seed: rec.seed,
       seat: 0,
       signal: channel(store, code, 'host', () => !closed),
+      peer: () => guest ?? '',
       close: async () => {
         stopAll();
         if (closed) return;
         closed = true;
+        clearInterval(renew);
         offInfo();
         disarm();
         await store.remove(path(code)).catch(() => {});
@@ -208,6 +237,14 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
           waits.push(w);
           w.off = store.onValue<string>(`${infoPath(code)}/guest`, (g) => {
             if (!g) return;
+            if (o.blocked?.(g)) {
+              guest = undefined;
+              void store.remove(`${infoPath(code)}/guest`).catch(() => {});
+              o.onBlocked?.();
+              return;
+            }
+            guest = g;
+            void markMet(store, code, g, () => !closed);
             w.off();
             waits.splice(waits.indexOf(w), 1);
             resolve();
@@ -218,7 +255,7 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
   throw new RoomError('busy');
 }
 
-export async function joinRoom(store: SignalStore, rawCode: string, o: { version: string }): Promise<Room> {
+export async function joinRoom(store: SignalStore, rawCode: string, o: { version: string; blocked?: (uid: string) => boolean }): Promise<Room> {
   const code = normalizeCode(rawCode);
   if (code.length !== CODE_LEN) throw new RoomError('not-found');
   // Lê primeiro e só depois ocupa o lugar: escrever numa sala que não existe é recusado pelas regras, e a recusa
@@ -230,6 +267,7 @@ export async function joinRoom(store: SignalStore, rawCode: string, o: { version
     throw new RoomError('not-found');
   }
   if (room.version !== o.version) throw new RoomError('version');
+  if (o.blocked?.(room.host)) throw new RoomError('blocked');
   const seat = `${infoPath(code)}/guest`;
   const res = await store
     .transact<string>(seat, (cur) => (cur && cur !== store.uid ? undefined : store.uid))
@@ -239,10 +277,12 @@ export async function joinRoom(store: SignalStore, rawCode: string, o: { version
     });
   if (!res.committed) throw new RoomError('full');
   let closed = false;
+  void markMet(store, code, room.host, () => !closed);
   return {
     code,
     seed: room.seed,
     seat: 1,
+    peer: () => room.host,
     signal: channel(store, code, 'guest', () => !closed),
     close: async () => {
       if (closed) return;

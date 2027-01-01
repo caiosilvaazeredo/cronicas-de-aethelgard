@@ -8,6 +8,7 @@ import { nextBestOf } from '../game/series';
 import { defaultName } from '../game/names';
 import { CPU_SKILL_NAME, CPU_SKILLS, cpuSkill, setCpuSkill } from '../game/cpu';
 import { LEVELS, versusLevels } from '../game/level';
+import { rand } from '../net/random';
 import { boxTr, noTr, tr, trf } from '../i18n';
 import { PLAYER_TINT, playerBadge } from '../ui/devices';
 import { inputMode, PAD, type InputMode } from '../ui/hotkey';
@@ -24,7 +25,7 @@ import { island } from '../ui/island';
  * Versus: cada jogador escolhe até 3 poderes para levar à partida, entre as habilidades
  * (martelo, machado, picareta...) e os aprimoramentos de luta (Osso Teimoso, Espada Rebatedora...).
  * Só aparecem liberados os que já foram conquistados no modo história (no save em uso).
- * MODO TESTE: tudo liberado e sem limite, para experimentar.
+ * PODERES: TODOS libera os que faltam conquistar, com o mesmo limite de 3.
  */
 interface Opt {
   id: string;
@@ -49,7 +50,7 @@ const TAG = 11.4;
 /** Ajuda das teclas (os outros botões já têm o selo da tecla). */
 const KEYS_KB = 'P1: W/S e E  ·  P2: ▲/▼ e .  ·  Enter: lutar';
 const KEYS_CPU = 'P1: W/S e E  ·  D: nível da CPU  ·  Enter: lutar';
-const KEYS_PAD = '▲▼ escolhe  ·  A marca  ·  Y: modo teste  ·  X: rodadas  ·  START: lutar';
+const KEYS_PAD = '▲▼ escolhe  ·  A marca  ·  Y: poderes  ·  X: rodadas  ·  START: lutar';
 
 interface LoadoutData {
   devices?: DeviceId[];
@@ -128,7 +129,7 @@ export class LoadoutScene extends Phaser.Scene {
     this.slots = data.slots ? [...data.slots] : this.devices().map((d) => pads[['pad0', 'pad1'].indexOf(d)]?.index ?? -1);
   }
 
-  /** Girou: os poderes marcados, o que cada um olhava, a fase e o modo teste continuam. */
+  /** Girou: os poderes marcados, o que cada um olhava, a fase e a lista de poderes continuam. */
   keep(): Partial<LoadoutData> {
     return { picks: this.picks.map((p) => [...p]), cursor: [...this.cursor], test: this.test, last: this.last, level: this.level, slots: [...this.slots] };
   }
@@ -319,13 +320,13 @@ export class LoadoutScene extends Phaser.Scene {
 
   /**
    * De quem é a metade do teclado (0: W/S/E, 1: setas e ponto); -1 = de ninguém. Sem dono, serve ao
-   * lugar daquele lado só se ele não tem teclado nem controle (dedo, mouse ou CPU).
+   * lugar daquele lado só se ele joga com dedo ou mouse: a CPU escolhe os poderes sozinha.
    */
   private keySeat(half: 0 | 1): number {
     const d = this.lastData.devices;
     if (!d) return half;
-    const own = d.indexOf(half ? 'kb-right' : 'kb-left');
-    return own >= 0 ? own : /^(kb|pad)/.test(d[half] ?? '') ? -1 : half;
+    const own = Math.max(d.indexOf(half ? 'kb-right' : 'kb-left'), d.indexOf('kb-full'));
+    return own >= 0 ? own : /^(kb|pad|cpu)/.test(d[half] ?? '') ? -1 : half;
   }
 
   /** De quem é o controle; -1 = de ninguém. Um que se desligou e voltou cai no próprio lugar. */
@@ -399,15 +400,15 @@ export class LoadoutScene extends Phaser.Scene {
     if (!this.available(o)) {
       sfx('hit');
       this.redraw();
-      this.say(trf('{0}: ainda bloqueado. Libere no modo história (ou ligue o MODO TESTE).', tr(o.name)), tr(o.name), pi);
+      this.say(trf('{0}: ainda bloqueado. Libere no modo história ou escolha PODERES: TODOS.', tr(o.name)), tr(o.name), pi);
       return;
     }
     if (set.has(o.id)) set.delete(o.id);
-    else if (this.test || set.size < MAX) set.add(o.id);
+    else if (set.size < MAX) set.add(o.id);
     else {
       sfx('hit');
       this.redraw();
-      this.say(trf('Máximo de {0} poderes por jogador (no MODO TESTE não há limite).', MAX), '', pi);
+      this.say(trf('Máximo de {0} poderes por jogador.', MAX), '', pi);
       return;
     }
     sfx('pick');
@@ -421,7 +422,7 @@ export class LoadoutScene extends Phaser.Scene {
     const o = OPTS[this.cursor[pi]];
     if (wantsTouchControls() && !this.picks.some((p) => p.size)) this.say(trf('Toque para marcar até {0}', MAX));
     else this.say(`${tr(o.name)}: ${tr(o.how)}`, tr(o.name), pi);
-    this.foot[1].obj.setLabel(this.test ? 'TESTE: SIM' : 'TESTE: NÃO');
+    this.foot[1].obj.setLabel(this.test ? 'PODERES: TODOS' : 'PODERES: MEUS');
   }
 
   /** Faixa azul-escura do jogador: número, nome (ou a CPU com o nível dela) e o contador. */
@@ -441,7 +442,7 @@ export class LoadoutScene extends Phaser.Scene {
     const px = legible(P ? 44 : 25, TAG);
     const cpu = this.cpuSeat() === pi;
     const style = { fontFamily: FONT, fontSize: `${px}px`, color: '#fff7dc' };
-    const count = noTr(this.add.text(x + w / 2 - (P ? 24 : 16), y - 2, `${this.picks[pi].size}${this.test ? '' : '/' + MAX}`, style).setOrigin(1, 0.5));
+    const count = noTr(this.add.text(x + w / 2 - (P ? 24 : 16), y - 2, `${this.picks[pi].size}/${MAX}`, style).setOrigin(1, 0.5));
     if (this.picks[pi].size) count.setColor('#ffe066');
     // VIS-09: o nome padrão traduzido ("JOGADOR 1"), e a CPU com o nível dela (toque ou D troca, V8).
     const level = `◀ ${tr(CPU_SKILL_NAME[cpuSkill()])} ▶`;
@@ -544,9 +545,10 @@ export class LoadoutScene extends Phaser.Scene {
   private go(): void {
     sfx('select');
     // Contra o computador: se ninguém escolheu por ele, leva poderes sorteados entre os liberados.
-    if (this.lastData.devices?.[1] === 'cpu' && !this.picks[1].size) {
-      const ok = OPTS.filter((o) => this.test || o.unlocked()).sort(() => Math.random() - 0.5);
-      ok.slice(0, MAX).forEach((o) => this.picks[1].add(o.id));
+    const cpu = this.cpuSeat();
+    if (cpu >= 0 && !this.picks[cpu].size) {
+      const ok = OPTS.filter((o) => this.available(o));
+      while (ok.length && this.picks[cpu].size < MAX) this.picks[cpu].add(ok.splice(Math.floor(rand() * ok.length), 1)[0].id);
     }
     const loadouts = this.picks.map((s) => [...s]);
     this.scene.start('loading', { next: 'game', data: { mode: 'versus', devices: this.lastData.devices, level: this.level, loadouts } });

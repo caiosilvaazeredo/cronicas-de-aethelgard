@@ -4,13 +4,15 @@
  * na CPU e simula o jogo em passos fixos de 1/60 s, SEM desenhar (game.loop dorme e o teste chama
  * game.scene.update), o que torna a partida repetível e bem mais rápida que o tempo real.
  *
+ * As fases são índices de LEVELS e precisam existir no Versus (versusLevels): a 2 é de chave e não é oferecida a ninguém.
+ *
  * Mede: vencedor, duração (s de jogo), mortes, mortes "do caos" (morte com um evento do caos ativo ou com um osso
  * caindo a menos de 1 s), trocas da vez feitas pela CPU (window.__versusLog, só no DEV).
  * Metas do MVP3-01: P1 vence 45–55%, rodadas de 45–120 s, ≤ 15% das mortes no caos; NORMAL: a CPU retoma a vez
  * em ≥ 1 de cada 3 passagens. Repetibilidade (V8): a 1ª semente de cada fase roda duas vezes e tem que dar o
  * mesmo vencedor e a mesma duração.
  *
- * Uso (jogo rodando): node tests/e2e/versus-cpu.cjs [--base http://localhost:5173] [--seeds 20] [--levels 0,1,2]
+ * Uso (jogo rodando): node tests/e2e/versus-cpu.cjs [--base http://localhost:5173] [--seeds 20] [--levels 0,1,12]
  *                     [--skill normal] [--max 240]   (max: segundos de jogo por partida antes de desistir)
  */
 const { chromium } = require('playwright');
@@ -20,7 +22,7 @@ const arg = (k, d) => {
 };
 const BASE = arg('base', process.env.URL || 'http://localhost:5173');
 const SEEDS = +arg('seeds', 20);
-const LEVELS = arg('levels', '0,1,2').split(',').map(Number);
+const LEVELS = arg('levels', '0,1,12').split(',').map(Number);
 const SKILL = arg('skill', 'normal');
 const MAX_S = +arg('max', 240);
 
@@ -30,6 +32,7 @@ async function play(page, level, seed) {
       const g = window.__skullshift;
       const rnd = await import('/src/net/random.ts');
       const cpu = await import('/src/game/cpu.ts');
+      if (!(await import('/src/game/level.ts')).versusLevels().includes(level)) return { err: `a fase ${level} não existe no Versus` };
       cpu.setCpuSkill(skill);
       // A fase fica num arquivo à parte (gamechunk): baixa antes de parar o laço do jogo.
       await (await import('/src/game/gamechunk.ts')).prefetchGame(g);

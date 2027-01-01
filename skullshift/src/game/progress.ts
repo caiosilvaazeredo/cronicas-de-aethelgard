@@ -51,6 +51,11 @@ export interface SaveData {
    * área (R2-11). Ausente = save de antes disso (areas.ts migra uma vez).
    */
   tiers?: Record<string, number>;
+  /**
+   * TEC-04: fases concluídas que esta versão do jogo não conhece (save de uma versão mais nova, ou
+   * estragado). Não contam para nada, mas ficam guardadas: sanear nunca apaga o que a pessoa fez.
+   */
+  lost?: string[];
   /** Data do último jogo (ms). */
   updated: number;
 }
@@ -67,11 +72,35 @@ const TOTAL_LEVELS = LEVELS.filter((l) => !l.secret).length;
  */
 const memory = new Map<string, string>();
 const failed = new Set<string>();
-function read(key: string): string | null {
+
+/**
+ * TEC-03: textos já lidos do navegador, para não ir ao localStorage dezenas de vezes por abate.
+ * Saem quando outra aba grava (evento `storage`) e quando a página volta a aparecer (parada em
+ * segundo plano, ela pode ter perdido o evento). Sem esse evento (testes no Node), nada é guardado.
+ */
+const texts = new Map<string, string>();
+const watching = ((): boolean => {
+  try {
+    if (typeof StorageEvent === 'undefined') return false;
+    window.addEventListener('storage', (e) => (e.key === null ? texts.clear() : texts.delete(e.key)));
+    for (const ev of ['pageshow', 'focus']) window.addEventListener(ev, () => texts.clear());
+    document.addEventListener('visibilitychange', () => texts.clear());
+    return true;
+  } catch {
+    return false;
+  }
+})();
+
+/** Lê uma chave. `fresh`: direto do navegador (antes de gravar por cima). */
+function read(key: string, fresh = false): string | null {
   if (failed.has(key)) return memory.get(key) ?? null;
   try {
-    const v = window.localStorage.getItem(key);
-    if (v !== null) return v;
+    const known = fresh ? undefined : texts.get(key);
+    const v = known ?? window.localStorage.getItem(key);
+    if (v !== null) {
+      if (watching) texts.set(key, v);
+      return v;
+    }
   } catch {
     /* sem armazenamento */
   }
@@ -80,10 +109,12 @@ function read(key: string): string | null {
 function write(key: string, value: string | null): void {
   if (value === null) memory.delete(key);
   else memory.set(key, value);
+  texts.delete(key);
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
     failed.delete(key);
+    if (watching && value !== null) texts.set(key, value);
   } catch (e) {
     failed.add(key);
     // Vale só nesta sessão; avisa (sem espaço ou navegador bloqueando).
@@ -96,7 +127,11 @@ function write(key: string, value: string | null): void {
  * que um save 1 apagado volte do save antigo.
  */
 const MIGRATED = 'skullshift.migrated.v1';
+let migrated = false;
 function migrate(): void {
+  // Uma vez por sessão basta: esta versão nunca grava nas chaves antigas.
+  if (migrated) return;
+  migrated = watching;
   if (read(MIGRATED) !== null) return;
   const old = read('skullshift.progress.v1');
   if (old === null) return;
@@ -135,16 +170,50 @@ const tierMap = (v: unknown): Record<string, number> => {
   return out;
 };
 
+/**
+ * Quantia (ouro, XP, voltas): inteiro de 0 a um bilhão menos 1; infinito, negativo ou texto viram 0.
+ * Fração arredonda para cima: sanear nunca tira de quem joga.
+ */
+const MAX_AMOUNT = 999_999_999;
+const amount = (v: unknown): number => {
+  const n = Number(v);
+  return Number.isFinite(n) ? Math.min(MAX_AMOUNT, Math.max(0, Math.ceil(n))) : 0;
+};
+/** Níveis do Ferreiro: inteiros de 0 a 99. */
+const smithMap = (v: unknown): Record<string, number> => {
+  const out = nums(v);
+  for (const k of Object.keys(out)) out[k] = Math.min(99, Math.max(0, Math.floor(out[k])));
+  return out;
+};
+
+/** Ids das fases principais e das secretas (refeito se a lista crescer: dungeon, Oficina, coop). */
+let known = { n: -1, main: new Set<string>(), secret: new Set<string>() };
+function levelIds(): typeof known {
+  if (known.n !== LEVELS.length)
+    known = { n: LEVELS.length, main: new Set(LEVELS.filter((l) => !l.secret).map((l) => l.id)), secret: new Set(LEVELS.filter((l) => l.secret).map((l) => l.id)) };
+  return known;
+}
+
+/** O save n, lido na hora do navegador (objeto novo: mudar nele não muda o save). */
 export function loadSlot(n: number): SaveData | null {
   migrate();
-  const raw = read(saveKey(n));
-  if (!raw) return null;
+  const raw = read(saveKey(n), true);
+  return raw ? parseSave(raw) : null;
+}
+
+/** Texto gravado → save saneado (null se não der para ler). */
+function parseSave(raw: string): SaveData | null {
   try {
     const d = JSON.parse(raw) as Partial<SaveData> | null;
     if (!plain(d)) return null;
     const completed = Math.max(0, Math.min(LEVELS.filter((l) => !l.secret).length, Number(d.completed) || 0));
     // Saves antigos (antes das áreas): as N primeiras fases da lista contam como concluídas.
-    const done = Array.isArray(d.done) ? strs(d.done) : LEVELS.filter((l) => !l.secret).slice(0, completed).map((l) => l.id);
+    const listed = Array.isArray(d.done) ? strs(d.done) : LEVELS.filter((l) => !l.secret).slice(0, completed).map((l) => l.id);
+    // TEC-04: cada id vai para a sua lista; o que esta versão não conhece fica à parte, sem contar.
+    const ids = levelIds();
+    const all = [...new Set([...listed, ...strs(d.secretDone), ...strs(d.lost)])];
+    const done = all.filter((id) => ids.main.has(id));
+    const lost = all.filter((id) => !ids.main.has(id) && !ids.secret.has(id));
     return {
       completed: done.length,
       done,
@@ -152,20 +221,21 @@ export function loadSlot(n: number): SaveData | null {
       seen: strs(d.seen),
       gifts: giftMap(d.gifts),
       secrets: strs(d.secrets),
-      secretDone: strs(d.secretDone),
+      secretDone: all.filter((id) => ids.secret.has(id)),
       pact: d.pact === 'bat' || d.pact === 'bee' ? d.pact : undefined,
       ending: d.ending === 'free' || d.ending === 'home' || d.ending === 'chosen' ? d.ending : undefined,
       reserve: typeof d.reserve === 'string' ? d.reserve : undefined,
-      coins: Math.max(0, Number(d.coins) || 0),
+      coins: amount(d.coins),
       upgrades: strs(d.upgrades),
       stats: nums(d.stats),
       ach: strs(d.ach),
-      xp: Math.max(0, Number(d.xp) || 0),
+      xp: amount(d.xp),
       dungeons: strs(d.dungeons),
-      smith: nums(d.smith),
-      ngPlus: Math.max(0, Number(d.ngPlus) || 0),
+      smith: smithMap(d.smith),
+      ngPlus: amount(d.ngPlus),
       kept: strs(d.kept),
       tiers: plain(d.tiers) ? tierMap(d.tiers) : undefined,
+      lost: lost.length ? lost : undefined,
       updated: Number(d.updated) || 0,
     };
   } catch {
@@ -175,6 +245,8 @@ export function loadSlot(n: number): SaveData | null {
 
 function saveSlot(n: number, d: SaveData): void {
   write(saveKey(n), JSON.stringify({ ...d, updated: Date.now() }));
+  // O objeto em memória foi mudado por quem gravou: a próxima leitura refaz a partir do texto.
+  cache = undefined;
 }
 
 export function deleteSlot(n: number): void {
@@ -197,10 +269,26 @@ export function currentSlot(): number {
   return n >= 1 && n <= SLOT_COUNT ? n : 1;
 }
 
-/** Save em uso (cria um vazio se ainda não houver). */
-function current(): SaveData {
-  if (free) return freeSave;
-  return loadSlot(currentSlot()) ?? { completed: 0, difficulty: 'normal', seen: [], tiers: {}, updated: Date.now() };
+/** O último save analisado e o texto de que saiu: o mesmo texto não é analisado de novo. */
+let cache: { raw: string; data: SaveData } | undefined;
+function cached(fresh: boolean): SaveData {
+  migrate();
+  const raw = read(saveKey(currentSlot()), fresh);
+  if (raw && cache?.raw === raw) return cache.data;
+  const data = raw ? parseSave(raw) : null;
+  if (!raw || !data) return { completed: 0, difficulty: 'normal', seen: [], tiers: {}, updated: Date.now() };
+  cache = { raw, data };
+  return data;
+}
+
+/** Save em uso, só para consultar (um vazio se ainda não houver). Não mude o objeto: use `edit`. */
+function current(): Readonly<SaveData> {
+  return free ? freeSave : cached(false);
+}
+
+/** Save em uso para mudar e gravar: confere o navegador antes, para não apagar o que outra aba gravou. */
+function edit(): SaveData {
+  return free ? freeSave : cached(true);
 }
 
 // ---------- modo livre ----------
@@ -238,7 +326,7 @@ export const MAIN_COUNT = LEVELS.filter((l) => !l.secret).length;
 export function completeLevel(index: number): void {
   const lv = LEVELS[index];
   if (free || !lv) return;
-  const d = current();
+  const d = edit();
   if (lv?.secret) d.secretDone = [...new Set([...(d.secretDone ?? []), lv.id])];
   else {
     d.done = [...new Set([...(d.done ?? []), lv.id])];
@@ -264,7 +352,7 @@ export function savedTiers(): Record<string, number> | undefined {
 /** Grava o tier de várias áreas de uma vez (as que já têm tier não mudam). No modo livre, nada. */
 export function saveTiers(add: Record<string, number>): void {
   if (free) return;
-  const d = current();
+  const d = edit();
   const t = { ...(d.tiers ?? {}) };
   for (const [k, v] of Object.entries(add)) if (t[k] === undefined) t[k] = v;
   d.tiers = t;
@@ -273,11 +361,11 @@ export function saveTiers(add: Record<string, number>): void {
 
 /** Presentes já pegos nesta fase. */
 export function giftsOf(levelId: string): number[] {
-  return current().gifts?.[levelId] ?? [];
+  return [...(current().gifts?.[levelId] ?? [])];
 }
 
 export function markGift(levelId: string, i: number): void {
-  const d = current();
+  const d = edit();
   const g = { ...(d.gifts ?? {}) };
   g[levelId] = [...new Set([...(g[levelId] ?? []), i])];
   d.gifts = g;
@@ -290,7 +378,7 @@ export function hasSecret(id: string): boolean {
 }
 
 export function findSecret(id: string): void {
-  const d = current();
+  const d = edit();
   if ((d.secrets ?? []).includes(id)) return;
   d.secrets = [...(d.secrets ?? []), id];
   if (!free) saveSlot(currentSlot(), d);
@@ -317,7 +405,7 @@ export function wasDone(id: string): boolean {
  */
 export function startNewGamePlus(): void {
   if (free) return;
-  const d = current();
+  const d = edit();
   saveSlot(currentSlot(), {
     ...d,
     kept: [...new Set([...(d.kept ?? []), ...(d.done ?? [])])],
@@ -339,7 +427,7 @@ export function getEnding(): 'free' | 'home' | 'chosen' | undefined {
 }
 
 export function setEnding(e: 'free' | 'home' | 'chosen'): void {
-  const d = current();
+  const d = edit();
   d.ending = e;
   if (!free) saveSlot(currentSlot(), d);
 }
@@ -353,17 +441,17 @@ export function getCoins(): number {
 
 /** Soma (ou gasta, se negativo) ouro. No modo livre vale só enquanto a página está aberta. */
 export function addCoins(n: number): void {
-  const d = current();
-  d.coins = Math.max(0, (d.coins ?? 0) + n);
+  const d = edit();
+  d.coins = amount((d.coins ?? 0) + (Number.isFinite(n) ? n : 0));
   if (!free) saveSlot(currentSlot(), d);
 }
 
 export function ownedUpgrades(): string[] {
-  return current().upgrades ?? [];
+  return [...(current().upgrades ?? [])];
 }
 
 export function saveUpgrade(id: string): void {
-  const d = current();
+  const d = edit();
   d.upgrades = [...new Set([...(d.upgrades ?? []), id])];
   if (!free) saveSlot(currentSlot(), d);
 }
@@ -375,7 +463,7 @@ export function getStat(k: string): number {
 /** Soma um contador (não salva no modo livre). */
 export function addStat(k: string, n = 1): void {
   if (free) return;
-  const d = current();
+  const d = edit();
   d.stats = { ...(d.stats ?? {}), [k]: (d.stats?.[k] ?? 0) + n };
   saveSlot(currentSlot(), d);
 }
@@ -383,7 +471,7 @@ export function addStat(k: string, n = 1): void {
 /** Apaga os contadores cujo nome passa no filtro (não mexe em nada no modo livre). */
 export function dropStats(drop: (k: string) => boolean): void {
   if (free) return;
-  const d = current();
+  const d = edit();
   const keys = Object.keys(d.stats ?? {}).filter(drop);
   if (!keys.length) return;
   const stats = { ...(d.stats ?? {}) };
@@ -399,7 +487,7 @@ export function hasAch(id: string): boolean {
 /** Marca a conquista; devolve true se é nova. */
 export function unlockAch(id: string): boolean {
   if (free || hasAch(id)) return false;
-  const d = current();
+  const d = edit();
   d.ach = [...(d.ach ?? []), id];
   saveSlot(currentSlot(), d);
   return true;
@@ -410,7 +498,7 @@ export function getReserve(): string | undefined {
 }
 
 export function setReserve(item: string | undefined): void {
-  const d = current();
+  const d = edit();
   d.reserve = item;
   if (!free) saveSlot(currentSlot(), d);
 }
@@ -420,7 +508,7 @@ export function hasPact(): boolean {
 }
 
 export function setPact(p: 'bat' | 'bee'): void {
-  const d = current();
+  const d = edit();
   d.pact = p;
   if (!free) saveSlot(currentSlot(), d);
 }
@@ -431,14 +519,14 @@ export function hasSeen(key: string): boolean {
 }
 
 export function unmarkSeen(key: string): void {
-  const d = current();
+  const d = edit();
   if (!d.seen.includes(key)) return;
   d.seen = d.seen.filter((k) => k !== key);
   if (!free) saveSlot(currentSlot(), d);
 }
 
 export function markSeen(key: string): void {
-  const d = current();
+  const d = edit();
   if (d.seen.includes(key)) return;
   d.seen.push(key);
   if (!free) saveSlot(currentSlot(), d);
@@ -455,9 +543,9 @@ export function getDifficulty(): Difficulty {
  */
 export function deathLimit(level: number, d: Difficulty = getDifficulty()): number {
   if (level === 0 || free) return Infinity;
-  // Vela Extra (Empório): uma vida a mais.
+  // Vela Extra e Vela Dupla (Empório): uma vida a mais cada.
   // Fácil: 10 vidas · Padrão: 6 · Difícil: 3.
-  return (d === 'hard' ? 3 : d === 'easy' ? 10 : 6) + (current().upgrades?.includes('candle') ? 1 : 0);
+  return (d === 'hard' ? 3 : d === 'easy' ? 10 : 6) + ['candle', 'candle2'].filter((id) => current().upgrades?.includes(id)).length;
 }
 
 // ---------- nível e experiência ----------
@@ -484,6 +572,11 @@ export function getLevel(): number {
   return levelOf(getXp());
 }
 
+/** Ouro da história com o bônus do Novo Jogo+ (×1,5, para cima). */
+export function storyGold(n: number): number {
+  return ngPlus() ? Math.ceil(n * 1.5) : n;
+}
+
 /** Progresso dentro do nível atual (0..1) e quanto falta para o próximo. */
 export function levelProgress(xp = getXp()): { level: number; into: number; need: number; frac: number } {
   const level = levelOf(xp);
@@ -495,9 +588,9 @@ export function levelProgress(xp = getXp()): { level: number; into: number; need
 
 /** Soma XP; devolve quantos níveis subiu (0 se nenhum). No modo livre vale só na sessão. */
 export function addXp(n: number): number {
-  const d = current();
+  const d = edit();
   const before = levelOf(d.xp ?? 0);
-  d.xp = Math.max(0, (d.xp ?? 0) + Math.round(n));
+  d.xp = amount((d.xp ?? 0) + (Number.isFinite(n) ? Math.round(n) : 0));
   if (!free) saveSlot(currentSlot(), d);
   return levelOf(d.xp) - before;
 }
@@ -509,7 +602,7 @@ export function isDungeonDone(area: string): boolean {
 }
 
 export function markDungeonDone(area: string): void {
-  const d = current();
+  const d = edit();
   d.dungeons = [...new Set([...(d.dungeons ?? []), area])];
   if (!free) saveSlot(currentSlot(), d);
 }
@@ -522,7 +615,7 @@ export function smithLevel(id: string): number {
 
 /** Compra o próximo nível (se tiver ouro); devolve true se comprou. */
 export function buySmith(id: string, cost: number): boolean {
-  const d = current();
+  const d = edit();
   if ((d.coins ?? 0) < cost) return false;
   d.coins = (d.coins ?? 0) - cost;
   d.smith = { ...(d.smith ?? {}), [id]: (d.smith?.[id] ?? 0) + 1 };

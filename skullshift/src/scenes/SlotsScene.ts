@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, VIEW, W, wantsTouchControls } from '../config';
 import { CHAPTERS } from '../data/lore';
@@ -144,7 +145,7 @@ export function storyView(scene: Phaser.Scene, x: number, y: number, w: number, 
   else {
     const hx = o.walk ? -pw * 0.14 : 0;
     c.add(scene.add.ellipse(hx, feet - S, 44 * S, 9 * S, NAVY, 0.25));
-    const hero = scene.add.sprite(hx, feet, o.walk ? 'skull_run' : 'skull_idle').setScale(S);
+    const hero = dress(scene.add.sprite(hx, feet, o.walk ? 'skull_run' : 'skull_idle')).setScale(S);
     hero.setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame);
     if (move) hero.play('skull_run');
     c.add(hero);

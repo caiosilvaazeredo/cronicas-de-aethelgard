@@ -4,6 +4,9 @@ import { STEP_MS } from './stepper';
 import { cleanName } from '../game/names';
 import { COOP_LEVEL_IDS, type CoopLevelId } from '../data/coop';
 import type { CoopDifficulty } from '../game/coop';
+import { commitOf, isCommit, isNonce, MatchGuard, newNonce, rulesHash, seedFrom, Signer, type GuardMsg } from './anticheat';
+import type { MatchEvidence } from './evidence';
+import { GAME_BUILD } from './version';
 
 /**
  * O que acontece em volta da partida online, pela conexão direta: os dois se apresentam, quem
@@ -13,12 +16,15 @@ import type { CoopDifficulty } from '../game/coop';
  * Mensagens de controle têm o campo 't'; os pacotes do jogo (lockstep) não têm, e vão para a sessão.
  */
 type Ctrl =
-  | { t: 'hello'; name: string; v?: number; coopDone?: string[] }
+  | { t: 'hello'; name: string; v?: number; coopDone?: string[]; rules?: number }
+  | { t: 'key'; k: string }
+  | GuardMsg
   | { t: 'ping'; id: number }
   | { t: 'pong'; id: number }
-  | ({ t: 'start'; level: number; seed: number; delay: number; sig?: number } & StartMode)
+  | ({ t: 'start'; level: number; seed: number; delay: number; sig?: number; c?: string } & StartMode)
   | ({ t: 'room'; level?: number; sig?: number } & StartMode)
-  | { t: 'go'; seed: number }
+  | { t: 'go'; seed: number; n?: string }
+  | { t: 'seed'; n: string }
   | { t: 'nope'; why: 'level'; seed?: number; sig?: number; edit?: boolean }
   | { t: 'done'; f: number }
   | { t: 'desync'; f: number; d: string }
@@ -31,9 +37,10 @@ type Ctrl =
  * Versão do protocolo de controle (vai no 'hello'). 2: quem entra confirma o 'start' ('go', ou 'nope' se a fase
  * estiver diferente) e quem criou só começa depois da confirmação. Sem o campo (peer antigo), quem criou
  * começa na hora, como antes. 3: coop v1.3. 4: as regras do coop mudaram de novo
- * (as mensagens de controle são as mesmas do 3).
+ * (as mensagens de controle são as mesmas do 3). 5: golpe, contra e defesa mudaram no Versus e no coop (qualidade R6);
+ * semente combinada (AC-09), regras no 'hello' (AC-10), selos e resultado conferido (AC-06).
  */
-export const PROTO = 4;
+export const PROTO = 5;
 
 /**
  * Aviso (sala e fim do coop) quando a fase escolhida não é igual nos dois aparelhos (V6). Passa por tr() na tela. Sem
@@ -217,8 +224,19 @@ export class OnlineMatch {
   private startCbs: Array<(m: StartedMatch) => void> = [];
   /** Versão do protocolo do outro lado (do 'hello'; 0 = antigo). */
   private peerProto = 0;
-  /** Quem criou: 'start' mandado, esperando o 'go' de quem entrou (protocolo 2). */
-  private pending: StartedMatch | null = null;
+  /** Quem criou: 'start' mandado, esperando o 'go' de quem entrou (protocolo 2). `nonce`: o número secreto da semente (AC-09). */
+  private pending: (StartedMatch & { nonce?: string }) | null = null;
+  /** Quem entrou: respondeu o 'start' e espera quem criou mostrar o número que prometeu (AC-09). */
+  private reveal: { m: StartedMatch; c: string; nonce: string } | null = null;
+  /** A vigia da partida de agora (anticheat.ts). Nasce em cada começo; fica até a próxima. */
+  guard: MatchGuard | null = null;
+  /** Chave descartável desta sala (assina os resumos) e a do outro. A do outro só prova algo se a sala a guardou. */
+  readonly signer = new Signer();
+  peerKey = '';
+  /** Regras do outro (RULES_HASH, do 'hello'). Com as dos dois, a semente tem de ser combinada. */
+  private peerRules: number | undefined;
+  /** Id da fase, para a prova (online.ts liga com LEVELS). */
+  levelIdOf: ((s: { level: number } & StartMode) => string) | null = null;
   /** Assinatura da fase (online.ts liga com LEVELS); sem ela, ninguém confere. */
   sigOf: LevelSig | null = null;
   /** Quem criou: assinatura da última escolha mandada na sala. */
@@ -271,7 +289,9 @@ export class OnlineMatch {
     link.onClose(() => this.peerGone('drop'));
     link.onUnstable?.((u) => (this.unstable = u));
     const done = saneCoopDone(o.coopDone);
-    this.send({ t: 'hello', name, v: PROTO, ...(done.length ? { coopDone: done } : {}) });
+    const rules = rulesHash();
+    this.send({ t: 'hello', name, v: PROTO, ...(done.length ? { coopDone: done } : {}), ...(rules !== undefined ? { rules } : {}) });
+    void this.signer.pub.then((k) => k && !this.gone && this.send({ t: 'key', k }));
     const every = o.pingEveryMs ?? PING_EVERY_MS;
     if (every > 0) {
       this.pingTimer = setInterval(() => void this.pingOnce(), every);
@@ -309,15 +329,15 @@ export class OnlineMatch {
 
   private receive(d: string): void {
     // Pacote gigante não é do jogo: nem chega a ser lido.
-    if (typeof d !== 'string' || d.length > MAX_MSG) return;
+    if (typeof d !== 'string' || d.length > MAX_MSG) return this.guard?.bad('mensagem grande demais');
     let m: Ctrl | { t?: undefined };
     try {
       m = JSON.parse(d);
     } catch {
-      return;
+      return this.guard?.bad('mensagem ilegível');
     }
     // 'null', números e listas também são JSON válido; não são mensagem de ninguém.
-    if (!m || typeof m !== 'object' || Array.isArray(m)) return;
+    if (!m || typeof m !== 'object' || Array.isArray(m)) return this.guard?.bad('mensagem ilegível');
     if (!m.t) return this.gameSubs.forEach((s) => s(d));
     switch (m.t) {
       case 'hello':
@@ -327,6 +347,14 @@ export class OnlineMatch {
         this.peerName = sanePeerName(m.name);
         this.peerProto = typeof m.v === 'number' && Number.isInteger(m.v) && m.v > 0 ? m.v : 0;
         this.peerCoopDone = saneCoopDone(m.coopDone);
+        this.peerRules = typeof m.rules === 'number' ? m.rules >>> 0 : undefined;
+        // Regras diferentes (AC-10): avisa antes de começar, em vez de anular no meio.
+        if (rulesHash() !== undefined && this.peerRules !== rulesHash()) {
+          this.send({ t: 'bye', why: 'version' });
+          this.peerGone('version');
+          setTimeout(() => this.link.close(), 50);
+          break;
+        }
         this.helloCbs.slice().forEach((c) => c());
         // O convidado acabou de entrar: recebe a escolha atual da sala.
         if (this.seat === 0 && this.room && this.phase === 'lobby') this.sendRoomMsg(this.room);
@@ -352,7 +380,8 @@ export class OnlineMatch {
       case 'start': {
         // Só quem criou a sala começa; e uma fase ou atraso estragado travaria a partida.
         // No meio da partida, só vale como revanche que os dois pediram.
-        const can = this.seat === 1 && (this.phase === 'lobby' || (this.wantRematch && this.peerWantsRematch));
+        // Já respondeu um: quem criou tem de mostrar o número dele; não começa outro até gostar da semente (AC-09).
+        const can = this.seat === 1 && !this.reveal && (this.phase === 'lobby' || (this.wantRematch && this.peerWantsRematch));
         const s = can ? saneStart(m) : null;
         if (!s) break;
         const mode = saneMode(m);
@@ -371,15 +400,48 @@ export class OnlineMatch {
           this.setMismatch(true);
           break;
         }
+        const sm: StartedMatch = { seat: this.seat, ...s, loadouts: [[], []], ...mode };
+        if (isCommit(m.c)) {
+          const nonce = newNonce();
+          this.reveal = { m: sm, c: m.c, nonce };
+          this.send({ t: 'go', seed: s.seed, n: nonce });
+          break;
+        }
+        // Sem compromisso só começa com um jogo que não conhece as regras (testes de rede): senão, a semente foi escolhida.
+        if (rulesHash() !== undefined) break;
         this.send({ t: 'go', seed: s.seed });
-        this.begin({ seat: this.seat, ...s, loadouts: [[], []], ...mode });
+        this.begin(sm);
         break;
       }
+      case 'seed': {
+        const r = this.reveal;
+        if (!r) break;
+        this.reveal = null;
+        if (!isNonce(m.n) || commitOf(m.n) !== r.c) {
+          // O número não é o prometido: a semente foi escolhida. Não começa.
+          this.leave();
+          this.leftReason = 'bye';
+          [...this.leftCbs, ...this.sessionLeftCbs].forEach((c) => c());
+          break;
+        }
+        this.begin({ ...r.m, seed: seedFrom(m.n, r.nonce) }, [m.n, r.nonce]);
+        break;
+      }
+      case 'key':
+        if (!this.peerKey && typeof m.k === 'string' && m.k.length <= 200) this.peerKey = m.k;
+        break;
+      case 'seal':
+      case 'result':
+        this.guard?.receive(m);
+        break;
       case 'go':
         if (this.seat === 0 && this.pending && m.seed === this.pending.seed) {
-          const p = this.pending;
+          const { nonce, ...p } = this.pending;
+          if (nonce && !isNonce(m.n)) break;
           this.pending = null;
-          this.begin(p);
+          if (!nonce) return this.begin(p);
+          this.send({ t: 'seed', n: nonce });
+          this.begin({ ...p, seed: seedFrom(nonce, m.n!) }, [nonce, m.n!]);
         }
         break;
       case 'nope': {
@@ -424,6 +486,8 @@ export class OnlineMatch {
       case 'bye':
         this.peerGone(m.why === 'version' ? 'version' : 'bye');
         break;
+      default:
+        this.guard?.bad('mensagem desconhecida');
     }
   }
 
@@ -556,10 +620,13 @@ export class OnlineMatch {
     const seed = (Math.floor(Math.random() * 4294967296) ^ Date.now()) >>> 0;
     // Um hash por partida (a fase inteira em JSON), só aqui e na escolha da sala.
     const sig = this.sigOf?.({ level, ...extra });
-    this.send({ t: 'start', level, seed, delay, ...extra, ...(sig !== undefined ? { sig } : {}) });
+    // AC-09: aqui a semente é só o nome do pedido. A de verdade sai dos números dos dois: o daqui vai escondido (`c`),
+    // o do outro volta no 'go', e só então este aparece ('seed').
+    const nonce = this.peerProto >= 5 ? newNonce() : undefined;
+    this.send({ t: 'start', level, seed, delay, ...extra, ...(sig !== undefined ? { sig } : {}), ...(nonce ? { c: commitOf(nonce) } : {}) });
     const m: StartedMatch = { seat: 0, seed, level, delay, loadouts: [[], []], ...extra };
     this.setMismatch(false);
-    if (this.peerProto >= 2) this.pending = m;
+    if (this.peerProto >= 2) this.pending = { ...m, ...(nonce ? { nonce } : {}) };
     else this.begin(m);
   }
 
@@ -640,7 +707,24 @@ export class OnlineMatch {
     };
   }
 
-  private begin(m: StartedMatch): void {
+  private begin(m: StartedMatch, nonces?: [string, string]): void {
+    const coop = m.mode === 'coop' ? m.coop : undefined;
+    const where = { level: m.level, ...(coop ? { mode: 'coop' as const, coop } : {}) };
+    const sig = this.sigOf?.(where);
+    const rules = rulesHash();
+    this.guard = new MatchGuard({
+      seat: this.seat,
+      build: GAME_BUILD,
+      proto: PROTO,
+      mode: coop ? 'coop' : 'versus',
+      level: this.levelIdOf?.(where) ?? coop?.level ?? String(m.level),
+      seed: m.seed,
+      setup: { delay: m.delay, loadouts: m.loadouts, ...(coop ? { diff: coop.diff } : {}), ...(sig !== undefined ? { sig } : {}), ...(rules !== undefined ? { rules } : {}) },
+      ...(nonces ? { nonces } : {}),
+      signer: this.signer,
+      send: (g) => !this.gone && this.send(g),
+      peerKey: () => this.peerKey,
+    });
     this.lastMode = m.mode === 'coop' && m.coop ? { mode: 'coop', coop: m.coop } : {};
     this.phase = 'playing';
     this.wantRematch = false;
@@ -688,6 +772,14 @@ export class OnlineMatch {
     };
   }
 
+  /**
+   * A prova da partida de agora (ou da última desta sala), para a denúncia: ver evidence.ts. null antes da primeira.
+   * Não muda nada na partida; pode chamar quantas vezes quiser.
+   */
+  evidence(): MatchEvidence | null {
+    return this.guard?.evidence() ?? null;
+  }
+
   get peerLeft(): boolean {
     return this.gone;
   }
@@ -718,6 +810,8 @@ export class OnlineMatch {
     this.gone = true;
     this.stopTimers();
     this.leftReason = why;
+    // No coop, sair depois de a fase acabar não é sair no meio.
+    if (this.phase === 'playing' && why !== 'version' && this.myDoneFrame === undefined && this.peerDoneFrame === undefined) this.guard?.left(why);
     [...this.leftCbs, ...this.sessionLeftCbs].forEach((c) => c());
   }
 }

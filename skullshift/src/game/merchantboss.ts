@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, FONT } from '../config';
-import { Boss, type BossHost } from './boss';
+import { Boss, highY, type BossHost } from './boss';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
@@ -90,7 +90,7 @@ export class MerchantBoss extends Boss {
       this.faceToPlayer();
       this.exclaim();
       this.play('thief_run');
-      await this.wait(this.phase2 ? 260 : 380);
+      await this.wait(this.phase2 ? 320 : 400);
       if (!this.ok(t)) return;
       this.replay('thief_attack');
       sfx('attack');
@@ -110,11 +110,14 @@ export class MerchantBoss extends Boss {
     for (let v = 0; v < volleys && this.ok(t); v++) {
       this.faceToPlayer();
       this.replay('thief_attack');
-      await this.wait(240);
-      if (!this.ok(t)) return;
+      // A linha mostra a altura das adagas antes de elas saírem.
       const low = (v + (Math.random() < 0.5 ? 0 : 1)) % 2 === 0;
-      const y = low ? this.host.floor - 24 : this.host.floor - 86;
+      const y = low ? this.host.floor - 20 : highY(this.host.floor, 14);
       const dir = this.facing;
+      const ms = this.phase2 ? 340 : 400;
+      this.warnLine(this.x + dir * 30, dir > 0 ? this.host.x1 : this.host.x0, y, ms, 14);
+      await this.wait(ms);
+      if (!this.ok(t)) return;
       for (let k = 0; k < 2; k++) {
         const img = s.add.image(this.x + dir * 30, y, 'mk_dagger').setFlipX(dir < 0).setDepth(DEPTH.projectiles);
         const speed = 700 + k * 120;
@@ -152,7 +155,8 @@ export class MerchantBoss extends Boss {
     const tx = Phaser.Math.Clamp(p.x - side * 110, this.host.x0 + 60, this.host.x1 - 60);
     // Fumaça no lugar onde ele vai surgir: dá tempo de reagir.
     this.dust(tx, this.host.floor, 1.4);
-    await this.wait(this.phase2 ? 260 : 360);
+    this.warnMark(tx, 360);
+    await this.wait(this.phase2 ? 320 : 380);
     if (!this.ok(t)) return this.reveal();
     this.x = tx;
     this.reveal();
@@ -228,8 +232,10 @@ export class MerchantBoss extends Boss {
     this.note('♪');
     sfx('select');
     for (let i = 0; i < 2 && this.ok(t); i++) {
-      await this.wait(300);
-      const x = i ? this.host.x0 + 80 : this.host.x1 - 80;
+      const x = i ? this.host.x0 + 200 : this.host.x1 - 80;
+      this.warnMark(x, 500);
+      await this.wait(450);
+      if (!this.ok(t)) return;
       this.gang.push(this.host.spawnEnemy('thief_shadow' as CharId, x, this.host.floor));
     }
     this.play('thief_idle');

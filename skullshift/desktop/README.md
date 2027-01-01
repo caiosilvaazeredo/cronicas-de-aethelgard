@@ -32,6 +32,8 @@ A saída fica em `desktop/dist/`. Suba a pasta de cada sistema como um depot no 
 | Abrir o jogo com conquistas já no save | repassa todas uma vez por sessão |
 | Nome do jogador "STEAM" na tela de controles | `localplayer.getName()` |
 | Ajustes → Tela → Resolução da janela | redimensiona a janela (fora da tela cheia) |
+| Ajustes → Tela → Modo de exibição / Monitor | janela, sem borda ou tela cheia no monitor escolhido; volta sozinha em 15 s sem resposta |
+| Ajustes → Tela → Sincronia vertical | guardada em `janela.json` (pasta de dados do programa) e aplicada ao abrir, como a janela sem borda |
 | Botão "✕ SAIR" no menu inicial | fecha o app |
 | F11 | tela cheia |
 | Shift+Tab | overlay da Steam |

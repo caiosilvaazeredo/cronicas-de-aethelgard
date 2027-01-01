@@ -955,7 +955,7 @@ export const CHAPTER_BY_ID: Record<string, Chapter> = {
     blurb: 'O Rei Goblin da Tocha guarda o fragmento no meio do ouro.',
     lines: [
       S('O Rei Goblin. Capuz preto e tocha vermelha.'),
-      X('Ele bate a tocha no chão e solta ondas de fogo: pula. E corre de um lado ao outro.'),
+      X('Ele bate a tocha no chão e solta ondas de fogo: pula. E corre de um lado ao outro: pulo duplo por cima.'),
       S('Hex, quando o último rei cair, o que acontece com este mundo?'),
       X('Nada que tu vás ver, Ossian. Tu estarás em casa.'),
     ],
@@ -1555,8 +1555,8 @@ export const PROLOGUE_SCENES: Record<string, PrologueScene> = {
   },
   p_pradaria: {
     before: [X('Os Gnolls não chegam perto: jogam ossos de longe.')],
-    self: [X('O osso sobe e cai em arco. Bom para quem se esconde atrás de uma pedra.')],
-    ossian: [X('ATACAR joga o osso em arco. Mira um pouco antes do alvo.'), X('O osso que cai vira item: pega e joga de novo.'), S('Ótimo, agora eu tenho pulgas. Nem sabia que osso pegava pulga.')],
+    self: [X('O osso voa longe e cai só no fim. Bom para acertar sem chegar perto.')],
+    ossian: [X('ATACAR joga o osso. De muito longe ele cai antes: chega um pouco mais perto.'), X('O osso que cai vira item: pega e joga de novo.'), S('Ótimo, agora eu tenho pulgas. Nem sabia que osso pegava pulga.')],
   },
   p_lagoa: {
     before: [X('Os lagartos são os únicos que não temem a água.')],
@@ -1576,7 +1576,7 @@ export const PROLOGUE_SCENES: Record<string, PrologueScene> = {
   p_bosque: {
     before: [X('Os gnomos são pequenos, mas acertam de longe.')],
     self: [X('A bolota sobe alto e cai quicando.')],
-    ossian: [X('ATACAR atira a bolota em arco alto. Boa para acertar quem está lá em cima.'), S('Um gnomo de estilingue. Ainda assim, mais alto do que eu esperava.')],
+    ossian: [X('ATACAR atira a bolota bem longe. Boa para acertar sem chegar perto.'), S('Um gnomo de estilingue. Ainda assim, mais alto do que eu esperava.')],
   },
   p_minas: {
     before: [X('Nas minas, quem carrega fogo enxerga.')],

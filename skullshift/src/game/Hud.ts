@@ -1,3 +1,4 @@
+import { dress } from './ossianskin';
 import { CHARS } from './characters';
 import { variantTexture } from './variants';
 import Phaser from 'phaser';
@@ -5,7 +6,7 @@ import { DEPTH, FONT, H, PORTRAIT, W } from '../config';
 import { Px } from '../ui/pixelart';
 import { boxTr, tr } from '../i18n';
 import { hudCorner } from './speech';
-import { cssScale, fpx, legible, tapSize } from '../ui/fit';
+import { cssScale, fpx, legible, readable, tapSize } from '../ui/fit';
 
 /** bottom: deitado (como o mockup) · top: deitado com botões de toque · portrait: em pé. */
 export type HudStyle = 'bottom' | 'top' | 'portrait' | 'split';
@@ -100,7 +101,7 @@ export class Hud {
         .text(right ? ax - labelGap : ax + labelGap, solo ? y - soloLift : y, solo ? tr('OSSIAN') : p.name, {
           fontFamily: FONT,
           fontSize: solo ? `${soloFont}px` : fontSize,
-          color: '#' + p.color.toString(16).padStart(6, '0'),
+          color: readable(p.color),
           stroke: '#10223a',
           strokeThickness: solo ? 6 : 8,
         })
@@ -121,6 +122,11 @@ export class Hud {
     const gap = portrait || sp ? 44 : 30;
     const x0 = sp ? W - 70 - (screens - 1) * gap : W / 2 - ((screens - 1) * gap) / 2;
     const dotS = portrait || sp ? 4 : 3;
+    // Fundo escuro atrás da fileira: teia do teto e nuvem clara não apagam os pontos (em pé a faixa já é escura).
+    if (!portrait && !sp) {
+      const [px, pw] = [Math.round(x0) - 21, (screens - 1) * gap + 42];
+      scene.add.graphics().fillStyle(0x10223a, 0.6).fillRect(px, 11, pw, 30).fillRect(px + 3, 8, pw - 6, 3).fillRect(px + 3, 41, pw - 6, 3).setScrollFactor(0).setDepth(DEPTH.hud - 0.1);
+    }
     for (let i = 0; i < screens; i++) {
       const big = i === Math.floor(screens / 2);
       const img = scene.add
@@ -205,6 +211,12 @@ export class Hud {
       const made = scene.children.list.slice(before);
       scene.add.container(split.x, split.y, made).setRotation(split.rotation).setDepth(DEPTH.hud);
     }
+  }
+
+  /** Este jogador é o Ossian de quem está no aparelho: o retrato acompanha a roupa (só desenho). */
+  dressAs(player: number): void {
+    const a = this.slots[player]?.avatar;
+    if (a) dress(a);
   }
 
   /**

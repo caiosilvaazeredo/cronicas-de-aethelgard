@@ -12,6 +12,10 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const URL = process.env.URL || 'http://localhost:5173/?lang=pt-BR';
 const SECS = +(process.argv[2] || 45);
 const LEVEL = process.argv[3];
+/** GRAFICOS=1: uma aba em BAIXA com limite de 30 quadros, a outra em ULTRA (a qualidade não pode mudar a partida).
+ * A escala fica em 50% nas duas: sem placa de vídeo, a tela grande deixaria 3 quadros por segundo e pouca partida para comparar. */
+const GRAFICOS = process.env.GRAFICOS ? [[0, 1], [3, 0]] : undefined;
+/** MODO=coop: a mesma prova numa fase do coop. */
 /** DEBUG=1: compara o resumo a cada quadro e mostra os comandos aplicados perto da divergência. */
 const DEBUG = process.env.DEBUG ? 1 : undefined;
 
@@ -32,11 +36,15 @@ const DEBUG = process.env.DEBUG ? 1 : undefined;
   await Promise.all(
     pages.map((p, seat) =>
       p.evaluate(
-        async ({ seat, room, level, process_debug, process_delay, process_pacing }) => {
+        async ({ seat, room, level, process_debug, process_delay, process_pacing, grafico, modo }) => {
+          if (grafico) {
+            const q = await import('/src/game/quality.ts');
+            (await import('/src/game/settings.ts')).setSettings({ ...q.presetValues(grafico[0]), fpsCap: grafico[1], renderScale: 0, hires: false });
+          }
           const m = await import('/src/net/devtools.ts');
-          await m.startLocalMatch({ seat, room, seed: 12345, level: level === undefined ? undefined : +level, bot: true, debugEvery: process_debug, delay: +(process_delay || 4), pacing: process_pacing });
+          await m.startLocalMatch({ mode: modo, seat, room, seed: 12345, level: level === undefined ? undefined : +level, bot: true, debugEvery: process_debug, delay: +(process_delay || 4), pacing: process_pacing });
         },
-        { seat, room, level: LEVEL, process_debug: DEBUG, process_delay: process.env.DELAY, process_pacing: process.env.PACING !== '0' },
+        { seat, room, level: LEVEL, process_debug: DEBUG, process_delay: process.env.DELAY, process_pacing: process.env.PACING !== '0', grafico: GRAFICOS?.[seat], modo: process.env.MODO },
       ),
     ),
   );

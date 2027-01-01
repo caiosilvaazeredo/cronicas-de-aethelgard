@@ -1,3 +1,6 @@
+import { openBounty } from './BountyScene';
+import { dress } from '../game/ossianskin';
+import { BAR_TRACK, liftColor } from '../ui/barcolor';
 import { flyCoins, rollNumber } from '../ui/juice';
 import { boxTr, noTr, tr, trf } from '../i18n';
 import { say } from '../game/buttons';
@@ -6,6 +9,7 @@ import Phaser from 'phaser';
 import { bossMusicHp, setMusicIntensity } from '../game/music';
 import { currentOnline, leaveOnline, onlinePeerName } from '../net/online';
 import { pingBand } from '../net/match';
+import { lastEncounter } from '../net/report';
 import { RESERVE_LABEL } from '../game/controls';
 import { DEPTH, BODY_FONT, FONT, PORTRAIT, SPLIT, VIEW, W, wantsTouchControls } from '../config';
 import { Hud } from '../game/Hud';
@@ -16,7 +20,7 @@ import { TouchPad } from '../game/touch';
 import { PLAYER_TINT, pillButton } from '../ui/devices';
 import { hotkey, inputMode, PAD } from '../ui/hotkey';
 import { cssScale, fpx, legible, readMs, tapSize } from '../ui/fit';
-import { sfx } from '../game/settings';
+import { settings, sfx } from '../game/settings';
 import { getPact } from '../game/progress';
 import type { GameScene } from './GameScene';
 import { champion, statRows, type Series } from '../game/series';
@@ -58,6 +62,9 @@ interface UiMemo {
  * É recriada quando o celular gira: o estado vem do GameScene, de `memo` e do `keep` (turnKeep).
  */
 type HudLike = Pick<Hud, 'setChar' | 'setScreen' | 'setGo' | 'setVisible' | 'setReserve'> & Partial<Pick<Hud, 'livesSpot' | 'placeLives'>>;
+
+/** Nome do amigo nos avisos da partida; vazio com a opção de esconder o nome. */
+const peerShown = (): string => (settings().hideNames ? '' : onlinePeerName());
 
 export class UIScene extends Phaser.Scene {
   hud?: HudLike;
@@ -189,6 +196,7 @@ export class UIScene extends Phaser.Scene {
     const reserve = g.reserveOn ? { labels: ['', ''], drop: (i: number) => g.dropReserve(i) } : undefined;
     const h1 = new Hud(this, players, g.level.screenCount, 'split', { only: 0, x: 0, y: half, rotation: 0 }, reserve, false, coop);
     const h2 = new Hud(this, players, g.level.screenCount, 'split', { only: 1, x: W, y: half, rotation: Math.PI }, reserve, false, coop);
+    if (!coop) h1.dressAs(0);
     this.hud = {
       setChar: (pl, c) => (h1.setChar(pl, c), h2.setChar(pl, c)),
       setScreen: (n, c) => (h1.setScreen(n, c), h2.setScreen(n, c)),
@@ -224,6 +232,11 @@ export class UIScene extends Phaser.Scene {
     kb.on('keydown-ESC', () => this.togglePause());
     kb.on('keydown-P', () => this.togglePause());
     kb.on('keydown', (e: KeyboardEvent) => this.photo?.ready && this.photoKey(e.keyCode));
+    // Saiu da janela ou trocou de app: pausa sozinho (o online avisa o amigo e segue: net/online.ts).
+    const away = () => !this.photo && !this.g.net && this.g.scene.isActive() && this.openPause(false, true);
+    const evs = [Phaser.Core.Events.BLUR, Phaser.Core.Events.HIDDEN];
+    for (const e of evs) this.game.events.on(e, away);
+    this.events.once('shutdown', () => evs.forEach((e) => this.game.events.off(e, away)));
     const g = this.g;
     if (g.split) {
       this.createSplit();
@@ -267,6 +280,7 @@ export class UIScene extends Phaser.Scene {
       // R4-01: história (e livre) com 1 jogador: "OSSIAN" pequeno e as vidas junto do disco.
       g.mode === 'story' && g.players.length === 1,
     );
+    (this.hud as Hud).dressAs(g.skinSeat);
     g.reserves.forEach((k, i) => this.hud?.setReserve(i, k));
     this.hud.setScreen(g.screen, g.mode === 'versus' && g.leader >= 0 ? PLAYER_TINT[g.leader] : 0xfff7dc);
     this.addCoopHud(style);
@@ -589,9 +603,9 @@ export class UIScene extends Phaser.Scene {
 
   /**
    * Pausa: o jogo congela e abre o menu (continuar, configurações, reiniciar, sair).
-   * `confirmLeave`: online, a pergunta SIM/NÃO do SAIR DA PARTIDA (MP R3 V2 c), com NÃO em foco.
+   * `silent`: abriu sozinha (a janela perdeu o foco), sem som. `confirmLeave`: online, a pergunta SIM/NÃO do SAIR DA PARTIDA (MP R3 V2 c), com NÃO em foco.
    */
-  openPause(confirmLeave = false): void {
+  openPause(confirmLeave = false, silent = false): void {
     const g = this.g;
     if (this.pauseBox || g.ended) return;
     this.pauseConfirm = confirmLeave;
@@ -602,7 +616,7 @@ export class UIScene extends Phaser.Scene {
       // MP R3 V2 (d): o amigo vê a faixa "saiu da tela" enquanto o menu está aberto.
       else currentOnline()?.away(true);
       setMusicIntensity('calm');
-      sfx('select');
+      if (!silent) sfx('select');
     }
     const P = VIEW.portrait;
     const H = this.scale.height;
@@ -619,6 +633,7 @@ export class UIScene extends Phaser.Scene {
         },
       },
       { label: 'MODO FOTO', act: () => this.openPhoto() },
+      { label: 'ACHEI UMA FALHA', act: () => void openBounty(this, 'over') },
       { label: 'REINICIAR FASE', late: true, act: () => g.restartMatch() },
       { label: g.makerUid ? 'SAIR PARA A OFICINA' : story || coop ? 'SAIR PARA O MAPA' : 'SAIR PARA O MENU', late: true, act: () => (g.makerUid ? g.leaveMaker() : story ? g.scene.start('map', { devices: g.devices, level: g.levelIndex }) : coop ? g.scene.start('coop', { stage: 'map', devices: g.devices }) : g.scene.start('menu', { stage: 'modes' })) },
     ];
@@ -634,7 +649,7 @@ export class UIScene extends Phaser.Scene {
       );
     }
     // Online: sem reiniciar (os dois teriam que concordar); sair avisa o amigo, depois de um SIM (MP R3 V2 c).
-    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'SAIR DA PARTIDA', late: true, act: () => this.reopenPause(true) }];
+    if (g.net) this.pauseRows = [this.pauseRows[0], this.pauseRows[1], { label: 'DENUNCIAR / BLOQUEAR', late: true, act: () => this.openReport() }, { label: 'SAIR DA PARTIDA', late: true, act: () => this.reopenPause(true) }];
     if (g.net && confirmLeave)
       this.pauseRows = [
         { label: 'NÃO', act: () => this.reopenPause(false) },
@@ -696,6 +711,23 @@ export class UIScene extends Phaser.Scene {
     this.pauseSel = 0;
     this.prevPausePad = { u: true, d: true, a: true, b: true, s: true };
     this.selectPause(0);
+  }
+
+  /** Online: o painel de denunciar e bloquear (ReportScene), por cima desta tela. */
+  openReport(): void {
+    if (this.scene.isActive('report') || !lastEncounter()) return;
+    this.prevPausePad = { u: true, d: true, a: true, b: true, s: true };
+    this.scene.launch('report', { from: 'ui' });
+    this.scene.bringToTop('report');
+  }
+
+  /** O amigo saiu ou a partida foi anulada: o botão fica embaixo do aviso até a cena sair. */
+  reportButton(): void {
+    const P = VIEW.portrait;
+    const act = () => this.openReport();
+    hotkey(this, pillButton(this, W / 2, P ? PORTRAIT.hudH + PORTRAIT.worldH + 200 : 320, 'DENUNCIAR / BLOQUEAR', act, 320), 'D', PAD.X, act)
+      .setScale(P ? endButtons(1).sc : 1)
+      .setDepth(DEPTH.hud + 30);
   }
 
   private selectPause(i: number): void {
@@ -767,7 +799,7 @@ export class UIScene extends Phaser.Scene {
       const key = `${stage}|${online?.unstable ? 'u' : away ? 'a' : loading ? 'l' : ''}|${secs}`;
       if (key !== this.waitSay) {
         this.waitSay = key;
-        const who = onlinePeerName() || tr('o amigo');
+        const who = peerShown() || tr('o amigo');
         const text = away
           ? trf('{0} saiu da tela… esperando ({1})', who, `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`)
           : stage === 'ask'
@@ -789,12 +821,14 @@ export class UIScene extends Phaser.Scene {
   private pingShown = -1;
   private netPingTick(): void {
     const g = this.g;
-    const online = g?.net && !g.ended ? currentOnline() : null;
+    const online = g?.net && !g.ended && settings().showPing ? currentOnline() : null;
     if (!online || online.peerLeft) {
       this.pingText?.setVisible(false);
       return;
     }
     const ms = currentOnline()?.rttNow ?? 0;
+    // O jogo do outro está segurando o ritmo (AC-07): só um aviso, pode ser um aparelho lento.
+    const slow = !!g.net?.guard?.pace.slow;
     if (!this.pingText?.active) {
       this.pingText = noTr(
         this.add
@@ -805,9 +839,10 @@ export class UIScene extends Phaser.Scene {
       this.pingShown = -1;
     }
     this.pingText.setVisible(true);
-    if (ms === this.pingShown) return;
-    this.pingShown = ms;
-    this.pingText.setText(`● ${ms} ms`).setColor({ good: '#7be07b', ok: '#ffd84a', bad: '#ff6a5a' }[pingBand(ms)]);
+    const shown = slow ? -2 - ms : ms;
+    if (shown === this.pingShown) return;
+    this.pingShown = shown;
+    this.pingText.setText(`● ${ms} ms${slow ? ` · ${tr('o jogo do amigo está lento')}` : ''}`).setColor({ good: '#7be07b', ok: '#ffd84a', bad: '#ff6a5a' }[pingBand(ms)]);
   }
 
   private showWaitAsk(on: boolean): void {
@@ -1082,6 +1117,7 @@ export class UIScene extends Phaser.Scene {
    */
   showBossBar(name: string, title: string, color: number, parts = 3): void {
     this.memo.bar = { args: [name, title, color, parts] };
+    color = liftColor(color, BAR_TRACK);
     this.bossBox?.destroy();
     this.bossCells = [];
     this.bossParts = parts;
@@ -1103,7 +1139,7 @@ export class UIScene extends Phaser.Scene {
     for (let k = 0; k < parts; k++) {
       const x0 = xOf(k * per) - 3;
       const x1 = xOf((k + 1) * per - 1) + cw + 3;
-      g.fillStyle(0x3a2a44, 1).fillRoundedRect(x0, -3, x1 - x0, ch + 6, 5);
+      g.fillStyle(BAR_TRACK, 1).fillRoundedRect(x0, -3, x1 - x0, ch + 6, 5);
     }
     items.push(g);
     for (let i = 0; i < n; i++) {
@@ -1178,6 +1214,7 @@ export class UIScene extends Phaser.Scene {
   /** Segunda barra (um chefe que entra no meio da luta), logo abaixo da primeira. */
   showBossBar2(name: string, title: string, color: number): void {
     this.memo.bar2 = { args: [name, title, color] };
+    color = liftColor(color, BAR_TRACK);
     this.bossBox2?.destroy();
     this.bossCells2 = [];
     const P = VIEW.portrait;
@@ -1188,7 +1225,7 @@ export class UIScene extends Phaser.Scene {
     const hh = P ? 30 : 18;
     const g = this.add.graphics();
     g.fillStyle(0x1d1a2b, 0.92).fillRect(-w / 2 - 4, -8, w + 8, hh + 12);
-    g.fillStyle(0x3a2a44, 1).fillRect(-w / 2, -4, w, hh + 4);
+    g.fillStyle(BAR_TRACK, 1).fillRect(-w / 2, -4, w, hh + 4);
     const items: Phaser.GameObjects.GameObject[] = [g];
     for (let i = 0; i < n; i++) {
       const cell = this.add.rectangle(-w / 2 + 8 + i * (cw + gap), 2, cw, hh - 4, color).setOrigin(0, 0);
@@ -1463,6 +1500,14 @@ export class UIScene extends Phaser.Scene {
     this.prevHearts = left;
   }
 
+  /** AC-06: o resultado não bateu nos dois jogos. Fica na tela da vitória (e volta depois do REPLAY). Não acusa ninguém. */
+  voidLine(): void {
+    this.add
+      .text(W / 2, this.worldMidY + 128, `${tr('RESULTADO ANULADO')}\n${tr('os dois jogos não terminaram iguais')}`, { fontFamily: FONT, fontSize: fpx(24, 12), color: '#ffb3a8', align: 'center', backgroundColor: '#10223ae0', padding: { x: 18, y: 8 }, wordWrap: { width: W - 120 } })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.hud + 3);
+  }
+
   /** Parte de tela da vitória: confete, fogos, avatar, faixa e botões. */
   showVictory(v: VictoryInfo, instant = false): void {
     const g = this.g;
@@ -1505,11 +1550,13 @@ export class UIScene extends Phaser.Scene {
     });
 
     this.mirrored(() => this.victoryFace(v, mid, color, d));
+    if (g.net?.guard?.voided) this.voidLine();
 
     // Botões: deitado, embaixo da tela; em pé, no painel de baixo (maiores).
     const split = g.split;
     const replay = !!g.replay && g.mode === 'versus';
-    const end = endButtons(replay ? 3 : 2);
+    const slots = (replay ? 3 : 2) + (g.net ? 1 : 0);
+    const end = endButtons(slots);
     // Dividido: JOGAR DE NOVO e MENU lado a lado e o REPLAY embaixo, no meio do painel de cada um.
     const panel = VIEW.h / 2 + SPLIT.hudS + SPLIT.bandH;
     const sc = split ? Math.min(2, (VIEW.h - panel - 60) / (replay ? 164 : 72)) : end.sc;
@@ -1540,7 +1587,7 @@ export class UIScene extends Phaser.Scene {
           .setDepth(DEPTH.hud + 4);
         if (online?.peerLeft) againBtn.setVisible(false);
         // MP R3 V6: o amigo pediu a revanche antes.
-        const offWants = online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', onlinePeerName())))));
+        const offWants = online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', peerShown() || tr('o amigo'))))));
         if (offWants) this.events.once('shutdown', offWants);
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
         if (replay) {
@@ -1548,6 +1595,12 @@ export class UIScene extends Phaser.Scene {
           const ry2 = split ? by + 92 * sc : side ? by : by + end.step * 2;
           hotkey(this, pillButton(this, rx, ry2, 'REPLAY ⟲', () => g.playReplay(), 200, 0x9fe8ff), 'V', PAD.Y, () => g.playReplay())
             .setScale(sc * (side && !split ? 0.8 : 1))
+            .setDepth(DEPTH.hud + 4);
+        }
+        if (online) {
+          const act = () => this.openReport();
+          hotkey(this, pillButton(this, side ? 150 : W / 2, side ? by : by + end.step * (slots - 1), 'DENUNCIAR', act, side ? 220 : 300), 'D', PAD.X, act)
+            .setScale(sc * (side ? 0.8 : 1))
             .setDepth(DEPTH.hud + 4);
         }
         hotkey(this, pillButton(this, side ? W / 2 + (split ? 146 * sc : 170) : W / 2, side ? by : by + end.step, online ? 'SAIR' : 'MENU', menu, 200), online ? 'ESC' : next ? 'M' : 'ENTER', PAD.B, menu, { padOnly: !next && !online })
@@ -1589,6 +1642,7 @@ export class UIScene extends Phaser.Scene {
   private victoryFace(v: VictoryInfo, mid: number, color: number, d: (ms: number) => number): void {
     const g = this.g;
     const avatar = this.add.image(W / 2, mid - 210, `${g.players[v.pi].def.id}_avatar`).setDepth(DEPTH.hud + 2).setScale(0);
+    if (v.pi === g.skinSeat) dress(avatar);
     this.tweens.add({ targets: avatar, scale: 0.75, duration: 600, ease: 'Back.easeOut', delay: d(200) });
     this.tweens.add({ targets: avatar, angle: { from: -8, to: 8 }, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
 
@@ -1613,7 +1667,9 @@ export class UIScene extends Phaser.Scene {
       .setOrigin(0.5)
       .setDepth(DEPTH.hud + 3)
       .setScale(0);
-    this.tweens.add({ targets: title, scale: 1, duration: 650, ease: 'Elastic.easeOut', delay: d(450) });
+    // Nome comprido ou idioma longo: o título encolhe para caber na faixa (820 px).
+    const fit = Math.min(1, 780 / title.width);
+    this.tweens.add({ targets: title, scale: fit, duration: 650, ease: 'Elastic.easeOut', delay: d(450) });
 
     const sub = this.add
       .text(W / 2, ry + 122, v.sub, {

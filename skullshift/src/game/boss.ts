@@ -3,7 +3,7 @@ import { playFx } from './fx';
 import { DEPTH, FONT } from '../config';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
-import { sfx } from './settings';
+import { flashesOn, sfx } from './settings';
 import { getDifficulty, type Difficulty } from './progress';
 
 /** O que a cena do jogo oferece a um chefe. */
@@ -95,6 +95,21 @@ export function refillHp(max: number, stage: number, diff: Difficulty): number {
   return Math.max(1, Math.floor((max * (3 - stage)) / 3));
 }
 
+/**
+ * Régua única das alturas dos golpes (px acima do chão). Em pé o corpo tem 50, agachado 33; o pulinho mais curto
+ * sobe 34. Baixo = ondas no chão, que até o pulinho vence. Alto = pega quem está em pé e passa por cima de quem agacha.
+ */
+export const HAZARD = { waveY: 12, waveH: 24, highGap: 38 } as const;
+
+/** Centro (y) de um golpe alto com `h` px de altura. */
+export const highY = (floor: number, h: number): number => floor - HAZARD.highGap - h / 2;
+
+/** Aviso mínimo (ms) antes de qualquer golpe de chefe poder acertar. */
+export const MIN_WARN = 300;
+
+/** Espera do aviso para quem ficou preso na teia: dá tempo de se soltar e ainda correr. */
+export const rootedWait = (base: number, rootedFor: number): number => Math.max(base, rootedFor + 350);
+
 /** Trava dos avisos sonoros (ms): vários "!" no mesmo instante tocam um som só. */
 const WARN_GAP = 120;
 let lastWarnSfx = -Infinity;
@@ -131,6 +146,12 @@ export abstract class Boss {
   private lastAttackId = -1;
   private allyHits = new Map<Fighter, number>();
   private waitingRespawn = false;
+  /** Até quando o jogador está preso na teia (ms da cena). */
+  private rootUntil = 0;
+  /** Até quando fica de cabeça baixa: na investida e logo depois de bater na parede. */
+  private lowUntil = 0;
+  /** Investidas já avisadas por extenso nesta luta. */
+  private rushes = 0;
   protected onGround = true;
   protected airborne = false;
 
@@ -182,6 +203,11 @@ export abstract class Boss {
     return new Promise((r) => this.scene.time.delayedCall(ms, r));
   }
   /** O padrão ainda vale? (o jogador não morreu e o chefe não foi derrotado no meio). */
+  /** Dá para uma fala de `ms` agora? Não na hora de atacar o chefe (cada um diz a sua). */
+  calmFor(_time: number, _ms: number): boolean {
+    return !this.dying;
+  }
+
   protected ok(token: number): boolean {
     return token === this.gen && !this.dying;
   }
@@ -351,6 +377,7 @@ export abstract class Boss {
         this.onLand();
       }
     }
+    if (Math.abs(this.vx) > 500 && !this.airborne) this.lowUntil = this.scene.time.now + 700;
     this.x += this.vx * dt;
     const m = this.hurtW / 2 + 10;
     if (this.x < this.host.x0 + m) {
@@ -379,10 +406,14 @@ export abstract class Boss {
 
   protected touches(p: Fighter): boolean {
     const b = new Phaser.Geom.Rectangle(p.body.x, p.body.y, p.body.width, p.body.height);
+    return Phaser.Geom.Rectangle.Overlaps(b, this.contactBox());
+  }
+
+  /** Onde encostar machuca: um pouco menor que a caixa de dano; na investida ele baixa a cabeça (dá para passar por cima). */
+  protected contactBox(): Phaser.Geom.Rectangle {
     const hb = this.hurtBox;
-    // A caixa de contato é um pouco menor que a de dano (mais justo).
-    const c = new Phaser.Geom.Rectangle(hb.x + hb.width * 0.15, hb.y + hb.height * 0.25, hb.width * 0.7, hb.height * 0.75);
-    return Phaser.Geom.Rectangle.Overlaps(b, c);
+    const k = this.scene.time.now < this.lowUntil && !this.airborne ? 0.5 : 0.75;
+    return new Phaser.Geom.Rectangle(hb.x + hb.width * 0.15, hb.bottom - hb.height * k, hb.width * 0.7, hb.height * k);
   }
 
   /** Tiro do jogador acertou? (osso, arpão, bolota...) */
@@ -456,6 +487,7 @@ export abstract class Boss {
       if (!Phaser.Geom.Rectangle.Overlaps(pb, new Phaser.Geom.Rectangle(h.x - h.w / 2, h.y - h.h / 2, h.w, h.h))) continue;
       if (h.effect === 'root') {
         this.host.rootPlayer(1300);
+        this.rootUntil = time + 1300;
         h.dead = true;
       } else this.host.killPlayer();
     }
@@ -464,6 +496,16 @@ export abstract class Boss {
       h.obj?.destroy();
       return false;
     });
+  }
+
+  /** Quanto falta (ms) para o jogador se soltar da teia. */
+  protected get rootedFor(): number {
+    return Math.max(0, this.rootUntil - this.scene.time.now);
+  }
+
+  /** Recolhe as teias soltas (antes de um golpe que pede para correr). */
+  protected clearWebs(): void {
+    for (const h of this.hazards) if (h.effect === 'root') h.until = 0;
   }
 
   protected clearHazards(): void {
@@ -492,10 +534,42 @@ export abstract class Boss {
   }
 
   /** Aviso no chão antes de algo cair ali. */
-  protected warnMark(x: number, ms: number): void {
+  protected warnMark(x: number, ms: number, w = 70, y = this.host.floor): void {
     warnSfx();
-    const m = this.scene.add.ellipse(x, this.host.floor - 4, 70, 16, 0xff3030, 0.5).setDepth(DEPTH.deco + 1);
+    const m = this.scene.add.ellipse(x, y - 4, w, 16, 0xff3030, 0.5).setDepth(DEPTH.deco + 1);
+    // Clarões desligados: a marca fica acesa, parada, pelo mesmo tempo.
+    if (!flashesOn()) return void (m.setFillStyle(0xff3030, 0.75), this.scene.time.delayedCall(240 * (Math.floor(ms / 240) + 1), () => m.destroy()));
     this.scene.tweens.add({ targets: m, alpha: 0.1, duration: 120, yoyo: true, repeat: Math.floor(ms / 240), onComplete: () => m.destroy() });
+  }
+
+  /** Linha pontilhada na altura (y) em que o golpe vai passar, piscando por `ms`. `h` = altura do golpe. */
+  protected warnLine(x1: number, x2: number, y: number, ms: number, _h = 20): void {
+    warnSfx();
+    const g = this.scene.add.graphics().setDepth(DEPTH.projectiles);
+    for (let x = Math.min(x1, x2); x < Math.max(x1, x2); x += 28) {
+      g.fillStyle(0x1d1a2b, 0.9).fillRect(x - 1, y - 4, 16, 8);
+      g.fillStyle(0xff8ab0, 1).fillRect(x, y - 3, 14, 6);
+    }
+    if (flashesOn()) this.scene.tweens.add({ targets: g, alpha: 0.25, duration: 110, yoyo: true, repeat: -1 });
+    this.scene.time.delayedCall(ms, () => {
+      this.scene.tweens.killTweensOf(g);
+      g.destroy();
+    });
+  }
+
+  /** Aviso de investida: "!" e, nas três primeiras da luta, o que fazer. */
+  protected warnRush(): void {
+    this.exclaim();
+    if (this.rushes++ >= 3) return;
+    const p = this.player;
+    const view = this.scene.cameras.main.worldView;
+    const t = this.scene.add
+      .text(p.x, p.feet - 130, 'PULO DUPLO!', { fontFamily: FONT, fontSize: '28px', color: '#ffe066', stroke: '#1d1a2b', strokeThickness: 8 })
+      .setOrigin(0.5)
+      .setDepth(DEPTH.fx + 2);
+    const half = t.width / 2 + 8;
+    t.x = Phaser.Math.Clamp(t.x, view.x + half, Math.max(view.x + half, view.right - half));
+    this.scene.tweens.add({ targets: t, y: t.y - 20, alpha: 0, duration: 400, delay: 700, onComplete: () => t.destroy() });
   }
 
   protected exclaim(): void {
@@ -620,7 +694,7 @@ export class MinotaurBoss extends Boss {
   /** Investida: abaixa a cabeça, corre até a parede, bate, fica tonto e caem pedras do teto. */
   private async charge(t: number): Promise<void> {
     this.faceToPlayer();
-    this.exclaim();
+    this.warnRush();
     this.play('boss_mino_idle');
     this.sprite.setScale(this.scale * 1.05, this.scale * 0.93);
     this.dust(this.x - this.facing * 60, this.feet, 1.2);
@@ -681,13 +755,16 @@ export class MinotaurBoss extends Boss {
   /** Salto esmagador: pula até onde o jogador está e solta ondas de choque pelo chão. */
   private async leap(t: number): Promise<void> {
     this.faceToPlayer();
+    this.exclaim();
     this.sprite.setScale(this.scale * 1.06, this.scale * 0.9);
-    await this.wait(this.phase2 ? 220 : 340);
+    await this.wait(this.phase2 ? 320 : 400);
     if (!this.ok(t)) return;
     this.sprite.setScale(this.scale);
     this.play('boss_mino_run');
     const target = Phaser.Math.Clamp(this.player.x, this.host.x0 + 120, this.host.x1 - 120);
     const air = 0.85;
+    // Larga como o corpo mais o nascimento das duas ondas.
+    this.warnMark(target, air * 1000, 230);
     this.vy = -GRAV * air * 0.5;
     this.vx = (target - this.x) / air;
     this.airborne = true;
@@ -707,16 +784,16 @@ export class MinotaurBoss extends Boss {
       let last = 0;
       this.addHazard({
         x: this.x + dir * 90,
-        y: this.host.floor - 22,
+        y: this.host.floor - HAZARD.waveY,
         w: 46,
-        h: 44,
+        h: HAZARD.waveH,
         until: s.time.now + 2400,
         step: (dt, h) => {
           h.x += dir * (this.phase2 ? 620 : 480) * dt;
           last += dt;
           if (last > 0.06) {
             last = 0;
-            this.boom(h.x, h.y + 4, 0.7);
+            this.boom(h.x, h.y - 6, 0.7);
           }
           if (h.x < this.host.x0 || h.x > this.host.x1) h.dead = true;
         },
@@ -738,10 +815,14 @@ export class MinotaurBoss extends Boss {
     for (let i = 0; i < hits && this.ok(t); i++) {
       this.faceToPlayer();
       this.sprite.play('boss_mino_attack');
-      await this.wait(380);
+      // A marca mostra onde a marreta cai; a primeira demora mais, para dar tempo de sair da frente.
+      const ms = i ? 380 : 540;
+      if (!i) this.exclaim();
+      this.warnMark(this.x + this.facing * 170, ms, 220);
+      await this.wait(ms);
       if (!this.ok(t)) return;
-      // Quadros de impacto: a área à frente da marreta mata.
-      this.addHazard({ x: this.x + this.facing * 170, y: this.feet - 100, w: 220, h: 200, until: this.scene.time.now + 200 });
+      // Quadros de impacto: a área à frente da marreta mata. Baixa o bastante para o pulo duplo passar, até no canto.
+      this.addHazard({ x: this.x + this.facing * 170, y: this.feet - 60, w: 220, h: 120, until: this.scene.time.now + 200 });
       this.scene.cameras.main.shake(120, 0.008);
       this.dust(this.x + this.facing * 200, this.feet, 1.4);
       this.x += this.facing * 40;
@@ -786,6 +867,10 @@ export class MinotaurBoss extends Boss {
     }
     this.play('boss_mino_idle');
     await this.wait(700);
+  }
+
+  calmFor(): boolean {
+    return !this.dying && !this.stunned;
   }
 
   protected bob(time: number): number {
@@ -862,9 +947,13 @@ export class SpiderQueenBoss extends Boss {
       await this.wait(30);
     }
     if (!this.ok(t)) return this.land();
-    this.warnMark(this.x, 400);
+    // As teias do chão somem e, com o jogador preso, ela espera ele se soltar: a queda sempre tem saída.
+    this.clearWebs();
+    // 550 ms: dá para sair até do canto da arena, correndo por baixo dela.
+    const ms = rootedWait(550, this.rootedFor);
+    this.warnMark(this.x, ms + 200, 140);
     this.exclaim();
-    await this.wait(400);
+    await this.wait(ms);
     await new Promise<void>((r) => s.tweens.add({ targets: this, feet: this.host.floor, duration: 260, ease: 'Quad.easeIn', onComplete: () => r() }));
     s.cameras.main.shake(260, 0.012);
     this.dust(this.x, this.host.floor, 2);
@@ -936,6 +1025,8 @@ export class SpiderQueenBoss extends Boss {
   /** Anda de ponta-cabeça pelo teto soltando fios de teia que caem como lanças. */
   private async ceilingSweep(t: number): Promise<void> {
     const s = this.scene;
+    if (this.rootedFor) await this.wait(this.rootedFor);
+    if (!this.ok(t)) return;
     this.hanging = true;
     await new Promise<void>((r) => s.tweens.add({ targets: this, feet: this.host.ceiling + 30, duration: 420, onComplete: () => r() }));
     if (!this.ok(t)) return this.land();
@@ -981,6 +1072,10 @@ export class SpiderQueenBoss extends Boss {
     this.sprite.setFlipY(false);
     this.onCeiling = false;
     this.hanging = true;
+    if (this.ok(t)) {
+      this.warnMark(this.x, 620, 140);
+      await this.wait(250);
+    }
     if (this.ok(t)) await new Promise<void>((r) => s.tweens.add({ targets: this, feet: this.host.floor, duration: 420, ease: 'Quad.easeIn', onComplete: () => r() }));
     this.land();
     this.play('boss_spider_idle');
@@ -989,9 +1084,10 @@ export class SpiderQueenBoss extends Boss {
   /** Bote rasteiro: arranca pelo chão até o outro lado. */
   private async lunge(t: number): Promise<void> {
     this.faceToPlayer();
-    this.exclaim();
+    this.warnRush();
     this.sprite.setScale(this.scale * 1.08, this.scale * 0.9);
-    await this.wait(this.phase2 ? 300 : 480);
+    // Preso na teia ninguém pula: o bote espera soltar.
+    await this.wait(rootedWait(this.phase2 ? 340 : 480, this.rootedFor));
     if (!this.ok(t)) return;
     this.sprite.setScale(this.scale);
     this.play('boss_spider_run');

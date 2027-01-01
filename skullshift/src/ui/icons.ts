@@ -6,7 +6,7 @@ import { legible } from './fit';
 import { Px } from './pixelart';
 
 /** Ícones em pixel das telas de entrada, no lugar de letras que mudam de desenho em cada sistema. */
-export type IconId = 'gear' | 'pencil' | 'sound' | 'mute' | 'globe' | 'download' | 'exit' | 'versus' | 'coop' | 'online' | 'plus' | 'trash';
+export type IconId = 'gear' | 'pencil' | 'sound' | 'mute' | 'globe' | 'download' | 'exit' | 'versus' | 'coop' | 'online' | 'plus' | 'trash' | 'bug';
 
 const INK = 0x1d1a2b;
 /** Uma letra por cor: três tons de cada material, luz do alto à esquerda. */
@@ -27,6 +27,25 @@ const PAL: Record<string, number> = {
 };
 /** 16x16 (48 px na tela a 3 px por pixel); os três modos têm 24x24 (72 px). Sem contorno: ele é posto depois. */
 const ART: Record<IconId, string[]> = {
+  // Besouro na lupa.
+  bug: [
+    '................',
+    '....yYYYYy......',
+    '...yY....yd.....',
+    '..yY.e..e.yd....',
+    '..Y...ee...d....',
+    '..Y.eGkge..d....',
+    '..Y..Gkgg..d....',
+    '..Y.eGkge..d....',
+    '..yY..gg..yd....',
+    '...yY....yd.....',
+    '....yyyyddd.....',
+    '..........dbb...',
+    '...........bbb..',
+    '............bbb.',
+    '.............bb.',
+    '................',
+  ],
   gear: [
     '................',
     '......Wmm.......',

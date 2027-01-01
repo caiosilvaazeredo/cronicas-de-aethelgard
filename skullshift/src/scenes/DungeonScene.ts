@@ -1,12 +1,14 @@
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { boxTr, noTr, tr, trf } from '../i18n';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W, wantsTouchControls } from '../config';
 import { soloDevices } from '../game/controls';
 import { areaById, areaTitle } from '../game/areas';
 import { playMusic, type Track } from '../game/music';
-import { addCoins, addXp, getLevel, markDungeonDone, smithLevel } from '../game/progress';
+import { addCoins, addXp, getLevel, markDungeonDone } from '../game/progress';
 import { sfx } from '../game/settings';
 import {
+  fallReward,
   clearReward,
   endRun,
   getRun,
@@ -404,7 +406,7 @@ export class DungeonScene extends Phaser.Scene {
     this.layer = this.add.container(0, 0, items);
     const [sx, sy] = this.pos.get(rn.at)!;
     this.token?.destroy();
-    this.token = this.add.image(sx, sy - R - (P ? R * 0.3 : 18), 'skull_avatar').setScale(P ? 0.4 * (R / 60) : 0.2).setDepth(15);
+    this.token = dress(this.add.image(sx, sy - R - (P ? R * 0.3 : 18), 'skull_avatar')).setScale(P ? 0.4 * (R / 60) : 0.2).setDepth(15);
     this.tweens.add({ targets: this.token, y: this.token.y - 8, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut' });
   }
 
@@ -829,20 +831,22 @@ export class DungeonScene extends Phaser.Scene {
         [{ label: 'VOLTAR', act: () => this.leave(back, area) }],
       );
     else this.openModal('DUNGEON LIMPA!', `O guardião caiu. O selo do rei desta área está aberto.\n\nExperiência: +${xp}\nOuro: +${gold}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
-    if (ups > 0) levelUpBanner(this, getLevel(), 600);
+    if (ups > 0) levelUpBanner(this, getLevel(), 600, ups);
   }
 
   private showLose(): void {
     const rn = getRun()!;
     const back = rn.from;
     const area = rn.area;
-    // Bolsa Costurada (Ferreiro): guarda uma parte do ouro mesmo caindo.
-    const kept = Math.floor(rn.gold * 0.15 * smithLevel('purse'));
-    if (kept > 0) addCoins(kept);
+    // PR5-09: parte do ouro (mais com a Bolsa Costurada) e metade da experiência voltam com a caveira.
+    const kept = fallReward(rn);
+    if (kept.gold > 0) addCoins(kept.gold);
+    const ups = kept.xp > 0 ? addXp(kept.xp) : 0;
     const daily = finishDaily(rn, false);
-    const lost = `Ouro perdido: ${rn.gold - kept}\nExperiência perdida: ${rn.xp}${kept ? `\nA Bolsa Costurada guardou: ${kept}` : ''}${daily ? `\n\n${trf('Desafio do dia: {0} salas (melhor de hoje: {1})', Math.max(0, rn.visited.length - 1), daily.state.bestRooms)}` : ''}`;
+    const sum = `${trf('Você trouxe de volta: {0} de ouro e {1} de XP.', kept.gold, kept.xp)}\n${trf('Ficou lá embaixo: {0} de ouro e {1} de XP.', rn.gold - kept.gold, rn.xp - kept.xp)}${daily ? `\n\n${trf('Desafio do dia: {0} salas (melhor de hoje: {1})', Math.max(0, rn.visited.length - 1), daily.state.bestRooms)}` : ''}`;
     endRun();
-    this.openModal('VOCÊ CAIU NA DUNGEON', `O Xamã te trouxe de volta, mas tudo o que você achou ficou lá embaixo.\n\n${lost}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
+    this.openModal('VOCÊ CAIU NA DUNGEON', `${tr('O Xamã te trouxe de volta com uma parte do que você achou.')}\n\n${sum}`, [{ label: 'VOLTAR', act: () => this.leave(back, area) }]);
+    if (ups > 0) levelUpBanner(this, getLevel(), 600, ups);
   }
 
   private askAbandon(): void {

@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { LEVELS, type DecoKind, type LevelDef, type ScreenDef, type Segment } from './level';
 import { areaById, areaTier, claimTier, listTier, recommendedLevel, type AreaDef } from './areas';
-import { getLevel, isFreePlay, currentSlot, loadRunData, saveRunData, smithLevel } from './progress';
+import { getLevel, isFreePlay, currentSlot, loadRunData, saveRunData, smithLevel, storyGold } from './progress';
 import { variantOf } from './variants';
 import type { EnemyId } from './characters';
 import { dailySeed, finishTry, startTry, today, type DailyState } from './daily';
@@ -160,14 +160,14 @@ export function endRun(): void {
 /**
  * Ferreiro da Vila (melhorias permanentes, como a mansão do Rogue Legacy): cada nível custa mais.
  *   heart: +1 coração · might: inimigos com 1 camada a menos de armadura · luck: +4% nos dados
- *   breath: +1 coração recuperado por sala vencida · purse: guarda 15% do ouro da run se cair.
+ *   breath: +1 coração recuperado por sala vencida · purse: guarda mais 15% do ouro da run se cair.
  */
 export const SMITH: Array<{ id: string; name: string; desc: string; max: number; base: number }> = [
   { id: 'heart', name: 'Coração de Ferro', desc: '+1 coração nas dungeons', max: 5, base: 60 },
   { id: 'might', name: 'Lâmina Afiada', desc: 'inimigos das dungeons com uma camada a menos de armadura', max: 3, base: 90 },
   { id: 'luck', name: 'Dado Viciado', desc: '+4% de chance em cada dado', max: 5, base: 50 },
   { id: 'breath', name: 'Fôlego', desc: '+1 coração recuperado a cada sala vencida', max: 2, base: 120 },
-  { id: 'purse', name: 'Bolsa Costurada', desc: 'se cair, guarda 15% do ouro da dungeon', max: 3, base: 100 },
+  { id: 'purse', name: 'Bolsa Costurada', desc: 'se cair, guarda mais 15% do ouro da dungeon', max: 3, base: 100 },
 ];
 export const smithCost = (id: string, level = smithLevel(id)): number => (SMITH.find((x) => x.id === id)?.base ?? 100) * (level + 1);
 
@@ -318,7 +318,16 @@ export function roomXp(rn: DungeonRun, node: DNode): number {
 /** Recompensa ao vencer o guardião (além do que a run juntou). */
 export function clearReward(rn: DungeonRun): { xp: number; gold: number } {
   const k = rn.replay ? 0.6 : 1;
-  return { xp: Math.round((100 + 50 * rn.tier) * k), gold: Math.round((30 + 15 * rn.tier) * k) };
+  return { xp: Math.round((100 + 50 * rn.tier) * k), gold: storyGold(Math.round((30 + 15 * rn.tier) * k)) };
+}
+
+/**
+ * O que se traz de volta ao cair (PR5-09: a dungeon é caminho obrigatório e quem caía perdia quase
+ * tudo): 40% do ouro, mais 15% por nível da Bolsa Costurada, e metade da experiência.
+ */
+export function fallReward(rn: DungeonRun): { xp: number; gold: number } {
+  const keep = Math.min(1, 0.4 + 0.15 * smithLevel('purse'));
+  return { xp: Math.floor(rn.xp * 0.5), gold: Math.floor(rn.gold * keep) };
 }
 
 // ---------- salas de luta (fase gerada) ----------

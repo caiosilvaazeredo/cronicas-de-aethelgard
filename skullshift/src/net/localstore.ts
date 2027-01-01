@@ -33,6 +33,9 @@ function read(t: Tree, path: string): unknown {
   return n === undefined ? null : n;
 }
 function write(path: string, value: unknown, fromBridge = false): void {
+  // Registros que o jogo só escreve (report.ts) e que só as regras e o dono leem: aqui não há nenhum dos dois, e cada
+  // escrita na árvore inteira pode apagar a da outra aba feita no mesmo instante (a sinalização sumia).
+  if (/^(met|keys)\//.test(path)) return;
   const t = load();
   const ks = parts(path);
   let n = t;
@@ -68,6 +71,7 @@ export function localTabStore(): SignalStore {
     },
     get: async <T>(path: string) => read(load(), path) as T | null,
     set: async (path, value) => write(path, value),
+    update: async (values) => Object.entries(values).forEach(([p, v]) => write(p, v)),
     push: async (path, value) => write(`${path}/${Date.now().toString(36).padStart(9, '0')}${uid}${(++seq).toString().padStart(5, '0')}`, value),
     onAdded: (path, cb) => {
       const seen = new Set<string>();

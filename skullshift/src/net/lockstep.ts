@@ -28,12 +28,21 @@ export interface LockstepOptions {
   local: 0 | 1;
   send: (p: Packet) => void;
   onDesync?: (frame: number) => void;
+  /** Os dois resumos de um quadro, iguais ou não (o anticheat guarda na prova). */
+  onSum?: (frame: number, mine: number, theirs: number) => void;
+  /** O outro mandou de novo um quadro com OUTRO comando (vale o primeiro). */
+  onRewrite?: (frame: number) => void;
+  /** Pacote fora do formato ou impossível (descartado). */
+  onBad?: () => void;
 }
 
 /** No máximo esta quantidade de comandos por pacote (o resto vai no seguinte). */
 const MAX_INPUTS = 64;
 /** Resumos mais velhos que isto (em quadros) saem da memória: numa partida longa os mapas não crescem. */
 export const SUM_KEEP = 600;
+
+/** Quadros já simulados em que um comando reescrito ainda é notado. */
+const PAST = 256;
 
 export class Lockstep {
   /** Próximo quadro a simular. */
@@ -42,6 +51,9 @@ export class Lockstep {
   private readonly localIdx: 0 | 1;
   private readonly sendFn: (p: Packet) => void;
   private readonly onDesync?: (frame: number) => void;
+  private readonly o: LockstepOptions;
+  /** Comandos do outro dos últimos quadros, para notar um reescrito (o pacote repete os não confirmados). */
+  private readonly past = new Int32Array(PAST).fill(-1);
   private local = new Map<number, number>();
   private remote = new Map<number, number>();
   private localNext: number;
@@ -64,6 +76,7 @@ export class Lockstep {
     this.localIdx = o.local;
     this.sendFn = o.send;
     this.onDesync = o.onDesync;
+    this.o = o;
     this.localNext = o.delay;
     this.peerAck = o.delay - 1;
     this.myAck = o.delay - 1;
@@ -93,6 +106,7 @@ export class Lockstep {
     const mine = this.local.get(f)!;
     const theirs = this.remote.get(f)!;
     this.remote.delete(f);
+    this.past[f % PAST] = theirs;
     if (f <= this.peerAck) this.local.delete(f);
     return this.localIdx === 0 ? [mine, theirs] : [theirs, mine];
   }
@@ -142,14 +156,16 @@ export class Lockstep {
 
   receive(raw: Packet): void {
     const p = this.sane(raw);
-    if (!p) return;
+    if (!p) return void this.o.onBad?.();
     if (typeof p.f === 'number' && p.f >= this.peerFrame) {
       this.peerFrame = p.f;
       this.peerAdv = typeof p.adv === 'number' ? p.adv : 0;
     }
     p.inputs.forEach((bits, k) => {
       const f = p.start + k;
-      if (f >= this.frame && !this.remote.has(f)) this.remote.set(f, bits);
+      const old = f >= this.frame ? this.remote.get(f) : f >= this.delay && f > this.frame - PAST ? this.past[f % PAST] : undefined;
+      if (old !== undefined) old !== bits && old >= 0 && this.o.onRewrite?.(f);
+      else if (f >= this.frame) this.remote.set(f, bits);
     });
     while (this.remote.has(this.myAck + 1) || this.myAck + 1 < this.frame) this.myAck++;
     if (p.ack > this.peerAck) {
@@ -186,6 +202,7 @@ export class Lockstep {
     this.mySums.delete(f);
     this.peerSums.delete(f);
     this.reported.add(f);
+    this.o.onSum?.(f, a, b);
     if (a !== b) this.onDesync?.(f);
     this.prune(f - SUM_KEEP);
   }

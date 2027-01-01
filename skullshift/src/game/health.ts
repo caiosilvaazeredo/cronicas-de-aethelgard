@@ -106,13 +106,30 @@ export function watchCanvas(canvas: HTMLCanvasElement): void {
   });
 }
 
+/** Últimos erros desta sessão, para o relato de falha (src/game/bugreport.ts). Ficam só na memória. */
+const errors: Array<{ at: number; msg: string; n: number }> = [];
+const ERRORS_MAX = 8;
+/** Guarda um erro; o mesmo de antes só conta mais uma vez. Endereços perdem o que vem depois de `?` e `#`. */
+export function noteError(msg: string, where = ''): void {
+  const text = `${msg}${where ? ` (${where})` : ''}`.replace(/(https?:\/\/[^\s?#)]+)[?#][^\s):]*/g, '$1').slice(0, 300);
+  const same = errors.find((e) => e.msg === text);
+  if (same) return void (same.n++, (same.at = Date.now()));
+  errors.push({ at: Date.now(), msg: text, n: 1 });
+  if (errors.length > ERRORS_MAX) errors.shift();
+}
+/** Do mais novo ao mais velho: "há 12 s: mensagem (arquivo:linha) ×3". */
+export function recentErrors(now = Date.now()): string[] {
+  return [...errors].sort((a, b) => b.at - a.at).map((e) => `há ${Math.max(0, Math.round((now - e.at) / 1000))} s: ${e.msg}${e.n > 1 ? ` ×${e.n}` : ''}`);
+}
+
 /** Erros depois de aberto: só registra; falta de espaço, save bloqueado e arquivo que não baixou viram aviso. */
 export function watchErrors(): void {
-  const onErr = (msg: string) => {
+  const onErr = (msg: string, where = '') => {
+    if (msg) noteError(msg, where);
     const k = errorKind(msg);
     if (k) healthToast(k);
   };
-  window.addEventListener('error', (e) => onErr(String(e.message ?? '')));
+  window.addEventListener('error', (e) => onErr(String(e.message ?? ''), e.filename ? `${e.filename.replace(/^.*\//, '')}:${e.lineno}` : ''));
   window.addEventListener('unhandledrejection', (e) => onErr(String((e.reason as Error)?.message ?? e.reason ?? '')));
   // O service worker avisa quando não coube o jogo offline.
   navigator.serviceWorker?.addEventListener?.('message', (e: MessageEvent) => {

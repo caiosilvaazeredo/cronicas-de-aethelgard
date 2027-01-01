@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import { steamPresence } from '../game/platform';
 import { prepareVillageGame, takeVillageResult, type VillageGame } from '../game/villagegames';
 import { seat } from '../game/foot';
@@ -11,6 +12,7 @@ import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { AREAS, areaTitle, areaUnlocked, recommendedLevel } from '../game/areas';
 import { dailyState, getRun, heartsFor, startRun } from '../game/dungeon';
+import { PAY } from '../game/upgrades';
 import { dailyArea, dailyKey } from '../game/daily';
 import { musicNotesSince, playMusic, setMusicIntensity } from '../game/music';
 import { buySmith, getCoins, getEnding, getLevel, hasSeen, isDone, isDungeonDone, isFreePlay, isSecretDone, levelProgress, smithLevel } from '../game/progress';
@@ -214,7 +216,7 @@ export class VillageScene extends Phaser.Scene {
     cam.setBounds(0, this.skyTop, VW, VH - this.skyTop);
     this.drawWorld();
     const back: Record<string, number> = { arena: 1060, race: 2340, sheep: 2900 };
-    this.hero = this.add.sprite(this.lastData.heroX ?? back[this.from ?? ''] ?? 420, GY, 'skull_idle').setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(0.75).setDepth(10).play('skull_idle');
+    this.hero = dress(this.add.sprite(this.lastData.heroX ?? back[this.from ?? ''] ?? 420, GY, 'skull_idle')).setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(0.75).setDepth(10).play('skull_idle');
     cam.startFollow(this.hero, true, 0.12, 0.12);
     this.prompt = noTr(this.add
       .text(0, 0, '', { fontFamily: FONT, fontSize: `${worldPx(18, cam.zoom, 11.3)}px`, color: '#10223a', backgroundColor: '#fff7dc', padding: { x: 10, y: 5 } })
@@ -814,7 +816,7 @@ export class VillageScene extends Phaser.Scene {
       const done = isSecretDone(t.id);
       return {
         name: tr(t.name) + (medal ? ' ★' : done ? ' ✓' : ''),
-        desc: medal ? trf('Medalha! Meta: {0}s', t.trial!.par) : done ? trf('Vencida. Medalha abaixo de {0}s.', t.trial!.par) : trf('1ª vez: 60 de ouro · medalha abaixo de {0}s: +40', t.trial!.par),
+        desc: medal ? trf('Medalha! Meta: {0}s', t.trial!.par) : done ? trf('Vencida. Medalha abaixo de {0}s.', t.trial!.par) : trf('1ª vez: {1} de ouro · medalha abaixo de {0}s: +{2}', t.trial!.par, PAY.trial, PAY.medal),
         btn: tr('JOGAR'),
         color: medal ? 0xcfe8c0 : 0xffe066,
         act: () => this.scene.start('loading', { next: 'game', data: { mode: 'story', devices: soloDevices(this), level: LEVELS.indexOf(t) } }),

@@ -13,7 +13,10 @@ import { isDesktop } from '../game/platform';
  * resto do jogo continua achando que a tela tem 1280×720. Texturas internas (efeitos de câmera,
  * imagens geradas) seguem no tamanho normal.
  *
- * No celular nada muda (desenhar 4× mais pixels pesaria). Dá para desligar nos Ajustes.
+ * No celular a base continua 1280 (desenhar 4× mais pixels pesaria). Dá para desligar nos Ajustes.
+ *
+ * Por cima disso vale a escala de renderização (GRÁFICOS): 50% a 150% dessa base, em qualquer
+ * aparelho. Abaixo de 100% a placa pinta menos pixels; acima, a imagem é desenhada maior e reduzida.
  */
 
 /** Computador: mouse como ponteiro principal (ou a versão Steam). */
@@ -33,17 +36,39 @@ export function wantedScale(cssWidth: number, dpr: number, baseWidth: number, ma
   return Math.min(max, Math.round(k * 4) / 4);
 }
 
+/** O navegador do celular recusa telas de desenho grandes demais (16 milhões de pontos no iPhone). */
+const MAX_AREA = 16_000_000;
+
+/** Tamanho da tela de desenho: o do jogo × base × escala, sem passar de 3× nem do limite do aparelho. */
+export function drawSize(w: number, h: number, base: number, scale: number): [number, number] {
+  const k = Math.min(3, base * scale, Math.sqrt(MAX_AREA / (w * h)));
+  return [Math.round(w * k), Math.round(h * k)];
+}
+
 type GL = WebGLRenderingContext & { __hires?: boolean };
 
 let game: Phaser.Game | undefined;
 let enabledFn: () => boolean = () => true;
+let scaleFn: () => number = () => 1;
 
-export function installHiRes(g: Phaser.Game, enabled: () => boolean): void {
+export function installHiRes(g: Phaser.Game, enabled: () => boolean, scale: () => number = () => 1): void {
   game = g;
   enabledFn = enabled;
+  scaleFn = scale;
+  // Celular em 100%: a tela de desenho tem o tamanho do jogo e nada precisa ser trocado.
+  if (isComputer()) hook(g);
+  // Reaplica quando o tamanho do jogo muda (celular girando) ou a janela muda.
+  g.scale.on('resize', () => setTimeout(updateHiRes, 0));
+  window.addEventListener('resize', () => setTimeout(updateHiRes, 50));
+  document.addEventListener('fullscreenchange', () => setTimeout(updateHiRes, 50));
+  updateHiRes();
+}
+
+/** Faz a placa de vídeo receber as áreas multiplicadas pelo fator (uma vez). */
+function hook(g: Phaser.Game): void {
   const r = g.renderer as Phaser.Renderer.WebGL.WebGLRenderer;
   const gl = (r as unknown as { gl?: GL }).gl;
-  if (!gl || gl.__hires || !isComputer()) return;
+  if (!gl || gl.__hires) return;
   gl.__hires = true;
   const canvas = g.canvas;
   const proto = Object.getPrototypeOf(gl) as object;
@@ -103,11 +128,6 @@ export function installHiRes(g: Phaser.Game, enabled: () => boolean): void {
       }
     }
   };
-  // Reaplica quando o tamanho do jogo muda (celular girando não vem aqui) ou a janela muda.
-  g.scale.on('resize', () => setTimeout(updateHiRes, 0));
-  window.addEventListener('resize', () => setTimeout(updateHiRes, 50));
-  document.addEventListener('fullscreenchange', () => setTimeout(updateHiRes, 50));
-  updateHiRes();
 }
 
 /** Recalcula o fator (ao mudar a janela ou o ajuste). */
@@ -115,13 +135,14 @@ export function updateHiRes(): void {
   const g = game;
   if (!g) return;
   const gl = (g.renderer as unknown as { gl?: GL }).gl;
-  if (!gl?.__hires) return;
+  if (!gl) return;
+  if (scaleFn() !== 1) hook(g);
+  if (!gl.__hires) return;
   const canvas = g.canvas;
   const b = g.scale.baseSize;
   const css = canvas.getBoundingClientRect().width || g.scale.displaySize.width;
-  const k = enabledFn() ? wantedScale(css, window.devicePixelRatio || 1, b.width) : 1;
-  const w = Math.round(b.width * k);
-  const h = Math.round(b.height * k);
+  const k = enabledFn() && isComputer() ? wantedScale(css, window.devicePixelRatio || 1, b.width) : 1;
+  const [w, h] = drawSize(b.width, b.height, k, scaleFn());
   if (canvas.width === w && canvas.height === h) return;
   canvas.width = w;
   canvas.height = h;

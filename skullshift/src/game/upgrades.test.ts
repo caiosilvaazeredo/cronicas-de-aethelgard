@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // R4-08 (Empório em ondas): os itens chegam conforme os reis vencidos.
 // progress.ts e areas.ts só precisam dos ids das fases: os três primeiros reis e uma fase comum.
 vi.mock('./level', () => ({
-  LEVELS: [{ id: 'shore' }, { id: 'sharkking' }, { id: 'gnollking' }, { id: 'lizardking' }],
+  LEVELS: ['shore', 'sharkking', 'gnollking', 'lizardking', 'queen', 'volcano', 'gnomeking', 'goblinking', 'plane', 'flight'].map((id) => ({ id })),
+  TRIAL_LEVELS: [{ trial: { world: 'forja', char: 'minotaur' } }],
 }));
 vi.mock('./health', () => ({ storageFailed: () => {} }));
 
@@ -41,7 +42,7 @@ describe('Empório em ondas (R4-08)', () => {
     expect(U.KING_LEVELS.slice(0, 3)).toEqual(['sharkking', 'gnollking', 'lizardking']);
   });
 
-  it('com 0 reis, 3 itens à venda; com 1, 5; com 3, os 7', () => {
+  it('com 0 reis, 3 itens à venda; com 1, 5; com 3, 7; com 5, 9; com 7, os 10 (PR5-01)', () => {
     expect(U.kingsBeaten()).toBe(0);
     expect(open()).toEqual(['candle', 'cloak', 'magnet']); // R5-10
     P.completeLevel(0); // fase comum não conta
@@ -53,6 +54,15 @@ describe('Empório em ondas (R4-08)', () => {
     P.completeLevel(3);
     expect(U.kingsBeaten()).toBe(3);
     expect(open()).toHaveLength(7);
+    P.completeLevel(4);
+    expect(open()).toHaveLength(7);
+    P.completeLevel(5);
+    expect(open()).toHaveLength(9);
+    P.completeLevel(6);
+    P.completeLevel(7);
+    expect(U.kingsBeaten()).toBe(7);
+    expect(open()).toHaveLength(U.UPGRADES.length);
+    expect(U.UPGRADES).toHaveLength(10);
   });
 
   it('comprar item trancado devolve false e não desconta ouro', () => {
@@ -73,11 +83,40 @@ describe('Empório em ondas (R4-08)', () => {
     expect(P.ownedUpgrades()).toContain('reflex');
   });
 
-  it('Reflexo de Osso custa 55 e chega com o 3º rei', () => {
+  it('Reflexo de Osso custa 150 e chega com o 3º rei', () => {
     const r = U.UPGRADES.find((u) => u.id === 'reflex')!;
-    expect(r.price).toBe(55);
+    expect(r.price).toBe(150);
     expect(U.kingsToUnlock(r, 0)).toBe(3);
     expect(U.kingsToUnlock(r, 2)).toBe(1);
     expect(U.kingsToUnlock(r, 5)).toBe(0);
+  });
+});
+
+describe('o que cada coisa paga (PR5-03, PR5-04, PR5-08, PR5-11)', () => {
+  it('todo rei paga como rei, também os dois do voo; repetir paga menos', () => {
+    for (const id of U.KING_LEVELS) expect(U.clearGold({ id }, true), id).toBe(15);
+    expect(U.paysAsKing({ id: 'plane' })).toBe(true);
+    expect(U.paysAsKing({ id: 'flight' })).toBe(true);
+    // Chefe que não é rei de área (Príncipes, Mercador, final) segue pagando como rei.
+    expect(U.clearGold({ id: 'princes', boss: {} }, true)).toBe(15);
+    expect(U.clearGold({ id: 'shore' }, true)).toBe(5);
+    expect(U.clearGold({ id: 'shore' }, false)).toBe(1);
+    expect(U.clearGold({ id: 'flight' }, false)).toBe(5);
+  });
+
+  it('Novo Jogo+: o fim de fase também rende ×1,5', () => {
+    P.startNewGamePlus();
+    expect(U.clearGold({ id: 'shore' }, true)).toBe(8);
+    expect(U.clearGold({ id: 'flight' }, true)).toBe(23);
+  });
+
+  it('Vela Extra e Vela Dupla somam uma vida cada; o Bolso Fundo traz a forma do mundo', () => {
+    const base = P.deathLimit(1);
+    P.saveUpgrade('candle2');
+    expect(P.deathLimit(1)).toBe(base + 1);
+    P.saveUpgrade('candle');
+    expect(P.deathLimit(1)).toBe(base + 2);
+    expect(U.pocketItem('forja')).toBe('horn');
+    expect(U.pocketItem('centro')).toBe('bone');
   });
 });

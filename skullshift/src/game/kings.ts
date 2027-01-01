@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config';
-import { Boss, type BossHost } from './boss';
+import { Boss, HAZARD, type BossHost } from './boss';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
@@ -32,8 +32,11 @@ abstract class KingBoss extends Boss {
     this.play(this.roarAnim);
     this.exclaim();
     for (let i = 0; i < n && this.ok(t); i++) {
-      await this.wait(350);
-      const x = i % 2 ? this.host.x0 + 90 : this.host.x1 - 90;
+      // Marca no chão antes de nascer, e longe de onde o jogador renasce.
+      const x = i % 2 ? this.host.x0 + 200 : this.host.x1 - 90;
+      this.warnMark(x, 500);
+      await this.wait(500);
+      if (!this.ok(t)) return true;
       this.minions.push(this.host.spawnEnemy(char as CharId, x, this.host.floor));
     }
     await this.wait(600);
@@ -78,16 +81,16 @@ abstract class KingBoss extends Boss {
       const g = s.add.graphics().setDepth(DEPTH.projectiles);
       this.addHazard({
         x,
-        y: this.host.floor - 18,
+        y: this.host.floor - HAZARD.waveY,
         w: 40,
-        h: 36,
+        h: HAZARD.waveH,
         until: s.time.now + 2600,
         obj: g,
         step: (dt, h) => {
           h.x += dir * speed * dt;
           g.clear();
-          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 24, h.y + 18, h.x + 24, h.y + 18, h.x, h.y - 24);
-          g.fillStyle(color, 1).fillTriangle(h.x - 18, h.y + 16, h.x + 18, h.y + 16, h.x, h.y - 16);
+          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 24, h.y + 12, h.x + 24, h.y + 12, h.x, h.y - 22);
+          g.fillStyle(color, 1).fillTriangle(h.x - 18, h.y + 10, h.x + 18, h.y + 10, h.x, h.y - 14);
           if (h.x < this.host.x0 || h.x > this.host.x1) h.dead = true;
         },
       });
@@ -100,7 +103,7 @@ abstract class KingBoss extends Boss {
     for (let i = 0; i < n; i++) {
       const ox = this.x + this.facing * 40;
       const oy = this.feet - this.hurtH * 0.7;
-      const tx = this.player.x + (i - (n - 1) / 2) * 90;
+      const tx = this.player.x + (i - (n - 1) / 2) * 110;
       // Cai em (tx, chão) em `time` segundos, com gravidade fixa.
       const time = 0.9;
       const g = 1400;
@@ -262,7 +265,7 @@ export class GoblinKingBoss extends KingBoss {
   /** Investida: corre de um lado da arena ao outro. */
   private async dash(t: number): Promise<void> {
     this.faceToPlayer();
-    this.exclaim();
+    this.warnRush();
     await this.wait(this.phase2 ? 350 : 500);
     if (!this.ok(t)) return;
     this.play('king_torchgob_run');
@@ -305,6 +308,8 @@ export class LizardKingBoss extends KingBoss {
       for (let i = 0; i < (this.phase2 ? 4 : 3) && this.ok(t); i++) {
         this.faceToPlayer();
         this.sprite.play('king_lizard_attack');
+        if (!i) await this.wait(300);
+        if (!this.ok(t)) return;
         this.lob('poison_ball', 1);
         await this.wait(380);
       }
@@ -324,15 +329,9 @@ export class LizardKingBoss extends KingBoss {
     const dir = this.facing;
     const ox = this.x + dir * 50;
     this.exclaim();
-    const warn = s.add.graphics().setDepth(DEPTH.projectiles);
-    for (let k = 0; k < 620; k += 28) {
-      warn.fillStyle(0x1d1a2b, 0.9).fillRect(Math.min(ox + dir * k, ox + dir * (k + 14)) - 1, y - 4, 16, 8);
-      warn.fillStyle(0xff8ab0, 1).fillRect(Math.min(ox + dir * k, ox + dir * (k + 14)), y - 3, 14, 6);
-    }
-    s.tweens.add({ targets: warn, alpha: 0.25, duration: 110, yoyo: true, repeat: -1 });
-    await this.wait(this.phase2 ? 350 : 500);
-    s.tweens.killTweensOf(warn);
-    warn.destroy();
+    const ms = this.phase2 ? 350 : 500;
+    this.warnLine(ox, ox + dir * 620, y, ms, low ? 22 : 16);
+    await this.wait(ms);
     if (!this.ok(t)) return;
     this.sprite.play('king_lizard_attack');
     const g = s.add.graphics().setDepth(DEPTH.projectiles);
@@ -362,10 +361,11 @@ export class LizardKingBoss extends KingBoss {
   /** Salto sobre o jogador: ao cair, espalha poças de veneno. */
   private async leap(t: number): Promise<void> {
     this.faceToPlayer();
+    this.exclaim();
     await this.wait(300);
     if (!this.ok(t)) return;
     const tx = Phaser.Math.Clamp(this.player.x, this.host.x0 + 90, this.host.x1 - 90);
-    this.warnMark(tx, 700);
+    this.warnMark(tx, 1000, 110);
     this.airborne = true;
     this.vy = -1100;
     this.vx = (tx - this.x) / 1.0;

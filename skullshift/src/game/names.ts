@@ -76,9 +76,9 @@ export function playerName(i: number): string {
 
 /**
  * Caixinha de texto por cima do jogo (abre o teclado do celular). Resolve com o nome
- * digitado, ou null se cancelar.
+ * digitado, ou null se cancelar. `o`: outro texto curto (o comentário da denúncia), que pode ficar vazio.
  */
-export function askName(title: string, initial: string): Promise<string | null> {
+export function askName(title: string, initial: string, o?: { max: number; placeholder: string; clean: (v: string) => string }): Promise<string | null> {
   return new Promise((resolve) => {
     const wrap = document.createElement('div');
     wrap.style.cssText =
@@ -91,8 +91,8 @@ export function askName(title: string, initial: string): Promise<string | null> 
     h.style.cssText = 'font-family:"Anak Manja PT",sans-serif;font-size:22px;color:#ffe066;';
     const input = document.createElement('input');
     input.value = initial;
-    input.maxLength = MAX;
-    input.placeholder = 'Seu nome';
+    input.maxLength = o?.max ?? MAX;
+    input.placeholder = o?.placeholder ?? 'Seu nome';
     input.style.cssText = 'font-size:22px;padding:10px 12px;border-radius:10px;border:3px solid #1d1a2b;background:#fff7dc;color:#10223a;';
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;justify-content:flex-end;';
@@ -111,7 +111,7 @@ export function askName(title: string, initial: string): Promise<string | null> 
     const done = (v: string | null) => {
       wrap.remove();
       vv?.removeEventListener('resize', fit);
-      resolve(cleanName(v) || null);
+      resolve(v === null ? null : o ? o.clean(v) : cleanName(v) || null);
     };
     ok.onclick = () => done(input.value);
     cancel.onclick = () => done(null);

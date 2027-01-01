@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import '../test/setup-node';
 vi.mock('phaser', async () => await import('../test/phaser-stub'));
 
-const { clean, DEFAULTS, resetSettings, setSetting, textPx, textScale } = await import('./settings');
+const { clean, DEFAULTS, resetSettings, setSetting, speechMs, textPx, textScale } = await import('./settings');
 
 describe('configurações lidas do navegador', () => {
   it('arquivo estragado volta ao padrão', () => {
@@ -71,6 +71,14 @@ describe('tamanho do texto', () => {
     expect(textPx(17)).toBe('26px');
     // A visual novel não passa de 125% (a caixa deitada só cabe 3 linhas).
     expect(textPx(27, 1.25)).toBe('34px');
+    resetSettings();
+  });
+  it('ajudas motoras: desligadas por padrão e com lixo no lugar', () => {
+    const s = clean({ safetyNet: 'sim', boneShield: 1 });
+    expect([s.safetyNet, s.boneShield, DEFAULTS.safetyNet, DEFAULTS.boneShield]).toEqual([false, false, false, false]);
+  });
+  it('tempo das falas segue a velocidade do texto', () => {
+    expect([0, 1, 2, 3].map((v) => (setSetting('textSpeed', v), speechMs(1000)))).toEqual([1600, 1000, 850, 850]);
     resetSettings();
   });
 });

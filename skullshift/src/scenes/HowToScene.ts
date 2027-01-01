@@ -5,7 +5,7 @@ import { KEY_LAYOUTS, setSoloChoice, type DeviceId } from '../game/controls';
 import { completedCount, isFreePlay } from '../game/progress';
 import { PAD_DEFAULT, merged, type PadLayout } from '../game/remap';
 import { settings, sfx } from '../game/settings';
-import { boxGroup, lang, noTr, tr, trf } from '../i18n';
+import { boxGroup, boxTr, lang, noTr, tr, trf } from '../i18n';
 import { onInputMode, wrapFit } from '../ui/boxtext';
 import { CARD_INK, CARD_SOFT, card, type Card } from '../ui/card';
 import { playerBadge } from '../ui/devices';
@@ -312,10 +312,12 @@ export class HowToScene extends Phaser.Scene {
       const gap = 16;
       const w = this.more ? Math.min(284, (W - 96 - gap * (n - 1)) / n) : 284;
       ids.forEach((id, i) => this.stand(id, W / 2 + (i - (n - 1) / 2) * (w + gap), 332, w, 440, i));
-      if (!this.more) this.footnote(596);
+      this.footnote(this.more ? 594 : 596);
     } else if (this.more) {
-      const h = Math.min(340, (bottom - top - 16 * (n - 1)) / n);
-      const y0 = top + (bottom - top - h * n - 16 * (n - 1)) / 2;
+      const foot = 84;
+      const h = Math.min(340, (bottom - top - foot - 16 * (n - 1)) / n);
+      const y0 = top + (bottom - top - foot - h * n - 16 * (n - 1)) / 2;
+      this.footnote(y0 + h * n + 16 * (n - 1) + foot - 30);
       ids.forEach((id, i) => this.band(id, W / 2, y0 + h / 2 + i * (h + 16), 1184, h, i));
     } else {
       const foot = 84;
@@ -470,13 +472,14 @@ export class HowToScene extends Phaser.Scene {
     }
   }
 
-  /** A regra que vale para tudo, sobre fundo escuro: atrás dela passa a grama. */
+  /** A regra que vale para tudo (em MAIS GOLPES, o passe do coop), sobre fundo escuro: atrás dela passa a grama. */
   private footnote(y: number): void {
     const P = VIEW.portrait;
     const t = this.add
-      .text(0, 0, this.mode === 'versus' ? 'Derrube e corra para o lado dele.' : 'Um golpe derruba. Você também!', { fontFamily: BODY_FONT, fontSize: `${legible(P ? 40 : 24, 13)}px`, color: '#fff7dc' })
+      .text(0, 0, this.more ? 'No COOP, RESERVA passa a sua forma.' : this.mode === 'versus' ? 'Derrube e corra para o lado dele.' : 'Um golpe derruba. Você também!', { fontFamily: BODY_FONT, fontSize: `${legible(P ? 40 : 24, 13)}px`, color: '#fff7dc' })
       .setOrigin(0.5);
-    const [w, h] = [t.width + (P ? 80 : 48), t.height + (P ? 20 : 10)];
+    boxTr(t, W - 150);
+    const [w, h] = [t.displayWidth + (P ? 80 : 48), t.height + (P ? 20 : 10)];
     this.note = this.add.container(W / 2, y, [plate(this, 0, 0, w, h, 0x10223a, h / 2), t]);
   }
 

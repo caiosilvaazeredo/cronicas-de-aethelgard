@@ -1,9 +1,10 @@
+import { bountyOpen, hasBigPrize, prizes } from './bounty';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, W } from '../config';
 import { AREAS, areaCleared } from './areas';
 import { LEVELS, TRIAL_LEVELS } from './level';
 import { CRACKS, MEMORIES } from '../data/lore';
-import { getCoins, getEnding, getPact, getStat, giftsOf, hasPact, hasSeen, isDone, isSecretDone, ownedUpgrades, unlockAch, hasAch } from './progress';
+import { getEnding, getPact, getStat, giftsOf, hasPact, hasSeen, isDone, isSecretDone, ownedUpgrades, unlockAch, hasAch } from './progress';
 import { UPGRADES } from './upgrades';
 import { sfx } from './settings';
 import { steamAchievement } from './platform';
@@ -20,8 +21,18 @@ export interface Achievement {
    */
   secret?: true;
   hint?: string;
+  /**
+   * Prêmio de falha corrigida (src/game/bounty.ts): vale o que está assinado agora, e não só a marca
+   * do save. Fica fora do Diário até o dev ter a chave.
+   */
+  signed?: true;
   check: () => boolean;
 }
+
+/** Conquista ganha? A de prêmio assinado precisa continuar valendo. */
+export const achOn = (a: Achievement): boolean => hasAch(a.id) && (!a.signed || a.check());
+/** As que o Diário lista (as de falha só depois que os prêmios abrem). */
+export const shownAchievements = (): Achievement[] => ACHIEVEMENTS.filter((a) => !a.signed || bountyOpen());
 
 /** O texto que o Diário mostra: a descrição, ou a pista neutra se a conquista é secreta e está trancada. */
 export const achDesc = (a: Achievement, unlocked: boolean): string => (unlocked || !a.secret ? a.desc : (a.hint ?? '???'));
@@ -52,7 +63,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'giftall', name: 'Colecionador', desc: 'Encontre todos os presentes das fases de chave.', check: () => puzzleLevels().every((l) => giftsOf(l.id).length >= 3) },
   { id: 'bonus1', name: 'Fora do Caminho', desc: 'Vença uma área bônus.', check: () => bonusLevels().some((l) => isSecretDone(l.id)) },
   { id: 'bonusall', name: 'Explorador', desc: 'Vença todas as áreas bônus.', check: () => bonusLevels().every((l) => isSecretDone(l.id)) },
-  { id: 'gold100', name: 'Bolso Pesado', desc: 'Junte 100 de ouro de uma vez.', check: () => getCoins() >= 100 },
+  // PR5-01: era "Bolso Pesado" (guardar 100 de ouro premiava não comprar). O id fica: está nos saves e na Steam.
+  { id: 'gold100', name: 'Freguês da Ovelha', desc: 'Compre três aprimoramentos no Empório.', check: () => ownedUpgrades().length >= 3 },
   { id: 'shop1', name: 'Freguês', desc: 'Compre um aprimoramento no Empório.', check: () => ownedUpgrades().length > 0 },
   { id: 'shopall', name: 'Cliente Preferido', desc: 'Compre todos os aprimoramentos.', check: () => UPGRADES.every((u) => ownedUpgrades().includes(u.id)) },
   { id: 'kills50', name: 'Ossos do Ofício', desc: 'Derrote 50 inimigos.', check: () => getStat('kills') >= 50 },
@@ -61,12 +73,16 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'parry25', name: 'Mestre do Contra', desc: 'Faça 25 contra-golpes.', check: () => getStat('parries') >= 25 },
   { id: 'shift11', name: 'Mil Formas', desc: 'Transforme-se 30 vezes.', check: () => getStat('shifts') >= 30 },
   { id: 'retro', name: 'Cinéfilo', desc: 'Termine o Desenho Perdido.', check: () => isSecretDone('retro') },
+  { id: 'bug1', name: 'Olho na Lupa', desc: 'Ache uma falha que o dev reconheceu e corrigiu.', signed: true, secret: true, hint: 'Achou uma falha no jogo? Conte ao dev.', check: () => prizes().length >= 1 },
+  { id: 'bug3', name: 'Caça-Falhas', desc: 'Ache três falhas reconhecidas e corrigidas.', signed: true, secret: true, hint: 'Conte mais falhas ao dev.', check: () => prizes().length >= 3 },
+  { id: 'bugbig', name: 'Peixe Grande', desc: 'Ache uma falha grave que o dev corrigiu.', signed: true, secret: true, hint: 'Algumas falhas são maiores que outras.', check: () => hasBigPrize() },
 ];
 
 /** Confere tudo; devolve as conquistas novas (já marcadas no save). */
 export function checkAchievements(): Achievement[] {
   syncSteam();
-  const fresh = ACHIEVEMENTS.filter((a) => a.check() && unlockAch(a.id));
+  // TEC-03: as que o save já tem nem são conferidas (roda a cada abate).
+  const fresh = ACHIEVEMENTS.filter((a) => !hasAch(a.id) && a.check() && unlockAch(a.id));
   fresh.forEach((a) => steamAchievement(a.id));
   return fresh;
 }
@@ -76,7 +92,7 @@ let synced = false;
 function syncSteam(): void {
   if (synced) return;
   synced = true;
-  ACHIEVEMENTS.filter((a) => hasAch(a.id)).forEach((a) => steamAchievement(a.id));
+  ACHIEVEMENTS.filter(achOn).forEach((a) => steamAchievement(a.id));
 }
 
 /** Confere e mostra um aviso no alto da tela para cada conquista nova (um depois do outro). */

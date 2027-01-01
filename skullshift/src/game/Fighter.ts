@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
 import { CROUCH_SCALE } from './crouch';
+import { gfx } from './quality';
 import { settings, sfx } from './settings';
-import { DEPTH, FONT, GUARD_WALK_SPEED, INVULN_TIME, JUMP_V, TILE } from '../config';
-import { CHARS, type CharDef, type CharId } from './characters';
+import { DEPTH, FONT, GRAVITY, GUARD_WALK_SPEED, INVULN_TIME, JUMP_V, TILE } from '../config';
+import { CHARS, playerDef, type CharDef, type CharId } from './characters';
 import { emptyIntent, type Intent } from './controls';
 import { markerTextures, tagTexture, TAG_ORIGIN_Y } from './coopart';
 import { PLAYER_TINT } from '../ui/devices';
@@ -26,8 +27,10 @@ export const JUMP_CUT_V = 230;
 export const COYOTE_MS = 100;
 /** Preparo mínimo (s) do aviso ao acerto nos golpes inimigos (só a IA; formas do jogador iguais). */
 export const ENEMY_WINDUP_S = 0.3;
-/** Cor do brilho de aviso do golpe inimigo (diferente do branco do dano). */
-export const WARN_TINT = 0xfff1a8;
+/** Cor do brilho de aviso do golpe inimigo: laranja (C16; o dano é branco ou vermelho). */
+export const WARN_TINT = 0xffb347;
+/** Quanto dura o brilho de aviso (ms). */
+const WARN_MS = 90;
 
 /** Tempo extra (s) parado no quadro 0 para o golpe da IA levar pelo menos ENEMY_WINDUP_S. */
 export function enemyWindup(isPlayer: boolean, meleeFrom: number | undefined, fps: number): number {
@@ -47,6 +50,21 @@ export function cutJumpVy(vy: number, held: boolean): number {
 
 /** Janela do contra-golpe (apertar ATAQUE no instante do golpe), em ms. */
 const PARRY_MS = 170;
+/** C17: a janela fechou sem contra → o toque seguinte não abre outra por este tempo (como no coop). */
+export const PARRY_LOCK_MS = 400;
+/** C10: um mesmo elite só tem o golpe cortado uma vez a cada tanto (não fica preso apanhando). */
+const INTERRUPT_GAP_MS = 1500;
+/** SEN5-02: pulinho (até esta altura, menos de um bloco) cai com 1,5× a gravidade; o resto não muda. */
+export const HOP_MAX = 60;
+
+/**
+ * SEN5-09: freio por quadro de 1/60 s, igual em qualquer taxa de quadros. No passo de 1/60 devolve a
+ * base exata (sem Math.pow): o online não depende do arredondamento de cada navegador.
+ */
+export function drag(base: number, dt: number): number {
+  const k = dt * 60;
+  return Math.abs(k - 1) < 1e-6 ? base : Math.pow(base, k);
+}
 /** Pique: multiplicador de velocidade. */
 const SPRINT = 1.6;
 
@@ -106,6 +124,12 @@ export class Fighter {
   /** Último instante no chão (coyote) e último PULAR que não deu em nada (buffer). */
   private groundAt = -Infinity;
   private jumpBufferAt = -Infinity;
+  /** SEN5-06: o PULAR guardado foi apertado durante um golpe (vale enquanto o botão segue apertado). */
+  private jumpInAttack = false;
+  /** SEN5-02: pulo cortado cedo; pés na saída. A queda mais rápida só vale se foi um pulinho. */
+  private hopCut = false;
+  private hopFeet = 0;
+  private hopFall = false;
   private lastDust = 0;
   /** Voo do morcego: tempo restante (ms) até tocar o chão de novo. */
   private flightLeft = 0;
@@ -191,6 +215,13 @@ export class Fighter {
   private moveStartAt = -9999;
   /** Quando ATAQUE foi apertado pela última vez (toque novo), para o contra-golpe. */
   private attackPressAt = -9999;
+  /** C17: até quando a última janela trava a próxima, se não virou contra. */
+  private parryLockUntil = -9999;
+  private interruptAt = -9999;
+  /** O "INTERROMPEU!" já apareceu neste inimigo. */
+  interruptShown = false;
+  /** SEN5-03: o corpo espera este tempo (ms) antes de voar (só a animação da morte). */
+  deathHold = 0;
   private prevAttackIntent = false;
   private lastMove = 0;
 
@@ -246,9 +277,24 @@ export class Fighter {
     return this.def.id !== this.baseChar;
   }
 
+  /**
+   * AC-05: o que decide a luta e não aparece na posição (recarga, atordoado, intocável, pulos, arrancada…), para o
+   * resumo do online. Só leitura; prazos em ms que faltam. Nada visual aqui (rastro, poeira): muda com as opções.
+   */
+  netState(): Array<number | boolean> {
+    const now = this.scene.time.now;
+    const left = (t: number) => Math.max(0, t - now);
+    return [
+      this.attackT, this.attackLow, this.attackId, this.attackHits.size, this.cooldown, this.knockT, this.knockV,
+      left(this.invulnUntil), left(this.reviveGraceUntil), left(this.stunUntil), left(this.dashUntil), left(this.dashReady), left(this.parryLockUntil),
+      this.jumps, this.jumpCut, this.crouching, this.flightLeft, this.climbDir, this.climbSpent, this.parryBonus, this.stubbornUsed,
+      this.buried, this.swimming, this.carrying, this.pounding, this.noDash, this.def.speed, this.def.attack.fps, this.def.melee?.reach ?? 0,
+    ];
+  }
+
   /** Troca o personagem mantendo a posição dos pés. */
   applyChar(id: CharId, feetY = this.feet): void {
-    this.def = CHARS[id];
+    this.def = this.isPlayer ? playerDef(id) : CHARS[id];
     const d = this.def;
     this.crouching = false;
     this.climbDir = 0;
@@ -347,13 +393,46 @@ export class Fighter {
 
   /** Abre a janela do contra; apertar sem parar (menos de 0,3 s entre toques) não conta. */
   private pressAttack(now: number): void {
-    this.attackPressAt = now - this.lastPressAt > 300 ? now : -9999;
+    const open = now - this.lastPressAt > 300 && now >= this.parryLockUntil;
+    this.attackPressAt = open ? now : -9999;
+    // C17: bater num ritmo fixo não apara. Cada janela sem contra trava a seguinte (parries() solta a trava).
+    if (open) this.parryLockUntil = now + PARRY_MS + this.parryBonus + PARRY_LOCK_MS;
     this.lastPressAt = now;
+  }
+
+  /** C7: apertou ATACAR para o contra, mas cedo demais (a janela fechou há pouco). */
+  get counterEarly(): boolean {
+    const ago = this.scene.time.now - this.attackPressAt - PARRY_MS - this.parryBonus;
+    return this.isPlayer && ago > 0 && ago <= 230;
   }
 
   parries(_fromX: number): boolean {
     if (!this.isPlayer || !this.alive || this.intent.guard || this.isStunned || this.zipping) return false;
-    return this.scene.time.now - this.attackPressAt <= PARRY_MS + this.parryBonus;
+    if (this.scene.time.now - this.attackPressAt > PARRY_MS + this.parryBonus) return false;
+    this.parryLockUntil = -9999;
+    return true;
+  }
+
+  /** C10: corta o golpe que ainda está no preparo (elite atingido primeiro). Devolve se cortou. */
+  interrupt(): boolean {
+    const now = this.scene.time.now;
+    const ready = this.def.melee ? this.def.melee.from : this.def.projectile?.release ?? 0;
+    if (!this.alive || this.state !== 'attack' || this.attackFrame() >= ready || this.released || now - this.interruptAt < INTERRUPT_GAP_MS) return false;
+    this.interruptAt = now;
+    this.state = 'idle';
+    this.cooldown = 0.5;
+    this.sprite.anims.resume();
+    this.sprite.play(`${this.def.id}_idle`);
+    return true;
+  }
+
+  /** SEN5-03: segura a animação por um instante (só visual; a física não muda). */
+  holdAnim(ms: number): void {
+    const a = this.sprite.anims;
+    a.timeScale = 0;
+    this.scene.time.delayedCall(ms, () => {
+      if (this.sprite.active && a.timeScale === 0) a.timeScale = 1;
+    });
   }
 
   knockback(dir: number, power = 320): void {
@@ -379,6 +458,7 @@ export class Fighter {
   springJump(vy: number): void {
     this.body.setVelocityY(vy);
     this.jumps = this.carrying ? 2 : 1;
+    this.hopCut = false;
     this.squash(0.8, 1.24, 260);
   }
 
@@ -456,13 +536,20 @@ export class Fighter {
       const vy = this.body.velocity.y;
       if (vy >= 0 || vy < this.jumpCutVy - 1 || this.state === 'stun') this.jumpCut = false;
       else if (!it.jumpHeld) {
+        this.hopCut = vy < -JUMP_CUT_V && this.jumps === 1;
         this.body.setVelocityY(cutJumpVy(vy, false));
         this.jumpCut = false;
       } else this.jumpCutVy = vy;
     }
+    this.updateHop(grounded);
+    // SEN5-06: PULAR durante o golpe (ou tonto) fica guardado para o primeiro quadro livre.
+    if (this.isPlayer && it.jump && (this.state === 'attack' || this.state === 'stun')) {
+      this.jumpBufferAt = now;
+      this.jumpInAttack = this.state === 'attack';
+    }
 
     if (this.state === 'stun') {
-      this.body.setVelocityX(this.body.velocity.x * 0.85);
+      this.body.setVelocityX(this.body.velocity.x * drag(0.85, dt));
       // Estrelinhas girando sobre a cabeça.
       const head = d.head;
       this.stars.forEach((s, i) => {
@@ -480,6 +567,7 @@ export class Fighter {
       this.attackT += dt;
       if (wasWindup && this.attackT >= 0) {
         // Fim do preparo: a animação segue e um som mais agudo marca o golpe saindo.
+        this.attackT += this.windupSkip;
         this.sprite.anims.resume();
         sfx('attack', 1.3);
       }
@@ -492,7 +580,7 @@ export class Fighter {
         this.state = 'idle';
         this.cooldown = 0.12;
       } else if (grounded) {
-        this.body.setVelocityX(this.body.velocity.x * 0.75);
+        this.body.setVelocityX(this.body.velocity.x * drag(0.75, dt));
       }
     }
 
@@ -500,8 +588,9 @@ export class Fighter {
       // Para onde olhar: oponente próximo (estilo luta) ou direção do movimento.
       // Fugindo de um oponente longe, corre normalmente; perto, anda de costas defendendo.
       const near = this.faceTarget !== null && Math.abs(this.faceTarget - this.x) < 220;
-      // Jogador: sem andar de costas. Andando, olha para onde anda; parado, encara o oponente.
-      if (this.faceTarget !== null && (it.move === 0 || (near && !this.isPlayer))) {
+      // Jogador: andando, olha para onde anda; parado, encara o oponente. Defendendo perto dele (C6),
+      // encara mesmo recuando: a meia-lua fica virada para o golpe.
+      if (this.faceTarget !== null && (it.move === 0 || (near && (!this.isPlayer || it.guard)))) {
         const dir = Math.sign(this.faceTarget - this.x);
         if (dir !== 0) this.facing = dir as 1 | -1;
       } else if (it.move !== 0) {
@@ -530,62 +619,11 @@ export class Fighter {
       } else if (this.pounding) {
         this.body.setVelocityX(0);
       } else if (it.attack && this.cooldown <= 0 && !this.carrying) {
+        // SEN5-06: PULAR e ATACAR no mesmo quadro: pula e já golpeia no ar.
+        if (this.isPlayer) this.tryJump(it, grounded, now);
         this.startAttack();
       } else {
-        // Buffer: PULAR apertado pouco antes de pousar vale agora. Coyote: logo depois de sair da
-        // borda ainda é pulo do chão (sem gastar o duplo). Os dois só para jogadores.
-        const buffered = this.isPlayer && grounded && now - this.jumpBufferAt <= JUMP_BUFFER_MS;
-        const coyote = this.isPlayer && !grounded && this.jumps === 0 && !this.swimming && now - this.groundAt <= COYOTE_MS;
-        if (it.jump || buffered) {
-          this.jumpBufferAt = -Infinity;
-          if (grounded || coyote) {
-            // Parada de mão (agachado) e cambalhota para trás (logo depois de virar): saltos mais altos.
-            let k = this.carrying ? 0.92 : 1;
-            let trick = 0;
-            if (this.abilities.has('flip') && !this.carrying) {
-              if (this.crouching) {
-                k = 1.34;
-                trick = 1;
-              } else if (now - this.lastTurnAt < 240 && it.move !== 0) {
-                k = 1.28;
-                trick = -1;
-              }
-            }
-            this.setCrouch(false);
-            this.body.setVelocityY(-JUMP_V * k);
-            this.jumps = this.carrying ? 2 : 1;
-            this.armJumpCut(!trick);
-            this.onJump?.(this);
-            if (trick) {
-              this.scene.tweens.add({ targets: this.sprite, angle: { from: 0, to: 360 * this.facing * trick }, duration: 460, ease: 'Cubic.easeOut', onComplete: () => this.sprite.setAngle(0) });
-            }
-            if (this.isPlayer) {
-              sfx('jump');
-              // Estica no impulso e a mandíbula dá um "clac".
-              this.squash(0.8, 1.24, 260);
-              if (this.def.id === 'skull') this.scene.time.delayedCall(60, () => sfx('clack', 1.1));
-            }
-          } else if (this.jumps < 2 && !d.fly && !this.swimming) {
-            // Pulo duplo: um segundo impulso no ar, com uma cambalhota.
-            this.body.setVelocityY(-JUMP_V * DOUBLE_JUMP);
-            this.jumps = 2;
-            this.armJumpCut(true);
-            this.onJump?.(this);
-            if (this.isPlayer) sfx('jump', 1.25);
-            this.squash(0.85, 1.18, 220);
-            this.onDoubleJump?.(this);
-            this.scene.tweens.add({
-              targets: this.sprite,
-              angle: { from: 0, to: 360 * this.facing },
-              duration: 380,
-              ease: 'Cubic.easeOut',
-              onComplete: () => this.sprite.setAngle(0),
-            });
-          } else if (it.jump && this.isPlayer) {
-            // No ar sem pulo sobrando: guarda o aperto para o pouso.
-            this.jumpBufferAt = now;
-          }
-        }
+        this.tryJump(it, grounded, now);
         const sprinting = it.sprint && !this.crouching && !guarding;
         // Passiva do Goblin Lanceiro: começar a correr = arrancada (dash) com rastro.
         if (d.dash && !this.noDash && sprinting && !this.prevSprint && now >= this.dashReady && it.move !== 0) {
@@ -634,7 +672,7 @@ export class Fighter {
           }
         }
         // Rastro translúcido na corrida rápida.
-        if (this.isPlayer && sprinting && it.move !== 0 && !dashing && settings().motionFx && now - this.lastGhost > 70) {
+        if (this.isPlayer && sprinting && it.move !== 0 && !dashing && settings().motionFx && gfx().trails && now - this.lastGhost > 70) {
           this.lastGhost = now;
           const g = this.scene.add
             .image(this.sprite.x, this.sprite.y, this.sprite.texture.key, this.sprite.frame.name)
@@ -649,9 +687,9 @@ export class Fighter {
         if (sprinting) {
           this.sprite.anims.timeScale = 1.6;
           // Poeira saindo dos pés.
-          if (grounded && now - this.lastDust > 130) {
+          if (grounded && now - this.lastDust > 200) {
             this.lastDust = now;
-            const dust = this.scene.add.sprite(this.x - this.facing * 18, this.feet - 8, 'dust').setScale(1).setDepth(DEPTH.fighters - 1).play('dust');
+            const dust = this.scene.add.sprite(this.x - this.facing * 18, this.feet - 8, 'dust').setScale(1).setAlpha(0.7).setDepth(DEPTH.fighters - 1).play('dust');
             dust.once(Phaser.Animations.Events.ANIMATION_COMPLETE, () => dust.destroy());
           }
         }
@@ -701,6 +739,86 @@ export class Fighter {
     // Pisca enquanto invulnerável.
     this.sprite.setAlpha(this.buried || this.shiftHide ? 0 : this.invulnerable ? (Math.floor(now / 80) % 2 ? 0.35 : 1) : 1);
     this.updateMarkers();
+  }
+
+  /** Pulo do chão, do coyote ou guardado (buffer), e o pulo duplo. */
+  private tryJump(it: Intent, grounded: boolean, now: number): void {
+    const d = this.def;
+    // Buffer: PULAR apertado pouco antes de pousar vale agora. Coyote: logo depois de sair da
+    // borda ainda é pulo do chão (sem gastar o duplo). Os dois só para jogadores.
+    // Apertado durante um golpe, o PULAR vale também no ar e enquanto o botão segue apertado.
+    const fromAttack = this.jumpInAttack;
+    const kept = now - this.jumpBufferAt <= JUMP_BUFFER_MS || (fromAttack && it.jumpHeld);
+    const buffered = this.isPlayer && kept && (grounded || fromAttack);
+    this.jumpInAttack = false;
+    const coyote = this.isPlayer && !grounded && this.jumps === 0 && !this.swimming && now - this.groundAt <= COYOTE_MS;
+    if (it.jump || buffered) {
+      if (grounded || coyote) {
+        this.jumpBufferAt = -Infinity;
+        // Parada de mão (agachado) e cambalhota para trás (logo depois de virar): saltos mais altos.
+        let k = this.carrying ? 0.92 : 1;
+        let trick = 0;
+        if (this.abilities.has('flip') && !this.carrying) {
+          if (this.crouching) {
+            k = 1.34;
+            trick = 1;
+          } else if (now - this.lastTurnAt < 240 && it.move !== 0) {
+            k = 1.28;
+            trick = -1;
+          }
+        }
+        this.setCrouch(false);
+        this.body.setVelocityY(-JUMP_V * k);
+        this.jumps = this.carrying ? 2 : 1;
+        this.armJumpCut(!trick);
+        this.onJump?.(this);
+        if (trick) {
+          this.scene.tweens.add({ targets: this.sprite, angle: { from: 0, to: 360 * this.facing * trick }, duration: 460, ease: 'Cubic.easeOut', onComplete: () => this.sprite.setAngle(0) });
+        }
+        if (this.isPlayer) {
+          sfx('jump');
+          // Estica no impulso e a mandíbula dá um "clac".
+          this.squash(0.8, 1.24, 260);
+          if (this.def.id === 'skull') this.scene.time.delayedCall(60, () => sfx('clack', 1.1));
+        }
+      } else if (this.jumps < 2 && !d.fly && !this.swimming) {
+        // Pulo duplo: um segundo impulso no ar, com uma cambalhota.
+        this.jumpBufferAt = -Infinity;
+        this.body.setVelocityY(-JUMP_V * DOUBLE_JUMP);
+        this.jumps = 2;
+        this.armJumpCut(true);
+        this.onJump?.(this);
+        if (this.isPlayer) sfx('jump', 1.25);
+        this.squash(0.85, 1.18, 220);
+        this.onDoubleJump?.(this);
+        this.scene.tweens.add({
+          targets: this.sprite,
+          angle: { from: 0, to: 360 * this.facing },
+          duration: 380,
+          ease: 'Cubic.easeOut',
+          onComplete: () => this.sprite.setAngle(0),
+        });
+      } else if (it.jump && this.isPlayer) {
+        // No ar sem pulo sobrando: guarda o aperto para o pouso.
+        this.jumpBufferAt = now;
+      }
+    }
+  }
+
+  /**
+   * SEN5-02: o pulinho (PULAR solto cedo, menos de um bloco de altura) cai mais rápido do que sobe.
+   * Vale só até a altura de onde saiu; pulo cheio, pulo duplo, molas e quedas não mudam.
+   */
+  private updateHop(grounded: boolean): void {
+    const vy = this.body.velocity.y;
+    if (this.hopCut && vy >= 0) {
+      const h = this.hopFeet - this.feet;
+      if (grounded || h <= 0 || h > HOP_MAX || this.state === 'stun' || this.pounding || this.climbDir !== 0) this.hopCut = false;
+    } else if (this.hopFall) this.hopCut = false;
+    const fall = this.hopCut && vy >= 0;
+    if (fall === this.hopFall) return;
+    this.hopFall = fall;
+    this.body.setGravityY(fall ? GRAVITY * 0.5 : 0);
   }
 
   /**
@@ -892,6 +1010,8 @@ export class Fighter {
   private armJumpCut(on: boolean): void {
     this.jumpCut = on && this.isPlayer;
     this.jumpCutVy = this.body.velocity.y;
+    this.hopCut = false;
+    this.hopFeet = this.feet;
   }
 
   private startAttack(): void {
@@ -907,16 +1027,12 @@ export class Fighter {
     } else {
       // Aviso do golpe inimigo: som mais grave e um brilho de um instante no corpo.
       sfx('attack', 0.7);
-      const s = this.sprite;
-      // Clarão de dano em curso (branco/vermelho) tem prioridade: o aviso não o apaga.
-      if (!s.tintFill) {
-        const prev = s.isTinted ? s.tintTopLeft : undefined;
-        s.setTintFill(WARN_TINT);
-        this.scene.time.delayedCall(60, () => {
-          // Só desfaz se o brilho ainda é o nosso (dano ou morte trocam a cor).
-          if (!s.active || !s.tintFill || s.tintTopLeft !== WARN_TINT) return;
-          if (prev !== undefined) s.setTint(prev);
-          else s.clearTint();
+      // Clarão de dano em curso (branco/vermelho, 90 ms) tem prioridade: o aviso vem logo depois dele (C10).
+      if (!this.sprite.tintFill) this.warnGlow();
+      else {
+        const id = this.attackId;
+        this.scene.time.delayedCall(100, () => {
+          if (this.alive && this.attackId === id && this.attackT < 0 && this.state === 'attack' && !this.sprite.tintFill) this.warnGlow();
         });
       }
     }
@@ -924,13 +1040,31 @@ export class Fighter {
     const swimAtk = `${this.def.id}_swim_attack`;
     if (this.freeSwim && this.scene.anims.exists(swimAtk)) this.sprite.play(swimAtk);
     else this.sprite.play(this.crouching && this.hasCrouchPose ? `${this.def.id}_crouch_attack` : `${this.def.id}_attack`);
-    // IA: preparo mínimo. O tempo começa negativo (quadro "antes do 0", sem caixa de golpe) e a
-    // animação fica parada no quadro 0 até o tempo chegar a zero.
+    // IA: preparo mínimo. O tempo começa negativo (sem caixa de golpe) e a animação fica parada no
+    // quadro logo antes do acerto, com a arma armada (C16), até o tempo chegar a zero. O golpe acerta
+    // no mesmo instante de antes: o que se pula da animação (windupSkip) entra no tempo parado.
     const extra = enemyWindup(this.isPlayer, this.def.melee?.from, this.def.attack.fps);
     if (extra > 0) {
-      this.attackT = -extra;
-      this.sprite.anims.pause();
+      const k = Math.max(0, this.def.melee!.from - 1);
+      this.windupSkip = k / this.def.attack.fps + 1e-6;
+      this.attackT = -(extra + k / this.def.attack.fps);
+      this.sprite.anims.pause(this.sprite.anims.currentAnim?.frames[k]);
     }
+  }
+  /** Tempo de animação pulado no preparo da IA (s). */
+  private windupSkip = 0;
+
+  /** Brilho de aviso do golpe inimigo, por um instante. */
+  private warnGlow(): void {
+    const s = this.sprite;
+    const prev = s.isTinted ? s.tintTopLeft : undefined;
+    s.setTintFill(WARN_TINT);
+    this.scene.time.delayedCall(WARN_MS, () => {
+      // Só desfaz se o brilho ainda é o nosso (dano ou morte trocam a cor).
+      if (!s.active || !s.tintFill || s.tintTopLeft !== WARN_TINT) return;
+      if (prev !== undefined) s.setTint(prev);
+      else s.clearTint();
+    });
   }
 
   /** Até quando os quadros de golpe sofrido seguram a animação. */
@@ -998,6 +1132,7 @@ export class Fighter {
       angle: 90 * (fromDir || 1),
       y: this.sprite.y - 30,
       alpha: 0,
+      delay: this.deathHold,
       duration: 650,
       ease: 'Quad.easeOut',
     });
@@ -1028,7 +1163,10 @@ export class Fighter {
     this.cooldown = 0.2;
     this.jumps = 0;
     this.jumpCut = false;
+    this.hopCut = false;
     this.jumpBufferAt = -Infinity;
+    this.jumpInAttack = false;
+    this.deathHold = 0;
     this.sprite.setX(x);
     this.applyChar(this.baseChar, feetY);
     this.body.setVelocity(0, 0);

@@ -26,11 +26,12 @@ describe('R3-09: Recife c0', () => {
   it('c1 fica com um coral só (R4-04: o do tile 7 saiu)', () => {
     expect(corals(1)).toEqual([[1, 9, 0]]);
   });
-  it('o resto da fase fica igual: maré e caixotes; o tubarão do c0 no fim do h1', () => {
+  it('o resto da fase fica igual: maré e caixotes; c0 sem inimigo (DIF5-03: o tubarão ia até o pouso)', () => {
     expect(reef.sea?.tide).toEqual({ high: 70, hold: 5000, move: 2000 });
     expect(reef.sea?.crates?.length).toBe(6);
     expect(reef.sea?.corals?.length).toBe(8);
-    expect(reef.screens[0].enemies).toEqual([[19, 'shark_coral']]);
+    expect(reef.screens[0].enemies ?? []).toEqual([]);
+    expect(reef.screens[2].enemies?.[0]).toEqual([12, 'shark_coral']);
     expect(reef.screens[1].enemies).toEqual([[8, 'lizard_tide'], [18, 'shark_hammer']]);
   });
 });
@@ -56,8 +57,8 @@ describe('R4-05: Cemitério de Ossos c0 só com a rocha', () => {
     // (Outros passes de level.ts juntam inimigos de forma depois: só os dois primeiros são do c1 escrito.)
     expect(b.screens[1].enemies?.slice(0, 2)).toEqual([[14, 'gnoll_brute'], [16, 'gnoll_hunter']]);
   });
-  it('a rocha do c0 rola a cada 6000 ms e cai no vão antes do começo', () => {
+  it('a rocha do c0 rola a cada 6000 ms e cai no vão antes dos degraus (LD5-06)', () => {
     expect(b.field?.boulders?.[0]).toEqual([0, 18, 3, -1, 6000]);
-    expect(b.screens[0].segments).toEqual([[0, 7, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]]);
+    expect(b.screens[0].segments).toEqual([[0, 5, 0], [5, 2, 1], [7, 3, 2], [12, 8, 3]]);
   });
 });

@@ -21,6 +21,7 @@ export class MemoryStore {
       },
       get: async <T>(path: string) => this.read(path) as T | null,
       set: async (path, value) => this.write(path, value),
+      update: async (values) => Object.entries(values).forEach(([p, v]) => this.write(p, v)),
       push: async (path, value) => {
         const key = String(++this.seq).padStart(10, '0');
         this.write(`${path}/${key}`, value);

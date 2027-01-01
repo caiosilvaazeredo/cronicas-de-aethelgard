@@ -16,9 +16,10 @@ describe('R1-10: faixas do Rei Tubarão abaixo das marcas I/II/III', () => {
 describe('R1-11: telas fora da fase', () => {
   it('em pé, o painel de opções termina acima do "TROCAR BOTÕES" em todas as abas', () => {
     const s = src('scenes/SettingsScene.ts');
-    // O fim do painel sai do próprio botão (meia altura dele e 24 px de folga), e as linhas cabem nesse espaço.
-    expect(s).toMatch(/bottom: spots\[1\]\[1\] - half - 24 \}/);
-    expect(s).toMatch(/const free = this\.room\.bottom - this\.room\.top - 30;/);
+    // O fim do painel sai do próprio botão (meia altura dele e 28 px de folga); a explicação termina ali e a lista, acima dela.
+    expect(s).toMatch(/const bottom = spots\[1\]\[1\] - half - 28;/);
+    expect(s).toMatch(/this\.side = \{ x: 36, y: bottom - ih, w: W - 72, h: ih \}/);
+    expect(s).toMatch(/h: bottom - top - ih - 20 \}/);
     expect(s).toMatch(/pill\(1, 'TROCAR BOTÕES'/);
   });
 

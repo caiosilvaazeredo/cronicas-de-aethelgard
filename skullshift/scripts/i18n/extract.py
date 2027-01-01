@@ -38,6 +38,7 @@ def scan(src):
                         elif src[j] == '}': d -= 1
                         elif src[j] == '`':  # molde aninhado: pula
                             j = src.find('`', j + 1)
+                            if j < 0: j = n; break  # crase solta (numa regex, por exemplo)
                         j += 1
                     out.extend(scan(src[e0:j - 1]))  # textos dentro da expressão (ternários etc.)
                     buf.append('{%d}' % k); k += 1

@@ -331,7 +331,7 @@ export interface LevelDef {
   /** Voo: semente e densidade das ondas (1 = normal) e voo de dia (sem a noite). */
   shmupDay?: boolean;
   /** Corrida e tiro: segurar ATACAR atira ossos; inimigos chegam em ondas. */
-  gun?: { spawns: EnemyId[]; every: number };
+  gun?: { spawns: EnemyId[]; every: number; /** Intervalo no 1º cenário (o que ensina). */ first?: number };
   /** Desafio do mausoléu: proteger a urna das assombrações. */
   mausoleum?: { waves: number };
   /** Filtro de desenho antigo (anos 1930): preto e branco, grão e vinheta. */
@@ -439,7 +439,7 @@ export const LEVEL_2: LevelDef = {
   theme: 'cave',
   tiles: 'tiles_cave',
   screens: [
-    { ...mirror(CAVE_R2), enemies: [[11, 'bat']], storyItems: [[4, 'web']], hangers: [6] },
+    { ...mirror(CAVE_R2), enemies: [[11, 'bat']], storyItems: [[4, 'web']], hangers: [18], sign: [7, 'Aranha no teto:\nnão pare embaixo!'] }, // LD5-11: depois do vão, longe do início, e com placa
     { ...mirror(CAVE_R1), enemies: [[6, 'spider'], [17, 'torchgob']], storyItems: [[11, 'wing', 2]], hangers: [9] },
     {
       // Central: chão com dois degraus e uma plataforma flutuante no meio.
@@ -781,7 +781,7 @@ export const LEVEL_CHASE: LevelDef = {
   winText: 'Você escapou da onda de lava!',
   chase: {
     speed: 230,
-    delay: 3000,
+    delay: 4500, // LD5-07: dá tempo de ler a placa antes de correr
     // Tirolesas sobre os lagos de lava (cenários 2 e 4).
     zips: [
       [2, 3, 1, 16, 0],
@@ -789,10 +789,11 @@ export const LEVEL_CHASE: LevelDef = {
     ],
   },
   screens: [
-    { segments: [[0, 8, 0], [10, 3, 0], [15, 5, 1]] },
+    // LD5-07: placa e 1º vão de 1 tile (era aí que se morria antes de x 640: no vão, não na onda).
+    { segments: [[0, 9, 0], [10, 3, 0], [15, 5, 1]], sign: [6, 'A lava vem!\nSegure CORRER.'] },
     { segments: [[0, 3, 1], [5, 4, 0], [11, 2, 1], [15, 5, 0]], floats: [[9, 2, 2]], enemies: [[17, 'torchgob']] },
     // Lago de lava: só a tirolesa atravessa.
-    { segments: [[0, 5, 1], [16, 4, 0]] },
+    { segments: [[0, 5, 1], [16, 4, 0]], sign: [1, 'Pule na corda\nda tirolesa!'] },
     { segments: [[0, 4, 0], [6, 3, 1], [11, 3, 2], [16, 4, 0]], enemies: [[12, 'imp'], [17, 'torchgob']] },
     { segments: [[0, 6, 2], [14, 6, 0]] },
   ],
@@ -985,9 +986,9 @@ export const LEVEL_GUN1: LevelDef = {
   theme: 'shore',
   tiles: 'tiles_prairie',
   winText: 'Você atravessou a pradaria atirando!',
-  gun: { spawns: ['gnoll', 'goblin', 'lizard'], every: 2100 },
+  gun: { spawns: ['gnoll', 'goblin', 'lizard'], every: 2100, first: 3000 },
   screens: [
-    { segments: [[0, 9, 0], [11, 9, 0]], floats: [[14, 3, 3]], deco: [[2, 'tree']], enemies: [[16, 'gnoll']] },
+    { segments: [[0, 9, 0], [11, 9, 0]], floats: [[14, 3, 3]], deco: [[2, 'tree']], enemies: [[16, 'gnoll']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 5, 0], [5, 4, 1], [11, 9, 0]], floats: [[9, 2, 2]], enemies: [[6, 'goblin'], [15, 'lizard']] },
     { segments: [[0, 7, 0], [9, 3, 1], [14, 6, 0]], floats: [[12, 2, 3]], enemies: [[10, 'gnoll'], [17, 'goblin']] },
     { segments: [[0, 4, 0], [6, 8, 0], [16, 4, 1]], floats: [[3, 3, 3]], enemies: [[8, 'lizard'], [12, 'gnoll'], [17, 'goblin']] },
@@ -1006,7 +1007,7 @@ export const LEVEL_GUN2: LevelDef = {
   winText: 'A mina foi limpa a tiros!',
   gun: { spawns: ['torchgob', 'spider', 'bat'], every: 1800 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[6, 3, 3]], deco: [[3, 'gold'], [15, 'gold']], enemies: [[14, 'torchgob']], hangers: [11] },
+    { segments: [[0, 20, 0]], floats: [[6, 3, 3]], deco: [[3, 'gold'], [15, 'gold']], enemies: [[14, 'torchgob']], hangers: [11], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], floats: [[6, 2, 3]], deco: [[17, 'gold']], enemies: [[9, 'spider'], [16, 'bat']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], deco: [[8, 'gold']], enemies: [[10, 'torchgob'], [17, 'spider']], hangers: [12] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], deco: [[2, 'gold']], enemies: [[5, 'bat'], [15, 'torchgob']] },
@@ -1398,7 +1399,8 @@ export const LEVEL_FLOODGATES: LevelDef = {
   sea: {
     tide: { high: 200, hold: 0, move: 2500 },
     levers: [
-      [0, 4, 0],
+      // c0 (LD5-05): no alto, a salvo da maré. No chão, um golpe à toa afogava quem ainda ia aprender.
+      [0, 4, 3],
       [1, 2, 1],
       [2, 2, 4],
       [3, 1, 2],
@@ -1413,7 +1415,8 @@ export const LEVEL_FLOODGATES: LevelDef = {
     lighthouse: [0, 16, 0],
   },
   screens: [
-    { segments: [[0, 6, 0], [6, 2, 1], [12, 8, 0]], deco: [[1, 'tree']], sign: [2, 'A ALAVANCA sobe\ne baixa a maré.'] },
+    // Maré alta: os caixotes viram ponte até o arpão (o tubarão nada). Maré baixa: o caminho por baixo.
+    { segments: [[0, 6, 0], [6, 2, 1], [12, 8, 0]], floats: [[4, 2, 3], [13, 2, 4]], deco: [[1, 'tree']], storyItems: [[14, 'harpoon', 4]], sign: [2, 'A ALAVANCA sobe\ne baixa a maré.'] },
     { segments: [[0, 3, 0], [7, 13, 4]], floats: [[1, 2, 1]], enemies: [[14, 'goblin_pirate']] },
     { segments: [[0, 4, 4], [4, 10, 0], [14, 6, 2]], floats: [[7, 2, 2]], enemies: [[10, 'lizard_tide']] },
     { segments: [[0, 4, 2], [7, 13, 4]], deco: [[18, 'tree']], enemies: [[15, 'gnoll_wreck']] },
@@ -1510,9 +1513,9 @@ export const LEVEL_REEF: LevelDef = {
     // c0 (R3-09): tudo no h1, acima da maré cheia (água em 438, h1 em 408). No h0, o começo e o pouso ficavam
     // 34 px debaixo d'água metade do tempo (quem renascia no começo com a maré cheia se afogava): maré, coral e
     // salto juntos na 1ª tela. A maré fica nos vãos e volta a cobrir o chão do c1 em diante. O pouso começa um
-    // tile antes (1º vão de 1 tile, ~130 px antes do coral) e o tubarão vai para o fim do h1 (tile 19), para o
-    // pouso depois do 2º vão não cair em cima dele.
-    { segments: [[0, 8, 1], [9, 5, 1], [16, 4, 1]], deco: [[1, 'tree']], enemies: [[19, 'shark_coral']] },
+    // tile antes (1º vão de 1 tile, ~130 px antes do coral). DIF5-03: sem tubarão aqui (ele andava até o pouso do
+    // 2º vão, de 4 tiles): a tela ensina só o coral, e o tubarão de coral espera no c2.
+    { segments: [[0, 8, 1], [9, 5, 1], [16, 4, 1]], deco: [[1, 'tree']] },
     // c1 (R4-04): a maré sobre o chão é a regra nova da tela. O 1º vão tem 1 tile (o h1 vai até o 4); o chão
     // baixo (h0, coberto na maré cheia) fica só nos tiles 6–9, e um degrau h1 (10–11) leva ao h2 sem vão:
     // na volta 1 o explorador ainda se afogava no vão do 4–5 e na maré sobre o h0 comprido (x ≈ 1640 e 1760).
@@ -1627,8 +1630,8 @@ export const LEVEL_BONEYARD: LevelDef = {
   winText: 'Você atravessou o cemitério!',
   field: {
     boulders: [
-      // c0 (R4-05): rocha mais espaçada (6000 ms), sozinha na tela, para ensinar. Ela desce os degraus e cai
-      // no vão de 1 tile (o 7): o começo (h0) fica a salvo, e a rocha se ensina na subida.
+      // c0 (R4-05): rocha mais espaçada (6000 ms), sozinha na tela, para ensinar. LD5-06: ela rola só no alto e
+      // cai no vão do 10–11, antes dos degraus: dá para ver a rocha passar do degrau, a salvo, e depois pular.
       [0, 18, 3, -1, 6000],
       [1, 3, 3, 1, 3200],
       [2, 18, 3, -1, 3000],
@@ -1638,7 +1641,7 @@ export const LEVEL_BONEYARD: LevelDef = {
   },
   screens: [
     // R4-05: o c0 só tem a rocha (e a placa). O caçador vai para o c1, ao lado do bruto.
-    { segments: [[0, 7, 0], [8, 2, 1], [10, 2, 2], [12, 8, 3]], deco: [[2, 'bones'], [5, 'skull_spike']], sign: [3, 'Rocha rolando:\npule ou golpeie!'] },
+    { segments: [[0, 5, 0], [5, 2, 1], [7, 3, 2], [12, 8, 3]], deco: [[2, 'bones'], [4, 'skull_spike']], sign: [3, 'Rocha rolando:\npule ou golpeie!'] },
     { segments: [[0, 6, 3], [6, 2, 2], [8, 2, 1], [10, 10, 0]], deco: [[13, 'skull_spike'], [17, 'bones']], enemies: [[14, 'gnoll_brute'], [16, 'gnoll_hunter']] },
     { segments: [[0, 5, 0], [5, 3, 1], [8, 3, 2], [11, 3, 3], [14, 6, 3]], deco: [[2, 'dead_tree']], enemies: [[16, 'gnoll']] },
     { segments: [[0, 4, 3], [6, 4, 2], [12, 8, 1]], deco: [[15, 'bones']], enemies: [[8, 'gnoll_hunter']] },
@@ -1710,7 +1713,7 @@ export const LEVEL_CARAVAN: LevelDef = {
   gun: { spawns: ['gnoll_hunter', 'gnoll', 'goblin'] as CharId[], every: 1900 },
   field: { boulders: [[2, 19, 0, -1, 3500]] },
   screens: [
-    { segments: [[0, 10, 0], [12, 8, 0]], floats: [[10, 2, 2]], deco: [[3, 'house']], enemies: [[16, 'gnoll']] },
+    { segments: [[0, 10, 0], [12, 8, 0]], floats: [[10, 2, 2]], deco: [[3, 'house']], enemies: [[16, 'gnoll']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 5, 0], [5, 4, 1], [11, 9, 0]], deco: [[14, 'bush']], enemies: [[7, 'gnoll_hunter'], [15, 'gnoll']] },
     { segments: [[0, 20, 0]], floats: [[6, 3, 3], [13, 3, 3]], deco: [[2, 'stone']], enemies: [[10, 'gnoll_brute']] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], deco: [[17, 'house']], enemies: [[9, 'gnoll_hunter'], [17, 'goblin']] },
@@ -1821,7 +1824,7 @@ export const LEVEL_DARKCAVE: LevelDef = {
   winText: 'As tochas mostraram a saída!',
   screens: [
     { segments: [[0, 20, 0]], floats: [[8, 3, 2]], enemies: [[14, 'spider']], sign: [2, 'ESTÁ ESCURO...\nEncoste nas tochas\npara acendê-las.'] },
-    { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[10, 'spider_jumper'], [16, 'bat']] },
+    { segments: [[0, 6, 0], [7, 5, 1], [14, 6, 0]], enemies: [[17, 'spider_jumper'], [16, 'bat']] }, // DIF5-11: no escuro, 1º vão de 1 tile, e a saltadora fora do pouso do h1
     { segments: [[0, 5, 0], [7, 3, 2], [12, 8, 0]], floats: [[10, 2, 3]], enemies: [[15, 'spider_web']] },
     { segments: [[0, 7, 0], [9, 2, 1], [13, 7, 0]], enemies: [[4, 'bat_vampire'], [16, 'spider_jumper']] },
     { segments: [[0, 20, 0]], enemies: [[8, 'spider_widow']], sign: [12, 'Acenda as 3 TOCHAS\nGRANDES e a saída\nabre.'] },
@@ -1893,7 +1896,7 @@ export const LEVEL_WEBGUN: LevelDef = {
   winText: 'A caverna foi limpa a tiros!',
   gun: { spawns: ['spider_jumper', 'bat_vampire', 'spider'] as CharId[], every: 1800 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], hangers: [11], enemies: [[14, 'spider']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], hangers: [11], enemies: [[14, 'spider']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'spider_web'], [16, 'bat']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], hangers: [12], enemies: [[10, 'spider_jumper']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], enemies: [[5, 'bat_vampire'], [15, 'spider_widow']] },
@@ -2050,7 +2053,7 @@ export const LEVEL_FORGEGUN: LevelDef = {
   gun: { spawns: ['imp', 'minotaur_lava', 'lizard_magma'] as CharId[], every: 2000 },
   field: { geysers: [[2, 10, 0, 2600]] },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'imp']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'imp']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'lizard_magma'], [16, 'imp']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], enemies: [[11, 'minotaur_lava']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], enemies: [[5, 'imp'], [16, 'minotaur_obsidian']] },
@@ -2260,7 +2263,7 @@ export const LEVEL_ACORNGUN: LevelDef = {
   winText: 'O bosque foi limpo a tiros!',
   gun: { spawns: ['sgnome', 'sgnome_red', 'goblin'] as CharId[], every: 1900 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], deco: [[2, 'tree']], enemies: [[14, 'sgnome']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], deco: [[2, 'tree']], enemies: [[14, 'sgnome']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'sgnome_red'], [16, 'goblin']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], enemies: [[11, 'sgnome_elder']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], deco: [[17, 'tree']], enemies: [[5, 'sgnome'], [16, 'sgnome_red']] },
@@ -2750,7 +2753,7 @@ export const LEVEL_SWAMPGUN: LevelDef = {
   winText: 'O brejo foi limpo a tiros!',
   gun: { spawns: ['lizard', 'lizard_poison', 'gnoll_wreck'] as CharId[], every: 1900 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'lizard']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'lizard']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'lizard_poison'], [16, 'gnoll_wreck']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], enemies: [[11, 'lizard_croc']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], enemies: [[5, 'lizard_tide'], [16, 'lizard_poison']] },
@@ -2895,7 +2898,7 @@ export const LEVEL_EMBERGUN: LevelDef = {
   winText: 'O céu foi limpo a tiros!',
   gun: { spawns: ['imp', 'bee_ember', 'bee'] as CharId[], every: 1900 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'imp']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], enemies: [[14, 'imp']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'bee_ember'], [16, 'imp']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], enemies: [[11, 'bee_storm']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], enemies: [[5, 'imp'], [16, 'bee_ember']] },
@@ -3136,7 +3139,7 @@ export const LEVEL_WINGGUN: LevelDef = {
   winText: 'As muralhas foram limpas a tiros!',
   gun: { spawns: ['wing', 'wing_fast', 'wing'], every: 1800 },
   screens: [
-    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], deco: [[2, 'tower']], enemies: [[14, 'wing']] },
+    { segments: [[0, 20, 0]], floats: [[7, 3, 3]], deco: [[2, 'tower']], enemies: [[14, 'wing']], sign: [2, 'Segure ATACAR:\ntiro sem parar!'] },
     { segments: [[0, 6, 0], [8, 4, 1], [14, 6, 0]], enemies: [[9, 'wing_fast'], [16, 'wing']] },
     { segments: [[0, 4, 1], [6, 8, 0], [16, 4, 0]], floats: [[14, 2, 2]], enemies: [[11, 'wing_elite']] },
     { segments: [[0, 7, 0], [9, 3, 2], [14, 6, 0]], enemies: [[5, 'wing'], [16, 'wing_fast']] },
@@ -3223,7 +3226,7 @@ export const PROLOGUE_LEVELS: LevelDef[] = [
   ], { clearToAdvance: true }),
   // Gnoll: muros e morros com inimigos atrás (o osso em arco passa por cima).
   dream('p_pradaria', 'Sonho da Pradaria', 'Capim alto e ossos velhos. O vento traz o cheiro de caça.', { theme: 'shore', tiles: 'tiles_prairie' }, 'gnoll', 'pradaria', 'bone', [
-    { segments: [[0, 9, 0], [9, 1, 2], [10, 10, 0]], deco: [[3, 'bush']], enemies: [[13, 'goblin'], [16, 'gnoll']], sign: [4, 'Gnoll: o osso\nvoa em arco.'] },
+    { segments: [[0, 9, 0], [9, 1, 2], [10, 10, 0]], deco: [[3, 'bush']], enemies: [[13, 'goblin'], [16, 'gnoll']], sign: [4, 'Gnoll: o osso voa\nlonge, depois cai.'] },
     { segments: [[0, 6, 0], [6, 8, 2], [14, 6, 0]], deco: [[17, 'bones']], enemies: [[9, 'gnoll'], [12, 'gnoll_hunter']] },
     { segments: [[0, 5, 0], [5, 1, 2], [6, 5, 0], [11, 1, 2], [12, 8, 0]], enemies: [[8, 'goblin'], [15, 'gnoll']] },
     { segments: [[0, 7, 0], [9, 4, 1], [15, 5, 0]], deco: [[18, 'tree']], enemies: [[11, 'gnoll'], [17, 'gnoll_hunter']] },
@@ -3231,7 +3234,7 @@ export const PROLOGUE_LEVELS: LevelDef[] = [
   ], { clearToAdvance: true }),
   // Lagarto: canais largos demais para pular (só a nado) e arrancadas.
   dream('p_lagoa', 'Sonho da Lagoa', 'Água parada e musgo. Algo nada por baixo das folhas.', { ...SWAMP }, 'lizard', 'lagoa', 'crest', [
-    { segments: [[0, 7, 0], [14, 6, 0]], deco: [[2, 'dead_tree']], enemies: [[17, 'lizard']], sign: [3, 'Lagarto: nada!\nPique dá arrancada.'] },
+    { segments: [[0, 7, 0], [14, 6, 0]], deco: [[2, 'dead_tree']], enemies: [[17, 'lizard']], sign: [3, 'Lagarto: nada!\n▼ mergulha.'] },
     { segments: [[0, 5, 0], [12, 8, 0]], deco: [[15, 'bush']], enemies: [[16, 'lizard_poison']] },
     { segments: [[0, 4, 0], [11, 3, 1], [18, 2, 0]], enemies: [[12, 'lizard']] },
     { segments: [[0, 3, 0], [11, 9, 0]], deco: [[16, 'stone']], enemies: [[14, 'lizard'], [18, 'lizard_poison']] },
@@ -3255,7 +3258,7 @@ export const PROLOGUE_LEVELS: LevelDef[] = [
   ], { clearToAdvance: true }),
   // Gnomo: inimigos em morros e pirâmides (a bolota em arco alto acerta lá em cima).
   dream('p_bosque', 'Sonho do Bosque', 'Árvores altas como torres. Risadinhas entre as folhas.', { ...WOOD }, 'sgnome', 'bosque', 'acorn', [
-    { segments: [[0, 8, 0], [8, 4, 2], [12, 8, 0]], deco: [[3, 'tree']], enemies: [[10, 'sgnome'], [16, 'goblin']], sign: [4, 'Gnomo: a bolota\nquica em arco.'] },
+    { segments: [[0, 8, 0], [8, 4, 2], [12, 8, 0]], deco: [[3, 'tree']], enemies: [[10, 'sgnome'], [16, 'goblin']], sign: [4, 'Gnomo: a bolota voa\nlonge, depois cai.'] },
     { segments: [[0, 5, 0], [5, 3, 1], [8, 3, 3], [11, 3, 1], [14, 6, 0]], deco: [[17, 'tree']], enemies: [[9, 'sgnome_red'], [17, 'sgnome']] },
     { segments: [[0, 7, 0], [9, 3, 3], [14, 6, 0]], floats: [[7, 2, 1], [12, 2, 1]], enemies: [[10, 'sgnome'], [16, 'goblin']] },
     { segments: [[0, 6, 0], [6, 4, 2], [10, 10, 0]], floats: [[13, 3, 3]], deco: [[18, 'bush']], enemies: [[8, 'sgnome_red'], [16, 'sgnome']] },

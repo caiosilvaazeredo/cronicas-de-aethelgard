@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH, H, W } from '../../config';
+import { gfx, solid } from '../quality';
 import { settings, sfx } from '../settings';
 import { BOLT_TOP, PALACE_W, SHADE_FRAMES, makeDuskArt, makePalaceArt, makeShadeArt, makeStormArt, makeWindArt } from './scenery-art';
 import { BOLTS, BOLT_HALF, BOLT_WARN, SHADES, WINDS, WIND_PUSH, WIND_W, boltPhase, boltXs, duskAt, palaceX, ramp, sunY, windAt, windSeen, windowsLit } from './scenery-math';
@@ -76,8 +77,10 @@ class Storm implements Scene1 {
         speedX: -250,
         lifespan: 860,
         alpha: 0.5,
-        frequency: settings().motionFx ? 31 : 90,
-        maxAliveParticles: settings().motionFx ? 28 : 10,
+        // Opção de clima: chuva leve ou nenhuma (os raios e o aviso deles são regra e ficam).
+        frequency: settings().motionFx && gfx().weather === 2 ? 31 : 90,
+        maxAliveParticles: settings().motionFx && gfx().weather === 2 ? 28 : 10,
+        emitting: gfx().weather > 0,
       })
       .setScrollFactor(0, 1)
       .setDepth(BACK + 0.1);
@@ -218,9 +221,10 @@ class Winds implements Scene1 {
     for (let i = 0; i < 2; i++) {
       const band = s.add.image(0, -20, 'fly_windband').setOrigin(0, 0).setAlpha(0.16).setDepth(BACK).setVisible(false);
       const arrows = [0, 1, 2, 3].map(() => s.add.image(0, 0, 'fly_windarrow').setAlpha(0.85).setDepth(BACK + 0.1).setVisible(false));
-      const air = s.add
+      // (A faixa de vento é aviso: não muda com a opção de partículas.)
+      const air = solid(s.add
         .particles(0, 0, 'streak', { x: { min: 24, max: WIND_W - 24 }, y: { min: 0, max: 620 }, speedY: 520, lifespan: 620, rotate: 90, scaleX: { min: 0.7, max: 1.3 }, alpha: 0.6, frequency: 48, maxAliveParticles: 14, emitting: false })
-        .setDepth(BACK + 0.05);
+        .setDepth(BACK + 0.05));
       this.lanes.push({ band, arrows, air, at: -1 });
     }
   }

@@ -11,12 +11,37 @@ export interface DesktopBridge {
   activateAchievement?: (api: string) => void;
   /** Muda o tamanho da janela (fora da tela cheia). */
   setResolution?: (w: number, h: number) => void;
+  /** Janela: modo (0 janela · 1 sem borda · 2 tela cheia), monitor, tamanho e sincronia. Guarda para a próxima abertura. */
+  setWindow?: (w: WindowWish) => void;
+  /** Como a janela está agora. */
+  windowState?: () => WindowState;
+  /** Mudou por fora do jogo (F11). */
+  onWindowMode?: (cb: (mode: number) => void) => void;
+  /** Fecha e abre o jogo de novo (sem borda e sincronia só valem ao abrir). */
+  relaunch?: () => void;
   /** Fecha o jogo. */
   quit?: () => void;
   /** Rich Presence: o que o jogador está fazendo (aparece para os amigos na Steam). */
   setPresence?: (text: string) => void;
   /** Sobe o save para a Steam Cloud agora (ex.: depois de vencer uma fase). */
   saveNow?: () => void;
+}
+
+export interface WindowWish {
+  mode: number;
+  monitor: number;
+  /** 0 × 0 = não mexe no tamanho. */
+  w: number;
+  h: number;
+  vsync: boolean;
+}
+export interface WindowState {
+  /** Modo de verdade agora. */
+  mode: number;
+  /** Com que moldura e sincronia o jogo foi aberto. */
+  frameless: boolean;
+  vsync: boolean;
+  monitors: Array<{ w: number; h: number; hz: number }>;
 }
 
 export function desktop(): DesktopBridge | null {
@@ -54,6 +79,15 @@ export function applyResolution(i: number): void {
     desktop()?.setResolution?.(r[0], r[1]);
   } catch {
     /* sem janela */
+  }
+}
+
+/** Como a janela está (null fora do computador ou numa versão antiga do app). */
+export function windowState(): WindowState | null {
+  try {
+    return desktop()?.windowState?.() ?? null;
+  } catch {
+    return null;
   }
 }
 

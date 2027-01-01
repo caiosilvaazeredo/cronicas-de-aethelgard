@@ -2,7 +2,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // progress.ts só precisa da lista de fases (ids e quais são secretas) e do aviso de save.
 vi.mock('./level', () => ({
-  LEVELS: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'retro', secret: true }],
+  LEVELS: [{ id: 'a' }, { id: 'b' }, { id: 'c' }, { id: 'retro', secret: true }, { id: 'forgegate' }],
+  TRIAL_LEVELS: [],
 }));
 const warned: unknown[] = [];
 vi.mock('./health', () => ({ storageFailed: (e: unknown) => warned.push(e) }));
@@ -100,8 +101,10 @@ describe('saves', () => {
     );
     const d = P.loadSlot(1);
     expect(d).not.toBeNull();
-    expect(d!.done).toEqual(['a', 'zzz']);
-    expect(d!.completed).toBe(2);
+    // TEC-04: 'zzz' não é fase deste jogo: não conta, mas fica guardada à parte.
+    expect(d!.done).toEqual(['a']);
+    expect(d!.completed).toBe(1);
+    expect(d!.lost).toEqual(['zzz']);
     expect(d!.seen).toEqual([]);
     expect(d!.gifts).toEqual({ b: [1, 2] });
     expect(d!.stats).toEqual({});
@@ -187,9 +190,10 @@ describe('compras', () => {
     expect(P.ownedUpgrades().filter((x) => x === 'magnet')).toHaveLength(1);
     // Sem ouro bastante, não compra nem desconta.
     P.addCoins(-P.getCoins());
-    P.addCoins(24);
-    expect(U.buyUpgrade('goldtooth')).toBe(false);
-    expect(P.getCoins()).toBe(24);
+    P.addCoins(U.UPGRADES.find((u) => u.id === 'candle')!.price - 1);
+    const poor = P.getCoins();
+    expect(U.buyUpgrade('candle')).toBe(false);
+    expect(P.getCoins()).toBe(poor);
   });
 });
 
@@ -244,5 +248,162 @@ describe('ordem das áreas livres (R2-11)', () => {
     P.setFreePlay(true);
     expect(A.areaTier(area(A, 'ceu'))).toBe(7);
     P.setFreePlay(false);
+  });
+});
+
+// ---------- TEC-04: saves estragados e saves de versões anteriores ----------
+
+const put = (n: number, d: unknown) => store.data.set(`skullshift.save.${n}`, typeof d === 'string' ? d : JSON.stringify(d));
+
+describe('saneamento (TEC-04)', () => {
+  it('ouro, XP, voltas e Ferreiro impossíveis viram números possíveis', () => {
+    put(1, '{"done":["a"],"coins":1e999,"xp":-5,"ngPlus":"x","smith":{"heart":-3,"luck":2.7,"purse":1e6}}');
+    const d = P.loadSlot(1)!;
+    expect([d.coins, d.xp, d.ngPlus]).toEqual([0, 0, 0]);
+    expect(d.smith).toEqual({ heart: 0, luck: 2, purse: 99 });
+    put(1, '{"done":["a"],"coins":12.5,"xp":99.2}');
+    // Fração arredonda para cima: sanear nunca tira.
+    expect(P.loadSlot(1)!.coins).toBe(13);
+    expect(P.loadSlot(1)!.xp).toBe(100);
+  });
+
+  it('fase secreta e principal trocadas de lista vão para a certa', () => {
+    put(1, { done: ['a', 'retro'], secretDone: ['b'] });
+    const d = P.loadSlot(1)!;
+    expect(d.done).toEqual(['a', 'b']);
+    expect(d.secretDone).toEqual(['retro']);
+  });
+
+  it('fase de uma versão mais nova não conta, mas volta a valer quando o jogo a conhece', async () => {
+    put(1, { done: ['a', 'faseNova'], secretDone: ['bonusNovo'], coins: 7 });
+    P.useSlot(1);
+    expect(P.completedCount()).toBe(1);
+    P.addCoins(1);
+    const disk = JSON.parse(store.getItem('skullshift.save.1')!);
+    expect(disk.lost).toEqual(['faseNova', 'bonusNovo']);
+    // O mesmo save num jogo que tem as duas fases.
+    vi.resetModules();
+    const { LEVELS } = (await import('./level')) as unknown as { LEVELS: Array<{ id: string; secret?: boolean }> };
+    LEVELS.push({ id: 'faseNova' }, { id: 'bonusNovo', secret: true });
+    const Q = await import('./progress');
+    expect(Q.loadSlot(1)!.done).toEqual(['a', 'faseNova']);
+    expect(Q.loadSlot(1)!.secretDone).toEqual(['bonusNovo']);
+    expect(Q.loadSlot(1)!.lost).toBeUndefined();
+    LEVELS.splice(-2);
+  });
+});
+
+describe('saves de versões anteriores carregam iguais', () => {
+  /** Carrega, mexe em algo sem relação e confere que o resto do save no disco ficou como estava. */
+  const same = (d: Record<string, unknown>) => {
+    put(1, d);
+    P.useSlot(1);
+    const { updated: _u, ...got } = P.loadSlot(1)!;
+    const { updated: _v, ...want } = d;
+    expect(got).toMatchObject(want);
+    P.markSeen('teste-novo');
+    const disk = JSON.parse(store.getItem('skullshift.save.1')!);
+    for (const [k, v] of Object.entries(want)) expect(disk[k], k).toEqual(k === 'seen' ? [...(v as string[]), 'teste-novo'] : v);
+  };
+
+  it('1ª versão dos saves (só a contagem de fases)', () => {
+    put(1, { completed: 2, difficulty: 'hard', seen: ['first-shift'], updated: 1 });
+    expect(P.loadSlot(1)).toMatchObject({ done: ['a', 'b'], completed: 2, difficulty: 'hard', seen: ['first-shift'], coins: 0, xp: 0 });
+  });
+  it('com áreas, presentes e Empório', () =>
+    same({ completed: 2, done: ['a', 'c'], difficulty: 'normal', seen: ['x'], gifts: { a: [0, 2] }, secrets: ['retro'], secretDone: ['retro'], pact: 'bee', reserve: 'harpoon', coins: 87, upgrades: ['stubborn', 'reflex'], updated: 1 }));
+  it('com contadores, conquistas, XP, dungeons e Ferreiro (antes da ordem das áreas)', () => {
+    same({ completed: 1, done: ['b'], difficulty: 'easy', seen: [], coins: 1320, upgrades: ['goldtooth', 'candle', 'cloak', 'magnet', 'stubborn', 'reflex', 'deflect'], stats: { kills: 412, mg_arena_20261230: 2 }, ach: ['gold100', 'shopall'], xp: 9000, dungeons: ['mare'], smith: { heart: 5, purse: 3 }, updated: 1 });
+    expect(P.savedTiers()).toBeUndefined();
+  });
+  it('Novo Jogo+ com a ordem das áreas (versão de dezembro)', () =>
+    same({ completed: 0, done: [], difficulty: 'hard', seen: [], coins: 40, upgrades: ['reflex'], ach: ['gold100'], xp: 27000, ngPlus: 2, kept: ['a', 'b', 'c'], tiers: { forja: 2 }, ending: undefined, updated: 1 }));
+  it('quem tem o nível acima de 20 continua com ele', () => {
+    put(1, { done: [], xp: P.xpForLevel(27) });
+    P.useSlot(1);
+    expect(P.getLevel()).toBe(27);
+  });
+});
+
+// ---------- TEC-03: o save em memória ----------
+
+describe('save em memória, num navegador que avisa quando outra aba grava (TEC-03)', () => {
+  const on = new Map<string, (e: { key: string | null }) => void>();
+  let reads = 0;
+  let Q: P;
+  beforeEach(async () => {
+    on.clear();
+    const g = globalThis as unknown as Record<string, unknown>;
+    g.StorageEvent = class {};
+    g.document = { addEventListener: (k: string, f: never) => on.set(k, f) };
+    g.window = { localStorage: store, addEventListener: (k: string, f: never) => on.set(k, f) };
+    const get = store.getItem.bind(store);
+    store.getItem = (k) => (reads++, get(k));
+    vi.resetModules();
+    Q = await import('./progress');
+    delete g.StorageEvent;
+    delete g.document;
+    Q.newSlot(1, 'normal');
+    Q.addCoins(10);
+    Q.getCoins();
+    reads = 0;
+  });
+
+  it('consultar não vai ao navegador; gravar confere antes', () => {
+    for (let i = 0; i < 50; i++) Q.getStat('kills') + Q.getCoins();
+    expect(reads).toBe(0);
+    Q.addCoins(1);
+    expect(Q.getCoins()).toBe(11);
+    expect(reads).toBe(1);
+  });
+
+  it('outra aba gravou: o aviso faz ler de novo; sem o aviso, a gravação não apaga o que ela fez', () => {
+    const d = JSON.parse(store.data.get('skullshift.save.1')!);
+    put(1, { ...d, coins: 500 });
+    on.get('storage')!({ key: 'skullshift.save.1' });
+    expect(Q.getCoins()).toBe(500);
+    put(1, { ...d, coins: 900, done: ['a'] });
+    Q.addCoins(5);
+    expect(Q.getCoins()).toBe(905);
+    expect(Q.isDone('a')).toBe(true);
+    // Página que volta do segundo plano.
+    put(1, { ...d, coins: 77 });
+    on.get('pageshow')!({ key: null });
+    expect(Q.getCoins()).toBe(77);
+  });
+
+  it('trocar, apagar e recomeçar saves: cada um com o seu', () => {
+    Q.newSlot(2, 'hard');
+    Q.addCoins(3);
+    Q.useSlot(1);
+    expect(Q.getCoins()).toBe(10);
+    Q.useSlot(2);
+    expect(Q.getCoins()).toBe(3);
+    Q.deleteSlot(2);
+    expect(Q.getCoins()).toBe(0);
+    Q.setFreePlay(true);
+    Q.addCoins(50);
+    Q.setFreePlay(false);
+    Q.useSlot(1);
+    expect(Q.getCoins()).toBe(10);
+  });
+
+  it('sem espaço, a sessão continua valendo', () => {
+    store.full = true;
+    Q.addCoins(5);
+    expect(Q.getCoins()).toBe(15);
+    Q.addCoins(5);
+    expect(Q.getCoins()).toBe(20);
+    store.full = false;
+    Q.addCoins(1);
+    expect(JSON.parse(store.data.get('skullshift.save.1')!).coins).toBe(21);
+  });
+
+  it('mexer na lista devolvida não muda o save', () => {
+    Q.markGift('a', 0);
+    Q.giftsOf('a').push(2);
+    Q.ownedUpgrades().push('x');
+    expect(Q.giftsOf('a')).toEqual([0]);
+    expect(Q.ownedUpgrades()).toEqual([]);
   });
 });

@@ -137,6 +137,8 @@ async function check(cfg) {
       await http('PUT', dbUrl(cfg, `${room}/info/guest`, bia.token), bia.uid),
       await http('POST', dbUrl(cfg, `${room}/sig/host`, ana.token), 'teste'),
       await http('GET', dbUrl(cfg, `${room}/sig/host`, bia.token)),
+      // Denúncias e suspensão (DENUNCIAS.md): cada um lê só a própria suspensão.
+      await http('GET', dbUrl(cfg, `bans/${ana.uid}`, ana.token)),
     ];
     const cannot = [
       await http('GET', dbUrl(cfg, 'rooms', caio.token)),
@@ -145,6 +147,8 @@ async function check(cfg) {
       await http('PUT', dbUrl(cfg, `${room}/info/guest`, caio.token), caio.uid),
       await http('PUT', dbUrl(cfg, `${room}/info/seed`, bia.token), 2),
       await http('DELETE', dbUrl(cfg, room, caio.token)),
+      await http('GET', dbUrl(cfg, 'reports', caio.token)),
+      await http('GET', dbUrl(cfg, `bans/${ana.uid}`, caio.token)),
     ];
     if (can.some((r) => r.status !== 200) || cannot.some((r) => !denied(r)))
       fail(`As regras do banco não são as do jogo${cannot.some((r) => r.status === 200) ? ' e estão abertas demais (modo de teste?)' : ''}. Cole o conteúdo de ${RULES} em Realtime Database → Regras e aperte Publicar.`);

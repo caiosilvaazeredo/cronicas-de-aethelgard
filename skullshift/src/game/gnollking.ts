@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config';
-import { Boss, type BossHost } from './boss';
+import { Boss, HAZARD, highY, type BossHost } from './boss';
 import type { CharId } from './characters';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
@@ -48,10 +48,14 @@ export class GnollKingBoss extends Boss {
     for (let i = 0; i < throws && this.ok(t); i++) {
       this.faceToPlayer();
       this.sprite.play('king_gnoll_attack');
-      await this.wait(300);
-      if (!this.ok(t)) return;
+      // A linha mostra a altura antes de o osso sair.
       const low = Math.random() < 0.5;
-      const y = low ? this.host.floor - 26 : this.host.floor - 92;
+      const h = low ? 30 : 36;
+      const y = low ? this.host.floor - 20 : highY(this.host.floor, h);
+      const ms = this.phase2 ? 400 : 480;
+      this.warnLine(this.x + this.facing * 60, this.facing > 0 ? this.host.x1 : this.host.x0, y, ms, h);
+      await this.wait(ms);
+      if (!this.ok(t)) return;
       const bone = s.add.sprite(this.x + this.facing * 60, y, 'bone').setScale(2.6).setDepth(DEPTH.projectiles).play('bone');
       const dir = this.facing;
       const far = dir > 0 ? this.host.x1 - 40 : this.host.x0 + 40;
@@ -61,7 +65,7 @@ export class GnollKingBoss extends Boss {
         x: bone.x,
         y,
         w: 70,
-        h: low ? 40 : 46,
+        h,
         until: s.time.now + 6000,
         obj: bone,
         step: (dt, h) => {
@@ -86,7 +90,7 @@ export class GnollKingBoss extends Boss {
     await this.wait(this.phase2 ? 300 : 450);
     if (!this.ok(t)) return;
     const tx = Phaser.Math.Clamp(this.player.x, this.host.x0 + 90, this.host.x1 - 90);
-    this.warnMark(tx, 700);
+    this.warnMark(tx, 1050, 120);
     this.airborne = true;
     this.vy = -1150;
     this.vx = (tx - this.x) / 1.05;
@@ -108,16 +112,16 @@ export class GnollKingBoss extends Boss {
       const g = s.add.graphics().setDepth(DEPTH.projectiles);
       this.addHazard({
         x: this.x,
-        y: this.host.floor - 18,
+        y: this.host.floor - HAZARD.waveY,
         w: 40,
-        h: 36,
+        h: HAZARD.waveH,
         until: s.time.now + 2500,
         obj: g,
         step: (dt, h) => {
           h.x += dir * 440 * dt;
           g.clear();
-          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 24, h.y + 18, h.x + 24, h.y + 18, h.x, h.y - 22);
-          g.fillStyle(0xc8b85a, 1).fillTriangle(h.x - 18, h.y + 16, h.x + 18, h.y + 16, h.x, h.y - 14);
+          g.fillStyle(0x1d1a2b, 1).fillTriangle(h.x - 24, h.y + 12, h.x + 24, h.y + 12, h.x, h.y - 22);
+          g.fillStyle(0xc8b85a, 1).fillTriangle(h.x - 18, h.y + 10, h.x + 18, h.y + 10, h.x, h.y - 14);
           if (h.x < this.host.x0 || h.x > this.host.x1) h.dead = true;
         },
       });
@@ -132,8 +136,10 @@ export class GnollKingBoss extends Boss {
     this.scene.cameras.main.shake(500, 0.004);
     sfx('boss');
     for (let i = 0; i < (this.phase2 ? 2 : 1) && this.ok(t); i++) {
-      await this.wait(350);
-      const x = i % 2 ? this.host.x0 + 90 : this.host.x1 - 90;
+      const x = i % 2 ? this.host.x0 + 200 : this.host.x1 - 90;
+      this.warnMark(x, 500);
+      await this.wait(500);
+      if (!this.ok(t)) return;
       this.pack.push(this.host.spawnEnemy('gnoll_hunter' as CharId, x, this.host.floor));
     }
     this.play('king_gnoll_idle');

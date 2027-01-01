@@ -72,6 +72,9 @@ export class SharkKingBoss extends Boss {
   /** Altura das faixas da maré: abaixo da barra do chefe e das marcas I/II/III (que acabam em ~140 px). */
   static readonly BANNER_Y = 230;
 
+  /** Altura (px) da barriga no alto do salto: nos lados ela desce ~23, então pega quem está em pé (50) e não quem agacha (33). */
+  static readonly ARC_UP = 64;
+
   private banner(text: string, color: string): void {
     const s = this.scene;
     const cam = s.cameras.main;
@@ -82,6 +85,12 @@ export class SharkKingBoss extends Boss {
       .setScale(0.5);
     s.tweens.add({ targets: t, scale: 1, duration: 220, ease: 'Back.easeOut' });
     s.tweens.add({ targets: t, alpha: 0, delay: 1500, duration: 400, onComplete: () => t.destroy() });
+  }
+
+  /** Falas só com a maré alta, e cedo o bastante para acabar antes de ela baixar (a hora de atacar). */
+  calmFor(time: number, ms: number): boolean {
+    const since = time - this.cycleAt;
+    return !this.dying && this.cycle === 'high' && (since < 900 || since + ms <= (this.phase2 ? 7500 : 6500));
   }
 
   private updateCycle(time: number): void {
@@ -160,7 +169,7 @@ export class SharkKingBoss extends Boss {
     if (Math.abs(p.x - this.x) < 190 && Math.abs(p.feet - this.feet) < 60) {
       this.faceToPlayer();
       this.exclaim();
-      await this.wait(this.phase2 ? 280 : 420);
+      await this.wait(this.phase2 ? 340 : 440);
       if (!this.ok(t) || this.submerged) return;
       this.scene.tweens.killTweensOf(this.sprite);
       this.sprite.setAngle(0);
@@ -193,13 +202,16 @@ export class SharkKingBoss extends Boss {
     // A barbatana vai até o ponto de partida.
     await this.swimTo(x0, t);
     if (!this.ok(t) || !this.submerged) return;
-    this.warnMark(px, 500);
-    await this.wait(this.phase2 ? 380 : 520);
+    const ms = this.phase2 ? 380 : 520;
+    // Mira o chão em que ele está: quem pulava na hora da mira puxava o arco para cima e não tinha como passar por cima.
+    const base = p.onGround ? p.feet : this.arena.sideFeet;
+    this.warnMark(px, ms + 400, 110, base);
+    await this.wait(ms);
     if (!this.ok(t) || !this.submerged) return;
     const wy = this.arena.waterY();
     const y0 = wy + 60;
     const x2 = Phaser.Math.Clamp(2 * px - x0, bl + 40, br - 40);
-    const midY = p.feet - 30;
+    const midY = base - SharkKingBoss.ARC_UP;
     const xc = 2 * px - 0.5 * (x0 + x2);
     const yc = 2 * midY - 0.5 * (y0 + y0);
     this.leaping = true;
@@ -287,8 +299,9 @@ export class SharkKingBoss extends Boss {
   private async summon(t: number): Promise<void> {
     this.minions = this.minions.filter((m) => m.alive);
     if (this.minions.length >= 2) return this.leap(t);
-    const side = this.player.x < this.basinMid ? this.host.x1 - 110 : this.host.x0 + 110;
+    const side = this.player.x < this.basinMid ? this.host.x1 - 110 : this.host.x0 + 170;
     this.exclaim();
+    this.warnMark(side, 500, 70, this.arena.sideFeet);
     await this.wait(400);
     if (!this.ok(t)) return;
     this.minions.push(this.host.spawnEnemy('shark_coral' as CharId, side, this.arena.sideFeet));
@@ -334,6 +347,9 @@ export class SharkKingBoss extends Boss {
   }
 
   protected onPlayerDied(): void {
+    // Os corais da tentativa anterior não esperam o jogador renascer.
+    this.dismissMinions(this.minions);
+    this.minions = [];
     this.leaping = false;
     for (const r of this.ledges) r();
     this.ledges = [];

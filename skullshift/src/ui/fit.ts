@@ -56,6 +56,23 @@ export function tapSize(base: number, min = 40): number {
   return wantsTouchControls() ? atLeast(base, min, cssScale(), 3) : base;
 }
 
+const lum = (c: number): number =>
+  [16, 8, 0].reduce((s, sh, i) => {
+    const v = ((c >> sh) & 255) / 255;
+    return s + [0.2126, 0.7152, 0.0722][i] * (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  }, 0);
+/** Contraste entre duas cores (fórmula WCAG, 1 a 21). */
+export function contrast(a: number, b: number): number {
+  const [x, y] = [lum(a), lum(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+/** A cor `c` clareada só o bastante para ser lida sobre `bg` (o contorno escuro do HUD). */
+export function readable(c: number, bg = 0x10223a, min = 4.5): string {
+  let out = c;
+  for (let k = 0; k <= 1 && contrast(out, bg) < min; k += 0.05) out = [16, 8, 0].reduce((s, sh) => s | (Math.round(((c >> sh) & 255) * (1 - k) + 255 * k) << sh), 0);
+  return `#${out.toString(16).padStart(6, '0')}`;
+}
+
 interface Fits {
   width: number;
   height: number;

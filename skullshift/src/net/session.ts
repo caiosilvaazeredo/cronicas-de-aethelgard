@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { debounceEdges, emptyIntentPure, packIntent, unpackIntent, type NetIntent } from './input';
 import { Lockstep, SUM_KEEP, type Packet } from './lockstep';
 import { useSeed } from './random';
+import type { MatchGuard } from './anticheat';
 import { FixedStepper, Pacer, STEP_MS } from './stepper';
 
 /** Desliga um ouvinte (o que todo `on*` do online devolve, TEC-12): a cena chama no 'shutdown'. Chamar de novo não faz nada. */
@@ -131,6 +132,10 @@ export class NetSession {
   pacing = true;
   /** O amigo avisou que saiu da tela (online.ts liga com OnlineMatch.peerAway; V3). */
   peerAway: () => boolean = () => false;
+  /** A vigia da partida (anticheat.ts): online.ts liga antes do `attach`; sem ela, nada muda. */
+  guard?: MatchGuard;
+  /** Ida e volta de agora, em ms (online.ts liga com OnlineMatch.rttNow). */
+  rtt: () => number = () => 0;
   /** Pacotes mandados (V5: a 120 Hz, no máximo ~60 por segundo). */
   flushes = 0;
   private closeCbs: Array<() => void> = [];
@@ -154,11 +159,16 @@ export class NetSession {
         this.desyncs.push(f);
         this.desyncCbs.slice().forEach((c) => c(f));
       },
+      onSum: (f, a, b) => this.guard?.compared(f, a, b),
+      onRewrite: (f) => this.guard?.rewritten(f),
+      onBad: () => this.guard?.bad('pacote'),
     });
     t.onMessage((d) => {
       try {
         const p = JSON.parse(d) as Packet & { m?: number };
-        if (p.m === match.seed) this.lock.receive(p);
+        if (p.m !== match.seed) return;
+        this.lock.receive(p);
+        if (this.guard && Array.isArray(p.inputs) && p.inputs.length) this.guard.pace.packet(p.start + p.inputs.length - 1, p.ack);
       } catch {
         /* pacote estranho: ignora */
       }
@@ -287,6 +297,7 @@ export class NetSession {
     tw.getDelta = () => STEP_MS;
     sys.step = (_time: number, delta: number) => {
       let pushed = false;
+      const stalls = this.stats.stalls;
       const n = stepper.advance(delta, () => {
         // Adiantado em relação ao amigo: espera um passo (de leve) em vez de travar depois.
         if (this.held) return false;
@@ -302,6 +313,7 @@ export class NetSession {
         prev = [a, b];
         this.inputs = [unpackIntent(ea), unpackIntent(eb)];
         simT += STEP_MS;
+        this.guard?.step(f, a, b);
         orig(simT, STEP_MS);
         const every = this.match.debugEvery;
         if (every) this.applied[f] = [a, b];
@@ -313,12 +325,16 @@ export class NetSession {
             delete this.sums[f - SUM_KEEP];
             delete this.detail[f - SUM_KEEP];
           }
-          if (f % SUM_EVERY === 0) this.lock.checksum(f, s.hash);
+          if (f % SUM_EVERY === 0) {
+            this.lock.checksum(f, s.hash);
+            this.guard?.sum(f, s.hash);
+          }
         }
         return true;
       });
       // V5: o pacote sai quando houve passo ou comando novo, ou a cada 16 ms (reenvio): a 120 Hz, metade dos pacotes.
       const now = performance.now();
+      this.guard?.pace.tick(now, n, this.stats.stalls > stalls, this.peerAway(), this.rtt());
       if (n > 0 || pushed || now - lastFlush >= FLUSH_IDLE_MS) {
         lastFlush = now;
         this.flushes++;

@@ -97,10 +97,48 @@ function lockIcon(): Px {
   p.outline(ICON_INK);
   return p;
 }
+// PR5-01: ícones das ondas de 5 e 7 reis.
+/** Duas velas acesas, uma um pouco mais alta. */
+function candlesIcon(): Px {
+  const p = new Px(16, 18);
+  const wax = (x: number, y: number) => {
+    p.rect(x, y, 5, 16 - y, 0xefe1ab); p.rect(x, y, 1, 16 - y, 0xfffbe8); p.rect(x + 4, y, 1, 16 - y, 0xb492a7);
+    p.set(x + 1, y + 1, 0xfffbe8); p.set(x + 1, y + 2, 0xfffbe8);
+    p.rect(x + 1, y - 4, 3, 3, 0xff9f1c); p.set(x + 2, y - 5, 0xff9f1c); p.rect(x + 2, y - 3, 1, 2, 0xffe066); p.set(x + 2, y - 1, 0x5a3a22);
+  };
+  wax(2, 6);
+  wax(9, 9);
+  p.outline(ICON_INK);
+  return p;
+}
+/** Placa de osso com uma trinca. */
+function shellIcon(): Px {
+  const p = new Px(18, 18);
+  for (let y = 1; y <= 16; y++) {
+    const half = y < 9 ? 7 : Math.round(7 * Math.sqrt(1 - ((y - 8.5) / 8.5) ** 2));
+    for (let x = 9 - half; x < 9 + half; x++) p.set(x, y, x < 9 - half + 2 || y === 1 ? 0xfffbe8 : x > 9 + half - 3 ? 0xb492a7 : 0xefe1ab);
+  }
+  for (const [x, y] of [[10, 2], [10, 3], [9, 4], [9, 5], [10, 6], [11, 7], [10, 8], [9, 9]]) p.paintIf(x, y, 0x7a5a78);
+  p.outline(ICON_INK);
+  return p;
+}
+/** Bolso de couro com um osso saindo dele. */
+function pocketIcon(): Px {
+  const p = new Px(18, 18);
+  p.rect(8, 3, 3, 6, 0xefe1ab); p.rect(6, 1, 3, 3, 0xefe1ab); p.rect(10, 1, 3, 3, 0xfffbe8); p.rect(10, 4, 1, 4, 0xb492a7);
+  p.rect(2, 7, 14, 8, 0x9a6438); p.rect(3, 15, 12, 1, 0x9a6438); p.rect(2, 7, 14, 2, 0xc08a52); p.rect(14, 9, 2, 6, 0x6e4324);
+  for (let x = 4; x < 14; x += 2) p.set(x, 13, 0xe8c48a);
+  p.rect(8, 9, 2, 2, 0xffd77a);
+  p.outline(ICON_INK);
+  return p;
+}
 /** Gera as texturas `icon_reflex` (72x72), `icon_cloak` (80x56) e `icon_lock` (48x56) uma única vez. */
 export function makeUpgradeIcons(scene: Phaser.Scene): void {
   if (!scene.textures.exists('icon_reflex')) reflexIcon().toTexture(scene, 'icon_reflex', 4);
   if (!scene.textures.exists('icon_cloak')) cloakIcon().toTexture(scene, 'icon_cloak', 4);
+  if (!scene.textures.exists('icon_candles')) candlesIcon().toTexture(scene, 'icon_candles', 4);
+  if (!scene.textures.exists('icon_shell')) shellIcon().toTexture(scene, 'icon_shell', 4);
+  if (!scene.textures.exists('icon_pocket')) pocketIcon().toTexture(scene, 'icon_pocket', 4);
   if (!scene.textures.exists('icon_lock')) lockIcon().toTexture(scene, 'icon_lock', 4);
 }
 
@@ -209,11 +247,11 @@ export class ShopScene extends Phaser.Scene {
     this.interior(HH, 0, gy, 1, 1.18);
     this.topBar(44, 0.95);
     this.cardScale = 1;
-    const [cw, ch, gap] = [296, 112, 12];
+    const [cw, ch, gap] = [236, 112, 12];
     const ph = 112;
     const py = HH - foot - ph / 2;
     const top = py - ph / 2 - 12 - ch * 1.5 - gap;
-    this.grid(4, (i, c, r, n) => this.card(i, W / 2 + (c - (n - 1) / 2) * (cw + gap), top + r * (ch + gap), cw, ch));
+    this.grid(5, (i, c, r, n) => this.card(i, W / 2 + (c - (n - 1) / 2) * (cw + gap), top + r * (ch + gap), cw, ch));
     this.descPanel(py, W - 40, ph);
     if (!wantsTouchControls()) this.hint(HH - 19);
     this.finishCreate();
@@ -313,15 +351,15 @@ export class ShopScene extends Phaser.Scene {
     const flat = ch < 170;
     const frame = this.add.rectangle(0, 0, cw, ch, 0xf4e3bf).setStrokeStyle(5, 0x10223a);
     // Em pé as letras são maiores: ícone e prateleira sobem para o nome caber em 2 linhas.
-    const [ix, iy, size] = flat ? [-cw / 2 + 56, -6, 72] : P ? [0, -40, 60] : [0, -24, 74];
+    const [ix, iy, size] = flat ? [-cw / 2 + 50, -6, 72] : P ? [0, -40, 60] : [0, -24, 74];
     const items: Phaser.GameObjects.GameObject[] = [frame];
     if (!flat) items.push(this.add.rectangle(0, P ? -4 : 16, cw - 24, 8, 0x8a5a2b).setStrokeStyle(2, 0x10223a));
     const icon = this.add.image(ix, iy, u.icon, 0);
     // Alguns desenhos têm muita margem transparente: aumenta para encher o cartão.
     const boost: Record<string, number> = { gold: 3.2, skull_avatar: 1.7, bone: 1.3, tool_sword: 2.6 };
     icon.setScale(Math.min(size / icon.width, size / icon.height) * (boost[u.icon] ?? 1));
-    const tx = flat ? 48 : 0;
-    const tw = flat ? cw - 120 : cw - 12;
+    const tx = flat ? 46 : 0;
+    const tw = flat ? cw - 104 : cw - 12;
     const name = this.add
       .text(tx, flat ? -20 : P ? 27 : 37, u.name, { fontFamily: FONT, fontSize: innerPx(P ? 19 : 16, S), color: '#10223a', align: 'center', lineSpacing: P || flat ? -4 : -6 })
       .setOrigin(0.5);
@@ -375,9 +413,10 @@ export class ShopScene extends Phaser.Scene {
     // Celular: 3 cartas por fileira, maiores. Tablet: cena e cartas menores.
     const low = HH - tp < 2050;
     const narrow = !low;
+    // PR5-01: com 10 cartas são 4 fileiras de 3 (antes, 7 em 3 fileiras maiores).
     const cw = 180;
     const cols = narrow ? 3 : 4;
-    this.cardScale = !narrow ? 1.3 : HH - tp < 2300 ? 2 : 2.05;
+    this.cardScale = !narrow ? 1.3 : HH - tp < 2300 ? 1.5 : 1.55;
     const rows = Math.ceil(UPGRADES.length / cols);
     // Painel: a altura sai da explicação mais comprida, e a base fica presa no pé da tela.
     const pw = W - 80;
@@ -517,6 +556,13 @@ export class ShopScene extends Phaser.Scene {
     } else if (buyUpgrade(u.id)) {
       sfx('pick');
       this.say('Ehehe... Negócio fechado, forasteiro!');
+      // PR5-11: logo depois, a plaquinha da ovelha sobre o que foi comprado (se a lousa não mudou).
+      const said = this.said;
+      this.time.delayedCall(1800, () => {
+        if (this.said !== said) return;
+        this.say(u.sign);
+        this.tweens.add({ targets: this.sheep, angle: { from: 0, to: -12 }, duration: 110, yoyo: true });
+      });
       this.tweens.add({ targets: this.sheep, y: this.sheep.y - 10, duration: 120, yoyo: true });
       announceAchievements(this);
       this.cameras.main.flash(120, 255, 240, 180);

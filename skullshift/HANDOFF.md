@@ -138,7 +138,7 @@ originais (extraídas com PIL do PNG).
 - **Poderes por jogador** (`GameScene.perks`, `hasPerk`, `applyPerks`): na história vêm do save (habilidades
   liberadas + aprimoramentos comprados); no versus vêm da `LoadoutScene` (HowTo → loadout → loading → game,
   `data.loadouts`), até 3 por jogador entre as habilidades e os aprimoramentos de luta já conquistados.
-  MODO TESTE (tecla T / botão): tudo liberado, sem limite.
+  PODERES: MEUS/TODOS (tecla T / botão, Y no controle): TODOS mostra também os não conquistados, com o mesmo limite de 3.
 - **Espada Rebatedora** (`deflect`, Empório, 70 ouro): o golpe de espada rebate qualquer projétil de volta
   para quem atirou (laço de projéteis em `updateProjectiles`).
 - **HUD**: caixa de reserva é uma moldura de madeira logo depois do nome do jogador (em pé: entre o MENU e as
@@ -209,7 +209,7 @@ originais (extraídas com PIL do PNG).
 - Verificador de alcance com salas geradas: `DUNGEON=90 node scripts/check-reach.cjs`.
 - Tradução: moldes com pelo menos 2 letras fixas (antes 3) para pegar "{0}/{1} XP" e "NV {0}"; `trf(modelo, ...)` traduz e preenche direto.
 
-- **Ferreiro** (Vila, `SMITH` em `dungeon.ts`, níveis em `save.smith`): Coração de Ferro (+1 coração), Lâmina Afiada (−1 camada de armadura dos inimigos), Dado Viciado (+4%/dado), Fôlego (+1 coração por sala vencida), Bolsa Costurada (guarda 15% do ouro se cair). Preço = base × (nível+1).
+- **Ferreiro** (Vila, `SMITH` em `dungeon.ts`, níveis em `save.smith`): Coração de Ferro (+1 coração), Lâmina Afiada (−1 camada de armadura dos inimigos), Dado Viciado (+4%/dado), Fôlego (+1 coração por sala vencida), Bolsa Costurada (guarda mais 15% do ouro se cair; sem ela já se guarda 40%). Preço = base × (nível+1).
 - **Run salva**: a dungeon em andamento fica em `localStorage` (`skullshift.run.<save>`); `getRun()` recarrega. Se a página fechar no meio de uma luta (`run.fighting`), a luta reabre obrigatória.
 - **Mapa-múndi em duas regiões** (estilo Super Mario World): o continente e as **Terras de Fogo** (`AreaDef.region = 'fire'`: Forja e Céu de Brasa). `WorldScene` recebe `region` (ou deduz pela área) e usa `this.list` (áreas da região + uma passagem `LINK_FIRE`/`LINK_BACK`). No continente, a fenda vermelha leva às Terras de Fogo; lá, o mar inteiro é lava (o mesmo `waves` tingido), grade `FIRE_LAND`, trilhas pontilhadas e o arco azul de volta. A corrente do Santuário vai até a passagem.
 
@@ -630,7 +630,7 @@ Tudo em `src/game/music.ts` (sem textos novos para traduzir):
     SAIR Q/SELECT (computador), INSTALAR I/RB. Na tela de modos, B volta.
   - Saves: num save vazio, 1/X fácil, Enter/A (ou 2) padrão, 3/Y difícil.
   - Idioma: controle (direcional, A, B). Controles: X troca o nome. Ajustes: R/Y restaura o padrão.
-  - Versus (habilidades): B volta, Y modo teste. Mundo: Y vila, X diário. Mapa: M/Y dungeon.
+  - Versus (habilidades): B volta, Y poderes (meus/todos). Mundo: Y vila, X diário. Mapa: M/Y dungeon.
   - Vila: ↑ ↓ do controle nas listas (Ferreiro, Portal, Provas). Diário: ↑ ↓ escolhe a memória e Enter/A a revê;
     LB/RB ou ◀ ▶ trocam de página.
   - Dungeon: os painéis têm opção marcada (setas trocam, Enter/A escolhe; antes só dava a primeira, e DESISTIR
@@ -1238,3 +1238,15 @@ Regras, troll, sons, cores, presentes e recordes no save, `coop_3` cen. 3 e 4 e 
   (`firebase/database.rules.json`; 63 conferências em `scripts/online/regras.cjs`), sala que se refaz se a internet de quem
   criou oscilar, TURN opcional. **Falta só o projeto Firebase do dono do jogo:** `docs/online/LIGAR.md`.
 - Ouvintes da partida (`on*`) devolvem a função de desligar; resumos da sessão guardam só os últimos 600 quadros.
+
+## Rodada 6 de qualidade, configurações, anticheat, denúncias e bug bounty (PROTO 5)
+- **Relatórios:** `docs/qualidade/rodadas/6/` (um por área), `docs/configuracoes/GRAFICOS.md`, `docs/online/ANTICHEAT.md`, `docs/online/DENUNCIAS.md`, `docs/bounty/BOUNTY.md`.
+- **Configurações** (`SettingsScene.ts`, `game/quality.ts`, `game/screenmode.ts`): 8 categorias. Opção nova = uma linha em `TABS`. Nenhuma opção gráfica muda a simulação. Até aqui o jogo abria sempre com os ajustes padrão (`settings.ts` lia o guardado antes de `RANGES` existir); corrigido, com teste.
+- **Anticheat** (`src/net/anticheat.ts`): resumo com o estado escondido, semente sorteada pelos dois, `RULES_HASH`, resultado confirmado pelos dois. Sinal fraco nunca pune; prova forte só anula a partida. Selos levam a semente da partida: um selo atrasado da fase anterior anulava a seguinte. `rever-prova.cjs` refaz a partida.
+- **Denúncias** (`src/net/report.ts`, `ReportScene.ts`, regras do banco): `scripts/online/denuncias.cjs` é a ferramenta do dono. Nada suspende sozinho. `limpar --valer` uma vez por mês.
+- **Bug bounty** (`src/game/bounty.ts`, `BountyScene.ts`, `ossianskin.ts`, `cacafalhas.ts`): prêmio assinado (ECDSA P-256). `src/data/bountykey.json` é `null` até o dono rodar `scripts/bounty/chave.cjs` na máquina dele; a chave privada NUNCA entra no repositório nem numa sessão.
+- **Combate:** pausa no acerto (`HIT_STOP`; no online é só visual), pulo guardado durante o golpe, abelha que voa, dicas em `SHIFT_TIP`. Golpes no mesmo quadro: choque (antes o jogador 2 sempre aparava).
+- **Assistências** (`game/assist.ts`): rede de segurança e escudo de osso, só na história a pé, sem recorde.
+- **Save:** `progress.ts` guarda em memória e relê antes de gravar. Fase desconhecida vai para `lost`, não some.
+- **Robô de teste mudou** (`scripts/bots/bot.cjs`): os números não se comparam com os das rodadas 1 a 5.
+- **Em aberto:** `chase` e `darkcave` ainda matam demais; nenhum robô vence os reis; o Xamã do mundo 9 derruba mais o robô que antes (5,2 → 7,9 quedas/min); rodada do Versus com mediana de 17,7 s (alongar pede mudar a regra, não a CPU).

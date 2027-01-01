@@ -1,3 +1,4 @@
+import { dress } from '../ossianskin';
 import Phaser from 'phaser';
 import { DEPTH } from '../../config';
 import { Px } from '../../ui/pixelart';
@@ -171,8 +172,8 @@ export class FlightMount {
     makeFlightArt(s);
     makeRiderArt(s, pact);
     this.beast = s.add.image(0, 0, `mount_${pact}_idle`, 0);
-    this.cape = s.add.image(0, 0, 'rider_cape', 0).setOrigin(0);
-    this.rider = s.add.image(0, 0, `rider_${pact}`, 0).setOrigin(0);
+    this.cape = dress(s.add.image(0, 0, 'rider_cape', 0)).setOrigin(0);
+    this.rider = dress(s.add.image(0, 0, `rider_${pact}`, 0)).setOrigin(0);
     this.reins = s.add.image(0, 0, `rider_reins_${pact}`, 0).setOrigin(0);
     const at = flashPoint(pact);
     const k = this.def.scale;

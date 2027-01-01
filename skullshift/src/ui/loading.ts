@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { BODY_FONT, FONT, VIEW, wantsTouchControls } from '../config';
 import { CHARS, type CharId } from '../game/characters';
@@ -50,10 +51,11 @@ function actor(scene: Phaser.Scene, id: CharId, x: number, ground: number, mode:
   const tex = `${id}_${mode}`;
   const a = mode === 'run' ? d.run : d.idle;
   const s = scale;
-  return scene.add
+  const spr = scene.add
     .sprite(x, ground - (d.feetY - d.frame / 2) * s, tex)
     .setScale(s)
     .play(anim(scene, tex, a.n, a.fps));
+  return id === 'skull' ? dress(spr) : spr;
 }
 
 export interface LoadingShow {

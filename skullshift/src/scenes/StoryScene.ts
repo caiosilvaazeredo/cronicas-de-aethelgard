@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { boxTr, noTr } from '../i18n';
 import { say, setButtonDevice } from '../game/buttons';
@@ -329,6 +330,7 @@ export class StoryScene extends Phaser.Scene {
       .setAlpha(0)
       .setFlipX(side === 'right')
       .play(p.key);
+    if (who === 'skull') dress(sp);
     this.tweens.add({ targets: sp, x, alpha: 1, duration: 260, ease: 'Cubic.easeOut' });
     this.slots[side] = { who, sprite: sp };
   }

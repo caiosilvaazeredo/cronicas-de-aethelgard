@@ -1,3 +1,5 @@
+import { openBounty } from './BountyScene';
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { boxTr, lang, noTr, tr } from '../i18n';
 import { cloudRider } from '../game/cloudrider';
@@ -154,14 +156,17 @@ export class MenuScene extends Phaser.Scene {
     const gear = iconButton(this, 0, y1, 'gear', openSettings, { size });
     const globe = iconButton(this, 0, y1, 'globe', openLang, { size, text: lang().slice(0, 2).toUpperCase() });
     const sound = iconButton(this, 0, y1, mute() ? 'mute' : 'sound', toggle, { size });
+    // Contar uma falha (e a tela do prêmio).
+    const bug = iconButton(this, 0, y1, 'bug', () => void openBounty(this, 'title'), { size });
     let x = W - (P ? 48 : 20);
-    for (const b of [gear, globe, sound]) {
+    for (const b of [gear, globe, sound, bug]) {
       b.x = Math.round(x - b.width / 2);
       x -= b.width + (P ? 32 : 18);
     }
     hotkey(this, gear, 'O', PAD.Y, () => gear.press());
     hotkey(this, globe, 'L', PAD.X, () => globe.press());
     hotkey(this, sound, 'V', null, () => sound.press());
+    hotkey(this, bug, 'B', null, () => bug.press());
 
     // Embaixo, discretos: créditos, editor e, quando existe, instalar (ou sair, no computador).
     const lh = P ? Math.min(150, Math.max(104, tapSize(104))) : small ? 76 : 48;
@@ -184,7 +189,7 @@ export class MenuScene extends Phaser.Scene {
       this.time.delayedCall(300, () => this.openEditor());
     }
 
-    const base = [play, sound, globe, gear, credits, editor];
+    const base = [play, bug, sound, globe, gear, credits, editor];
     const items = (last?: Card): FocusItem[] => [...base, ...(last ? [last] : [])].map((obj) => ({ obj, act: () => obj.press() }));
     this.nav = focusNav(this, items(), { start: this.index, onKey: this.keyF(() => items(third)), onMove: () => seals() });
     const seals = () => playSeal(this.nav!.at() === 0);
@@ -236,7 +241,7 @@ export class MenuScene extends Phaser.Scene {
     }
     // A caveira passeia devagar pelo gramado (na frente das casas) e às vezes para.
     const d = CHARS.skull;
-    const spr = this.add.sprite(P ? 300 : 420, gy + 44, 'skull_idle').setOrigin(0.5, d.feetY / d.frame).setScale(s);
+    const spr = dress(this.add.sprite(P ? 300 : 420, gy + 44, 'skull_idle')).setOrigin(0.5, d.feetY / d.frame).setScale(s);
     if (move) {
       spr.play('skull_run');
       const w = { dir: 1, pause: 0 };

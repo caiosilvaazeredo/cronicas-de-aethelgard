@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import Phaser from 'phaser';
 import { playMusic, type Track } from '../game/music';
 import { BODY_FONT, FONT, PORTRAIT, VIEW, wantsTouchControls } from '../config';
@@ -166,7 +167,7 @@ export class MapScene extends Phaser.Scene {
     this.drawNodes();
 
     this.heroAura = this.add.image(0, 0, 'aura').setTint(0x2f86e0).setScale(0.7).setAlpha(0.8).setDepth(19);
-    this.hero = this.add.sprite(0, 0, 'skull_idle').play('skull_idle').setScale(0.75).setDepth(20);
+    this.hero = dress(this.add.sprite(0, 0, 'skull_idle')).play('skull_idle').setScale(0.75).setDepth(20);
     this.placeHero(this.PATH[this.NODE_AT[this.current]]);
     if (this.lastData.bonus) {
       this.atBonus = this.bonusHere();

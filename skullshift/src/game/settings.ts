@@ -46,10 +46,66 @@ export interface Settings {
   textSize: number;
   /** Voo: atira sozinho, sem segurar ATACAR (só nas fases de voo da história). */
   autoFire: boolean;
+  /** História: a 1ª queda de cada ponto de volta não mata (src/game/assist.ts). */
+  safetyNet: boolean;
+  /** História: o 1º golpe de cada ponto de volta não derruba. */
+  boneShield: boolean;
   /** Teclas trocadas pelo jogador, por predefinição de teclado (só o que difere do padrão). */
   keys: Record<string, Partial<Record<string, number[]>>>;
   /** Botões do controle trocados (só o que difere do padrão). */
   pad: Partial<Record<string, number[]>>;
+
+  // ---- Gráficos (src/game/quality.ts; leia por `gfx()`, que já conta a predefinição automática) ----
+  /** Predefinição automática: mede o tempo de quadro e escolhe entre BAIXA e ULTRA. */
+  gfxAuto: boolean;
+  /** Escala de renderização: 0 50% · 1 75% · 2 100% · 3 150%. */
+  renderScale: number;
+  /** Partículas de golpe, poeira e faísca: 0 poucas · 1 metade · 2 todas · 3 extra. */
+  particles: number;
+  /** Sombras no chão: 0 desligadas · 1 do cenário · 2 do cenário e dos personagens. */
+  shadows: number;
+  /** Camadas do fundo: 0 só o céu · 1 metade · 2 todas. */
+  layers: number;
+  /** Clima no ar (folhas, cinzas, gotas, névoa do brejo): 0 desligado · 1 leve · 2 completo. */
+  weather: number;
+  /** Brilhos somados à imagem (lampiões, auras de item). */
+  glow: boolean;
+  /** Rastros da corrida e riscos do golpe. */
+  trails: boolean;
+  /** Árvores, moitas e espuma se mexendo. */
+  decoAnim: boolean;
+  /** Suaviza a imagem ao caber na tela (desligado: pixel quadrado). */
+  smooth: boolean;
+  /** Nitidez da letra: 0 simples · 1 nítida · 2 máxima. */
+  textRes: number;
+
+  // ---- Tela ----
+  /** Limite de quadros desenhados: 0 sem limite · 1 30 · 2 60 · 3 120. Não muda a simulação. */
+  fpsCap: number;
+  /** Contraste e cor da imagem, 5 a 15 (10 = 100%). */
+  contrast: number;
+  saturation: number;
+  /** Medidor: 0 desligado · 1 quadros · 2 quadros, tempo e conexão. */
+  perf: number;
+  /** Computador: 0 janela · 1 sem borda · 2 tela cheia. */
+  windowMode: number;
+  /** Computador: em qual monitor (0 = principal). */
+  monitor: number;
+  /** Computador: espera o monitor para trocar de quadro. */
+  vsync: boolean;
+
+  // ---- Som: partes dos efeitos (multiplicam o volume dos efeitos) ----
+  sfxUi: number;
+  sfxHits: number;
+  sfxAmb: number;
+  /** Continua tocando com a janela em segundo plano. */
+  bgSound: boolean;
+
+  // ---- Online ----
+  /** Mostra o ping no canto durante a partida. */
+  showPing: boolean;
+  /** Troca o nome do amigo por JOGADOR na partida (para quem transmite ou grava). */
+  hideNames: boolean;
 }
 
 export const DEFAULTS: Settings = {
@@ -75,12 +131,38 @@ export const DEFAULTS: Settings = {
   timeTrial: false,
   textSize: 0,
   autoFire: false,
+  safetyNet: false,
+  boneShield: false,
   keys: {},
   pad: {},
+  // O jogo de sempre: a predefinição ALTA (quem já tinha ajustes salvos não vê diferença).
+  gfxAuto: false,
+  renderScale: 2,
+  particles: 2,
+  shadows: 1,
+  layers: 2,
+  weather: 2,
+  glow: true,
+  trails: true,
+  decoAnim: true,
+  smooth: false,
+  textRes: 1,
+  fpsCap: 0,
+  contrast: 10,
+  saturation: 10,
+  perf: 0,
+  windowMode: 0,
+  monitor: 0,
+  vsync: true,
+  sfxUi: 10,
+  sfxHits: 10,
+  sfxAmb: 10,
+  bgSound: true,
+  showPing: true,
+  hideNames: false,
 };
 
 const KEY = 'skullshift.settings.v1';
-let current: Settings = load();
 
 /** Valores que o menu deixa escolher em cada opção de número (inteiros, de/até). */
 const RANGES: Partial<Record<keyof Settings, [number, number]>> = {
@@ -96,7 +178,25 @@ const RANGES: Partial<Record<keyof Settings, [number, number]>> = {
   houseStyle: [0, 3],
   bestOf: [1, 5],
   textSize: [0, 2],
+  renderScale: [0, 3],
+  particles: [0, 3],
+  shadows: [0, 2],
+  layers: [0, 2],
+  weather: [0, 2],
+  textRes: [0, 2],
+  fpsCap: [0, 3],
+  contrast: [5, 15],
+  saturation: [0, 15],
+  perf: [0, 2],
+  windowMode: [0, 2],
+  monitor: [0, 7],
+  sfxUi: [0, 10],
+  sfxHits: [0, 10],
+  sfxAmb: [0, 10],
 };
+
+// Depois de RANGES: lido antes dela, `load` dava erro, o erro era engolido e o jogo abria sempre no padrão.
+let current: Settings = load();
 
 /**
  * Configurações lidas do navegador: cada opção só vale se tiver o tipo da padrão (número de
@@ -142,7 +242,12 @@ export function settings(): Settings {
 }
 
 export function setSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
-  current = { ...current, [key]: value };
+  setSettings({ [key]: value });
+}
+
+/** Várias opções de uma vez (predefinição, restaurar uma categoria): grava e aplica uma vez só. */
+export function setSettings(part: Partial<Settings>): void {
+  current = { ...current, ...part };
   try {
     window.localStorage.setItem(KEY, JSON.stringify(current));
   } catch (e) {
@@ -152,19 +257,28 @@ export function setSetting<K extends keyof Settings>(key: K, value: Settings[K])
 }
 
 export function resetSettings(): void {
-  current = { ...DEFAULTS };
-  try {
-    window.localStorage.setItem(KEY, JSON.stringify(current));
-  } catch (e) {
-    storageFailed(e);
-  }
-  applySettings();
+  setSettings({ ...DEFAULTS });
+}
+
+/** Avisa quando as opções mudam (os gráficos se reaplicam na cena aberta). */
+const watchers = new Set<() => void>();
+export function onSettings(fn: () => void): () => void {
+  watchers.add(fn);
+  return () => void watchers.delete(fn);
 }
 
 /** Milissegundos por letra na visual novel. */
 export function typeDelay(): number {
   return [45, 22, 10, 0][current.textSpeed] ?? 22;
 }
+
+/** Tempo que um balão fica aberto, conforme a velocidade do texto (lento fica mais). Só a apresentação: nunca a regra do jogo. */
+export function speechMs(ms: number): number {
+  return Math.round(ms * ([1.6, 1, 0.85, 0.85][current.textSpeed] ?? 1));
+}
+
+/** Clarões ligados? (o que pisca sem ser pela câmera pergunta aqui). */
+export const flashesOn = (): boolean => current.flashes;
 
 /** Fator do tamanho do texto escolhido na aba AJUDA (1, 1,25 ou 1,5). */
 export function textScale(): number {
@@ -176,12 +290,18 @@ export function textPx(base: number, max = 1.5): string {
   return `${Math.round(base * Math.min(textScale(), max))}px`;
 }
 
+/** Brilho, contraste e cor da imagem, feitos pela placa de vídeo sobre a tela pronta. */
+export function imageFilter(s: Pick<Settings, 'brightness' | 'contrast' | 'saturation'>): string {
+  const on = (name: string, v: number) => (v === 10 ? [] : [`${name}(${v / 10})`]);
+  return [...on('brightness', s.brightness), ...on('contrast', s.contrast), ...on('saturate', s.saturation)].join(' ');
+}
+
 let patched = false;
 
 /** Aplica o que é global: brilho do canvas, cores dos jogadores e o filtro de tremor/clarões. */
 export function applySettings(): void {
   const canvas = document.querySelector('#game canvas') as HTMLCanvasElement | null;
-  if (canvas) canvas.style.filter = current.brightness === 10 ? '' : `brightness(${current.brightness / 10})`;
+  if (canvas) canvas.style.filter = imageFilter(current);
   // Daltonismo: P2 laranja em vez de vermelho (azul × laranja se distinguem melhor).
   PLAYER_TINT[1] = current.colorblind ? 0xff9f1c : 0xe5463a;
   PLAYER_HEX[1] = current.colorblind ? '#ff9f1c' : '#e5463a';
@@ -201,6 +321,8 @@ export function applySettings(): void {
       return (flash as (...a: unknown[]) => Phaser.Cameras.Scene2D.Camera).apply(this, args);
     } as typeof proto.flash;
   }
+  gate();
+  watchers.forEach((w) => w());
 }
 
 // ------------------------------------------------------------------
@@ -215,11 +337,34 @@ export function audio(): AudioContext | null {
   try {
     const AC = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
     ctx = new AC();
+    // Tudo (efeitos e música) passa por uma torneira só: fecha quando a janela vai para trás.
+    const out = ctx.createGain();
+    out.connect(ctx.destination);
+    Object.defineProperty(ctx, 'destination', { configurable: true, get: () => out });
+    tap = out;
+    gate();
+    for (const ev of ['blur', 'focus']) window.addEventListener(ev, gate);
+    document.addEventListener('visibilitychange', gate);
   } catch {
-    ctx = null;
+    /* sem áudio, ou navegador que não deixa trocar a saída: toca direto */
   }
   return ctx;
 }
+
+let tap: GainNode | undefined;
+/** Som em segundo plano: desligado, o jogo cala quando a janela perde o foco ou a aba some. */
+function gate(): void {
+  if (!tap || !ctx) return;
+  const away = document.hidden || (typeof document.hasFocus === 'function' && !document.hasFocus());
+  tap.gain.setTargetAtTime(!current.bgSound && away ? 0 : 1, ctx.currentTime, 0.04);
+}
+
+/** De que parte é cada efeito: interface e itens, golpes, ou passos e cenário. */
+export const SFX_PART: Record<Sfx, 'sfxUi' | 'sfxHits' | 'sfxAmb'> = {
+  select: 'sfxUi', click: 'sfxUi', coin: 'sfxUi', pick: 'sfxUi',
+  attack: 'sfxHits', hit: 'sfxHits', death: 'sfxHits', boom: 'sfxHits', boss: 'sfxHits',
+  jump: 'sfxAmb', step: 'sfxAmb', door: 'sfxAmb', clack: 'sfxAmb',
+};
 
 export type Sfx = 'jump' | 'attack' | 'hit' | 'death' | 'pick' | 'door' | 'boom' | 'select' | 'boss' | 'click' | 'clack' | 'coin' | 'step';
 
@@ -240,7 +385,7 @@ export function buzz(ms: number | number[]): void {
  */
 export function sfx(kind: Sfx, pitch = 1): void {
   pitch *= 0.96 + Math.random() * 0.08;
-  const vol = (current.master / 10) * (current.sfx / 10);
+  const vol = (current.master / 10) * (current.sfx / 10) * (current[SFX_PART[kind]] / 10);
   if (vol <= 0) return;
   const a = audio();
   if (!a) return;

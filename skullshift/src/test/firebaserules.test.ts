@@ -40,8 +40,17 @@ describe('regras do Firebase', () => {
   });
 
   it('a validade da sala é a mesma no jogo e nas regras', () => {
-    const txt = JSON.stringify(rules);
-    expect([...txt.matchAll(/now - (\d+)/g)].map((m) => +m[1])).toEqual([ROOM_TTL_MS, ROOM_TTL_MS]);
+    const times = [...JSON.stringify(rules.rules.rooms).matchAll(/now - (\d+)/g)].map((m) => +m[1]);
+    expect(times).toContain(ROOM_TTL_MS);
+    // O convite vale 2 h (quem criou renova enquanto espera); o resto segue a validade da sala.
+    expect(new Set(times)).toEqual(new Set([ROOM_TTL_MS, 2 * 3600 * 1000]));
+  });
+
+  it('a denúncia vale 24 h e as regras limitam a uma por minuto', () => {
+    expect(JSON.stringify(rules.rules.reports)).toContain('now - 86400000');
+    expect(rules.rules.reportRate.$uid['.write']).toContain('now - 60000');
+    expect(rules.rules.reports['.read']).toBeUndefined();
+    expect(rules.rules['.read']).toBeFalsy();
   });
 
   it('a versão do jogo cabe no limite da regra (40 letras)', () => {

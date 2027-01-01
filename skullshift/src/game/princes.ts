@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { DEPTH } from '../config';
-import { Boss, type BossHost } from './boss';
+import { Boss, MIN_WARN, highY, type BossHost } from './boss';
 import type { Fighter } from './Fighter';
 import { sfx } from './settings';
 
@@ -340,11 +340,14 @@ export class PrincesBoss extends Boss {
     await this.flyTo(Phaser.Math.Clamp(this.player.x - this.facing * 260, this.host.x0 + 120, this.host.x1 - 120), this.host.ceiling + 200, 450);
     if (!this.ok(t)) return;
     this.exclaim();
-    this.warnMark(this.player.x, 400);
-    await this.wait(this.phase2 ? 250 : 400);
+    // Mira travada: cai onde a marca está, não onde o jogador foi.
+    const tx = Phaser.Math.Clamp(this.player.x, this.host.x0 + 100, this.host.x1 - 100);
+    const [ms, dive] = this.phase2 ? [320, 320] : [420, 420];
+    this.warnMark(tx, ms + dive - 100, 120);
+    await this.wait(ms);
     if (!this.ok(t)) return;
     this.sprite.play('prince_bat_attack');
-    await this.flyTo(Phaser.Math.Clamp(this.player.x, this.host.x0 + 100, this.host.x1 - 100), this.host.floor, this.phase2 ? 320 : 420);
+    await this.flyTo(tx, this.host.floor, dive);
     this.scene.cameras.main.shake(160, 0.008);
     this.dust(this.x, this.host.floor, 1.4);
     await this.wait(250);
@@ -360,17 +363,20 @@ export class PrincesBoss extends Boss {
     this.sprite.play('prince_bat_attack');
     s.cameras.main.shake(300, 0.004);
     const n = this.phase2 ? 4 : 3;
+    const dir = this.facing;
+    this.exclaim();
+    this.warnLine(this.x, dir > 0 ? this.host.x1 : this.host.x0, this.host.floor - 18, 380, 30);
+    await this.wait(380);
     for (let i = 0; i < n && this.ok(t); i++) {
       const low = i % 2 === 0;
-      const y = low ? this.host.floor - 22 : this.host.floor - 72;
-      const dir = this.facing;
+      const y = low ? this.host.floor - 18 : highY(this.host.floor, 44);
       const g = s.add.graphics().setDepth(DEPTH.projectiles);
       let r = 10;
       this.addHazard({
         x: this.x,
         y,
         w: 40,
-        h: low ? 40 : 46,
+        h: low ? 30 : 44,
         until: s.time.now + 3500,
         obj: g,
         step: (dt, h) => {
@@ -383,7 +389,10 @@ export class PrincesBoss extends Boss {
           if (h.x < this.host.x0 || h.x > this.host.x1) h.dead = true;
         },
       });
-      await this.wait(this.phase2 ? 420 : 560);
+      // Um pulo inteiro dura 0,77 s: o anel seguinte só chega depois de o jogador pousar.
+      await this.wait(this.phase2 ? 400 : 480);
+      if (i + 1 < n && this.ok(t)) this.warnLine(this.x, dir > 0 ? this.host.x1 : this.host.x0, low ? highY(this.host.floor, 44) : this.host.floor - 18, 380, low ? 44 : 30);
+      await this.wait(380);
     }
     this.play('prince_bat_idle');
   }
@@ -395,8 +404,10 @@ export class PrincesBoss extends Boss {
     const n = this.phase2 ? 3 : 2;
     for (let i = 0; i < n && this.ok(t); i++) {
       const x = Phaser.Math.Between(this.host.x0 + 100, this.host.x1 - 100);
+      this.warnMark(x, 400);
+      await this.wait(400);
+      if (!this.ok(t)) return;
       this.babies.push(this.host.spawnEnemy('bat', x, this.host.floor - 200));
-      await this.wait(260);
     }
     this.play('prince_bat_idle');
     await this.wait(400);
@@ -406,6 +417,8 @@ export class PrincesBoss extends Boss {
   private async gust(t: number): Promise<void> {
     const s = this.scene;
     this.faceToPlayer();
+    this.exclaim();
+    await this.wait(MIN_WARN + 40);
     for (let k = 0; k < 3 && this.ok(t); k++) {
       this.sprite.play('prince_bat_attack');
       this.host.push?.(this.facing * 520);
@@ -439,6 +452,8 @@ export class PrincesBoss extends Boss {
     await this.flyTo((this.host.x0 + this.host.x1) / 2, this.host.ceiling + 220, 500);
     if (!this.ok(t)) return;
     const rings = this.phase2 ? 2 : 1;
+    this.exclaim();
+    await this.wait(MIN_WARN);
     for (let k = 0; k < rings && this.ok(t); k++) {
       this.sprite.play('prince_bat_attack');
       const n = 12;
@@ -479,10 +494,11 @@ export class PrincesBoss extends Boss {
         // Ferroada: mergulha até onde o jogador está e volta.
         const back = { x: this.bee.x, y: this.bee.y };
         this.bee.setFlipX(p.x < this.bee.x);
-        this.warnMark(p.x, 350);
+        const px = p.x;
+        this.warnMark(px, 700);
         await this.wait(350);
         if (!alive()) return;
-        await new Promise<void>((r) => s.tweens.add({ targets: this.bee, x: p.x, y: this.host.floor - 40, duration: this.accepted ? 380 : 480, ease: 'Quad.easeIn', onComplete: () => r() }));
+        await new Promise<void>((r) => s.tweens.add({ targets: this.bee, x: px, y: this.host.floor - 40, duration: this.accepted ? 380 : 480, ease: 'Quad.easeIn', onComplete: () => r() }));
         await this.wait(200);
         if (!alive()) return;
         await new Promise<void>((r) => s.tweens.add({ targets: this.bee, x: back.x, y: back.y, duration: 600, ease: 'Sine.easeOut', onComplete: () => r() }));

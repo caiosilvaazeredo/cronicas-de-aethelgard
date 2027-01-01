@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import type Phaser from 'phaser';
 
 /**
@@ -103,6 +104,7 @@ export function howtoStage(scene: Phaser.Scene, x: number, y: number, w: number,
     let im = imgs.get(name);
     if (!im) {
       im = scene.add.image(0, 0, tex, frame);
+      if (name === 'hero') dress(im);
       imgs.set(name, im);
       root.add(im);
     } else if (im.texture.key !== tex || String(im.frame.name) !== String(frame)) im.setTexture(tex, frame);

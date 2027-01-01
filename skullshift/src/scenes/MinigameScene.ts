@@ -1,3 +1,4 @@
+import { dress } from '../game/ossianskin';
 import { CHARS } from '../game/characters';
 import { drawHills, drawMountains } from '../ui/props';
 import { TouchPad } from '../game/touch';
@@ -176,7 +177,7 @@ export class MinigameScene extends Phaser.Scene {
     }
     // Em pé a câmera já dá o zoom: tudo no tamanho normal.
     const K = 1;
-    const hero = (this.hero = this.add.sprite(FW * (this.lastData.x ?? 0.5), gy, 'skull_idle')).setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(K).play('skull_idle').setDepth(5);
+    const hero = (this.hero = dress(this.add.sprite(FW * (this.lastData.x ?? 0.5), gy, 'skull_idle'))).setOrigin(0.5, CHARS.skull.feetY / CHARS.skull.frame).setScale(K).play('skull_idle').setDepth(5);
     if (P) cam.startFollow(hero, true, 0.15, 0.15);
     let vy = 0;
     let ground = true;
@@ -334,6 +335,6 @@ export class MinigameScene extends Phaser.Scene {
     hotkey(this, pillButton(this, W / 2 - (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'DE NOVO', again, 240, 0xbfe9ff).setScale(P ? 1.8 : 1).setDepth(62), 'R', PAD.X, again);
     hotkey(this, pillButton(this, W / 2 + (P ? 260 : 160), HH / 2 + ph / 2 - (P ? 100 : 54), 'VILA', home, 240, 0xffe066).setScale(P ? 1.8 : 1).setDepth(62), 'ENTER', PAD.A, home, { padOnly: true });
     this.input.keyboard?.once('keydown-ENTER', () => this.scene.start('village', { from: 'sheep' }));
-    if (ups > 0) levelUpBanner(this, getLevel(), 400);
+    if (ups > 0) levelUpBanner(this, getLevel(), 400, ups);
   }
 }

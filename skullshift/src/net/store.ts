@@ -10,6 +10,8 @@ export interface SignalStore {
   transact<T>(path: string, fn: (cur: T | null) => T | undefined): Promise<{ committed: boolean; value: T | null }>;
   get<T>(path: string): Promise<T | null>;
   set(path: string, value: unknown): Promise<void>;
+  /** Grava vários caminhos de uma vez: ou vão todos, ou nenhum (a denúncia e o contador dela). */
+  update(values: Record<string, unknown>): Promise<void>;
   /** Acrescenta numa lista (em ordem de chegada). */
   push(path: string, value: unknown): Promise<void>;
   /** Cada item da lista (os que já existem e os novos), em ordem. Devolve a função para parar de ouvir. */

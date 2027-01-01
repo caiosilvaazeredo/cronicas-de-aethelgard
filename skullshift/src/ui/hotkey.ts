@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { FONT } from '../config';
+import { FONT, isRealKey } from '../config';
 import { onFirstRender, restScale, scaledPx } from './fit';
 
 /**
@@ -42,7 +42,8 @@ let listening = false;
 function listen(): void {
   if (listening || typeof window === 'undefined') return;
   listening = true;
-  window.addEventListener('keydown', () => set('kb'), true);
+  // O teclado da tela (ao digitar o nome no celular) não conta como teclado.
+  window.addEventListener('keydown', (e) => isRealKey(e.target) && set('kb'), true);
   window.addEventListener('pointerdown', (e) => e.pointerType === 'touch' && set('touch'), true);
   window.addEventListener('gamepadconnected', () => set('pad'));
 }

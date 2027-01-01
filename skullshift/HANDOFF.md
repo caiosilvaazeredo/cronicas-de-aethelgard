@@ -1216,3 +1216,9 @@ Skill `responsividade-jogo` (15 agentes `resp-*`). Regras em `docs/responsivo/CR
 
 ## Entrada do jogo (rodadas, dezembro de 2026)
 Skill `entrada-jogo` (12 agentes `ent-*`): título, modos, escolha de controle e como jogar. Regras em `docs/entrada/CRITERIOS.md`.
+Rodada 1 em `docs/entrada/rodadas/1/` (`RELATORIO.md`, `KIT.md` com as peças).
+- **Peças** (`src/ui/`): `island` (fundo), `card`, `focus`, `footer`, `icons`, `deviceart`, `inputart`, `entry`. Forma parada nunca fica
+  em `Graphics`: use `shape.ts` (cantos em textura, miolo esticado) ou `scenes/stamp.ts` (desenho inteiro, solto ao sair).
+- **Como jogar**: `howtoStage.ts` encena cada golpe com o próprio personagem; as teclas vêm do `remap`.
+- **Controle**: `setSoloChoice`/`soloDevices` (`controls.ts`) lembram o aparelho entre as cenas; `isRealKey` (`config.ts`) ignora o
+  teclado da tela.

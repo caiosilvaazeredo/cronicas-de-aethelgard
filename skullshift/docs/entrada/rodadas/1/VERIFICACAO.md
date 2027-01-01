@@ -101,3 +101,61 @@ Provável causa: cada cartão refaz os cantos redondos a cada quadro. Guardar o 
 - Comparação de fotos de antes em de, ru e ja: só título e como jogar por toque, no celular pequeno em pé.
 - A saída da Vila para o mundo foi feita por código, não andando até o portal.
 - Efeito na partida de desligar o controle ainda em como jogar (a tela segue com `pad0`).
+
+---
+
+# Rodada 2: APROVADO
+
+Versão: commit 63c5673. "Antes" é o mesmo da rodada 1; "devolvido" é o 58b8066. Nada impede publicar.
+
+## Os dois pontos devolvidos
+**1. Letra em como jogar por toque: resolvido.** 168 fotos de `comojogar_toque` e `golpes_toque`, em 7 aparelhos de toque e nos 12
+idiomas (com pt-BR): nenhum achado, tudo com 11 px ou mais. O botão cresce ou estica, e o nome não encosta mais na borda.
+
+**2. Peso: resolvido, e mais leve que antes em todas as telas medidas.** Mesma medida da rodada 1 (390x844, processador 4x mais lento),
+duas passadas:
+
+| Tela | Antes (ms) | Devolvido (ms) | Agora (ms) |
+|---|---|---|---|
+| Título | 16 | 17–18 | 3–4 |
+| Modos | 6 | 23–24 | 5 |
+| Saves | 24 | 25 | 3 |
+| Controle, 1 jogador | 18 | 17 | 3 |
+| Controle, 2 jogadores | 22 | 41–42 | 4 |
+| Como jogar | 16 | 22 | 3 |
+| Como jogar, 2 jogadores | 26 | não medido | 6 |
+| Mais golpes, gestos | 17 | não medido | 3 |
+| Poderes | 30 | 41–42 | 3–4 |
+
+Texturas: 8 voltas por 9 telas, girando em cada uma. Param de crescer na 2ª volta (414 texturas, 32,5 milhões de pontos) e não
+sobem mais. É um pouco acima do antes (335 e 29,6), cerca de 11 MB, sem vazamento.
+
+## O resto da lista
+- **Visual:** comparei 9 telas com o devolvido, ponto a ponto, em 5 tamanhos (1280x720, 1920x1080, 1920x1080 em alta resolução,
+  celular em pé e deitado). Fora das mudanças pedidas, a diferença fica abaixo de 0,5%, em contornos e figuras animadas. Bordas nítidas.
+- **Nada sumiu** ao mudar o tamanho da janela, girar ou trocar o idioma (de, ja, pt-BR). Perdendo e recuperando o WebGL em saves,
+  controle, como jogar e poderes, a imagem voltou idêntica (o jogo mostra o aviso "Ops!", que se fecha).
+- **Dois controles:** desligar e religar o 1, o 2 e os dois, em qualquer ordem, devolve cada um ao seu lugar, inclusive girando no meio.
+- **Poderes:** cada um marca só os seus em teclado+controle, controle+teclado, controle+controle e controle+CPU.
+- **Nome no celular:** não oferece mais TECLADO. Tecla de verdade, fora da caixa, passa a oferecer. Ver a ressalva abaixo.
+- **Aviso de pegar item:** traduzido em alemão e japonês, no toque e nos gestos.
+- **Regressão:** história nova até a fase andar (teclado, toque, controle), volta com save, versus, contra a CPU, coop, livre, nomes, giros,
+  convite, ovelha e Editor: tudo passou. Nenhum erro de página. Uma falha do meu teste na fase 3 (o jogador 1 morreu durante a medida)
+  passou quando refiz na fase padrão.
+- As outras telas que usam cartão, foco ou ilha são só as da entrada (título, modos, saves, controle, como jogar, poderes).
+
+## Melhorias (não impedem)
+- **coordenador, `src/ui/hotkey.ts`:** logo depois de digitar o nome no celular, a tela mostra ESC, H, ENTER, A/D e troca GESTOS por MOUSE,
+  até o próximo toque. O ouvinte de `keydown` ali não usa `isRealKey`.
+- **ent-menu:** РЕДАКТОР em 8,6 px nos modos, celular pequeno deitado (é a única letra grave que restou na auditoria);
+  УДАЛИТЬ e SUPPRIMER em 10,3 nos saves.
+- **ent-explicacoes:** no como jogar de dois teclados visto em celular, PONTO fica entre 9,4 e 10,3 px conforme o idioma, e os números
+  1 e 2 em 10,8. Caso raro: exige teclado ligado ao celular.
+- **ent-controles:** nos poderes, celular pequeno em pé, o título quase encosta no botão FASE.
+- Seguem abertas da rodada 1: placas da fase 1 e da Vila, vazio em ANDAR e ATACAR, data do save.
+
+## O que não deu para conferir
+- Aparelhos e controles reais, Safari, Steam, instalar o app e partida online pela internet. Entradas simuladas e vídeo por software.
+- Memória total do navegador: a medida disponível é arredondada demais; comparei só as texturas.
+- As demais telas (fora de como jogar por toque) foram auditadas em pt-BR, de, ru, ja e fr, em 4 aparelhos.
+- Não repeti `tsc` nem a suíte (1249 testes), a pedido.

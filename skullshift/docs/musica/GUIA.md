@@ -1,6 +1,6 @@
 # Guia de composição da trilha
 
-**Cada música tem o seu conjunto** (`src/game/ensembles.ts`): grupo regional, orquestra, jazz, banda, metal melódico, piano sozinho.
+**Cada música tem o seu conjunto** (`src/game/ensembles.ts`, com as tabelas em `src/game/conjuntos/`): grupo regional, orquestra, jazz, banda, metal melódico, piano sozinho.
 A partitura é escrita a duas vozes, `lead` (o canto, escrito na região da ocarina) e violão; `vestir` (`ensemble.ts`) entrega o canto,
 o acompanhamento, o baixo e as respostas (`gui`) aos instrumentos e acrescenta cama, guitarras de peso e percussão conforme o `dyn`
 do trecho. Os desenhos de percussão estão em `beats.ts`, os instrumentos e ganhos em `instruments.ts`, e o acerto de volume entre

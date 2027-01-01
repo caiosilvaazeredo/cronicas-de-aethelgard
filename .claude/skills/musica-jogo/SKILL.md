@@ -25,11 +25,14 @@ Tipo não registrado na sessão: lance `general-purpose` com "Você é o agente 
 8. `RELATORIO.md`, `HANDOFF.md`, commit, e gravações de antes e depois para o dono ouvir: só ele julga o som.
 
 ## Instrumentos (pedido do dono: pluralidade)
-A partitura (`src/game/themes/`) é escrita a duas vozes; quem toca é decidido em `src/game/ensembles.ts`, um conjunto por música:
+A partitura (`src/game/themes/`) é escrita a duas vozes; quem toca é decidido em `src/game/ensembles.ts`, um conjunto por música (as tabelas ficam em `src/game/conjuntos/`, um arquivo por escola):
 regional, orquestra, câmara, jazz, banda, metal melódico, piano ou viola sozinhos. O menu continua ocarina e violão.
 Antes de fechar: `node scripts/musica/mesa.cjs <tema>` (o canto não pode ficar mais de 5 dB abaixo do resto) e, mudando conjunto,
 `--volumes`. Em seção com `gui`, as duas vozes precisam de timbres bem diferentes. Instrumento novo: `scripts/musica/amostras.py`.
 Cada escola cuida também dos conjuntos das suas músicas. As composições da rodada 1 agradaram ao dono: mudar só com motivo.
+
+Donos dos conjuntos: Kondo `mare-pradaria.ts`; Shimomura `chefes.ts`; Uematsu `voos-centro.ts`; Raine `ceu-bosque.ts`;
+Santaolalla `teias-minas.ts`; Yamamoto `acao.ts`; Nakamura `lagoa-reino.ts`. `base.ts`, o motor e `volumes.ts` são de quem conduz.
 
 ## Rodada das escolas (arranjos de jogos clássicos e famosos)
 Depois de uma rodada comum. As sete escolas aprendem a técnica de um compositor, sem copiar nada dele:

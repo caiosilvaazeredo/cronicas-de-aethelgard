@@ -55,9 +55,22 @@ const MARGEM: Section = {
   groove: 'sincopa', dyn: 0.4,
 };
 
+// Refrão da lagoa: o MOTIVO uma terça acima, no relativo maior com sétimas; no c6 o acorde de fora (1M7) empurra o 4.
+const REFRAO: Section = {
+  chords: '37M 77M 4.6 17 37M 1M7.#3 4 5sus/5M7',
+  lead: `3:1.5 5:1.5 7 1':3 7 | 2':3 7 6:2 -:2 | 1':1.5 6:1.5 4 6:3 5 | 5:2 4 3:3 -:2 |
+    3:1.5 5:1.5 7 1':3 7 | #3':3 1' 7:2 -:2 | 4':1.5 1':1.5 6 4:3 6 | 5:2 4 2:3 -:2`,
+  leadAlt: "3:1.5 5:1.5 7 1':3 7 | 2':3 7 6:2 -:2 | 4:1.5 6:1.5 1' 2':3 1' | 7:2 1' 5:3 -:2 | 7:1.5 5:1.5 3 5:3 7 | #3':3 2' 1':2 -:2 | 4':1.5 3':1.5 1' 6:3 4 | 1':2 7 2:3 -:2",
+  groove: ['sincopa', 'alternado'], dyn: 0.68, golpe: TRES,
+};
+const REFRAO2: Section = com(REFRAO, { lead2: 'tercas', dyn: 0.78 });
+// O baixo do quarteto canta: nota do acorde no 1, buraco, e passagem até o acorde seguinte.
+const BAIXO_REFRAO = '3,:2 - 3, 5, 3, 2, 1, | 7,,:2 - 7,, 2, 4, 5,:2 | 6,:2 - 6, 1 6, 7,:2 | 1:2 - 1 7, 5, 4,:2 | 3,:2 - 3, 5, 3, 1,:2 | #3,:2 - #3, 5, 7, 5,:2 | 4,:2 - 4, 6, 1 6,:2 | 5,:2 - 5, 5,:2 #7,, 2,';
+const BAIXO_MARGEM = '1,:2 - 1, 3, 5, 1:2 | 1:2 - 7, 5,:2 3,:2 | 7,:2 - 7, 4, 2, 4,:2 | 4,:2 - 4, 6, 4, 5, 7, | 1,:2 - 1, 3, 4, 5,:2 | 3,:2 5, 3, 4,:2 6, 4, | 4,:2 1 6, 2,:2 4, 2, | 5,:2 - 5, 4,:2 2,:2';
+
 // Vitórias-régias (3/4, lídio): cada compasso é um pulo; a B afunda.
 const FOLHA: Section = {
-  chords: '1 2.1 1 2.1 6 2 7 5',
+  chords: '19 2.1 19 2.1 67 27 7 5',
   lead: `1:1.5 3:1.5 5 6:2 | 4:3 -:1 2 3 | 5:1.5 3:1.5 5 7:2 | 6:3 4 -:2 |
     1':2 6 5 3:2 | 4 6:2 5 4:2 | 2:1.5 4:1.5 3 7,:2 | 5,:2 2:2 -:2`,
   leadAlt: "1:1.5 3:1.5 5 6:2 | 4:3 -:1 2 3 | 3:1.5 5:1.5 7 5:2 | 4:3 6 -:2 | -:1 6 1' 6 3:2 | 4:2 6 4 2:2 | 7,:1.5 2:1.5 4 2:2 | 5:2 2:2 -:2",
@@ -118,7 +131,7 @@ const BOLHA: Section = {
 
 // Casa do pescador (mixolídio, grave e morno): assobio de varanda; o caranguejo anda de lado.
 const VARANDA: Section = {
-  chords: '1 7 4 1 6 2 7/5 1',
+  chords: '1 7.2 4 1.3 67 27 7/5 1',
   lead: `5:1.5 1':1.5 2' 3':3 2' | 2':3 6 7:2 -:2 | 6 1':2 2' 4':3 3' | 3':3 2' 1':2 -:2 |
     3':2 1' 6 3':2 5':2 | 4':3 1' 6:2 2':2 | 2':1.5 7:1.5 4 5:1.5 7:1.5 2' | 1':4 -:4`,
   leadAlt: "5:1.5 1':1.5 2' 3':3 2' | 2':3 6 7:2 -:2 | 4':2 3' 1' 6:3 1' | 3':2 5 1':3 -:2 | 1':2 6 1' 3':3 1' | 2':3 4' 6:2 4:2 | 7:1.5 2':1.5 4' 2':2 7:2 | 1':4 -:4",
@@ -175,14 +188,16 @@ const ESCURO: Section = {
 
 // Tiro no brejo: o motivo no dobro da velocidade, a galope, sem introdução.
 const GALOPE: Section = {
-  chords: '1 1 7 7 4 2 5M 5M',
+  chords: '17 17 7 7 47 2 2M7.#4 5M',
   lead: `1 3 5 1 6:1.5 5:1.5 3 | 5 5 4 3 1:2 -:2 | 7, 2 4 7, 5:1.5 4:1.5 2 | 4 4 3 2 7,:2 -:2 |
-    1 4 6 1 1':1.5 6:1.5 4 | 6 6 5 4 2:2 4:2 | 5:1.5 #7:1.5 5 #7:2 2':2 | 2' 1' #7 5 2:2 -:2`,
-  leadAlt: "1 3 5 1 6:1.5 5:1.5 3 | 5 5 4 3 1:2 -:2 | 2 4 7 2 1':1.5 7:1.5 4 | 7 7 5 4 2:2 -:2 | 1 4 6 4 1':2 6:2 | 4 4 6 4 2:2 6:2 | #7:1.5 5:1.5 2 5:2 #7:2 | 2':2 #7 5 2:2 -:2",
+    1 4 6 1 1':1.5 6:1.5 4 | 6 6 5 4 2:2 4:2 | #4:1.5 6:1.5 1' 6 #4 2:2 | #7:1.5 5:1.5 2 5:2 -:2`,
+  leadAlt: "1 3 5 1 6:1.5 5:1.5 3 | 5 5 4 3 1:2 -:2 | 2 4 7 2 1':1.5 7:1.5 4 | 7 7 5 4 2:2 -:2 | 1 4 6 4 1':2 6:2 | 4 4 6 4 2:2 6:2 | 1':1.5 6:1.5 #4 1' 6 #4:2 | 5:2 #7 2' 5:2 -:2",
+  gui: '1,:1.5 1,:0.5 - 1, 7,, 1, 3, 1, | 1,:1.5 1,:0.5 - 5, 4, 3, 1, 2, | 7,,:1.5 7,,:0.5 - 7,, 2, 7,, 4, 2, | 7,,:1.5 7,,:0.5 - 4, 3, 2, 7,,:2 | 4,:1.5 4,:0.5 - 4, 3, 4, 6, 4, | 2,:1.5 2,:0.5 - 2, 4, 6, 4, 2, | #4,:1.5 #4,:0.5 - #4, 6, #4, 2,:2 | 5,:2 - 5, #7,, 2, 5,:2',
   groove: 'galope', dyn: 0.72, golpe: 'X...x...',
 };
 const GALOPE2: Section = com(GALOPE, {
-  chords: '1 1 7 7 4 b6M 5M 1',
+  chords: '17 17 7 7 47 b6M 5M 1',
+  gui: '1,:1.5 1,:0.5 - 1, 7,, 1, 3, 1, | 1,:1.5 1,:0.5 - 5, 4, 3, 1, 2, | 7,,:1.5 7,,:0.5 - 7,, 2, 7,, 4, 2, | 7,,:1.5 7,,:0.5 - 4, 3, 2, 7,,:2 | 4,:1.5 4,:0.5 - 4, 3, 4, 6, 4, | b6,:1.5 b6,:0.5 - b6, 5, 3, 1,:2 | 5,:1.5 5,:0.5 - 5, #7,, 2, 5,:2 | 1,:2 - 3, 5, 3, 1,:2',
   lead: "1 3 5 1 6:1.5 5:1.5 3 | 5 5 4 3 1:2 -:2 | -:1 4 4 7 5:1.5 4:1.5 2 | 4:2 2 4 7:2 -:2 | 1':1.5 6:1.5 4 6 1' 6:2 | 1':3 b6 5 3 1:2 | 2 5:2 #7 2':2 #7:2 | 1':1.5 5:1.5 3 1:2 -:2",
   leadAlt: "1 3 5 1 6:1.5 5:1.5 3 | 5 5 4 3 1:2 -:2 | 4:1.5 7:1.5 4 2:2 4:2 | 7 6 4 2 7,:2 -:2 | -:1 6 1' 6 4:2 6:2 | b6:1.5 1':1.5 b6 5:2 3:2 | 5 #7 5 2 #7,:2 2:2 | 1:2 3 5 1:2 -:2",
   groove: ['alternado', 'galope'],
@@ -221,6 +236,15 @@ const TORA: Section = {
   chords: '1 7 b6M 5M 1 7 4 5', lead: '',
   gui: "-:8 | -:8 | -:8 | 5' 4' 2' #7 5 4 2 #7, | -:8 | -:8 | -:8 | 2' 7 5 4 2 7, 5,:2",
   groove: ['campanella', 'campanella', 'tremolo', 'rasgueado'], dyn: 0.6, golpe: 'X.x.x... ....x.xx',
+};
+
+// Refrão do mangue: o motivo uma oitava acima, com gosto de blues (sétimas menores e a 5ª que escorrega).
+const TERREIRO: Section = {
+  chords: '17 47.6 17 57/1 47 17.3 27/57 1',
+  lead: `1':1.5 3':1.5 5' b5' 4' 3':2 | 4':1.5 3':1.5 1' 6:2 -:2 | 3':1.5 1':1.5 7 5 7 1':2 | 2':1.5 7:1.5 5 1':2 -:2 |
+    4':1.5 4':1.5 3' 4':2 6':2 | 5':3 3' 1':2 -:2 | 2':1.5 4':1.5 2' 7 1' 2':2 | 1':4 -:4`,
+  leadAlt: "1':1.5 3':1.5 5' b5' 4' 3':2 | 4':1.5 3':1.5 1' 6:2 -:2 | 5':1.5 3':1.5 1' 7 5 7:2 | 4:1.5 5:1.5 7 1':2 -:2 | 6:1.5 1':1.5 3' 4':2 6':2 | 5':2 b5' 4' 3':2 -:2 | 4':1.5 2':1.5 6 7 2' 4':2 | 3':2 1' 7 1':2 -:2",
+  groove: ['alternado', 'sincopa'], dyn: 0.72,
 };
 
 // Aldeia: dança de roda no terreiro; um chama, todos respondem batendo o pé.
@@ -335,11 +359,15 @@ export const LAGOA: Theme = {
   bpm: 92,
   root: 48,
   mode: DORIAN,
-  sections: { P, A, A2, B, C, G },
+  sections: { P, A, A2, B, C, G, R: REFRAO, R2: REFRAO2 },
   intro: ['P'],
-  form: ['A', 'A2', 'B', 'C', 'G', 'A2'],
+  form: ['A', 'R', 'C', 'G', 'A2', 'R2'],
   levels: {
-    swampedge: { sections: { M: MARGEM, M2: com(MARGEM, { lead2: 'tercas', groove: 'alternado', dyn: 0.55 }) }, form: ['M', 'C', 'A', 'B', 'M2', 'A2'] },
+    swampedge: {
+      intro: [],
+      sections: { M: com(MARGEM, { chords: '17 17 77M 47 17 37M/4 4/27 57', gui: BAIXO_MARGEM }), R: com(REFRAO, { gui: BAIXO_REFRAO }), R2: com(REFRAO2, { gui: BAIXO_REFRAO }) },
+      form: ['M', 'R', 'C', 'A', 'B', 'R2'],
+    },
     lilypads: {
       transpose: 2, tempo: 1.2, meter: 3, mode: LYDIAN, intro: [],
       sections: { F: FOLHA, F2: FOLHA2, S: AFUNDA, S2: com(AFUNDA, { groove: 'campanella', lead2: 'tercas', dyn: 0.6 }), L: { chords: '1 2 1 2 6 2 5 5', lead: '', gui: "-:6 | -:6 | -:6 | -:2 6' 4' 2':2 | -:6 | -:6 | -:6 | -:2 5' 2' 7:2", groove: 'campanella', dyn: 0.3 } },
@@ -362,7 +390,7 @@ export const LAGOA: Theme = {
     },
     deeplagoon: { transpose: -5, tempo: 0.85, intro: [], sections: { F: FUNDO, F2: FUNDO2, M: MEDUSA, E: ESCURO }, form: ['F', 'M', 'E', 'F2'] },
     swampgun: { transpose: 2, tempo: 1.2, sections: { S: GALOPE, S2: GALOPE2, D: DISPARO, E: EMBOSCADA }, intro: [], form: ['S', 'D', 'E', 'S2', 'D'] },
-    mangrove: { transpose: -4, tempo: 1.06, intro: [], sections: { R: RAIZ, K: COPA, T: TORA }, form: ['R', 'K', 'C', 'A', 'R', 'T'] },
+    mangrove: { transpose: -4, tempo: 1.06, intro: [], sections: { R: RAIZ, Y: TERREIRO, K: COPA, T: TORA }, form: ['R', 'Y', 'K', 'T', 'R', 'Y'] },
     lizardvillage: { transpose: -1, tempo: 1.12, intro: [], sections: { R: RODA, R2: com(RODA, { lead2: 'tercas', dyn: 0.7 }), F: FESTA }, form: ['R', 'F', 'C', 'R2', 'F'] },
     lizardking: {
       transpose: -3, tempo: 1.18, mode: HARMONIC, intro: ['I'],
@@ -370,7 +398,7 @@ export const LAGOA: Theme = {
       form: ['T', 'B', 'K', 'T2', 'K'],
     },
     p_lagoa: { transpose: 5, tempo: 0.87, meter: 3, mode: LYDIAN, intro: ['L'], sections: { L: LIMO, L2: LIMO2, N: NADO, M: MUSGO, Z: ARRANCADA }, form: ['N', 'M', 'Z', 'L2', 'M'] },
-    coop_2: { transpose: 1, tempo: 1.05, intro: [], sections: { S: SEGURA, T: TROCA, J: JUNTOS }, form: ['S', 'T', 'J', 'G', 'S', 'A2'] },
+    coop_2: { transpose: 1, tempo: 1.05, intro: [], sections: { S: SEGURA, T: TROCA, J: JUNTOS }, form: ['S', 'T', 'J', 'G', 'S', 'J'] },
     dungeon: { transpose: 2, tempo: 1.12, mode: AEOLIAN, intro: [], sections: { T: TOCAIA, Q: GRADES, P: PASSOS }, form: ['T', 'Q', 'P', 'T', 'Q'] },
   },
 };

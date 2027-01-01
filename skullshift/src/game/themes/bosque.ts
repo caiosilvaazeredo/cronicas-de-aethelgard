@@ -11,7 +11,17 @@ const RODA: Section = {
   leadAlt: `5:1.5 4:0.5 5 3 1:2 2 3 | 4:1.5 3:0.5 4 2 6:3 - | 5:1.5 4:0.5 5 1' 5:2 3:2 | 7:1.5 6:0.5 5 4 5:3 -
     | -:1 6 5 6 1':2 6:2 | 1':1.5 6:0.5 b4 6 1' 2' 1':2 | 5 3 1 3 2:2 5,:2 | 1:3 5, 1:2 -:2`,
   gui: `-:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:6 5, 6,:0.5 7,:0.5`,
-  groove: 'alternado', dyn: 0.6,
+  groove: 'alternado', dyn: [0.54, 0.66],
+};
+
+/** As árvores velhas: grave, frases longas, a partir do relativo menor. */
+const VELHAS: Section = {
+  chords: '6 3.5 b4M 1.3 6 2.4 5sus 5',
+  lead: `6,:3 1 3:3 2 | 5:3 4 3:3 - | b4:3 3 2:1.5 1:0.5 2 3 | 3:2 1:2 5,:3 - |
+    -:1 6, 7, 1 3:3 5 | 6:2 5 4 6 4 2:2 | 5:2 1':3 7 6:2 | 7:2 6 4 5:3 -`,
+  leadAlt: `6,:3 1 3:3 2 | 5:3 4 3:3 - | 6,:2 1 2 b4:2 6:2 | 5:2 3 2 1:3 -
+    | -:2 3:2 6:3 5 | 4 6:3 5 4 2:2 | 5:2 1':4 6:2 | 7,:2 2 4 5:3 -`,
+  groove: 'arpejo', dyn: [0.38, 0.52],
 };
 
 /**
@@ -47,15 +57,7 @@ export const BOSQUE: Theme = {
         | -:1 b4 6 1' 6:2 b4:2 | 5:1.5 4:0.5 5 3 1:3 7, | 2:1.5 1:0.5 2 4 5 4 2:2 | 1:3 7, 6,:2 -:2`,
       groove: 'marcha', dyn: 0.75, golpe: 'X..x..x.',
     },
-    /** As árvores velhas: grave, frases longas, a partir do relativo menor. */
-    B: {
-      chords: '6 3.5 b4M 1.3 6 2.4 5sus 5',
-      lead: `6,:3 1 3:3 2 | 5:3 4 3:3 - | b4:3 3 2:1.5 1:0.5 2 3 | 3:2 1:2 5,:3 - |
-        -:1 6, 7, 1 3:3 5 | 6:2 5 4 6 4 2:2 | 5:2 1':3 7 6:2 | 7:2 6 4 5:3 -`,
-      leadAlt: `6,:3 1 3:3 2 | 5:3 4 3:3 - | 6,:2 1 2 b4:2 6:2 | 5:2 3 2 1:3 -
-        | -:2 3:2 6:3 5 | 4 6:3 5 4 2:2 | 5:2 1':4 6:2 | 7,:2 2 4 5:3 -`,
-      groove: 'arpejo', dyn: 0.45,
-    },
+    B: VELHAS,
     /** Cochichos atrás das folhas: chamadas curtas, silêncio, acordes de outro lugar. */
     C: {
       chords: '1 b3M 1 b6M 1 b3M 2 5',
@@ -64,7 +66,7 @@ export const BOSQUE: Theme = {
       leadAlt: `5 - 5 4 5 - -:2 | 5 - 5 b4 5 b3 -:2 | 1 - 1 7, 1 3 -:2 | b6 - b6 5 b3:2 -:2
         | 3 - 3 2 3 5 -:2 | 5 - 5 b4 b3:2 -:2 | 4:1.5 6:0.5 2' 6 4:2 2:2 | 5 4 2 7, 5,:3 -`,
       gui: `-:6 5 3 | -:6 b7, b3 | -:6 1' 5 | -:6 b6 b3 | -:6 5 3 | -:6 b7 5 | -:8 | -:8`,
-      groove: 'lento', dyn: 0.25, golpe: '......x. ........',
+      groove: 'lento', dyn: [0.2, 0.32], golpe: '......x. ........',
     },
     /** Todo mundo batendo o pé. */
     D: {
@@ -89,11 +91,22 @@ export const BOSQUE: Theme = {
             -:1 b4 5 6 1':3 7 | 5:2 3 2 1:2 5:2 | 6:1.5 5:0.5 4 3 2:2 4:2 | 5:2 4 3 2 1 7, -`,
           leadAlt: `1:2 3:2 5:3 4 | 5:2 2:2 7,:3 - | 6:2 1':2 6:3 3 | 5:1.5 4:0.5 3 5 7:3 -
             | 6:1.5 5:0.5 6 1' b4:2 1:2 | 3:2 5 3 1':2 5:2 | 4:1.5 5:0.5 6 4 2:2 6,:2 | 5:2 4 3 2 1 7, -`,
-          groove: 'alternado', dyn: 0.5, golpe: 'X....... ....x...',
+          groove: ['respiro', 'respiro', 'lento', 'lento', 'alternado', 'alternado', 'alternado', 'alternado'], dyn: [0.3, 0.56], golpe: 'X....... ....x...',
         },
+        // O mesmo passeio com companhia: a 2ª voz anda quando a flauta segura a nota.
+        W2: {
+          chords: '1 5 6 3 b4M 1 2 5',
+          lead: `1:2 3:2 5:3 4 | 5:2 2:2 7,:3 - | 1:2 3:2 6:3 5 | 5:1.5 4:0.5 3 2 3:3 - |
+            -:1 b4 5 6 1':3 7 | 5:2 3 2 1:2 5:2 | 6:1.5 5:0.5 4 3 2:2 4:2 | 5:2 4 3 2 1 7, -`,
+          lead2: `5,:4 3 2 1:2 | 7,:2 5,:2 5,:2 4,:2 | 6,:2 1:2 3 2 1 7, | 3:2 7,:2 5, 7, 1 7, |
+            b4,:4 6, 1 b4:2 | 3:2 1 7, 5,:2 1:2 | 4:1.5 3:0.5 2 1 6,:2 2:2 | 7,:2 2 1 7, 6, 5, -`,
+          groove: 'alternado', dyn: [0.6, 0.72], golpe: 'X....... ....x...',
+        },
+        B: { ...VELHAS, dyn: [0.5, 0.28] },
       },
       // A roda cheia logo depois do tema: o melhor toca antes de o passeio acabar.
-      form: ['W', 'A', 'A2', 'C', 'W', 'B'],
+      intro: [],
+      form: ['W', 'A', 'A2', 'C', 'W2', 'B'],
     },
     /** Bosque do Lenhador: machadadas espaçadas e ovelhas pastando. Leve, sem pressa. */
     key4: {
@@ -158,11 +171,11 @@ export const BOSQUE: Theme = {
         M5: {
           chords: '6 6 2 2 b4M b4M 5 5',
           lead: `3:2 6:2 5 3 | 1:3 -:3 | 4:2 6:2 5 4 | 2:3 -:3 | 1':2 6:2 b4 6 | 6:2 b4:2 1:2 | 2:2 5:2 7:2 | 5:4 -:2`,
-          groove: 'marcha', dyn: 0.5,
+          groove: 'marcha', dyn: [0.5, 0.72],
         },
       },
       intro: [],
-      form: ['M1', 'M2', 'M5', 'M3', 'M1', 'M4', 'M2'],
+      form: ['M1', 'M2', 'M5', 'M4', 'M3', 'M1', 'M2'],
     },
     /** Copas das Árvores: notas longas ao vento sobre a cascata do violão; depois, de galho em galho. */
     treetops: {
@@ -174,7 +187,7 @@ export const BOSQUE: Theme = {
             1':6 7 6 | 5:4 3:2 5:2 | 6:3 5 4:2 6:2 | 2':3 1' 7:2 -:2`,
           leadAlt: `5:6 4 5 | 3:4 1:2 3:2 | b4:6 3 2 | 2:3 3 b4:3 -
             | 6:6 7 1' | 5:2 3:4 5:2 | 6 4:3 5 6 4:2 | 7:3 6 5:2 -:2`,
-          groove: 'campanella', dyn: [0.42, 0.56],
+          groove: ['respiro', 'respiro', 'lento', 'lento', 'campanella', 'campanella', 'campanella', 'campanella'], dyn: [0.3, 0.56],
         },
         T2: {
           chords: '1 2 3 b4M 5 6 2 5',
@@ -183,11 +196,23 @@ export const BOSQUE: Theme = {
           leadAlt: `1 3 5:2 4:1.5 5:0.5 3:2 | 2 4 6:2 5:1.5 6:0.5 4:2 | 5 7 1':2 7:1.5 6:0.5 5:2 | 6 5 b4:3 5 6 1'
             | 2':2 7 5 6 5 4 2 | 3:1.5 5:0.5 6 1' 6:2 3:2 | 4:1.5 5:0.5 6 4 2 4 6:2 | 5:4 -:4`,
           gui: `-:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:5 5, 6, 7,`,
-          groove: 'sincopa', dyn: 0.7,
+          groove: 'sincopa', dyn: [0.6, 0.76],
+        },
+        // T3, o refrão: o vento de T1 em cima e os pulos de T2 embaixo, feitos para tocar juntos.
+        T3: {
+          chords: '1 1 b7M b4M 1 6 2/5 1',
+          lead: `5:4 4:0.5 5:0.5 3 5:2 | 1':5 7 6 5 | b7:4 b4 b7 2':2 | 1':5 - b4 6 |
+            5:4 4:0.5 5:0.5 3 5:2 | 1':3 7 6:2 3:2 | 6:2 2':2 7:2 5:2 | 1':4 5:2 -:2`,
+          leadAlt: `5:4 4:0.5 5:0.5 3 5:2 | 1':5 7 6 5 | 2':4 b4 b7 2':2 | 6:5 - 6 1' |
+            5:4 3:2 5:2 | 1':2 7:2 6:4 | 4:2 6:2 7:2 2':2 | 1':4 5:2 -:2`,
+          lead2: `1 3 1:2 5,:1.5 1:0.5 3:2 | 3 5 3:2 1:1.5 3:0.5 1:2 | 2 b4 2:2 b7,:1.5 2:0.5 b4:2 | b4 6 b4:2 1:1.5 b4:0.5 1:2 |
+            1 3 1:2 5,:1.5 1:0.5 3:2 | 6, 1 3:2 1:1.5 3:0.5 1:2 | 2 4 2:2 5:1.5 4:0.5 2:2 | 3 5 3:2 1 5, 1 -`,
+          groove: ['alternado', 'sincopa'], dyn: [0.84, 1], golpe: 'X..x..x.',
         },
       },
       intro: [],
-      form: ['T1', 'T2', 'A', 'B', 'T1', 'A2'],
+      // O refrão chega aos 35 s, com o voo de galho em galho ainda no ar; depois a mata escurece e cresce de novo.
+      form: ['T1', 'T2', 'T3', 'B', 'A', 'A2'],
       grooves: { A: 'campanella' },
     },
     /** Torre do Escalador: valsa que sobe um degrau por compasso, descansa e enxerga lá do alto. */
@@ -289,10 +314,22 @@ export const BOSQUE: Theme = {
             | -:2 1':2 7:2 6:2 | 1' 6 b4 6 2' 1' 6:2 | 4:1.5 6:0.5 2':2 1' 6 4:2 | 7:2 6 4 5:3 -`,
           groove: 'rasgueado', dyn: 0.95, golpe: 'X..x..x.',
         },
+        A: { ...RODA, groove: 'sincopa', dyn: [0.68, 0.8] },
+        // A toca: cai tudo e fica um pingo que não muda; o baixo desce por meios-tons e a banda volta por cima dele.
+        Toca: {
+          chords: '1 1.7 1.b7 b4M.6 b6M 1.5 5sus 5',
+          lead: `5 - 5 4 5:2 -:2 | -:8 | 5 - 5 4 5 1' -:2 | -:4 6 5 6:2 |
+            1':3 b7 1':4 | 5:2 1' 5 3:2 5:2 | 2':3 1' 5:2 1':2 | 7:2 6 4 5:3 -`,
+          leadAlt: `5 - 5 4 5:2 -:2 | -:8 | 5 - 5 4 3 5 -:2 | -:4 1' 7 6:2 |
+            b3:2 5 b7 1':4 | 1':3 5 3:2 5:2 | 1':3 2' 5:2 2':2 | 7:3 6 5:3 -`,
+          gui: `1' 5 5 1' 5 5 1' 5 | 1' 5 5 1' 5 5 1' 5 | 1' 5 5 1' 5 5 1' 5 | 1' 5 5 1' 5 5 1' 5 |
+            1' 5 5 1' 5 5 1' 5 | 1' 5 5 1' 5 5 1' 5 | 1' 5 5 1' 5 5 1' 5 | -:2 5 7 2' 5 7 2'`,
+          groove: 'respiro', dyn: [0.2, 0.72],
+        },
       },
       intro: [],
-      form: ['N1', 'A', 'N2', 'C', 'N1', 'D'],
-      grooves: { A: 'sincopa', C: 'tremolo', D: ['rasgueado', 'galope'] },
+      form: ['N1', 'A', 'N2', 'Toca', 'N1', 'D'],
+      grooves: { D: ['rasgueado', 'galope'] },
     },
     /** Musgo Traiçoeiro: o pulinho em menor, quase parado; passos na ponta do pé entre os montinhos. */
     moss: {

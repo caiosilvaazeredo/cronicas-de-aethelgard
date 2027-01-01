@@ -131,6 +131,8 @@ export const PRADARIA: Theme = {
       transpose: -5, tempo: 1.15, intro: [],
       sections: {
         T: { ...T, groove: 'galope', dyn: 0.8 },
+        // Última volta do tema: dois trompetes colados.
+        T2: { ...T, lead2: 'tercas', groove: 'rasgueado', dyn: 0.95 },
         S: { ...S, groove: 'sincopa', dyn: 0.6 },
         G: {
           chords: '1 1 7 7 4 4 1m 5M',
@@ -138,15 +140,15 @@ export const PRADARIA: Theme = {
           leadAlt: "1 1 1 3 5:2 3 1 | 5:3 6 5:2 3:2 | 2 2 2 4 7:2 5 4 | 4:2 2 7,:3 -:2 | 6 6 6 1' 6:2 4 1 | 4:3 5 6:2 1':2 | b3:1.5 4:0.5 5 1':2 7 5 b3 | 2:2 5 #7:3 -:2",
           groove: 'rasgueado', dyn: 0.9, golpe: 'X..x..x.',
         },
-        // O motivo da estrada, inteiro, na garupa do galope.
+        // O motivo da estrada, inteiro, na garupa do galope; no c4, a chamada em tercina.
         N: {
           chords: '1 b3M 4 1 6 b3M 4/7 1',
-          lead: "1:1.5 2:0.5 3 5:2 1':3 | 7:1.5 5:0.5 b3 5:4 - | 6:1.5 5:0.5 6 1':2 6 4 6 | 5:3 3 1:2 -:2 | -:1 3 5 6:2 5 3:2 | 5:1.5 7:0.5 5 b3:3 5:2 | 4:1.5 5:0.5 6 1' 7:2 4 2 | 1:2 5 3 1:2 -:2",
-          leadAlt: "1:1.5 2:0.5 3 5:2 1':3 | 7:1.5 5:0.5 b3 5:4 - | 4:1.5 5:0.5 6 1':3 7 6 | 5:4 3:2 -:2 | -:1 3 6 1':2 7 6:2 | 7:1.5 6:0.5 5 b3:2 5 7:2 | 6:2 4 6 7 5 4 2 | 1:2 3 5 1:2 -:2",
+          lead: "1:1.5 2:0.5 3 5:2 1':3 | 7:1.5 5:0.5 b3 5:4 - | 6:1.5 5:0.5 6 1':2 6 4 6 | 5:3 3 1:2 5:0.667 5:0.667 5:0.666 | 6:3 5 6:2 5 3 | 5:1.5 7:0.5 5 b3:3 5:2 | 4:1.5 5:0.5 6 1' 7:2 4 2 | 1:2 5 3 1:2 -:2",
+          leadAlt: "1:1.5 2:0.5 3 5:2 1':3 | 7:1.5 5:0.5 b3 5:4 - | 4:1.5 5:0.5 6 1':3 7 6 | 5:4 3:2 5:0.667 5:0.667 5:0.666 | 6:3 1' 1':2 7 6 | 7:1.5 6:0.5 5 b3:2 5 7:2 | 6:2 4 6 7 5 4 2 | 1:2 3 5 1:2 -:2",
           groove: ['galope', 'galope', 'galope', 'rasgueado'], dyn: 0.85, golpe: 'X..x..x.',
         },
       },
-      form: ['T', 'G', 'S', 'N', 'UL', 'T'],
+      form: ['T', 'G', 'S', 'N', 'UL', 'T2'],
       grooves: { UL: 'galope' },
     },
     // Cemitério de Ossos: lápides em menor; as rochas são o motivo rolando ladeira abaixo.
@@ -221,7 +223,7 @@ export const PRADARIA: Theme = {
           chords: '1m 7 b3M/4 5M',
           lead: '1:1.5 2:0.5 b3 5:3 b3 5 | 4:1.5 5:0.5 7 4:3 2 4 | 7:2 5 b3 6:2 4:2 | 5:2 5 5 2:2 -:2',
           leadAlt: '1:1.5 2:0.5 b3 5:3 b3 5 | 4:1.5 5:0.5 7 4:3 2 4 | b3:2 5 7 4:2 6:2 | 5:2 2 4 5:2 -:2',
-          groove: 'rasgueado', dyn: 0.85, golpe: 'X..x..x.',
+          groove: 'sincopa', dyn: 0.85, golpe: 'X..x..x.',
         },
       },
       form: ['X', 'X2', 'T', 'X', 'UL', 'X2', 'S'],
@@ -366,9 +368,18 @@ export const PRADARIA: Theme = {
           leadAlt: "1 2 3:2 5:2 3:2 | 4 3 2:2 7,:2 2:2 | 6 5 4:2 1:2 4 6 | 5:3 3 1:2 -:2 | -:1 3 5 6 1':2 6:2 | 4:1.5 5:0.5 6 4:3 1:2 | 2:2 4 7 4:2 2:2 | 1:5 -:3",
           groove: 'alternado', dyn: 0.4,
         },
+        // A roda fecha a volta com a segunda voz colada na melodia: a mesma música, com mais gente.
+        L2b: {
+          chords: '1 7 4 1 6 4 7 1',
+          lead: "1 2 3:2 5:2 3:2 | 4 3 2:2 7,:2 2:2 | 1 2 4:2 6:2 5 4 | 3:3 2 1:2 -:2 | 3 5 6:2 5 3 1:2 | 4:1.5 5:0.5 6 1':3 6 4 | 7:2 5 4 2:2 4:2 | 1:5 -:3",
+          leadAlt: "1 2 3:2 5:2 3:2 | 4 3 2:2 7,:2 2:2 | 6 5 4:2 1:2 4 6 | 5:3 3 1:2 -:2 | -:1 3 5 6 1':2 6:2 | 4:1.5 5:0.5 6 4:3 1:2 | 2:2 4 7 4:2 2:2 | 1:5 -:3",
+          lead2: '5, 7, 1:2 3:2 1:2 | 2 1 7,:2 5,:2 7,:2 | 6, 7, 1:2 4:2 3 1 | 1:3 7, 5,:2 -:2 | 1 3 3:2 3 1 6,:2 | 1:1.5 1:0.5 4 6:3 4 1 | 5:2 2 2 7,:2 2:2 | 5,:5 -:3',
+          lead2Alt: '5, 7, 1:2 3:2 1:2 | 2 1 7,:2 5,:2 7,:2 | 4 3 1:2 6,:2 1 4 | 3:3 1 5,:2 -:2 | -:1 1 3 3 6:2 3:2 | 1:1.5 1:0.5 4 1:3 6,:2 | 7,:2 2 4 2:2 7,:2 | 5,:5 -:3',
+          groove: 'alternado', dyn: 0.48,
+        },
       },
-      form: ['L1', 'T', 'L2', 'S', 'L1m', 'L2'],
-      formAlt: ['L1', 'L2', 'T', 'L1m', 'S', 'L2'],
+      form: ['L1', 'T', 'L2', 'S', 'L1m', 'L2b'],
+      formAlt: ['L1', 'L2', 'T', 'L1m', 'S', 'L2b'],
     },
     // Empório: o mercador sorri, gingado e moedas.
     emporio: {
@@ -376,10 +387,17 @@ export const PRADARIA: Theme = {
       sections: {
         Y: {
           chords: '1 6 2 5M 1 b3M 4/7 1',
-          lead: "5:1.5 6:0.5 5 3:2 5 1':2 | 1':3 7 6:2 3:2 | 4:1.5 5:0.5 4 2:2 4 6:2 | 5:3 #4 5:2 -:2 | 1':1.5 2':0.5 1' 5:2 1' 3':2 | b3':3 2' 7:2 5:2 | 6 5 4:2 7:2 5 4 | 3:2 1:4 -:2",
-          leadAlt: "5:1.5 6:0.5 5 3:2 5 1':2 | 1':3 7 6:2 3:2 | 2:1.5 4:0.5 6 2':3 6:2 | 5:2 #7 2':3 -:2 | -:1 5 1' 3' 5:3 1' | 7:1.5 5:0.5 b3 5:3 7:2 | 6 1' 4:2 7:2 4 2 | 3:2 1:4 -:2",
+          lead: "3:1.5 5:0.5 6 5:2 3 1':2 | 1':3 7 6:2 3:2 | 2:1.5 4:0.5 5 4:2 2 6:2 | 5:3 #4 5:2 -:2 | 1':1.5 2':0.5 1' 5:2 1' 3':2 | b3':3 2' 7:2 5:2 | 6 5 4:2 7:2 5 4 | 3:2 1:4 -:2",
+          leadAlt: "3:1.5 5:0.5 6 5:2 3 1':2 | 1':3 7 6:2 3:2 | 2:1.5 4:0.5 6 2':3 6:2 | 5:2 #7 2':3 -:2 | -:1 5 1' 3' 5:3 1' | 7:1.5 5:0.5 b3 5:3 7:2 | 6 1' 4:2 7:2 4 2 | 3:2 1:4 -:2",
           gui: '-:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:6 5 3',
           groove: ['sincopa', 'arpejo'], dyn: 0.3,
+        },
+        // O mesmo balcão em ragtime: baixo que pula no piano, melodia que escorrega.
+        Yr: {
+          chords: '1 6 2 5M 1 b3M 4/7 1',
+          lead: "3 5:2 6 5 3:2 1' | - 1' 7 1' 6:2 3:2 | 2 4:2 5 4 2:2 6 | 5 #4 5 #7 2':2 -:2 | 1' 2':2 1' 5 1':2 3' | b3':2 2' 7 - 5 b3:2 | 6 5:2 4 7 5:2 4 | 3 1:2 2 1:2 -:2",
+          leadAlt: "3 5:2 6 5 3:2 1' | - 1' 7 1' 6:2 3:2 | 2 4:2 6 2' 1':2 6 | 5:2 #7 2' 5:2 -:2 | 3' 1':2 5 3' 1':2 5 | 5 7:2 b3' - 2' 7:2 | 1' 6:2 4 4 7:2 2' | 1' 5:2 3 1:2 -:2",
+          groove: 'marcha', dyn: 0.45,
         },
         Y2: {
           chords: '4 1 4 5 4 1 2M 5',
@@ -388,8 +406,8 @@ export const PRADARIA: Theme = {
           groove: 'arpejo', dyn: 0.35,
         },
       },
-      form: ['Y', 'A', 'Y2', 'Y', 'B'],
-      formAlt: ['Y', 'Y2', 'A', 'B', 'Y'],
+      form: ['Y', 'A', 'Y2', 'Yr', 'B'],
+      formAlt: ['Y', 'Y2', 'A', 'B', 'Yr'],
       grooves: { A: 'arpejo', B: 'lento' },
     },
     // Masmorra e arena: o salto ao b6 que cai no 5 e o violão sozinho; grave, em menor, com b2 e b6 de ameaça.

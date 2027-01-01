@@ -2,7 +2,7 @@ import { DORIAN, type Theme } from '../score';
 
 /**
  * Mapa do mundo: cantiga de estrada em 3/4, Lá dórico. O motivo é um passo e uma janela que se abre
- * (1, salto ao 5, desce ao 4); a seção B olha o horizonte em Dó maior e a D sobe o morro.
+ * (3-1 em passo miúdo, salto ao 5, desce ao 4: o 3 na frente é o que separa o mapa da Maré, que abre 1-5-5); a seção B olha o horizonte em Dó maior e a D sobe o morro.
  */
 export const WORLD: Theme = {
   meter: 3,
@@ -14,14 +14,14 @@ export const WORLD: Theme = {
     // Tema: pergunta que fica no ar (acorde de Ré maior) e resposta com o ponto alto no 7.
     A: {
       chords: '1 3 7 4 1 3 4/5m 1',
-      lead: '1:2 5:3 4 | 3:3 4 3 2 | 2:2 6:3 5 | 4:5 - | 1:2 5:3 6 | 7:3 6 5:2 | 6:2 4 5 2:2 | 1:4 -:2',
-      leadAlt: "1:2 5:3 4 | 3:3 4 3 2 | 4:2 7:3 6 | 6:3 4:2 - | - 1 5:3 6 | 5:2 7 5 3:2 | 4:2 6 5:2 2 | 1:4 -:2",
+      lead: '3 1 5:3 4 | 3:3 4 3 2 | 2:2 6:3 5 | 4:5 - | 3 1 5:3 6 | 7:3 6 5:2 | 6:2 4 5 2:2 | 1:4 -:2',
+      leadAlt: "3 1 5:3 4 | 3:3 4 3 2 | 4:2 7:3 6 | 6:3 4:2 - | - 1 5:3 6 | 5:2 7 5 3:2 | 4:2 6 5:2 2 | 1:4 -:2",
       groove: 'arpejo', dyn: 0.45,
     },
     // Segunda estrofe: o mesmo passo, outra estrada (Fá maior emprestado) até o Lá de cima.
     A2: {
       chords: '1 b6M 7 5m 4 1 4/5M 1',
-      lead: "1:2 5:3 4 | 3:3 4 3 2 | 2:2 7:3 6 | 5:5 - | 1':2 6:3 7 | 1':2 7 5 3:2 | 4:2 6 5:2 2 | 1:4 -:2",
+      lead: "3 1 5:3 4 | 3:3 4 3 2 | 2:2 7:3 6 | 5:5 - | 1':2 6:3 7 | 1':2 7 5 3:2 | 4:2 6 5:2 2 | 1:4 -:2",
       groove: ['arpejo', 'arpejo', 'valsa', 'arpejo'], dyn: 0.55,
     },
     // Horizonte: notas longas em Dó maior, valsa leve.
@@ -47,7 +47,7 @@ export const WORLD: Theme = {
     // Volta do tema com duas ocarinas e o ritmo mais solto.
     A3: {
       chords: '1 3 7 4 1 3 4/5m 1',
-      lead: '1:2 5:3 4 | 3 4 5:2 4 3 | 2:2 6:3 5 | 4:5 - | 1 3 5:3 6 | 7:3 6 5:2 | 6 5 4 5:2 2 | 1:4 -:2',
+      lead: '3 1 5:3 4 | 3 4 5:2 4 3 | 2:2 6:3 5 | 4:5 - | 1 3 5:3 6 | 7:3 6 5:2 | 6 5 4 5:2 2 | 1:4 -:2',
       lead2: "-:2 3:3 2 | 1 2 3:2 2 1 | -:2 4:3 3 | 1:5 - | -:2 3:3 4 | 5:3 4 3:2 | 4 3 1 2:2 7, | 3:4 -:2", groove: 'arpejo', dyn: 0.6,
     },
     // Despedida: o motivo de cabeça para baixo, descendo até a sensível e a casa.

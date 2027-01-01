@@ -60,16 +60,16 @@ export const TEIAS: Theme = {
   intro: ['Entrada'],
   form: ['A', 'B', 'A2', 'C'],
   levels: {
-    // Caverna Úmida: gotas que caem do teto e respondem ao tema.
+    // Caverna Úmida: a gota cai (meio compasso), o resto é escuro; o eco, mais grave, só volta uma vez sim, outra não.
     cave: {
       sections: {
         Gota: {
           chords: '1 b2M 1 5M 6 4 5M 1',
-          lead: `1' 5 3:4 -:2 | b2' 6 4:4 -:2 | 3' 1' 5:4 -:2 | 2' 7 5:4 -:2
+          lead: `1' 5 3:2 -:4 | b2' 6 4:2 -:4 | 3' 1' 5:2 -:4 | 2' 7 2:2 -:4
             | 3:2 4 5 6:4 | 1' 6 4:3 5 4:2 | 5:1.5 4:0.5 2:2 7,:2 2 - | 1:5 -:3`,
-          leadAlt: `1' 5 3:4 -:2 | b2' 6 4:4 -:2 | 1' 3' 1':4 -:2 | 7 5 2:4 -:2
+          leadAlt: `1' 5 3:2 -:4 | b2' 6 4:2 -:4 | 1' 3' 1':2 -:4 | 7 5 2:2 -:4
             | 6:2 5 3 1:4 | 4 6 1':2 6 5 4:2 | 7:1.5 6:0.5 5 4 2:3 - | 1:5 -:3`,
-          gui: `-:6 1' 5 | -:8 | -:6 3' 1' | -:8 | -:8 | -:8 | -:8 | -:6 5, 7,`,
+          gui: `-:4 1' 5 3:2 | -:8 | -:4 3' 1' 5:2 | -:8 | -:8 | -:8 | -:8 | -:6 5, 7,`,
           groove: ['respiro', 'lento'],
           dyn: 0.35,
         },
@@ -199,7 +199,8 @@ export const TEIAS: Theme = {
         },
       },
       intro: [],
-      form: ['Breu', 'Tocha', 'Eco', 'Luz'],
+      // A terceira tocha antes dos 50 s; o Eco vem depois dela, como escuro que fecha de novo.
+      form: ['Breu', 'Tocha', 'Luz', 'Eco'],
     },
     // Salão dos Casulos: valsa de pêndulo; a melodia sobe e desce no fio como eles.
     cocoons: {
@@ -319,11 +320,13 @@ export const TEIAS: Theme = {
           dyn: 1,
           golpe: 'X..x..x.',
         },
-        Asas: { chords: '1 b2M.1 1 5M.1', lead: '', groove: ['pedal', 'rasgueado'], dyn: 0.55, golpe: 'X.....xx' },
+        // Virada: as asas batem e a volta decola.
+        Asas: { chords: '1 b2M.1 1 5M.1', lead: '', groove: ['pedal', 'rasgueado'], dyn: [0.4, 0.7], golpe: 'X.....xx' },
       },
-      intro: ['Asas'],
-      form: ['Morcego', 'A', 'Abelha', 'C', 'Coroa'],
-      grooves: { A: 'galope', C: ['tremolo', 'pedal'] },
+      // Cada irmão se apresenta e a Coroa junta os dois aos 35 s; depois dela o salão esvazia.
+      intro: [],
+      form: ['Morcego', 'Abelha', 'Coroa', 'C', 'A', 'Asas'],
+      grooves: { A: 'galope', C: ['respiro', 'lento'] },
     },
     // Câmara dos Ovos: acalanto grave e morno; cascas que estalam; a aranha embala os filhotes.
     eggs: {
@@ -387,13 +390,17 @@ export const TEIAS: Theme = {
           dyn: 0.8,
           golpe: 'X...x...',
         },
+        // O veneno é o baixo: o motivo da aranha em quatro notas que apertam, e a melodia se alonga por cima. Para no ar
+        // (sensível e silêncio), e o tema cai em cima.
         Veneno: {
           chords: '1 b2M.1 1 b2M.1 4 b2M 5M 5M',
-          lead: `1 b2 1 7, 1:4 | b2 3 b2 1 b2:4 | 3 4 3 2 3:2 5:2 | 4 5 4 b2 4:3 - | 6 5 4 5 6:2 1':2 | b2' 1' 6 1' b2':4 | 2' 1' 7 6 7:2 5:2 | 5 4 2 4 7,:2 -:2`,
-          leadAlt: `1 b2 1 7, 1:4 | b2 3 b2 1 b2:4 | 5 6 5 4 5:2 3:2 | 4 3 b2 3 4:3 -
-            | 6 1' 6 5 4:2 1':2 | b2' 1' b2' 6 4:4 | 2 4 5 4 7:2 5:2 | 5 4 2 4 7,:2 -:2`,
-          groove: ['campanella', 'pedal'],
-          dyn: [0.3, 0.52],
+          lead: `-:8 | b2:5 3 4:2 | 5:5 4 3:2 | 4:3 b2:3 -:2 | 6:5 5 4:2 | b2':4 6:4 | 7:4 5:2 2:2 | 7,:2 -:6`,
+          leadAlt: `-:8 | b2:5 3 4:2 | 3:5 2 1:2 | 6:3 4:3 -:2
+            | 1':5 6 4:2 | 6:4 b2':4 | 2':4 7:2 5:2 | 7,:2 -:6`,
+          gui: `1:2 7,:2 1:2 b2:2 | 1:2 7,:2 1:2 b2:2 | 1:2 7,:2 1:2 b2:2 | 1:2 7,:2 1:2 b2:2
+            | 4 3 4 5 4 3 4 5 | b2 1 b2 3 b2 1 b2 3 | 5, #4, 5, 6, 5, #4, 5, 6, | 5,:0.5 #4,:0.5 5,:0.5 6,:0.5 5,:2 -:4`,
+          groove: ['lento', 'respiro'],
+          dyn: [0.3, 0.56],
         },
         Coroada: {
           chords: '1 b7M 6 5M 4 1 b2M/5M 1',
@@ -474,8 +481,8 @@ export const TEIAS: Theme = {
         },
       },
       intro: [],
-      form: ['Porta', 'A', 'Labirinto', 'A2', 'C'],
-      grooves: { C: ['sincopa', 'campanella'] },
+      form: ['Porta', 'A', 'A2', 'Labirinto', 'C'],
+      grooves: { C: 'respiro' },
     },
   },
 };

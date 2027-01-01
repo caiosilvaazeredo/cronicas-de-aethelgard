@@ -25,16 +25,16 @@ const CORTE_VOLTA =
   "1:1.5 2:0.5 3:2 5:3 4:1 | 4:1.5 3:0.5 2:2 7,:4 | 1:1.5 2:0.5 3:2 1':3 7:1 | 6:2 5:1 6:1 4:3 -:1 | 5:1.5 6:0.5 7:2 3':3 2':1 | 2':1.5 3':0.5 4':3 2':1 7:2 | 1':2 b6:2 #7:2 5:2 | 1:1.5 5:1.5 1':5";
 
 const sections: Record<string, Section> = {
-  // Tema: a corte desfila.
-  A: { chords: CORTE_AC, lead: CORTE, leadAlt: CORTE_IMPAR, gui: '-:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:8 | -:6 5, #7,', groove: ['marcha', 'marcha', 'marcha', 'sincopa'], dyn: 0.55, golpe: 'X.....x. X...x.x.' },
+  // Tema: a corte desfila; enquanto o canto segura a nota, o grave anda por grau até o acorde seguinte.
+  A: { chords: CORTE_AC, lead: CORTE, leadAlt: CORTE_IMPAR, gui: '-:5 3 2 1 | -:4 7, 1 2 7, | -:5 1 2 3 | -:5 4 5 4 | -:5 3 2 1 | -:4 7, 1 2 3 | 4:2 3 4 5:2 #7,:2 | 1:2 -:4 5, #7,', groove: ['marcha', 'marcha', 'marcha', 'sincopa'], dyn: 0.55, golpe: 'X.....x. X...x.x.' },
   A2: { chords: '1 7 1 4 3 7 b6M/5M 1', lead: CORTE_VOLTA, leadAlt: "1:1.5 2:0.5 3:2 5:3 4:1 | 4:1.5 3:0.5 2:2 7,:4 | 3:1.5 4:0.5 5:2 1':3 2' | 1':2 6 1' 4:3 - | 3':1.5 2':0.5 7:2 5:3 7 | 2':1.5 1':0.5 7:2 4':3 3' | 3':2 1':2 2':2 #7:2 | 1':1.5 5:0.5 1:4 -:2", lead2: 'sextas', groove: ['sincopa', 'alternado'], dyn: 0.72, golpe: 'X..x..x.' },
   // Contraste: o salão visto da janela, frase larga no relativo maior; o baixo desce 3 2 1 7.
   B: {
-    chords: '3 7.2 4.1 1.7 3 7.2 4m 5M',
+    chords: '37M 7.2 4.1 1.7 37M 7.2 4m 5M',
     lead: "5:3 7:1 3':4 | 2':3 1':1 7:4 | 6:3 7:1 1':2 6:2 | 5:5 -:1 3 4 | 5:3 7:1 3':3 2':1 | 4':3 3':1 2':2 7:2 | 1':3 7:1 b6:2 5:1 4:1 | 5:3 #7:1 2':2 -:2",
     leadAlt: "5:3 7:1 3':4 | 2':3 1':1 7:4 | 1':3 6:1 4':2 1':2 | 3':5 -:1 5 7 | 3':3 2' 7:2 5:2 | 2':3 4' 2':2 7:2 | b6:3 1' 4:2 b6:2 | #7:3 5 2:2 -:2",
     groove: 'arpejo',
-    dyn: 0.45,
+    dyn: 0.44,
   },
   // As asas lá em cima.
   C: { chords: VOO_AC, lead: VOO, leadAlt: VOO_IMPAR, groove: 'galope', dyn: 0.85, golpe: 'X..x..x.' },
@@ -56,7 +56,7 @@ export const REINO: Theme = {
   root: 45,
   mode: DORIAN,
   sections,
-  form: ['A', 'B', 'A2', 'C', 'D', 'C2'],
+  form: ['A', 'B', 'C', 'A2', 'D', 'C2'],
   levels: {
     // Portal: toque de clarim no portão e guardas que mergulham (salto curto para cima, queda longa).
     wingsgate: {
@@ -79,7 +79,7 @@ export const REINO: Theme = {
           golpe: 'X..x..x.',
         },
       },
-      form: ['P', 'S', 'C', 'A', 'B', 'A2'],
+      form: ['P', 'S', 'C', 'A', 'B', 'C'],
     },
     // Castelo: cerco sobre pedal; quando o portão cede, a harmonia abre no quarto grau maior.
     wingcastle: {
@@ -152,7 +152,7 @@ export const REINO: Theme = {
       tempo: 1.03,
       sections: {
         V1: {
-          chords: '1 7 4 4 1 7 4 5m',
+          chords: '17 77M 49 4.6 17 77M 47 57',
           lead: "5:5 6:0.5 7:0.5 1' 2' | 2':6 1' 7 | 1':5 7:0.5 1':0.5 2' 3' | 4':5 -:3 | 3':4 1':2 5:2 | 2':4 7:2 4:2 | 6:3 5:0.5 4:0.5 6:2 1':2 | 7:3 5:2 -:3",
           leadAlt: "5:5 6:0.5 7:0.5 1' 2' | 2':6 1' 7 | 6:5 7:0.5 1':0.5 3' 4' | 1':5 -:3 | 5:4 3':2 1':2 | 7:4 2':2 4':2 | 1':3 7:0.5 1':0.5 6:2 4:2 | 5:3 2:2 -:3",
           groove: 'campanella',
@@ -167,8 +167,8 @@ export const REINO: Theme = {
           golpe: 'X.....x.',
         },
       },
-      form: ['V1', 'V2', 'C', 'A', 'V1', 'B'],
-      grooves: { A: 'sincopa', B: 'campanella' },
+      form: ['V1', 'V2', 'C', 'A', 'V1', 'C'],
+      grooves: { A: 'sincopa' },
     },
     // Tiro Real: rajadas 3+3+2 na mesma nota e um canto longo por cima do galope.
     winggun: {
@@ -176,9 +176,9 @@ export const REINO: Theme = {
       tempo: 1.16,
       sections: {
         T1: {
-          chords: '1 1 7 4 1 1 b6M 5M',
-          lead: "5:1.5 5:1.5 3 1:2 3 4 | 5:1.5 5:1.5 7 1':4 | 4:1.5 4:1.5 2 7,:2 2 3 | 4:1.5 6:1.5 1' 6:3 - | 1':1.5 1':1.5 7 5:2 7 1' | 3':1.5 3':1.5 2' 1':4 | 1':1.5 b6:1.5 1' 3':2 2' 1' | 2':1.5 #7:1.5 5:3 -:2",
-          leadAlt: "5:1.5 5:1.5 3 1:2 3 4 | 5:1.5 5:1.5 7 1':4 | 7:1.5 7:1.5 4 2:2 4 5 | 6:1.5 4:1.5 6 1':3 - | 3':1.5 3':1.5 1' 5:2 1' 2' | 1':1.5 1':1.5 7 5:4 | 3':1.5 1':1.5 b6 1':2 b6 1' | #7:1.5 2':1.5 5:3 -:2",
+          chords: '1 1 7 4 1 1 2M7 5M',
+          lead: "5:1.5 5:1.5 3 1:2 3 4 | 5:1.5 5:1.5 7 1':4 | 4:1.5 4:1.5 2 7,:2 2 3 | 4:1.5 6:1.5 1' 6:3 - | 1':1.5 1':1.5 7 5:2 7 1' | 3':1.5 3':1.5 2' 1':4 | 1':1.5 6:1.5 1' 2':2 1' 6 | 2':1.5 #7:1.5 5:3 -:2",
+          leadAlt: "5:1.5 5:1.5 3 1:2 3 4 | 5:1.5 5:1.5 7 1':4 | 7:1.5 7:1.5 4 2:2 4 5 | 6:1.5 4:1.5 6 1':3 - | 3':1.5 3':1.5 1' 5:2 1' 2' | 1':1.5 1':1.5 7 5:4 | 1':1.5 6:1.5 #4 6:2 1' 2' | #7:1.5 2':1.5 5:3 -:2",
           groove: ['galope', 'galope', 'galope', 'rasgueado'],
           dyn: 0.85,
           golpe: 'X..x..x. X..x..xx',
@@ -193,7 +193,7 @@ export const REINO: Theme = {
         // Recarga: só o violão, seco, antes da última carga.
         R: { chords: '1 b2M.1 1 5M', lead: '', gui: '-:8 | -:8 | -:8 | 5,:1.5 5,:1.5 #7, 2 4 5:2', groove: ['pedal', 'pedal', 'pedal', 'rasgueado'], dyn: [0.25, 0.7], golpe: 'X....... X....... X...X... X.x.X.xx' },
       },
-      form: ['T1', 'T2', 'C2', 'R', 'T1', 'A2', 'T2'],
+      form: ['T1', 'T2', 'C2', 'R', 'T1', 'A2', 'C2'],
       grooves: { A2: 'galope' },
     },
     // Guarda Real: a corte de armadura, grave e com b2; a ponte cresce até os dois motivos juntos.
@@ -290,7 +290,9 @@ export const REINO: Theme = {
           dyn: 0.25,
         },
       },
-      form: ['X1', 'X2', 'B', 'X1', 'C'],
+      form: ['X1', 'X2', 'C', 'X1', 'B'],
+      // O pizzicato não cavalga: pontua, e o órgão passa por cima.
+      grooves: { C: 'sincopa' },
     },
   },
 };

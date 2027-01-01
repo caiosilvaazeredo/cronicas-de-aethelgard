@@ -118,7 +118,8 @@ export const MARE: Theme = {
           groove: 'lento', dyn: [0.3, 0.15],
         },
         Enche: {
-          chords: '1 2 3 4 5m 7 5M 5M',
+          // O baixo sobe por grau em sentido próprio (1 4 5 6), em vez de dobrar a melodia.
+          chords: '1 2.4 3.5 4.6 5m.7 7.2 5M.#7 5M',
           lead: "1:2 3 5:3 | 2:2 4 6:3 | 3:2 5 7:3 | 1':5 - | 5:2 7 2':3 | 4':4 3' 2' | 2':2 #7 5:3 | 2':3 1' #7 5",
           leadAlt: "1:2 3 5:3 | 2:2 4 6:3 | 3:2 5 7:2 5 | 6:2 4 1':2 - | -:1 5 7 2':3 | 4':3 2' 7:2 | 5:2 #7 2':3 | #7:3 5:2 -",
           groove: 'tremolo', dyn: [0.35, 0.85],

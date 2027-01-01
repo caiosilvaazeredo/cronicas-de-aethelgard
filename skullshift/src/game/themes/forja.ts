@@ -11,6 +11,21 @@ export const FORJA: Theme = {
   root: 45,
   mode: PHRYG_DOM,
   sections: {
+    // Cabeça pronta: o riff da bigorna e a melodia já no primeiro compasso (só na música do mundo).
+    Ri: {
+      chords: '1 2 1 4/2',
+      lead: "5:1.5 6:0.5 5:2 3 4 5:2 | 4:1.5 5:0.5 4:2 6:3 - | 5:1.5 6:0.5 5:2 1':2 7:2 | 6:2 4:2 2:3 -",
+      gui: '1 1 - 5, 1 1 2 3 | 2 2 - 6, 2 2 3 4 | 1 1 - 5, 1 1 2 3 | 4 4 - 1 2 2 - 7,',
+      groove: ['rasgueado', 'marcha'], dyn: 0.7, golpe: 'X..x..x. X...x...',
+    },
+    // H, o refrão: a martelada (3+3+2) virada em canto largo, com duas guitarras em terças sobre a cavalgada.
+    // Parte do 4 menor e guarda o 1 para o fim: é a única seção que chega em casa com a banda toda.
+    H: {
+      chords: '4 2 6M b3M 4 2 7 1',
+      lead: "4:3 6:3 1':2 | 2':5 1' 7:2 | 1':3 b3':3 1':2 | 7:6 -:2 | 4:3 6:3 1':2 | 2':2 4':6 | 2':3 1' 7:2 2':2 | 1':6 -:2",
+      leadAlt: "4:3 6:3 1':2 | 2':5 1' 7:2 | 6:3 1':3 b3':2 | b3':6 -:2 | 4':3 1':3 6:2 | 2':2 4':6 | 4':3 2' 7:2 2':2 | 3':6 -:2",
+      lead2: 'tercas', groove: ['galope', 'rasgueado'], dyn: 1, golpe: 'X.xxX.xx X..x..xx',
+    },
     // Entrada: só o violão e o martelo.
     I: { chords: '1 2 1 1', lead: '', groove: ['rasgueado', 'rasgueado', 'rasgueado', 'marcha'], dyn: 0.6, golpe: 'X..x..x. X..x..x. X..x..x. X.xxX...' },
     // A: a martelada sobe, a faísca cai; a resposta desce a cadência andaluza.
@@ -47,12 +62,12 @@ export const FORJA: Theme = {
     // adia a queda e a seção acaba aberta, no 2.
     D: { chords: '1 2.1 1 7.1 4 b3M7/6M 4/b3M 2', lead: '-:8 | -:8 | -:8 | -:2 2 4 7:3 - | -:8 | -:8 | -:8 | -:3 4:0.5 5:0.5 6:4', leadAlt: "-:8 | -:8 | -:8 | -:2 4 7 2':3 - | -:8 | -:8 | -:8 | -:3 6:0.5 7:0.5 1' 6 4:2", gui: "3':1.5 4':0.5 5':4 4' 3' | 4':3 3' 2':4 | 3':1.5 4':0.5 5':2 1'':2 7':2 | 4':2 -:6 | 4':2 5' 6' 1'':4 | 7':3 5' 1'':2 6':2 | 4':3 6' 5':2 b3':2 | 4':2 -:6", groove: ['campanella', 'arpejo'], dyn: 0.3 },
   },
-  intro: ['I'],
-  form: ['A', 'A2', 'B', 'C', 'D', 'A2'],
+  intro: ['Ri'],
+  form: ['A', 'H', 'B', 'C', 'D', 'A2', 'H'],
   levels: {
     // Portões da Forja: procissão solene, batidas no portão; a fervura (G1) e o jato (G2) dos gêiseres.
     forgegate: {
-      tempo: 0.93,
+      tempo: 0.93, intro: ['I'],
       sections: {
         P: {
           chords: '1 2 1 1 4 7 7 1',
@@ -91,6 +106,14 @@ export const FORJA: Theme = {
           groove: 'pedal', dyn: [0.4, 0.95],
           golpe: '........ ........ ........ ........ ........ ........ X.x.X.x. X.xxXxXx',
         },
+        // O refrão da fuga: canto largo e triste por cima de um baixo que anda e não repete a tônica.
+        Hc: {
+          chords: '4 7 b3M 2 4 2 7 1',
+          lead: "1':5 7 6:2 | 7:3 6 4:4 | 5:5 4 b3:2 | 4:2 5 4 2:4 | 1':4 2':2 4':2 | 4':5 2' 1':2 | 7:2 1' 7 2':4 | 1':2 2' 3' 1':4",
+          leadAlt: "1':5 7 6:2 | 7:3 6 4:4 | 5:5 4 b3:2 | 4:2 6 7 6:4 | 4':5 b3' 1':2 | 2':3 1' 6:4 | 7:2 2' 1' 7:4 | 5:2 7 5 1':4",
+          gui: '4, 4, 4, 4, 1 1 6, 5, | 7, 7, 7, 7, 4 4 2 7, | b3 b3 b3 b3 7, 7, b3 4 | 2 2 2 2 6, 6, 7, 2 | 4, 4, 4, 4, 1 1 6, 1 | 2 2 2 2 6, 6, 4 2 | 7, 7, 7, 7, 4 4 2 7, | 1 1 5, 1 3 3 5 3',
+          lead2: 'tercas', groove: 'galope', dyn: 0.98, golpe: 'X.xxX.xx',
+        },
         // A lava nos calcanhares: a harmonia sobe degrau por degrau e não acha saída.
         F5: {
           chords: '1 2 b3M 4 5M 6M 7 17',
@@ -107,8 +130,7 @@ export const FORJA: Theme = {
         },
       },
       intro: [],
-      form: ['F1', 'F2', 'F3', 'F4', 'A2', 'F5', 'F4'],
-      grooves: { A2: 'galope' },
+      form: ['F1', 'Hc', 'F2', 'F3', 'Hc', 'F5', 'F4'],
     },
     // Mina Rachada (quebra-cabeça): a martelada vira valsinha curiosa, com muito ar e quase sem golpe.
     key3: {
@@ -228,7 +250,7 @@ export const FORJA: Theme = {
         },
       },
       intro: [],
-      form: ['T1', 'T2', 'T3', 'A', 'T1', 'C', 'T2'],
+      form: ['T1', 'T2', 'T3', 'H', 'T1', 'C', 'T2'],
     },
     // Ponte de Obsidiana: a nota pisa e afunda meio tom; passos soltos nas lajes; canhão no tampo.
     obsidian: {
@@ -260,7 +282,7 @@ export const FORJA: Theme = {
     },
     // Bigorna do Ferreiro: canto de trabalho batido na bigorna; a oficina (N2) deixa pensar na chave.
     anvil: {
-      tempo: 0.95,
+      tempo: 0.95, intro: ['I'],
       sections: {
         N1: {
           chords: '1 1 4 2 7 4 7/4 1',
@@ -311,7 +333,7 @@ export const FORJA: Theme = {
     },
     // Bigorna do Minotauro: passo pesado dele (V1), o portão que cai (V2) e o bafo no escuro (V3).
     volcano: {
-      transpose: -2, tempo: 0.97,
+      transpose: -2, tempo: 0.97, intro: ['I'],
       sections: {
         V1: {
           chords: '1/2 1 2 2 7 4 2 1',
@@ -388,7 +410,7 @@ export const FORJA: Theme = {
         },
       },
       intro: [],
-      form: ['U1', 'A', 'U2', 'C', 'U1', 'B'],
+      form: ['U1', 'C', 'U2', 'A', 'U1', 'B'],
     },
   },
 };

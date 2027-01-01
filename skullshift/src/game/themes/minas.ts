@@ -42,13 +42,15 @@ export const MINAS: Theme = {
       gui: `-:8 | -:8 | -:8 | -:6 4 5 | -:8 | -:8 | -:8 | -:8`,
       groove: 'alternado', dyn: 0.35,
     },
-    // Fundo da mina: martelada na mesma nota e o acorde torto (b2).
+    // Fundo da mina: martelada na mesma nota e o acorde torto (b2). Duas marteladas e dois buracos: no buraco quem
+    // responde é o acompanhamento, sempre no mesmo lugar.
     C: {
       chords: '1 b2M.1 1 7.1 4 b6M 5M 5M',
-      lead: `1 1 -:1 1 3 1 -:2 | 4:3 3:1 b2:2 1:2 | 1 1 -:1 1 5 3 -:2 | 4:3 2:1 7,:3 -:1
+      lead: `1 1 -:1 1 3 1 -:2 | -:8 | 1 1 -:1 1 5 3 -:2 | -:8
         | 4 4 -:1 4 6 4 -:2 | 1':3 7:1 b6:2 5:2 | 5:2 #4 5 2:4 | 5, #7, 2 4 5:3 -`,
-      leadAlt: `1 1 -:1 1 3 1 -:2 | 4:3 3:1 b2:2 1:2 | 5 5 -:1 5 4 3 -:2 | 2:1.5 4:0.5 7:3 4 -:2
+      leadAlt: `1 1 -:1 1 3 1 -:2 | -:8 | 5 5 -:1 5 4 3 -:2 | -:8
         | 6 6 -:1 6 1' 6 -:2 | b6:1.5 5:0.5 3:4 1:2 | 2 4 5 4 #7,:4 | 2 4 5 #7 5:3 -`,
+      gui: `-:8 | -:2 4':2 3' b2' 1':2 | -:8 | -:2 4':2 2' 1' 7:2 | -:8 | -:8 | -:8 | -:8`,
       groove: 'pedal', dyn: 0.7, golpe: 'X.x...xx X.....x.',
     },
   },
@@ -169,8 +171,9 @@ export const MINAS: Theme = {
           lead2: 'tercas', groove: 'arpejo', dyn: [0.5, 0.66],
         },
       },
+      // A chama (o tema inteiro) chega em uns 45 s; depois o escuro fecha de novo, e fica pior.
       intro: [],
-      form: ['Breu', 'Faisca', 'Breu', 'Vulto', 'Faisca', 'Chama'],
+      form: ['Breu', 'Faisca', 'Chama', 'Breu', 'Vulto', 'Faisca'],
     },
     // Veio de Ouro (quebra-cabeça): o motivo sonha em mi bemol maior; martelo bate nas pausas. Leve.
     goldvein: {
@@ -328,17 +331,18 @@ export const MINAS: Theme = {
             | 1' -:1 1' -:1 b6 5 3:2 | 4 -:1 4 -:1 6 4 1:2 | #7,:3 1:1 2:2 4:2 | 5:6 -:2`,
           groove: 'alternado', dyn: 0.45, golpe: '.x.x....',
         },
-        // Alguém anda roubando o ouro: passos curtos, sempre fora do tempo.
+        // Alguém anda roubando o ouro: passos curtos, sempre fora do tempo. Ele para, a gente escuta, e dois passos a mais.
         Sombra: {
-          chords: '1 b2M 1 5M 4m 1 b2M 5M',
-          lead: `-:1 5 #4 5 3:2 -:2 | -:1 4 3 4 b2:2 -:2 | -:1 5 #4 5 1':2 -:2 | #7:3 b6 5:2 -:2
+          chords: '1 1 b2M b2M 4m 1 b2M 5M',
+          lead: `-:1 5 #4 5 3:2 -:2 | -:8 | -:1 4 3 4 b2:2 -:2 | -:8
             | 4:3 b6 4:4 | 3:3 2 1:4 | b2:1.5 3:0.5 4:2 b6:2 4:2 | 5:2 #4 5 #7,:2 -:2`,
-          gui: `-:6 3 1 | -:6 4 b2 | -:8 | -:8 | -:8 | -:8 | -:8 | -:8`,
-          groove: 'alternado', dyn: 0.15, golpe: 'x....... x.....x.',
+          gui: `-:8 | -:5 1:0.5 -:1.5 5,:0.5 -:0.5 | -:8 | -:5 b2:0.5 -:1.5 b6,:0.5 -:0.5 | -:8 | -:8 | -:8 | -:8`,
+          groove: ['respiro', 'respiro', 'respiro', 'respiro', 'alternado'], dyn: 0.15, golpe: 'x....... x.....x.',
         },
       },
-      form: ['Ouro', 'A', 'Moedas', 'C', 'Ouro', 'Sombra', 'A2'],
-      grooves: { C: 'rasgueado' },
+      // O refrão aos 18 s, e a sombra logo depois do brilho das moedas.
+      intro: [],
+      form: ['Ouro', 'A2', 'Moedas', 'Sombra', 'Ouro', 'A', 'C'],
     },
     // Rei Goblin: marcha de coroação torta; ele conta as pepitas (1, 2, 3, 4) e se perde na conta.
     goblinking: {
@@ -433,7 +437,7 @@ export const MINAS: Theme = {
           groove: ['respiro', 'lento'], dyn: 0.35,
         },
       },
-      form: ['Dupla', 'A', 'Degrau', 'B', 'Dupla', 'A2'],
+      form: ['Dupla', 'A2', 'Degrau', 'B', 'Dupla', 'A'],
     },
     // Coop, A Mata das Teias: a melodia passa de mão em mão; na "Volta", vai e retorna de trás para a frente.
     coop_3: {

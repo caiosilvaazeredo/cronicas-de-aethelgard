@@ -5,14 +5,14 @@ import { banda, metal, orquestra, jazz, grupo } from './base';
 export const CORTES: Record<string, Ensemble | null> = {
   // Lagoa: pântano, mata e blues
   lagoa: { lead: 'flauta_pa', comp: 'marimba', bass: 'baixo_acustico', beat: { style: 'deserto', kit: 'percussao' }, lp: 4400 },
-  'lagoa:swampedge': jazz({ lead: 'clarinete', comp: 'guitarra_jazz' }),
+  'lagoa:swampedge': jazz({ lead: 'clarinete', comp: 'guitarra_jazz', solo: 'baixo_acustico', second: 'vibrafone', leadIn: { B: 'vibrafone' } }),
   'lagoa:lilypads': { lead: 'flauta', comp: 'pizzicato', bass: 'pizzicato', second: 'clarinete', lp: 4600 },
   'lagoa:swamptide': { lead: 'kalimba', comp: 'kalimba', second: 'flauta_pa', bass: 'baixo', beat: { style: 'pulso', kit: 'percussao' }, lp: 4400 },
   'lagoa:poisonmarsh': { lead: 'fagote', comp: 'vibrafone', pad: { by: 'teclado_cama', vel: 42 }, lp: 3800 },
   'lagoa:fisherman': { lead: 'gaita', comp: 'guitar', bass: 'baixo_acustico', beat: { style: 'vassoura', kit: 'bateria_leve' }, lp: 4200 },
   'lagoa:deeplagoon': { lead: 'violoncelo', comp: 'harpa', pad: { by: 'coral', vel: 40 }, lp: 3800 },
-  'lagoa:swampgun': banda({ lead: 'guitarra_solo', comp: 'piano_eletrico', compUntil: 1, bass: 'baixo', heavy: undefined, pad: { by: 'orgao_rock', from: 0.55, vel: 46 } }),
-  'lagoa:mangrove': { lead: 'rabeca', comp: 'viola_caipira', bass: 'baixo_acustico', beat: { style: 'baiao', kit: 'percussao' }, lp: 4600 },
+  'lagoa:swampgun': banda({ lead: 'guitarra_solo', comp: 'piano_eletrico', compUntil: 1, bass: 'baixo', solo: 'baixo', heavy: undefined, pad: { by: 'orgao_rock', from: 0.55, vel: 46 } }),
+  'lagoa:mangrove': { lead: 'rabeca', leadIn: { K: 'pifano' }, second: 'rabeca', comp: 'viola_caipira', bass: 'baixo_acustico', beat: { style: 'baiao', kit: 'percussao' }, lp: 4600 },
   'lagoa:lizardvillage': { lead: 'flauta_pa', comp: 'kalimba', bass: 'marimba', beat: { style: 'caribe', kit: 'percussao', lift: 0.1 }, lp: 4600 },
   'lagoa:lizardking': { lead: 'trompa', comp: 'marimba', pad: { by: 'cordas', vel: 50 }, beat: { style: 'deserto', kit: 'percussao', lift: 0.2 }, lp: 4800 },
   'lagoa:p_lagoa': { lead: 'piano', comp: 'piano', second: 'violoncelo', lp: 4000 },
@@ -25,8 +25,8 @@ export const CORTES: Record<string, Ensemble | null> = {
   'reino:wingcastle': metal({ lead: 'guitarra_solo', comp: 'orgao', pad: { by: 'coral', from: 0.6, vel: 50 } }),
   'reino:wingkey': { lead: 'violino', comp: 'pizzicato', second: 'violoncelo', bass: 'pizzicato', lp: 4600 },
   'reino:wingwinds': { lead: 'flauta', comp: 'harpa', bass: 'pizzicato', pad: { by: 'cordas', vel: 52 }, double: { by: 'violino', from: 0.65, octave: 0 }, beat: { style: 'tambores', kit: 'orquestra' }, lp: 4800 },
-  'reino:winggun': metal({ beat: { style: 'metal', kit: 'bateria', lift: 0.2 } }),
+  'reino:winggun': metal({ second: 'violino', beat: { style: 'metal', kit: 'bateria', lift: 0.2 } }),
   'reino:wingguard': orquestra({ lead: 'metais', comp: 'pizzicato', beat: { style: 'marcha', kit: 'orquestra', lift: 0.2 } }),
   'reino:p_asas': { lead: 'harpa', comp: 'harpa', second: 'flauta', lp: 4000 },
-  'reino:dungeon': { lead: 'orgao', comp: 'pizzicato', second: 'violoncelo', bass: 'pizzicato', octave: 0, lp: 4400 },
+  'reino:dungeon': { lead: 'orgao', comp: 'pizzicato', second: 'violoncelo', bass: 'baixo_acustico', octave: 0, lp: 4400 },
 };

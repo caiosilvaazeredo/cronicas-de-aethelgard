@@ -185,7 +185,7 @@ export const CENTRO: Theme = {
       sections: {
         T: {
           chords: '1/5M b2M 1 5M 6M 4 b2M 5M',
-          lead: "5:3 4 3 7,:3 | b2:3 4 6:4 | 5:3 6 5 3:3 | 2:3 3 2 7,:2 5 | 1':3 b7 6 3:3 | 4:3 5 6 1':3 | b2':3 1' 6 4:3 | 5:2 7:2 2':3 -",
+          lead: "5:3 4 3 7,:3 | b2:3 4 6:4 | 5:3 6 5 3:3 | 2:3 3 2 7,:2 5 | 1':3 b7 6 3:3 | 4:3 5 6 1':3 | b2':3 1' 6 4:3 | 7:2 5:2 2:3 -",
           groove: 'pedal', dyn: 0.8, golpe: 'X.....x.',
         },
         H: {
@@ -193,8 +193,16 @@ export const CENTRO: Theme = {
           lead: '5, 1 2 #3:3 5:2 | 2:3 1 7,:4 | 1 #3 5 #6:3 5:2 | 4:3 #3 2:4 | 5, 1 2 #3:3 5:2 | 6:3 5 4:2 1:2 | 2:3 3 2:2 7,:2 | 1:6 -:2',
           groove: 'arpejo', dyn: 0.42,
         },
+        // A memória tenta de novo, agora em menor e sobre o chão de Hex; no compasso 7 ele a interrompe com a própria
+        // queda (5 4 3 7,), e a dominante presa devolve o maior de H. Quem responde de vez é a luta (final.ts).
+        H2: {
+          chords: '1 5M.7 6M 4 1 2.4 5M 5M',
+          lead: "5, 1 2 3:3 5:2 | 2:3 1 7,:4 | 1 3 5 6:3 5:2 | 4:3 3 1:4 | 5, 1 2 3:3 5:2 | 6:3 5 4:2 2:2 | 5:3 4 3 7,:3 | 2:6 -:2",
+          leadAlt: "5, 1 2 3:3 5:2 | 2:3 1 7,:4 | 6:3 5 3:2 1:2 | 4 5 6 1':3 6:2 | 5:3 3 1:4 | 4:3 5 6:2 2:2 | 5:3 4 3 7,:3 | 2:6 -:2",
+          groove: ['arpejo', 'arpejo', 'arpejo', 'arpejo', 'tremolo', 'tremolo', 'tremolo', 'tremolo'], dyn: [0.42, 0.72],
+        },
       },
-      form: ['H', 'A', 'T', 'B'],
+      form: ['H', 'A', 'T', 'H2'],
     },
   },
 };

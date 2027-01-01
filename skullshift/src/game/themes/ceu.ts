@@ -13,7 +13,7 @@ const A: Section = {
   leadAlt: "5 4 5 1':3 7:2 | 6:3 5 4:4 | 7 1' 7 4':3 2':2 | 7:3 1' 5:2 -:2 | -:1 5 1' 5 3':3 2' | 5 7 1' 3':3 2':2 | 2':2 1' #7 5:2 2:2 | 1:5 -:3",
   gui: '-:8 | -:8 | -:8 | -:6 3 2 | -:8 | -:8 | -:8 | -:5 5, 6, #7,',
   groove: ['arpejo', 'alternado'],
-  dyn: 0.55,
+  dyn: [0.48, 0.62],
 };
 // C: decola (eco do motivo de voo), com o b6 maior emprestado antes do ponto mais alto.
 const C: Section = {
@@ -23,7 +23,7 @@ const C: Section = {
   // Escrita à mão: a terça automática bateria F# com o Fá do b6 maior.
   lead2: "-:3 3:3 5:2 | 7:5 6 4:2 | -:3 5:3 7:2 | 6:4 4:2 -:2 | b6:3 1':3 b6:2 | 2':5 1' 7:2 | 5:3 #7:3 2:2 | 5:2 3:2 -:4",
   groove: 'galope',
-  dyn: 0.95,
+  dyn: [0.86, 1],
   golpe: 'X..x..x.',
 };
 
@@ -34,7 +34,7 @@ const V: Section = {
        | 5 4 5 1':3 | 1' 7 1' 3':3 | 4':3 3' 2' 1' | 6:4 5 4 | 1':2 7 b6:3 | 7:2 1' 2':3 | 2':2 1' #7:3 | 1':4 -:2`,
   leadAlt: "5 4 5 1':3 | 7:3 5:3 | 6 1' 6 4':3 | 1' 2' 1':2 6:2 | 7 4 7 2':3 | 2' 7 4:4 | 3 5 7 5:3 | #7:2 5:2 -:2 | -:1 5 4 5 1':2 | 3':2 2' 1':3 | 6 5 6 1':3 | 4':2 3' 1':3 | 3' 2' 1' b6:3 | 7:2 4 2':3 | 2' 1' #7 5:3 | 1:4 -:2",
   groove: 'valsa',
-  dyn: 0.55,
+  dyn: [0.42, 0.62],
 };
 
 // ---- firewinds: a rajada quente (frígio maior) ----
@@ -84,7 +84,7 @@ export const CEU: Theme = {
       leadAlt: "6:4 4:2 1:2 | 3:4 2 3 5:2 | 4:3 5 7:2 2':2 | 7 1' 5:4 -:2 | 1':4 6:2 4:2 | 6:3 1' 2':4 | 5:2 #7 1' 2':4 | #7:6 -:2",
       gui: '-:8 | -:8 | -:8 | -:5 1 2 3 | -:8 | -:8 | -:8 | -:8',
       groove: 'campanella',
-      dyn: 0.4,
+      dyn: [0.34, 0.5],
     },
     // A2: a rajada volta com outra voz, e a resposta passa pelo b6 maior antes de pousar.
     A2: {
@@ -93,11 +93,11 @@ export const CEU: Theme = {
       leadAlt: "5 4 5 1':3 7:2 | 6:3 5 4:4 | 7 6 7 4':3 3':2 | 3':3 2' 7:2 -:2 | b6:2 7 1' 3':2 1':2 | 2':3 4' 3' 2' 1' 7 | #7:2 5 #7 2':2 5:2 | 1':3 5 1:2 -:2",
       lead2: 'tercas',
       groove: ['alternado', 'tremolo'],
-      dyn: 0.7,
+      dyn: [0.64, 0.8],
     },
     C,
     // D: o vazio entre as ilhas. O violão canta a rajada; a ocarina só responde de longe.
-    D: { chords: '1 4 3 7 b6M 3/7 2 5M', lead: '-:8 | -:8 | -:8 | -:4 2 4 7:2 | -:8 | -:8 | -:8 | -:4 2 5 #7:2', leadAlt: "-:8 | -:8 | -:8 | -:4 7 2' 4:2 | -:8 | -:8 | -:8 | -:4 #7 2' 5:2", gui: "5' 4' 5' 1'':3 7':2 | 6':3 5' 4':4 | 5':2 3':2 5':2 7':2 | 4':2 2':2 -:4 | 1'':3 b6' 3':4 | 5':3 3' 4':2 2':2 | 4':3 6' 2':4 | 5':2 #7':2 -:4", groove: 'campanella', dyn: 0.3 },
+    D: { chords: '1 4 3 7 b6M 3/7 2 5M', lead: '-:8 | -:8 | -:8 | -:4 2 4 7:2 | -:8 | -:8 | -:8 | -:4 2 5 #7:2', leadAlt: "-:8 | -:8 | -:8 | -:4 7 2' 4:2 | -:8 | -:8 | -:8 | -:4 #7 2' 5:2", gui: "5' 4' 5' 1'':3 7':2 | 6':3 5' 4':4 | 5':2 3':2 5':2 7':2 | 4':2 2':2 -:4 | 1'':3 b6' 3':4 | 5':3 3' 4':2 2':2 | 4':3 6' 2':4 | 5':2 #7':2 -:4", groove: 'campanella', dyn: [0.38, 0.22] },
   },
   intro: ['I'],
   form: ['A', 'B', 'A2', 'C', 'D'],
@@ -112,10 +112,12 @@ export const CEU: Theme = {
           leadAlt: "1':3 5:5 | -:4 3:2 5:2 | 6:3 1':5 | -:4 4:2 6:2 | 7:3 5 3':4 | 2':3 1' 7:4 | 6:2 4 6 1':2 6:2 | 5:2 7:4 -:2",
           lead2: '-:8 | 5:3 3 -:4 | -:8 | 6:3 4 -:4 | -:8 | -:8 | -:8 | -:8',
           groove: ['respiro', 'lento'],
-          dyn: 0.3,
+          dyn: [0.26, 0.42],
         },
       },
-      form: ['S', 'A', 'C', 'B', 'S', 'D'],
+      // Duas subidas por volta; o D se desfaz e o sino do S recomeça do quase nada.
+      intro: [],
+      form: ['S', 'A', 'C', 'B', 'A2', 'D'],
       grooves: { A: 'arpejo', B: 'lento' },
     },
     // Nuvens de Brasa: a melodia pisa e o chão some (nota, buraco, nota), sempre correndo.
@@ -361,7 +363,7 @@ export const CEU: Theme = {
         },
         C: { ...C, groove: 'tremolo', dyn: 0.65, golpe: undefined },
       },
-      form: ['P1', 'P2', 'B', 'C', 'D'],
+      form: ['P1', 'P2', 'C', 'B', 'D'],
       grooves: { B: 'arpejo' },
     },
     // Masmorra: o céu visto de dentro da pedra. O gesto das masmorras (salto ao b6, queda no 5,

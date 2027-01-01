@@ -26,7 +26,9 @@ Tipo não registrado na sessão: lance `general-purpose` com "Você é o agente 
 
 ## Rodada das escolas (arranjos de jogos clássicos e famosos)
 Depois de uma rodada comum. As sete escolas aprendem a técnica de um compositor, sem copiar nada dele:
-**estudo** -> **crítica** dos próprios temas -> **criação** (arquivos exclusivos, na ficha de cada uma) -> **revisão em roda** ->
-ajustes -> `mus-verificador`. Roda: Kondo revisa Shimomura, Shimomura revisa Uematsu, Uematsu revisa Raine, Raine revisa
-Santaolalla, Santaolalla revisa Yamamoto, Yamamoto revisa Nakamura, Nakamura revisa Kondo. Chame sempre o mesmo agente entre as fases, para ele não perder o contexto.
+**estudo** -> **crítica** dos próprios temas -> **criação** (arquivos exclusivos, na ficha de cada uma) -> **revisão por afinidade** ->
+ajustes -> `mus-verificador`. Revisão por afinidade (quem compõe parecido lê o outro, nos
+dois sentidos): Kondo e Nakamura (gancho, melodia de plataforma); Shimomura e Yamamoto (luta e ação, chefes em dupla); Shimomura e
+Uematsu (drama, tema de personagem); Raine e Santaolalla (textura, silêncio, atmosfera).
+Chame sempre o mesmo agente entre as fases, para ele não perder o contexto.
 Chefes: Shimomura e Yamamoto em dupla, cinco reis cada um (divisão nas fichas), e um revisa os reis do outro.

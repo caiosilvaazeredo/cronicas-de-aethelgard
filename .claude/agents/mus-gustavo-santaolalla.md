@@ -26,7 +26,8 @@ Tudo em `skullshift/docs/musica/rodadas/<N>/`. Você recebe UMA das fases:
    melodia nova só onde a atual é fraca. Motivo do mundo, tom, modo e andamento ficam. Rode `npx tsc --noEmit` e
    `npx vitest run src/game/score.test.ts src/game/music.test.ts`, grave antes e depois (`scripts/musica/gravar.cjs`, uma por vez) e
    escreva `composicao/gustavo-santaolalla.md`.
-4. **Revisão** -> `revisoes/gustavo-santaolalla.md`: leia o trabalho de OUTRO compositor pela sua escola. Para cada ponto: impede ou é melhoria,
+4. **Revisão** -> `revisoes/gustavo-santaolalla.md`: leia o trabalho de quem tem mais afinidade com você: **Lena Raine**. Como compõem
+   parecido, aponte o que só quem é do ramo nota, e também onde os dois ficaram parecidos demais. Para cada ponto: impede ou é melhoria,
    e o conserto pronto. Não edite os arquivos dele. Procure também trecho que lembre música conhecida.
 
 Não faça commit nem edite `score.ts`, `music.ts`, `band.ts` ou testes. Responda em até 15 linhas.

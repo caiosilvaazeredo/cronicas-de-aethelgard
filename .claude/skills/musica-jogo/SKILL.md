@@ -29,3 +29,4 @@ Depois de uma rodada comum. As sete escolas aprendem a técnica de um compositor
 **estudo** -> **crítica** dos próprios temas -> **criação** (arquivos exclusivos, na ficha de cada uma) -> **revisão em roda** ->
 ajustes -> `mus-verificador`. Roda: Kondo revisa Shimomura, Shimomura revisa Uematsu, Uematsu revisa Raine, Raine revisa
 Santaolalla, Santaolalla revisa Yamamoto, Yamamoto revisa Nakamura, Nakamura revisa Kondo. Chame sempre o mesmo agente entre as fases, para ele não perder o contexto.
+Chefes: Shimomura e Yamamoto em dupla, cinco reis cada um (divisão nas fichas), e um revisa os reis do outro.

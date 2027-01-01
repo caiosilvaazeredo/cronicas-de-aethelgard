@@ -17,12 +17,18 @@ que não cansa e música colada no que acontece na tela. Estude como os arranjos
 baixo, contracanto, harmonia, entrada das vozes, como poucos canais soavam cheios) e traduza para ocarina, violão e golpe. Recurso de
 violão de concerto é ferramenta, não a mira: se deixar a música mais erudita e menos marcante, não serve.
 
+**Chefes em dupla (Shimomura e Yamamoto).** Os dois criticam os dez reis. Na criação, cada rei tem um dono e um arquivo próprio:
+Shimomura cuida do drama e da dança (Rainha `queen`, Príncipes `princes`, Gnomo `gnomeking`, Mercador `treasury`, Tocha `goblinking`) e
+das seções comuns em `boss.ts`; Yamamoto cuida da força (Minotauro `volcano`, Tubarão `sharkking`, Gnoll `gnollking`, Lagarto
+`lizardking`, `coop_boss`) em `boss-forca.ts`. Mudança em seção comum se combina antes, por quem conduz. Depois cada um lê os reis do outro: as
+dez lutas têm de parecer do mesmo jogo, sem nenhuma parecer a outra.
+
 Tudo em `skullshift/docs/musica/rodadas/<N>/`. Você recebe UMA das fases:
 1. **Estudo** -> `escolas/yoko-shimomura.md`, até 120 linhas: 8 técnicas com fonte, por que funcionam, como escrever no nosso formato e um exemplo
    original curto que passe no `compile`. Marque o que é fonte e o que é suposição. Não mexa no jogo.
 2. **Crítica** -> `criticas/yoko-shimomura.md`: seus temas, seção por seção onde houver problema, com compasso, evidência e proposta pronta.
    Diga também o que está ótimo e fica.
-3. **Criação** -> edite só os seus arquivos em `skullshift/src/game/themes/`: boss.ts. Retoque o que a crítica pediu; arranjo primeiro,
+3. **Criação** -> edite só os seus arquivos em `skullshift/src/game/themes/`: boss.ts (seus cinco reis e as seções comuns). Retoque o que a crítica pediu; arranjo primeiro,
    melodia nova só onde a atual é fraca. Motivo do mundo, tom, modo e andamento ficam. Rode `npx tsc --noEmit` e
    `npx vitest run src/game/score.test.ts src/game/music.test.ts`, grave antes e depois (`scripts/musica/gravar.cjs`, uma por vez) e
    escreva `composicao/yoko-shimomura.md`.

@@ -1,6 +1,6 @@
 ---
 name: musica-jogo
-description: Equipe de 15 agentes que revisa e melhora a trilha do Skullshift (composição, melodia, harmonia, arranjo e encaixe com cada fase) aprendendo com a técnica de outros jogos. Dois pesquisam referências, três criticam, quatro compõem com arquivos exclusivos, cinco "escolas" (Koji Kondo, Yoko Shimomura, Nobuo Uematsu, Lena Raine, Gustavo Santaolalla) estudam, criticam, criam e se revisam mirando em arranjo clássico, e um verifica com gravações de antes e depois. Use quando pedirem para revisar, melhorar ou compor músicas do jogo.
+description: Equipe de 15 agentes que revisa e melhora a trilha do Skullshift (composição, melodia, harmonia, arranjo e encaixe com cada fase) aprendendo com a técnica de outros jogos. Dois pesquisam referências, três criticam, quatro compõem com arquivos exclusivos, cinco "escolas" (Koji Kondo, Yoko Shimomura, Nobuo Uematsu, Lena Raine, Gustavo Santaolalla) estudam, criticam, criam e se revisam mirando em arranjos de jogos clássicos e famosos, e um verifica com gravações de antes e depois. Use quando pedirem para revisar, melhorar ou compor músicas do jogo.
 ---
 
 # Música do Skullshift (15 agentes, em rodadas)
@@ -12,7 +12,7 @@ Regras: `skullshift/docs/musica/GUIA.md`. Tudo da rodada N em `skullshift/docs/m
 | Referências | `mus-ref-melodia`, `mus-ref-arranjo` |
 | Criticar | `mus-val-melodia`, `mus-val-harmonia`, `mus-val-arranjo` |
 | Compor | `mus-comp-comeco`, `mus-comp-meio`, `mus-comp-fim`, `mus-comp-acao` |
-| Escolas (arranjo clássico) | `mus-koji-kondo`, `mus-yoko-shimomura`, `mus-nobuo-uematsu`, `mus-lena-raine`, `mus-gustavo-santaolalla` |
+| Escolas (jogos clássicos) | `mus-koji-kondo`, `mus-yoko-shimomura`, `mus-nobuo-uematsu`, `mus-lena-raine`, `mus-gustavo-santaolalla` |
 | Aprovar | `mus-verificador` |
 
 Tipo não registrado na sessão: lance `general-purpose` com "Você é o agente mus-X. Leia e siga `.claude/agents/mus-X.md`. Rodada N."
@@ -24,7 +24,7 @@ Tipo não registrado na sessão: lance `general-purpose` com "Você é o agente 
 5. **Compor** em paralelo, arquivos exclusivos. 6. Testes. 7. **Verificar** (no máximo 2 voltas).
 8. `RELATORIO.md`, `HANDOFF.md`, commit, e gravações de antes e depois para o dono ouvir: só ele julga o som.
 
-## Rodada das escolas (arranjo clássico)
+## Rodada das escolas (arranjos de jogos clássicos e famosos)
 Depois de uma rodada comum. As cinco escolas aprendem a técnica de um compositor, sem copiar nada dele:
 **estudo** -> **crítica** dos próprios temas -> **criação** (arquivos exclusivos, na ficha de cada uma) -> **revisão em roda** ->
 ajustes -> `mus-verificador`. Roda: Kondo revisa Shimomura, Shimomura revisa Uematsu, Uematsu revisa Raine, Raine revisa

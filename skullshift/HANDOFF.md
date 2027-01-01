@@ -107,7 +107,7 @@ originais (extraídas com PIL do PNG).
   A do menu (`themes/menu.ts`) é a aprovada pelo dono: um teste compara nota por nota.
   **Troca sem corte**: `playMusic` agenda a música nova para o próximo compasso; `setMusicStage` muda a etapa
   no próximo par de compassos (voo: decolagem, ondas, auge, chefe; chefes: partes da barra, `bossMusicHp`).
-  Medir: `scripts/musica/analisar.mjs`; ouvir fora do jogo: `scripts/musica/gravar.py`.
+  Medir: `scripts/musica/analisar.mjs`; ouvir fora do jogo: `scripts/musica/gravar.cjs`.
 - **Defesa**: só no botão (o jogador NÃO defende andando para trás; a IA sim). Contra: toque NOVO de ATAQUE
   no tempo certo (`Fighter.parries`, `attackPressAt`, janela `PARRY_MS` + aprimoramento). Recuar ou defender não conta;
   apertar sem parar (toques a menos de 0,3 s) não abre a janela. Nas fases de tiro, `noteAttack` registra o disparo.
@@ -131,7 +131,7 @@ originais (extraídas com PIL do PNG).
   (`addStat`: kills, parries, shifts) e lista em `progress.ach`. `announceAchievements(scene)` mostra o aviso
   (fases, Empório, mapa do mundo). Página 2 do Diário. No modo livre nada é marcado.
 - **Créditos** (`CreditsScene`): depois de qualquer final (StoryScene → credits → world) e pelo botão CRÉDITOS na
-  tela inicial. Lista arte (Tiny Swords/Pixel Frog), fontes, Phaser, soundfont FluidR3/smplr e inspirações.
+  tela inicial. Lista arte (Tiny Swords/Pixel Frog), fontes, Phaser, soundfont FluidR3 e inspirações.
 - **Empório no mapa**: casinha amarela com a ovelha entre a Maré e a Pradaria (`WorldScene.drawShop`).
   Cada mundo tem um 5º padrão do Xamã (`ShamanBoss.worldPower`): chuva marcada (água, veneno, teia, bolotas,
   pedras, meteoros na diagonal), toras rolando, gêiseres de fogo ou rajadas em duas alturas (ondas/ferrões).

@@ -4,10 +4,10 @@
 //   node scripts/musica/analisar.mjs mare                 tema + todas as fases dele (resumo e avisos)
 //   node scripts/musica/analisar.mjs mare shore --notas   uma fase, com cada compasso escrito
 //   node scripts/musica/analisar.mjs mare shore --wav a.wav   grava o áudio com as amostras do jogo
-//                                                         (2 voltas) e mede o volume por seção
+//                                                         (2 voltas, com o tocador do jogo: gravar.cjs) e mede o volume
 // Avisos (!) são pontos a conferir com o ouvido de músico, não proibições.
 import { execFileSync } from 'child_process';
-import { mkdtempSync, writeFileSync } from 'fs';
+import { mkdtempSync } from 'fs';
 import { tmpdir } from 'os';
 import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
@@ -69,7 +69,8 @@ function show(id) {
       if (st.leap > 12) w.push(`! salto de ${st.leap} semitons`);
       if (st.forte < 0.7) w.push(`! só ${Math.round(st.forte * 100)}% dos 1os tempos em nota do acorde`);
     }
-    console.log(`  [${s}] ${g} dyn ${th.sections[s].dyn}  força ${f1(st.forca)}  notas/comp ${f1(st.notas)}  ${st.vazio ? 'sem melodia' : `melodia ${nn(st.lo)}..${nn(st.hi)} média ${nn(Math.round(st.media))} ${f1(st.leadBar)}/comp`}  ${w.join(' ')}`);
+    if (!th.sections[s].leadAlt && !st.vazio) w.push('(melodia igual em toda volta)');
+    console.log(`  [${s}] ${g} dyn ${[th.sections[s].dyn].flat().join('→')}  força ${f1(st.forca)}  notas/comp ${f1(st.notas)}  ${st.vazio ? 'sem melodia' : `melodia ${nn(st.lo)}..${nn(st.hi)} média ${nn(Math.round(st.media))} ${f1(st.leadBar)}/comp`}  ${w.join(' ')}`);
   }
   if (th.stages?.length) console.log(`  energia por etapa: ${c.stages.map((b) => f1(stats(b).forca)).join(' → ')}`);
   if (flag('--notas')) {
@@ -90,22 +91,8 @@ function show(id) {
   return { c, th };
 }
 
+if (!theme) { console.error(`"${track}" não é partitura de seções (o menu tem código próprio): use só gravar.cjs`); process.exit(0); }
 if (level || !theme.levels) show(level);
 else { show(undefined); for (const id of new Set([...Object.keys(theme.levels), ...(m.COVER[track] ?? [])])) show(id); }
 
-if (wavAt >= 0) {
-  const { c } = { c: m.compile(theme, level) };
-  const seq = [...c.intro, ...c.stages.flatMap((b, i) => (c.stages.length > 1 ? b : [...b, ...c.alts[i]]))];
-  const e8 = 60 / c.bpm / 2;
-  let t = 0.1;
-  const ev = [];
-  const marks = [];
-  for (const b of seq) {
-    if (marks.at(-1)?.s !== b.section) marks.push({ s: b.section, t });
-    for (const e of b.events) if (!e.layer) ev.push([e.inst, t + e.at * e8, e.midi, e.len * e8, e.vel]);
-    t += b.size * e8;
-  }
-  const js = path.join(dir, 'ev.json');
-  writeFileSync(js, JSON.stringify({ ev, marks, total: t + 1.5, lp: c.lp ?? 3600 }));
-  execFileSync('python3', [path.join(ROOT, 'scripts/musica/gravar.py'), js, path.resolve(args[wavAt + 1]), path.join(ROOT, 'public/assets/sf')], { stdio: 'inherit' });
-}
+if (wavAt >= 0) execFileSync('node', [path.join(ROOT, 'scripts/musica/gravar.cjs'), track, level ?? '-', path.resolve(args[wavAt + 1])], { stdio: 'inherit' });

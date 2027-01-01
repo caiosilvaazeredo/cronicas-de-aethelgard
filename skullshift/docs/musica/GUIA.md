@@ -32,9 +32,25 @@ motivo do mundo tem de continuar reconhecível. Fase de fuga ou tiro: galope, pe
 escura: respiro, lento, melodia rara. Quebra-cabeça: leve, não pode cansar em 5 minutos. Vila e loja
 (`vila`, `emporio`): sossego.
 
+## Recursos do motor
+- **Acordes**: `7M`, `9`, `o` (diminuto), `sus`; baixo que não é a fundamental com ponto: `1.3`, `5M.#7`;
+  pedal de verdade: `1.1 b7.1 4.1`. Baixo que anda por grau é metade da emoção do violão clássico.
+- **`gui`**: voz escrita do violão (mesma escrita do `lead`). Cala a levada na região dela. Serve para responder
+  à ocarina no respiro, solo de violão, baixo andando.
+- **`leadAlt`**: melodia das voltas ímpares. Mesma cabeça (c1-2), cauda nova. **`formAlt`**: outra ordem das
+  seções nas voltas ímpares, com o mesmo total de compassos (só sem etapas).
+- **`dyn: [0.3, 0.9]`**: a seção cresce (ou morre) em vez de ficar parada.
+- O tocador (`src/game/band.ts`) já liga as notas da melodia que se encostam, vibra nas longas (mais de 0,4 s) e
+  põe sala. Pausa (`-`) é respiração de verdade: sem ela tudo sai ligado.
+
+- Chefe e `final`: a introdução toca cheia na apresentação do rei e a etapa 0 sempre abre no compasso 1. A camada tensa
+  (luta, fuga) segue o `dyn`; abaixo de 0.5 só marca o 1. A calma (conversa, pausa) deixa no ar as notas longas da melodia.
+- Uma fase de correr dura uns 40 s e um voo sem chefe, 34 s: o melhor tem de tocar antes disso.
+
 ## Ferramentas
 - `node scripts/musica/analisar.mjs <tema>`: resumo de todas as fases e avisos.
 - `node scripts/musica/analisar.mjs <tema> <fase> --notas`: as notas de cada compasso.
-- `node scripts/musica/analisar.mjs <tema> <fase> --wav <pasta de rascunho>/x.wav`: grava e mede o
-  volume por seção (a curva de energia da música).
+- `node scripts/musica/analisar.mjs <tema> <fase> --wav <pasta de rascunho>/x.wav`: grava com o
+  mesmo tocador do jogo e mede o volume por seção. Direto, com mais opções (`--tenso`, `--calmo`,
+  `--segundos N`, `--seco`; serve para o `menu`): `node scripts/musica/gravar.cjs <tema> <fase|-> <x.wav>`.
 - `npx vitest run src/game/score.test.ts -t "tema <tema>"`: o contrato (regiões, apoio, fases cobertas).

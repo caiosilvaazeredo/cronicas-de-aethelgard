@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 // O módulo de música só toca som no navegador; aqui testamos só a composição (notas).
-vi.mock('smplr', () => ({ Soundfont: class {} }));
 vi.mock('./settings', () => ({ audio: () => null, settings: () => ({ master: 8, music: 6, sfx: 8 }) }));
 
 const { __composeForTest, __duckPlan } = await import('./music');

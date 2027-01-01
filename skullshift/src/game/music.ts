@@ -1,4 +1,4 @@
-import { Soundfont } from 'smplr';
+import { Band, loadBank } from './band';
 import { audio, settings } from './settings';
 import { compile, type Bar, type Compiled, type Inst, type Theme } from './score';
 import { composeMenu, menuSong } from './themes/menu';
@@ -22,7 +22,7 @@ import { FLIGHT } from './themes/flight';
 
 /**
  * Trilha do jogo: em todas as músicas, um DUETO de ocarina e violão clássico dedilhado, com amostras
- * de instrumentos de verdade (FluidR3_GM, em public/assets/sf) tocadas pela biblioteca `smplr`. A
+ * de instrumentos de verdade (FluidR3_GM, em public/assets/sf) tocadas por band.ts. A
  * única batida é o golpe: a mão no tampo do violão.
  *
  * As músicas são partituras escritas: um tema por mundo em src/game/themes/ e, dentro dele, o jeito
@@ -53,36 +53,18 @@ let bus: GainNode | null = null;
 let duckGain: GainNode | null = null;
 /** Saída das vinhetas: fora do duckGain (a trilha abaixa, a vinheta não) e com volume próprio. */
 let jingleGain: GainNode | null = null;
-/** Instrumentos só das vinhetas, ligados ao jingleGain. */
 type Sampled = Exclude<Inst, 'golpe'>;
-const jinst: Partial<Record<Sampled, Soundfont>> = {};
+/** O duo da trilha e o das vinhetas (mesmas amostras, outra saída, sem sala). */
+let band: Band | null = null;
+let jband: Band | null = null;
 let lowpass: BiquadFilterNode | null = null;
-const inst: Partial<Record<Sampled, Soundfont>> = {};
 let ready = false;
 let ctx: AudioContext | null = null;
-const SF: Record<Sampled, [string, number]> = {
-  guitar: ['acoustic_guitar_nylon', 105],
-  ocarina: ['ocarina', 92],
-};
-const DECAY: Record<Sampled, number> = { ocarina: 0.12, guitar: 0.4 };
-
-/** Golpe: a mão no tampo do violão (som feito na hora: um baque curto e abafado). */
-function golpe(a: AudioContext, t: number, high: boolean, vel: number): void {
-  if (!duckGain) return;
-  const g = a.createGain();
-  const peak = Math.pow(vel / 127, 1.5) * (high ? 0.1 : 0.22);
-  g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(peak, t + 0.004);
-  g.gain.exponentialRampToValueAtTime(0.0001, t + (high ? 0.07 : 0.16));
-  const o = a.createOscillator();
-  o.type = 'triangle';
-  o.frequency.setValueAtTime(high ? 330 : 135, t);
-  o.frequency.exponentialRampToValueAtTime(high ? 210 : 72, t + 0.08);
-  o.connect(g).connect(duckGain);
-  o.start(t);
-  o.stop(t + 0.2);
-  o.onended = () => g.disconnect();
-}
+/**
+ * Tamanho da sala de cada lugar: caverna e santuário ecoam, campo aberto e voo quase nada.
+ */
+const SPACE: Partial<Record<Track, number>> = { menu: 0.18, minas: 0.42, teias: 0.42, centro: 0.5, memory: 0.5, story: 0.38, final: 0.3, flight: 0.16, versus: 0.16, pradaria: 0.18 };
+export const spaceOf = (track: Track) => SPACE[track] ?? 0.26;
 
 type Intensity = 'normal' | 'tense' | 'calm';
 let intensity: Intensity = 'normal';
@@ -129,6 +111,12 @@ function barOf(s: Song, i: number): Bar {
   return (Math.floor(j / bars.length) % 2 ? s.alts[k] : bars)[j % bars.length];
 }
 let current: Song | null = null;
+/**
+ * Chefe e luta final: a entrada toca cheia durante a apresentação do rei (que é uma conversa, e deixaria tudo
+ * calmo), e a luta abre no começo do tema, não no meio da frase.
+ */
+const ENTERS: Track[] = ['boss', 'final'];
+let opened = true;
 let pending: Song | null = null;
 /** Compasso tocando e o instante (no relógio do áudio) em que ele começou. */
 let barIdx = 0;
@@ -164,20 +152,10 @@ function setup(a: AudioContext): void {
   jingleGain = a.createGain();
   jingleGain.gain.value = jingleVol();
   jingleGain.connect(lp);
-  const load = (i: Sampled, destination: AudioNode) => {
-    const [name, volume] = SF[i];
-    return new Soundfont(a, { instrumentUrl: `./assets/sf/${name}-mp3.js`, destination, volume });
-  };
-  // As vinhetas usam as mesmas amostras (o navegador já tem o arquivo), por outra saída.
-  for (const i of ['guitar', 'ocarina'] as const) {
-    inst[i] = load(i, duckGain);
-    jinst[i] = load(i, jingleGain);
-    jinst[i]!.load.catch(() => {
-      /* sem amostra: vinheta muda */
-    });
-  }
-  void Promise.all([inst.guitar!.load, inst.ocarina!.load])
-    .then(() => {
+  void loadBank(a)
+    .then((bank) => {
+      band = new Band(a, bank, duckGain!, spaceOf((pending ?? current)?.track ?? 'menu'));
+      jband = new Band(a, bank, jingleGain!, 0);
       ready = true;
       barStart = a.currentTime + 0.1;
       evIdx = 0;
@@ -214,6 +192,7 @@ export function musicBeat(): { beat: number; frac: number } | null {
 function tone(a: AudioContext, at: number): void {
   if (!lowpass || !current) return;
   lowpass.frequency.setTargetAtTime(current.lp ?? 3600, Math.max(at, a.currentTime), 0.4);
+  band?.space(spaceOf(current.track), Math.max(at, a.currentTime));
 }
 
 function eighth(): number {
@@ -237,15 +216,15 @@ function schedule(): void {
   for (let guard = 0; guard < 8; guard++) {
     const bar = barOf(current, barIdx);
     const e8 = eighth();
+    const mood: Intensity = intensity === 'calm' && barIdx < current.intro.length && ENTERS.includes(current.track) ? 'normal' : intensity;
     while (evIdx < bar.events.length) {
       const ev = bar.events[evIdx];
       const t = barStart + ev.at * e8;
       if (t > horizon) return;
-      const on = intensity === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || intensity === 'tense');
+      const on = mood === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || mood === 'tense');
       if (on && t >= a.currentTime - 0.02) {
-        const vel = intensity === 'tense' && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
-        if (ev.inst === 'golpe') golpe(a, t, ev.midi > 0, vel);
-        else inst[ev.inst]?.start({ note: ev.midi, time: t, duration: ev.len * e8, velocity: vel, decayTime: DECAY[ev.inst] });
+        const vel = mood === 'tense' && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
+        band?.play({ inst: ev.inst, midi: ev.midi, time: Math.max(t, a.currentTime), dur: ev.len * e8, vel, lead: ev.lead });
         if (ev.inst !== 'golpe') played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();
       }
@@ -262,7 +241,12 @@ function schedule(): void {
       pending = null;
       barIdx = 0;
       stage = wantStage;
+      opened = !ENTERS.includes(current.track);
       tone(a, end);
+    }
+    if (!opened && barIdx >= current.intro.length && intensity !== 'calm') {
+      opened = true;
+      barIdx = current.intro.length;
     }
     const loc = barIdx - current.intro.length;
     if (stage !== wantStage && loc >= 0 && loc % 2 === 0) {
@@ -272,7 +256,10 @@ function schedule(): void {
       if (stageIn(current, stage) !== from) barIdx = current.intro.length;
     }
     const target = current.bpm * (intensity === 'tense' ? 1.08 : 1);
-    bpm += Math.max(-8, Math.min(8, target - bpm));
+    // Desliza até o andamento novo; chefe e luta final chegam em poucos compassos, senão a luta começa arrastada.
+    const gap = target - bpm;
+    const step = current.track === 'boss' || current.track === 'final' ? Math.max(8, Math.abs(gap) / 2) : 8;
+    bpm += Math.max(-step, Math.min(step, gap));
   }
 }
 
@@ -294,6 +281,7 @@ export function playMusic(track: Track, variant?: string): void {
     current = song;
     stage = 0;
     bpm = song.bpm;
+    opened = !ENTERS.includes(song.track);
     barIdx = 0;
     barStart = a.currentTime + 0.15;
     evIdx = 0;
@@ -361,7 +349,7 @@ function jingleNotes(kind: 'win' | 'seal' | 'lose', pc: number, minor: boolean):
  */
 const MEMORY_THEME: Array<[number, number, number]> = [
   // [semitons acima da tônica, início (s), duração (s)]
-  [-5, 0, 0.5], [0, 0.42, 0.5], [2, 0.84, 0.5], [4, 1.26, 1.1], [7, 2.1, 0.9], [4, 2.7, 0.5], [2, 3.12, 0.5], [0, 3.54, 2.2],
+  [-5, 0, 0.42], [0, 0.42, 0.42], [2, 0.84, 0.42], [4, 1.26, 0.84], [7, 2.1, 0.6], [9, 2.7, 0.42], [7, 3.12, 0.42], [4, 3.54, 2.2],
 ];
 function memoryNotes(pc: number): JNote[] {
   const base = 58 + ((pc - 10 + 12) % 12);
@@ -381,7 +369,7 @@ function keyNow(): { pc: number; minor: boolean } {
 function playNotes(a: AudioContext, notes: JNote[], t: number): void {
   jingleGain?.gain.setTargetAtTime(jingleVol(), a.currentTime, 0.02);
   for (const n of notes) {
-    jinst[n.inst]?.start({ note: n.midi, time: t + n.at, duration: n.len, velocity: n.vel, decayTime: DECAY[n.inst] });
+    jband?.play({ inst: n.inst, midi: n.midi, time: t + n.at, dur: n.len, vel: n.vel, lead: n.inst === 'ocarina' });
   }
 }
 
@@ -407,7 +395,7 @@ export function jingle(kind: 'win' | 'seal' | 'lose' | 'flash'): void {
 /** Ferramenta: notas usadas por instrumento em todas as músicas (faixas de scripts/trim-soundfonts.py). */
 export function __notesUsed(): Record<string, number[]> {
   const out: Record<string, Set<number>> = {};
-  const put = (i: Sampled, m: number) => (out[SF[i][0]] ??= new Set()).add(m);
+  const put = (i: Sampled, m: number) => (out[i] ??= new Set()).add(m);
   const all = (c: Compiled) => [c.intro, ...c.stages, ...c.alts].forEach((bars) => bars.forEach((b) => b.events.forEach((e) => e.inst !== 'golpe' && put(e.inst, e.midi))));
   all(menuSong());
   for (const th of Object.values(THEMES)) for (const v of [undefined, ...Object.keys(th.levels ?? {})]) all(compile(th, v));

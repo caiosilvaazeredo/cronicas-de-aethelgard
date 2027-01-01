@@ -39,7 +39,8 @@ for inst, (lo, hi) in RANGES.items():
         print(f'{inst}: já otimizado'); continue
     inrange = sorted((k for k in obj if lo - PAD <= midi(k) <= hi + PAD), key=midi)
     # Um a cada tom inteiro (sempre com as pontas).
-    keep_names = [k for i, k in enumerate(inrange) if i % 2 == 0 or k == inrange[-1]]
+    # Lá2 e Si2 do violão morrem em meio segundo (as vizinhas soam 2 s): ficam de fora.
+    keep_names = [k for i, k in enumerate(inrange) if (i % 2 == 0 or k == inrange[-1]) and not (inst.startswith('acoustic') and k in ('A2', 'B2'))]
     keep = {}
     for k in keep_names:
         raw = base64.b64decode(obj[k].split(',', 1)[1])

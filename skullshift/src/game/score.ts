@@ -12,7 +12,11 @@
  *   Cada compasso tem de somar meter*2 colcheias (3 → 6, 4 → 8). O grau 1 sem marca é a tônica
  *   na oitava da ocarina (entre Fá3 e Mi4).
  * Acordes (`chords`): um por compasso, separados por espaço; `1/5` = meio compasso cada.
- *   grau, com acidente antes (b7) e M, m, 7, sus depois (5M = dominante maior num tom menor).
+ *   grau, com acidente antes (b7), e depois: M, m, sus, o (diminuto), 7, 7M, 9
+ *   (5M = dominante maior num tom menor; 5M7; 1m9; 4M7M). Baixo que não é a fundamental: ponto e o
+ *   grau dele, `1.3` (terça no baixo), `5M.#7`; pedal de verdade é repetir o baixo: `1.1 b7.1 4.1`.
+ * Variação por volta: `leadAlt` (melodia das voltas ímpares: mesma cabeça, cauda nova) e `formAlt`
+ *   (outra ordem das seções nas voltas ímpares, com o mesmo total de compassos).
  */
 
 export type Inst = 'ocarina' | 'guitar' | 'golpe';
@@ -54,11 +58,20 @@ export interface Section {
   chords: string;
   /** Melodia da ocarina ('' = trecho só de violão). */
   lead: string;
+  /** Melodia das voltas ímpares (mesmo tamanho). Sem ela, a ocarina se repete igual em todas as voltas. */
+  leadAlt?: string;
   /** Segunda ocarina: 'tercas' ou 'sextas' abaixo (graus da escala), ou uma melodia escrita. */
   lead2?: string;
+  /** Segunda ocarina das voltas ímpares (melodia escrita). */
+  lead2Alt?: string;
   groove: Groove | Groove[];
-  /** Energia do trecho: 0 (sussurro) a 1 (auge). Muda a força das notas. */
-  dyn: number;
+  /** Energia do trecho: 0 (sussurro) a 1 (auge). Muda a força das notas. `[de, até]` cresce ou morre. */
+  dyn: number | [number, number];
+  /**
+   * Melodia ou baixo escrito do violão (mesma escrita do `lead`; o 1 sem marca é a tônica do baixo, MIDI
+   * 35 a 56). Enquanto ele canta, a levada cala nessa região: responder à ocarina no respiro, solo, baixo andando.
+   */
+  gui?: string;
   /** Batidas no tampo do violão (golpe), por compasso: uma casa por colcheia, X grave, x aguda, . nada. */
   golpe?: string;
 }
@@ -76,6 +89,7 @@ export interface Tweak {
   sections?: Record<string, Section>;
   intro?: string[];
   form?: string[];
+  formAlt?: string[];
   stages?: string[][];
   /** Troca a levada de seções (nome da seção → levada). */
   grooves?: Record<string, Groove | Groove[]>;
@@ -95,6 +109,8 @@ export interface Theme {
   intro?: string[];
   /** Ordem das seções, em laço. */
   form: string[];
+  /** Ordem nas voltas ímpares (mesmo total de compassos; só para música sem etapas). */
+  formAlt?: string[];
   /**
    * Formas por etapa, para fases que crescem (voo: 0 decolagem, 1 ondas, 2 auge, 3 chefe). A troca
    * acontece no próximo par de compassos (`setMusicStage`). Sem `stages`, vale `form`.
@@ -178,9 +194,11 @@ export function parseLead(text: string, mode: number[], size: number, where = ''
 export interface Chord {
   /** Semitons acima da tônica: fundamental, terça, quinta (e sétima). */
   tones: number[];
+  /** Baixo, quando não é a fundamental. */
+  bass?: number;
 }
 export function parseChord(tok: string, mode: number[], where = ''): Chord {
-  const m = tok.match(/^([b#]?)([1-7])(M|m|sus)?(7)?$/);
+  const m = tok.match(/^([b#]?)([1-7])(M|m|sus|o)?(7M|7|9)?(?:\.([b#]?)([1-7]))?$/);
   if (!m) throw new Error(`${where}: acorde inválido "${tok}"`);
   const d = Number(m[2]) - 1;
   const base = semiOf(mode, d) + (m[1] === 'b' ? -1 : m[1] === '#' ? 1 : 0);
@@ -189,9 +207,11 @@ export function parseChord(tok: string, mode: number[], where = ''): Chord {
   if (m[3] === 'M') (third = 4), (fifth = 7);
   if (m[3] === 'm') (third = 3), (fifth = 7);
   if (m[3] === 'sus') (third = 5), (fifth = 7);
+  if (m[3] === 'o') (third = 3), (fifth = 6);
   const tones = [base, base + third, base + fifth];
-  if (m[4]) tones.push(base + 10);
-  return { tones };
+  if (m[4]) tones.push(base + (m[4] === '7M' ? 11 : m[4] === '9' ? 14 : m[3] === 'o' ? 9 : 10));
+  const bass = m[6] ? semiOf(mode, Number(m[6]) - 1) + (m[5] === 'b' ? -1 : m[5] === '#' ? 1 : 0) : undefined;
+  return bass === undefined ? { tones } : { tones, bass };
 }
 
 /** Violão num pedaço de compasso [from, from+span) com um acorde. */
@@ -202,12 +222,14 @@ function strumOn(
   root: number,
   from: number,
   span: number,
-  o: { alt: boolean; bi: number; end: boolean; v: (x: number) => number },
-): void {
+  o: { alt: boolean; bi: number; end: boolean; v: (x: number) => number; prev?: number },
+): number {
   // Baixo entre Mi2 e Mi3; dedos em posição fechada, entre Sol3 e Mi5.
-  let b = root + ch.tones[0];
+  let b = root + (ch.bass ?? ch.tones[0]);
   while (b > 52) b -= 12;
   while (b < 40) b += 12;
+  // O Mi cabe nas duas pontas: vai na mais perto do baixo anterior (Lá Sol Fá Mi desce de verdade).
+  if (b === 52 && o.prev !== undefined && o.prev < 46) b = 40;
   let f = root + ch.tones[2];
   while (f > b + 11) f -= 12;
   while (f < b) f += 12;
@@ -228,7 +250,7 @@ function strumOn(
     p(0, b, span, 84);
     [f, i, m, a].forEach((n, k) => p(0.12 * (k + 1), n, span, 62 - k * 3));
     [a, m, i].forEach((n, k) => p(span / 2 + k, n, 2, 52));
-    return;
+    return b;
   }
   switch (groove) {
     case 'arpejo':
@@ -302,6 +324,7 @@ function strumOn(
       [f, i, m, a].forEach((n, k) => p(0.2 * (k + 1), n, span, 56 - k * 3));
       break;
   }
+  return b;
 }
 
 const bars = (s: string) => s.trim().split(/\s+/);
@@ -310,10 +333,11 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
   const size = th.meter * 2;
   const hum = rng(seed);
   const chords = bars(sec.chords);
-  const lead = parseLead(sec.lead, th.mode, size, name);
+  const lead = parseLead(alt && sec.leadAlt ? sec.leadAlt : sec.lead, th.mode, size, name);
   if (lead.length && lead.length !== chords.length) throw new Error(`${name}: ${chords.length} acordes e ${lead.length} compassos de melodia`);
-  const auto = sec.lead2 === 'tercas' ? -2 : sec.lead2 === 'sextas' ? -5 : 0;
-  const second = sec.lead2 && !auto ? parseLead(sec.lead2, th.mode, size, `${name} (2ª voz)`) : [];
+  const two = alt && sec.lead2Alt ? sec.lead2Alt : sec.lead2;
+  const auto = two === 'tercas' ? -2 : two === 'sextas' ? -5 : 0;
+  const second = two && !auto ? parseLead(two, th.mode, size, `${name} (2ª voz)`) : [];
   if (second.length && second.length !== chords.length) throw new Error(`${name}: 2ª voz com ${second.length} compassos, esperados ${chords.length}`);
   // Tônica da ocarina: entre Fá3 e Mi4.
   let tonic = root;
@@ -321,9 +345,15 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
   while (tonic > OCA_LO + 11) tonic -= 12;
   const grooves = Array.isArray(sec.groove) ? sec.groove : [sec.groove];
   const golpe = sec.golpe?.trim().split(/\s+/) ?? [];
-  const force = 0.58 + 0.58 * Math.max(0, Math.min(1, sec.dyn));
+  const [d0, d1] = Array.isArray(sec.dyn) ? sec.dyn : [sec.dyn, sec.dyn];
+  let force = 0;
+  const gui = sec.gui ? parseLead(sec.gui, th.mode, size, `${name} (violão)`) : [];
+  if (gui.length && gui.length !== chords.length) throw new Error(`${name}: violão com ${gui.length} compassos, esperados ${chords.length}`);
   const v = (x: number) => Math.max(18, Math.min(120, Math.round(x * force + (hum() - 0.5) * 7)));
+  let prev: number | undefined;
   return chords.map((tok, bi) => {
+    const d = d0 + ((d1 - d0) * bi) / Math.max(1, chords.length - 1);
+    force = 0.58 + 0.58 * Math.max(0, Math.min(1, d));
     const ev: Ev[] = [];
     const sing = (notes: LeadNote[], isLead: boolean) => {
       for (const n of notes) {
@@ -364,9 +394,27 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     const g: Ev[] = [];
     const end = bi % 4 === 3 || bi === chords.length - 1;
     const span = size / half.length;
-    half.forEach((ch, k) =>
-      strumOn((at, midi, len, vel, layer) => g.push({ inst: 'guitar', at, midi, len, vel, layer }), grooves[bi % grooves.length], ch, root, k * span, span, { alt, bi, end: end && half.length === 1, v }),
-    );
+    half.forEach((ch, k) => {
+      prev = strumOn((at, midi, len, vel, layer) => g.push({ inst: 'guitar', at, midi, len, vel, layer }), grooves[bi % grooves.length], ch, root, k * span, span, { alt, bi, end: end && half.length === 1, v, prev });
+    });
+    // Com dois acordes no compasso, a nota do primeiro que não está no segundo também é abafada.
+    half.forEach((_, k) => {
+      const next = half[k + 1];
+      if (!next) return;
+      const at = (k + 1) * span;
+      const pcs = next.tones.map((t) => (((root + t) % 12) + 12) % 12);
+      for (const e of g) if (e.at < at - 0.05 && e.at >= k * span && e.at + e.len > at + 0.05 && !pcs.includes(e.midi % 12)) e.len = Math.max(0.2, at - e.at);
+    });
+    // Voz escrita do violão: cala o baixo (ou os dedos) da levada enquanto canta.
+    const own = (gui[bi] ?? []).filter((n) => n.semi !== null);
+    if (own.length) {
+      const k = g.filter((e) => !own.some((n) => {
+        const w = root + n.semi!;
+        return e.at >= n.at - 0.05 && e.at < n.at + n.len - 0.05 && (w < 57 ? e.midi <= Math.max(52, w + 2) : e.midi >= w - 2);
+      }));
+      g.length = 0;
+      g.push(...k, ...own.map((n): Ev => ({ inst: 'guitar', at: n.at, midi: root + n.semi!, len: n.len * 1.05, vel: v(92) })));
+    }
     // Tensão: rasgueado de dedo nos acentos por cima da levada, e o tampo marcando.
     const pcsOf = (c: Chord) => c.tones.map((t) => (((root + t) % 12) + 12) % 12);
     const highOf = (c: Chord) => {
@@ -376,17 +424,23 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     };
     const chordAt = (at: number) => half[Math.min(half.length - 1, Math.floor((at / size) * half.length))];
     const c0 = pcsOf(half[0]);
-    for (const at of size === 8 ? [0, 3, 6] : [0, 3]) {
-      highOf(chordAt(at)).forEach((m, k) => g.push({ inst: 'guitar', at: at + k * 0.03, midi: m, len: 1.1, vel: 66 - k * 3, layer: 'tense' }));
-      ev.push({ inst: 'golpe', at, midi: at ? 1 : 0, len: 0.5, vel: at ? 58 : 80, layer: 'tense' });
+    // Segue o dyn do trecho; no respiro (abaixo de 0.5) sobra só o ataque do 1, senão o rasgueado apaga a calma escrita.
+    for (const at of d < 0.5 ? [0] : size === 8 ? [0, 3, 6] : [0, 3]) {
+      highOf(chordAt(at)).forEach((m, k) => g.push({ inst: 'guitar', at: at + k * 0.03, midi: m, len: 1.1, vel: Math.round((66 - k * 3) * force), layer: 'tense' }));
+      const casas = golpe.length ? golpe[bi % golpe.length] : '';
+      const ja = /x/i.test(casas[Math.round((at * casas.length) / size)] ?? '');
+      if (!ja) ev.push({ inst: 'golpe', at, midi: at ? 1 : 0, len: 0.5, vel: Math.round((at ? 58 : 80) * force), layer: 'tense' });
     }
-    // Calmo (pausa, conversa): um arpejo lento e baixinho.
+    // Calmo (pausa, conversa): um arpejo lento e baixinho, e só as notas longas da melodia, no ar.
     half.forEach((ch, h) => {
-      let low = root + ch.tones[0];
+      let low = root + (ch.bass ?? ch.tones[0]);
       while (low > 52) low -= 12;
       while (low < 40) low += 12;
       const notes = half.length > 1 ? [low, highOf(ch)[1]] : [low, ...highOf(ch)];
-      notes.forEach((m, k) => g.push({ inst: 'guitar', at: h * span + (k * span) / notes.length, midi: m, len: 3, vel: 38 - k * 2, layer: 'calm' }));
+      notes.forEach((m, k) => {
+        if (k === 1 && notes.length > 2 && bi % 2) return;
+        g.push({ inst: 'guitar', at: h * span + (k * span) / notes.length, midi: m, len: 3, vel: 50 - k * 2, layer: 'calm' });
+      });
     });
     // O violão nunca cobre a melodia: nota que bate junto e fica acima (ou a um semitom) desce ou sai.
     const leads = ev.filter((e) => e.lead);
@@ -409,6 +463,7 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     [...gp].forEach((c, k) => {
       if (c === 'X' || c === 'x') ev.push({ inst: 'golpe', at: (k * size) / gp.length, midi: c === 'X' ? 0 : 1, len: 0.5, vel: v(c === 'X' ? 84 : 60) });
     });
+    for (const e of leads) if (e.len >= 2.8) ev.push({ inst: 'ocarina', at: e.at, midi: e.midi, len: e.len, vel: 40, layer: 'calm' });
     return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name };
   });
 }
@@ -442,8 +497,21 @@ export function themeFor(th: Theme, level?: string): Theme {
     sections,
     intro: tw.intro ?? th.intro,
     form: tw.form ?? th.form,
+    formAlt: tw.formAlt ?? (tw.form ? undefined : th.formAlt),
     stages: tw.stages ?? (tw.form ? undefined : th.stages),
   };
+}
+
+/**
+ * Mão que abafa: nota do violão que passa do fim do compasso só continua soando se pertence ao acorde
+ * seguinte; senão raspa na primeira nota da melodia nova.
+ */
+function damp(list: Bar[], after?: Bar): Bar[] {
+  return list.map((b, i) => {
+    const next = list[i + 1] ?? after;
+    const rings = (e: Ev) => e.inst === 'guitar' && e.at < b.size && e.at + e.len > b.size + 0.05 && !next?.chordPcs.includes(e.midi % 12);
+    return next && b.events.some(rings) ? { ...b, events: b.events.map((e) => (rings(e) ? { ...e, len: Math.max(0.2, b.size - e.at) } : e)) } : b;
+  });
 }
 
 export function compile(theme: Theme, level?: string): Compiled {
@@ -460,13 +528,18 @@ export function compile(theme: Theme, level?: string): Compiled {
     return cache.get(key)!;
   };
   const forms = th.stages?.length ? th.stages : [th.form];
+  const outras = !th.stages?.length && th.formAlt ? [th.formAlt] : forms;
+  const alts = outras.map((f) => f.flatMap((n) => sec(n, true)));
+  const stages = forms.map((f) => f.flatMap((n) => sec(n, false)));
+  // O tocador alterna as duas versões pelo número do compasso: têm de ter o mesmo tamanho.
+  if (alts.some((a, i) => a.length !== stages[i].length)) throw new Error(`formAlt com ${alts[0].length} compassos, esperados ${stages[0].length}`);
   return {
     bpm: th.bpm,
     root: th.root,
     minor: th.mode[2] === 3,
     lp: th.lp,
-    intro: (th.intro ?? []).flatMap((n) => sec(n, false)),
-    stages: forms.map((f) => f.flatMap((n) => sec(n, false))),
-    alts: forms.map((f) => f.flatMap((n) => sec(n, true))),
+    intro: damp((th.intro ?? []).flatMap((n) => sec(n, false)), stages[0][0]),
+    stages: stages.map((b, k) => damp(b, alts[k][0])),
+    alts: alts.map((b, k) => damp(b, stages[k][0])),
   };
 }

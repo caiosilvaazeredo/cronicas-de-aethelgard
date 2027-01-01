@@ -21,7 +21,7 @@ const ROLL: Array<[string, string[]]> = [
   ['Criação, roteiro e programação', [STUDIO]],
   ['Elenco', ['Ossian, a caveira', 'Hex, o Xamã', 'O aldeão da casa azul', 'Os nove reis', 'Os moradores da Vila dos Ossos']],
   ['Arte', ['Tiny Swords (Free Pack e Enemy Pack) — Pixel Frog']],
-  ['Música', ['Amostras FluidR3_GM — Frank Wen', 'midi-js-soundfonts — Benjamin Gleitzman', 'smplr']],
+  ['Música', ['Amostras FluidR3_GM — Frank Wen', 'midi-js-soundfonts — Benjamin Gleitzman']],
   ['Fontes', ['Anak Manja — Khurasan Studio', 'Matcha Style', 'Lilita One e Rubik (Google Fonts)']],
   ['Feito com', ['Phaser 3', 'TypeScript e Vite']],
   ['Agradecimentos', ['A quem testou cada fase', 'E a você, que jogou até aqui']],

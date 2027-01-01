@@ -115,7 +115,7 @@ function device(level: CoopLevelId, diff: CoopDifficulty, seed: number, o: { sav
     });
     dir.tick(STEP_MS);
   };
-  return { dir, ps, frame, hash: () => dir.hash(), restarts: () => restarts };
+  return { dir, ps, frame, hash: () => dir.hash(), restarts: () => restarts, toScreen: (n: number) => (screen = n) };
 }
 
 /** Rede falsa: o que um lado manda chega ao outro 'lag' rodadas depois. */
@@ -166,15 +166,17 @@ const tape = (seat: 0 | 1, f: number) => ({
 
 const START = { level: 'coop_1' as CoopLevelId, diff: 'normal' as CoopDifficulty };
 
-function pair(seed: number, lag: number, delay = 3, restartAt = -1) {
+/** `o.prep`: posições postas à mão antes do quadro, iguais nos dois (a física fica de fora). */
+function pair(seed: number, lag: number, delay = 3, restartAt = -1, o: { level?: CoopLevelId; prep?: (d: ReturnType<typeof device>, f: number) => void } = {}) {
   const net = wire(lag);
   const mk = (seat: 0 | 1) => {
     const ses = new NetSession({ seat, seed, level: 0, loadouts: [[], []], delay }, net.side(seat));
-    let dev = device(START.level, START.diff, seed);
+    let dev = device(o.level ?? START.level, START.diff, seed);
     const hashes: Record<number, number> = {};
     let frames = 0;
     let pending = false;
     const update = () => {
+      o.prep?.(dev, frames);
       dev.frame(ses.inputs as Intent[]);
       hashes[frames++] = dev.hash();
       // A regra pede o recomeço dentro do quadro (como o fim do "A dupla caiu" na GameScene.restartMatch).
@@ -219,6 +221,35 @@ describe('coop online: determinismo pelo lockstep', () => {
     expect(b.ses.desyncs).toEqual([]);
     // O estado andou de verdade (não são dois diretores parados).
     expect(new Set(Object.values(a.hashes)).size).toBeGreaterThan(100);
+  });
+
+  it('casulo de coop_3: cai, prende e abre no mesmo quadro nos dois aparelhos', () => {
+    const fases: string[][] = [[], []];
+    const devs: unknown[] = [];
+    const { a, b, pump } = pair(0xca5010, 2, 3, -1, {
+      level: 'coop_3',
+      prep: (d, f) => {
+        if (!devs.includes(d)) devs.push(d);
+        d.toScreen(2);
+        // Pico em cima do paredão; Bolota anda no fundo (o comando dela não vale enquanto presa).
+        d.ps[0].x = 2 * W + 15 * 64;
+        d.ps[0].feet = FLOOR_Y - 224;
+        if (!d.dir.held(1)) d.ps[1].x = 2 * W + 200 + (f % 60);
+        fases[devs.indexOf(d)][f] = d.dir.state.cocoon.phase;
+      },
+    });
+    for (let i = 0; a.frames() < 1100 || b.frames() < 1100; i++) {
+      a.step(STEP_MS);
+      b.step(i % 3 === 0 ? 0 : STEP_MS * 1.5);
+      pump();
+      if (i > 5000) throw new Error('travou');
+    }
+    for (let f = 0; f < 1100; f++) {
+      expect(b.hashes[f], `quadro ${f}`).toBe(a.hashes[f]);
+      expect(fases[1][f]).toBe(fases[0][f]);
+    }
+    expect([...new Set(fases[0])]).toEqual(['idle', 'warn', 'held', 'done']);
+    expect(a.ses.desyncs).toEqual([]);
   });
 
   it('semente diferente da sala → resumo diferente (a semente entra no hash)', () => {

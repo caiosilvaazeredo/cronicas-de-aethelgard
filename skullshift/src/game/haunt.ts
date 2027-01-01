@@ -10,6 +10,8 @@ export interface HauntHost {
   scene: Phaser.Scene;
   level: Level;
   player(): Fighter;
+  /** Coop: os dois jogadores (a luz e as velas valem para cada um). Sem isto, só `player()`. */
+  players?(): Fighter[];
   /** Nome do botão de pegar (para os avisos "PEGA: entrar"). */
   pickLabel(): string;
   /** Teletransporte (porta): põe os pés em (x, feet), troca o cenário e a câmera. */
@@ -17,7 +19,7 @@ export interface HauntHost {
   win(sub: string): void;
   popText(x: number, y: number, text: string, color: string): void;
   /** Luzes que andam (goblins com tocha vivos), para abrir círculos na escuridão. */
-  lights?(): Array<{ x: number; y: number }>;
+  lights?(): Array<{ x: number; y: number; r?: number }>;
   /** Inimigos vivos e tiros inimigos (opcional: sem isso, a escuridão lê direto da cena do jogo). */
   foes?(): Array<{ x: number; feet: number }>;
   foeShots?(): Array<{ x: number; y: number }>;
@@ -52,6 +54,7 @@ export function foeGlows(
 
 const topOf = (h = 0) => FLOOR_Y - h * TILE;
 const PLAYER_LIGHT = 140;
+const TORCH_LIGHT = 300;
 
 interface Door {
   def: DoorDef;
@@ -194,8 +197,9 @@ export class HauntSystem {
     this.updateLevers(p, time, attackEdge);
     this.updateGhosts(time);
     this.updateCrumbles(p, time);
-    this.updateCandles(p);
-    this.updateDark(p, time);
+    const ps = this.host.players?.() ?? [p];
+    for (const q of ps) this.updateCandles(q);
+    this.updateDark(ps, time);
   }
 
   // ---------- portas ----------
@@ -385,11 +389,17 @@ export class HauntSystem {
     }
   }
 
-  private updateDark(p: Fighter, time: number): void {
+  private updateDark(ps: Fighter[], time: number): void {
     const rt = this.dark;
     const brush = this.brush;
     if (!rt || !brush || !rt.active) return;
     const view = this.host.scene.cameras.main.worldView;
+    // `darkFrom`: os primeiros cenários são claros; a escuridão fecha enquanto a câmera passa a divisa.
+    if (this.def.darkFrom) {
+      const k = Phaser.Math.Clamp((view.centerX - this.def.darkFrom * W + 200) / 400, 0, 1);
+      rt.setAlpha(k);
+      if (k === 0) return;
+    }
     rt.setPosition(view.x - 100, view.y - 300);
     rt.clear();
     rt.fill(0x07040c, 0.94);
@@ -400,9 +410,12 @@ export class HauntSystem {
     const flick = Math.sin(time / 90) * 4 + Math.sin(time / 37) * 2;
     // A tocha do Goblin da Tocha ilumina bem mais longe; durante uma conversa, o Xamã também
     // fica visível (a cena abre um círculo maior em volta da caveira).
-    const torch = (p.def.base ?? p.def.id) === 'torchgob';
+    // No coop cada um tem a sua luz, e a tocha vale para quem estiver com ela.
     const talk = (this.host.scene as unknown as { cutscene?: boolean }).cutscene;
-    if (p.alive || p.reviving) hole(p.x, p.feet - 50, (talk ? 360 : torch ? 300 : PLAYER_LIGHT) + flick);
+    for (const p of ps) {
+      const torch = (p.def.base ?? p.def.id) === 'torchgob';
+      if (p.alive || p.reviving) hole(p.x, p.feet - 50, (talk ? 360 : torch ? TORCH_LIGHT : PLAYER_LIGHT) + flick);
+    }
     for (const c of this.candles) {
       if (c.lit) hole(c.x, c.y - 50, (c.big ? 260 : 180) + flick);
       // Tocha grande apagada: um brilho fraco que pulsa, para se distinguir das pequenas no escuro.
@@ -412,9 +425,14 @@ export class HauntSystem {
     // As placas têm luz própria (a regra precisa ser lida no escuro).
     for (const sg of this.host.level.signSpots) hole(sg.x, sg.y, 120);
     // Goblin com tocha ilumina em volta dele.
-    for (const l of this.host.lights?.() ?? []) hole(l.x, l.y, 100 + flick);
+    for (const l of this.host.lights?.() ?? []) hole(l.x, l.y, (l.r ?? 100) + flick);
     // Inimigos e tiros inimigos: halo pequeno (VIS-01), para não virarem vultos da cor do fundo.
-    for (const g of foeGlows(p.x, this.foes(), this.foeShots())) hole(g.x, g.y, g.r);
+    // No coop, perto de qualquer um dos dois (cada inimigo ganha um halo só).
+    const foes = this.foes();
+    ps.forEach((p, i) => {
+      const mine = foes.filter((e) => !ps.slice(0, i).some((q) => Math.abs(e.x - q.x) < FOE_GLOW_RANGE));
+      for (const g of foeGlows(p.x, mine, i ? [] : this.foeShots())) hole(g.x, g.y, g.r);
+    });
     this.updateBigCount();
   }
 

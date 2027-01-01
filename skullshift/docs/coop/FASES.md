@@ -2,7 +2,7 @@
 
 Documento do `coop-level-designer` (dezembro de 2026). Os dados estão em `src/game/coopLevels.ts`
 (`COOP_LEVELS`, `COOP_LEVEL_META`, `COOP_BOSS`, `COOP_BOSS_ARENA`), no mesmo formato `LevelDef` de `level.ts`,
-com ids `coop_1`, `coop_2`, `coop_3`, `coop_boss`. O arquivo ainda não é importado por ninguém.
+com ids `coop_1`, `coop_2`, `coop_3`, `coop_4`, `coop_boss` (a `coop_4` entrou na v1.4, §4b). O arquivo ainda não é importado por ninguém.
 Segue `GDD-COOP.md` (pilares C1–C5) e `MECANICAS.md` (números). As falas estão em `src/data/coop.ts` (`COOP_BEATS`,
 cenários 0–3), e cada fase põe o lugar certo embaixo de cada fala.
 
@@ -46,7 +46,7 @@ topo do arco = **256–262 px** (2º pulo cedo: 183–235); pulo duplo solo ~199
 - **Fonte de forma contra trava** (`formSources`): se a forma sumir do jogo (ninguém nela, nenhum item dela no chão,
   nenhum passe no ar), o item reaparece no ponto marcado depois de 180 f. Nunca aparece no começo: não dispensa o
   passe, só impede a trava.
-- Fases 1–3 são quebra-cabeças (`puzzle`): terminam na porta com a chave; os três presentes ficam em lugares que
+- Fases 1–4 são quebra-cabeças (`puzzle`): terminam na porta com a chave; os três presentes ficam em lugares que
   **só a dupla alcança** (degrau). O chefe é luta, sem porta.
 - Cada fase termina (ketsu) ou tem no meio uma **porta da dupla**: portão alto com placa dos dois lados. Um sozinho
   não passa nunca (a placa só segura enquanto alguém pisa), o que garante "robô sozinho não conclui" (C1).
@@ -78,6 +78,7 @@ trás tem a alternativa lenta.
 | Ki | `coop_1` A Toca da Fronteira | apresenta passe, degrau, reanimar, porta da dupla |
 | Shō | `coop_2` O Vau da Maré | desenvolve: segurar o portão, caixote na maré, passe sobre a água |
 | Ten | `coop_3` A Mata das Teias | torce: passe em série sob pressão; quem vai na frente tem de **voltar** |
+| Ten (segunda volta) | `coop_4` A Fenda sem Lua | torce o passe com formas novas: asas sobre o abismo e luz no escuro |
 | Ketsu | `coop_boss` O Troll do Vau | conclui: tudo vira papel de dupla contra um chefe que diz "só passa um" |
 
 Dentro de cada fase, o mesmo padrão: ki (cenário 0, seguro) → shō (1–2) → ten (3, ou 2 na mata) → ketsu (4).
@@ -143,6 +144,41 @@ Referência 160 s, teto 320 s.
 | 4 | Ketsu | Porta da dupla: portão h5 no tile 12; placa rápida no 10 sob um casulo que balança, segura no 4, outra no 14. Presente 3 sobre o galho h3,5 dos tiles 2–3 (longe do portão). | **Botão duplo** | Placa no tile 4 (+3–6 s) | — |
 
 A visão (cenário 3) não tem perigo de propósito: a dupla anda devagar pelas teias e olha para o horizonte.
+
+## 4b. `coop_4` — A Fenda sem Lua (v1.4, FOR5-10)
+
+`tiles_mine`, tema caverna. Uma fenda com restos de mina velha de goblin entre a Mata das Teias e o Vau Fundo. Ensina: **asas
+sobre o abismo** (quem voa pousa e devolve a forma) e **tocha no escuro** (a luz troca de mão). Torce: a grade separa a
+dupla, mas a luz passa. Paga a "tocha só minha" do Pico (`coop_2` e capítulo da `coop_3`). Referência 160 s, teto 320 s.
+
+Liberação: `coop_3` libera a `coop_4` **e** o troll (quem já tinha o troll aberto não o perde); PRÓXIMA FASE segue a
+ordem dos ids (`coop_3` → `coop_4` → `coop_boss`). Saves antigos valem sem mudança.
+
+| Cen. | Tempo | O que tem | Ponto de dupla | Alternativa lenta |
+|---|---|---|---|---|
+| 0 | Ki | Morcego no tile 10, vão de 4 tiles que também se pula. Presente 1 sobre o galho h3,5. | — | — |
+| 1 | Shō | **Abismo de 10 tiles** (5–14). Morcego no tile 4. Presente 2 no ar (tile 10, h4,5), só para quem voa. | **Passe obrigatório**: um voa, pousa e joga as asas de volta. Passar no ar derruba quem passa: a placa e a fala avisam antes. | Alavanca do lado de lá (tile 18) acende três pedras azuis (7, 10 e 13; vãos de 2 tiles). Asas perdidas voltam no tile 2. |
+| 2 | Shō | Começa o **escuro**. Goblin da tocha no tile 9 (a mais de 520 px da divisa: mais perto, ele ia atrás de quem ainda estava no cenário 1). Vãos em 11–12 e 15–16. Presente 3 sobre o galho h3,5 do tile 13. | **Luz**: quem tem a tocha ilumina 300 px, o outro atravessa e recebe a tocha. | Cada um vê 140 px em volta; tochas de parede (6, 13, 18) acendem ao encostar. |
+| 3 | Ten | Portão h5 no tile 10; placas 8 (rápida), 3 (lenta) e 16 (do outro lado, depois do vão 13–14). Aranha saltadora no 18. | **Segura a porta + luz**: quem segura a placa joga a tocha pela grade. | Placa do tile 3 e tochas de parede (1, 12, 17), sem passe. |
+| 4 | Ketsu | Tocha e asas no chão (2 e 3). Chave num pilar no meio do abismo (tile 8). Outro lado em **h3,5** (12–19), portão h5 no 15, placas 13 e 16, porta 18. | **Os dois passes**: a tocha mostra a chave, as asas a levam ao alto e voltam. Depois, **porta da dupla**. | Tocha de parede no tile 4; asas perdidas voltam nos tiles 3 e 14. |
+
+- O passe da luz (cen. 2 e 3) **não é obrigatório pela regra**: o escuro só esconde, e quem for devagar passa sem ele. O
+  passe obrigatório da fase é o das asas.
+- O escuro usa o `haunt` das cavernas da história só com `dark`, `darkFrom: 2`, `torches` e `candles`: é desenho, não
+  entra na regra nem no resumo do online. Não usar `doors`, `levers`, `ghostFloors` nem `crumbles` no coop.
+- Há **uma só alavanca** na fase: a cor dos blocos é da fase inteira, e uma segunda desfaria a primeira.
+- O morcego perde a forma no portão fechado em qualquer altura (`gateDrop`), senão um sozinho passaria a porta.
+
+Medidas (`scripts/coop/volta6-fase4.cjs`, física real, dois robôs, uma volta de cada):
+
+| Medida | Resultado |
+|---|---|
+| Fase completa, Pico voa primeiro / Bolota voa primeiro | 53 s / 54 s de jogo, 4 passes, nenhuma queda |
+| Alternativa lenta (cen. 1–3 sem nenhum passe) | 46 s, 1 passe (o das asas no cen. 4) |
+| Pique + pulo duplo sobre o abismo de 640 px | 460 px (Pico), 483 px (Bolota): não passa |
+| Do pilar ao alto (224 px), sozinho | sobe 190 px: não passa. Com h3 (192 px) o pique passava raspando |
+| Morcego sozinho por cima do portão do fim | perde a forma e não passa |
+| Presentes 1, 2 e 3 | os três se pegam voando de morcego |
 
 ## 5. `coop_boss` — O Troll do Vau (arena da v1)
 

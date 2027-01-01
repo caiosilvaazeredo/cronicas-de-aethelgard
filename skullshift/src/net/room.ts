@@ -6,9 +6,12 @@ import type { SignalStore } from './store';
  * A sala guarda só o necessário para os dois se acharem: quem criou, quem entrou, a semente da
  * partida, a versão do jogo e as mensagens de sinalização da conexão direta (WebRTC).
  *
- *   rooms/<CODE> = { host, guest?, seed, version, at }
+ *   rooms/<CODE>/info = { host, guest?, seed, version, at }
  *   rooms/<CODE>/sig/host  → mensagens de quem criou para quem entrou
  *   rooms/<CODE>/sig/guest → mensagens de quem entrou para quem criou
+ *
+ * 'info' e 'sig' são separados por causa das regras (firebase/database.rules.json): quem tem o código lê a 'info',
+ * mas a sinalização leva endereços de internet e só os dois da sala a leem.
  */
 
 /** Sem 0/O, 1/I/L (confundem quando ditas ou digitadas). */
@@ -27,8 +30,12 @@ interface RoomRecord {
   guest?: string;
   seed: number;
   version: string;
-  at: number;
+  at: unknown;
 }
+
+/** Sala mais velha que isto é sobra (o navegador de quem criou morreu): qualquer um pode apagar e ninguém entra. */
+export const ROOM_TTL_MS = 12 * 3600 * 1000;
+const expired = (r: RoomRecord): boolean => typeof r.at === 'number' && r.at < Date.now() - ROOM_TTL_MS;
 
 export interface SignalChannel {
   send(msg: unknown): Promise<void>;
@@ -61,12 +68,57 @@ export function normalizeCode(input: string): string {
 }
 
 const path = (code: string) => `rooms/${code}`;
+const infoPath = (code: string) => `${path(code)}/info`;
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
-function channel(store: SignalStore, code: string, me: 'host' | 'guest'): SignalChannel {
+/** Quantas vezes uma mensagem da sinalização tenta de novo (a sala pode sumir por instantes quando a internet oscila). */
+const SEND_TRIES = 8;
+
+/** As mensagens vão como texto JSON (a regra do banco limita o tamanho de cada uma). */
+function channel(store: SignalStore, code: string, me: 'host' | 'guest', open: () => boolean): SignalChannel {
   const other = me === 'host' ? 'guest' : 'host';
+  const push = (text: string) => store.push(`${path(code)}/sig/${me}`, text);
+  // Depois de uma recusa, as seguintes esperam a vez: a oferta tem de chegar antes dos candidatos dela.
+  let held: Promise<void> | null = null;
+  const retry = async (text: string, before: Promise<void> | null) => {
+    await before?.catch(() => {});
+    for (let i = 0; ; i++) {
+      if (!open()) return;
+      try {
+        return await push(text);
+      } catch (e) {
+        if (i + 1 >= SEND_TRIES) throw e;
+        await wait(250 * (i + 1));
+      }
+    }
+  };
   return {
-    send: (msg) => store.push(`${path(code)}/sig/${me}`, msg),
-    onMessage: (cb) => store.onAdded(`${path(code)}/sig/${other}`, cb),
+    send: async (msg) => {
+      const text = JSON.stringify(msg);
+      if (!held)
+        try {
+          return await push(text);
+        } catch {
+          /* recusada: entra na fila abaixo */
+        }
+      const mine = retry(text, held);
+      held = mine;
+      try {
+        await mine;
+      } finally {
+        if (held === mine) held = null;
+      }
+    },
+    onMessage: (cb) =>
+      store.onAdded(`${path(code)}/sig/${other}`, (v) => {
+        let msg: unknown;
+        try {
+          msg = JSON.parse(String(v));
+        } catch {
+          return; // mensagem estragada: ignora
+        }
+        cb(msg);
+      }),
   };
 }
 
@@ -74,10 +126,58 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
   const r = o.rng ?? new SeededRng((Date.now() ^ Math.floor(Math.random() * 4294967296)) >>> 0);
   for (let tries = 0; tries < 20; tries++) {
     const code = makeCode(r);
-    const rec: RoomRecord = { host: store.uid, seed: Math.floor(r.next() * 4294967296) >>> 0, version: o.version, at: Date.now() };
-    const res = await store.transact<RoomRecord>(path(code), (cur) => (cur ? undefined : rec));
-    if (!res.committed) continue;
-    store.removeOnDisconnect(path(code));
+    const rec: RoomRecord = { host: store.uid, seed: Math.floor(r.next() * 4294967296) >>> 0, version: o.version, at: store.stamp() };
+    const res = await store
+      .transact<RoomRecord>(infoPath(code), (cur) => (cur ? undefined : rec))
+      .catch((e) => {
+        // O banco demorou e a sala ainda pode nascer depois: não deixa sobra.
+        void store.remove(path(code)).catch(() => {});
+        throw e;
+      });
+    if (!res.committed) {
+      if (res.value && expired(res.value)) void store.remove(path(code)).catch(() => {});
+      continue;
+    }
+    let closed = false;
+    let disarm = () => {};
+    const arm = async () => {
+      disarm();
+      const off = await store.removeOnDisconnect(path(code));
+      if (closed) off();
+      else disarm = off;
+    };
+    try {
+      await arm();
+    } catch (e) {
+      void store.remove(path(code)).catch(() => {});
+      throw e;
+    }
+    // A internet de quem criou oscilou (wi-fi → 4G, celular bloqueado): o servidor apaga a sala (removeOnDisconnect),
+    // mas este jogo voltou. Refaz a sala igual, com o mesmo amigo: o código continua valendo e a partida ainda tem
+    // por onde combinar o caminho novo (V4).
+    let guest: string | undefined;
+    let healing = false;
+    const heal = async () => {
+      if (healing) return;
+      healing = true;
+      for (let i = 0; i < 10 && !closed; i++) {
+        try {
+          const back: RoomRecord = { ...rec, at: store.stamp(), ...(guest ? { guest } : {}) };
+          const r2 = await store.transact<RoomRecord>(infoPath(code), (cur) => (cur ? undefined : back));
+          if (closed) void store.remove(path(code)).catch(() => {});
+          else if (r2.value?.host === store.uid) await arm();
+          break;
+        } catch {
+          await wait(500 * (i + 1));
+        }
+      }
+      healing = false;
+    };
+    const offInfo = store.onValue<RoomRecord>(infoPath(code), (v) => {
+      if (closed) return;
+      if (v) guest = v.guest;
+      else void heal();
+    });
     const waits: Array<{ off: () => void; fail: (e: Error) => void }> = [];
     let stopped = false;
     const stopAll = () => {
@@ -91,10 +191,14 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
       code,
       seed: rec.seed,
       seat: 0,
-      signal: channel(store, code, 'host'),
-      close: () => {
+      signal: channel(store, code, 'host', () => !closed),
+      close: async () => {
         stopAll();
-        return store.remove(path(code));
+        if (closed) return;
+        closed = true;
+        offInfo();
+        disarm();
+        await store.remove(path(code)).catch(() => {});
       },
       stop: stopAll,
       waitGuest: () =>
@@ -102,7 +206,7 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
           if (stopped) return reject(new RoomError('cancelled'));
           const w = { off: () => {}, fail: reject };
           waits.push(w);
-          w.off = store.onValue<string>(`${path(code)}/guest`, (g) => {
+          w.off = store.onValue<string>(`${infoPath(code)}/guest`, (g) => {
             if (!g) return;
             w.off();
             waits.splice(waits.indexOf(w), 1);
@@ -116,20 +220,34 @@ export async function createRoom(store: SignalStore, o: { version: string; rng?:
 
 export async function joinRoom(store: SignalStore, rawCode: string, o: { version: string }): Promise<Room> {
   const code = normalizeCode(rawCode);
-  let why: RoomErrorKind | null = null;
-  const res = await store.transact<RoomRecord>(path(code), (cur) => {
-    why = null;
-    if (!cur) return (why = 'not-found'), undefined;
-    if (cur.version !== o.version) return (why = 'version'), undefined;
-    if (cur.guest && cur.guest !== store.uid) return (why = 'full'), undefined;
-    return { ...cur, guest: store.uid };
-  });
-  if (!res.committed || !res.value) throw new RoomError(why ?? 'not-found');
+  if (code.length !== CODE_LEN) throw new RoomError('not-found');
+  // Lê primeiro e só depois ocupa o lugar: escrever numa sala que não existe é recusado pelas regras, e a recusa
+  // parecia falta de internet em vez de "sala não encontrada".
+  const room = await store.get<RoomRecord>(infoPath(code));
+  if (!room) throw new RoomError('not-found');
+  if (expired(room)) {
+    void store.remove(path(code)).catch(() => {});
+    throw new RoomError('not-found');
+  }
+  if (room.version !== o.version) throw new RoomError('version');
+  const seat = `${infoPath(code)}/guest`;
+  const res = await store
+    .transact<string>(seat, (cur) => (cur && cur !== store.uid ? undefined : store.uid))
+    .catch((e: unknown) => {
+      // A sala fechou neste meio-tempo.
+      throw e instanceof Error && e.message === 'refused' ? new RoomError('not-found') : e;
+    });
+  if (!res.committed) throw new RoomError('full');
+  let closed = false;
   return {
     code,
-    seed: res.value.seed,
+    seed: room.seed,
     seat: 1,
-    signal: channel(store, code, 'guest'),
-    close: () => store.remove(`${path(code)}/guest`),
+    signal: channel(store, code, 'guest', () => !closed),
+    close: async () => {
+      if (closed) return;
+      closed = true;
+      await store.remove(seat).catch(() => {});
+    },
   };
 }

@@ -198,7 +198,7 @@ describe('selo do código (OR2-01)', () => {
     const { LEVELS } = await import('../game/level');
     await import('../game/coopslot');
     const defs = (LEVELS as unknown as Array<Record<string, unknown>>).filter((x) => !x.dungeon);
-    expect(defs.length).toBe(130);
+    expect(defs.length).toBe(131);
     const big: string[] = [];
     for (const x of defs) {
       const n = (await encodeLevel(String(x.id), editableOf(x))).length;

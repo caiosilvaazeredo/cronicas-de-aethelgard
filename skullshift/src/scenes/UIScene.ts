@@ -762,7 +762,7 @@ export class UIScene extends Phaser.Scene {
       // MP R3 V3: o nome do amigo, há quanto tempo ele saiu da tela e se ainda está carregando a fase.
       // Por quadro só monta a chave; o texto só é refeito quando ela muda (no máximo 1 vez por segundo).
       const away = !!online?.peerAway && !online.unstable;
-      const loading = !away && (net?.lock.peerFrame ?? 0) < 0;
+      const loading = !away && !!net?.peerLoading;
       const secs = away ? Math.floor((net?.waitingMs ?? 0) / 1000) : 0;
       const key = `${stage}|${online?.unstable ? 'u' : away ? 'a' : loading ? 'l' : ''}|${secs}`;
       if (key !== this.waitSay) {
@@ -1533,14 +1533,15 @@ export class UIScene extends Phaser.Scene {
           };
           menu = () => leaveOnline(g);
           // O amigo saiu depois do fim: o resultado fica, só a revanche some.
-          online.onPeerLeft(() => againBtn?.active && againBtn.setVisible(false));
+          this.events.once('shutdown', online.onPeerLeft(() => againBtn?.active && againBtn.setVisible(false)));
         }
         againBtn = hotkey(this, pillButton(this, side ? W / 2 - (split ? 106 * sc : 170) : W / 2, by, online ? 'REVANCHE' : next && g.worldHasNext ? 'PRÓXIMA FASE' : next ? 'CONTINUAR' : mid ? 'PRÓXIMA RODADA' : 'JOGAR DE NOVO', again, 280, 0xffe066), next ? 'ENTER' : 'R', PAD.A, again, { padOnly: !online })
           .setScale(sc)
           .setDepth(DEPTH.hud + 4);
         if (online?.peerLeft) againBtn.setVisible(false);
         // MP R3 V6: o amigo pediu a revanche antes.
-        online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', onlinePeerName())))));
+        const offWants = online?.onPeerRematch(() => againBtn?.active && !online.peerLeft && againBtn.list.forEach((o) => o instanceof Phaser.GameObjects.Text && o.setText(say(trf('✔ {0} quer!', onlinePeerName())))));
+        if (offWants) this.events.once('shutdown', offWants);
         // Versus: rever os últimos segundos, com câmera lenta no lance decisivo.
         if (replay) {
           const rx = side && !split ? W - 150 : W / 2;

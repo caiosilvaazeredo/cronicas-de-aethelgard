@@ -52,6 +52,27 @@ describe('saída do online volta ao lugar certo (V2)', () => {
   });
 });
 
+describe('ouvintes da sala (TEC-12)', () => {
+  it('os do bindOnline atravessam 10 partidas sem repetir, e a saída do amigo ainda fecha a sala', async () => {
+    const { versusLevels } = await import('../game/level');
+    let receive: (d: string) => void = () => {};
+    const m = new OnlineMatch({ ...link(), onMessage: (cb) => void (receive = cb) }, 0, '', { pingEveryMs: 0 });
+    const s = fakeScene();
+    const game = { scene: { getScenes: () => [{ ...s, sys: { settings: { key: 'game' } } }] } };
+    let closed = 0;
+    bindOnline(game as never, m, { close: async () => void closed++ });
+    const before = { ...m.listeners };
+    // Peer antigo (sem protocolo no 'hello'): cada start começa na hora.
+    for (let k = 0; k < 10; k++) m.start(versusLevels()[0], 4);
+    expect(s.started.map((x) => x.key)).toEqual(Array(10).fill('loading'));
+    expect(m.listeners).toEqual({ ...before, session: 1, game: 1 });
+    expect(closed).toBe(0);
+    receive('{"t":"bye"}');
+    receive('{"t":"bye"}');
+    expect(closed).toBe(1);
+  });
+});
+
 describe('nome do amigo (MPJ3-01)', () => {
   it('o padrão vira "Jogador N" do lugar dele; nome escolhido fica', async () => {
     const { onlinePeerName } = await import('./online');

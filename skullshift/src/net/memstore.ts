@@ -5,6 +5,7 @@ export class MemoryStore {
   private root: Record<string, unknown> = {};
   private added = new Map<string, Set<(v: unknown) => void>>();
   private watchers = new Map<string, Set<(v: unknown) => void>>();
+  private owned = new Map<string, Array<() => void>>();
   private onDisc = new Map<string, string[]>();
   private seq = 0;
 
@@ -39,15 +40,21 @@ export class MemoryStore {
         const set = this.watchers.get(path) ?? new Set();
         set.add(w);
         this.watchers.set(path, set);
+        this.owned.set(uid, [...(this.owned.get(uid) ?? []), () => set.delete(w)]);
         return () => set.delete(w);
       },
       remove: async (path) => this.write(path, null),
-      removeOnDisconnect: (path) => this.onDisc.set(uid, [...(this.onDisc.get(uid) ?? []), path]),
+      removeOnDisconnect: async (path) => {
+        this.onDisc.set(uid, [...(this.onDisc.get(uid) ?? []), path]);
+        return () => void this.onDisc.set(uid, (this.onDisc.get(uid) ?? []).filter((p) => p !== path));
+      },
+      stamp: () => Date.now(),
     };
   }
 
-  /** Simula a queda de um jogador. */
-  disconnect(uid: string): void {
+  /** Simula a queda de um jogador: o servidor apaga o que ele armou. Sem 'back', ele não volta (para de ouvir). */
+  disconnect(uid: string, back = false): void {
+    if (!back) for (const off of this.owned.get(uid)?.splice(0) ?? []) off();
     for (const p of this.onDisc.get(uid) ?? []) this.write(p, null);
     this.onDisc.delete(uid);
   }

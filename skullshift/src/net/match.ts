@@ -1,5 +1,5 @@
 import type { Link } from './peer';
-import type { NetMatch, Transport } from './session';
+import { listen, type NetMatch, type Off, type Transport } from './session';
 import { STEP_MS } from './stepper';
 import { cleanName } from '../game/names';
 import { COOP_LEVEL_IDS, type CoopLevelId } from '../data/coop';
@@ -30,9 +30,10 @@ type Ctrl =
 /**
  * Versão do protocolo de controle (vai no 'hello'). 2: quem entra confirma o 'start' ('go', ou 'nope' se a fase
  * estiver diferente) e quem criou só começa depois da confirmação. Sem o campo (peer antigo), quem criou
- * começa na hora, como antes.
+ * começa na hora, como antes. 3: coop v1.3. 4: as regras do coop mudaram de novo
+ * (as mensagens de controle são as mesmas do 3).
  */
-export const PROTO = 3;
+export const PROTO = 4;
 
 /**
  * Aviso (sala e fim do coop) quando a fase escolhida não é igual nos dois aparelhos (V6). Passa por tr() na tela. Sem
@@ -238,7 +239,10 @@ export class OnlineMatch {
   private roomCbs: Array<(c: RoomChoice) => void> = [];
   /** Anfitrião: a última escolha mandada (reenviada quando o convidado se apresenta). Convidado: a última recebida. */
   private room: RoomChoice | null = null;
+  /** Saída do amigo: os da sala inteira (bindOnline, OnlineScene) e os das telas, que se desligam sozinhas. */
   private leftCbs: Array<() => void> = [];
+  /** Saída do amigo: o da sessão desta partida (uma por vez, como `gameSubs`). */
+  private sessionLeftCbs: Array<() => void> = [];
   private helloCbs: Array<() => void> = [];
   private gameSubs: Array<(d: string) => void> = [];
   private pings = new Map<number, { t0: number; done: (ms: number | null) => void }>();
@@ -323,7 +327,7 @@ export class OnlineMatch {
         this.peerName = sanePeerName(m.name);
         this.peerProto = typeof m.v === 'number' && Number.isInteger(m.v) && m.v > 0 ? m.v : 0;
         this.peerCoopDone = saneCoopDone(m.coopDone);
-        this.helloCbs.forEach((c) => c());
+        this.helloCbs.slice().forEach((c) => c());
         // O convidado acabou de entrar: recebe a escolha atual da sala.
         if (this.seat === 0 && this.room && this.phase === 'lobby') this.sendRoomMsg(this.room);
         break;
@@ -397,17 +401,17 @@ export class OnlineMatch {
       case 'done':
         if (typeof m.f !== 'number' || !Number.isInteger(m.f) || m.f < 0 || this.peerDoneFrame !== undefined) break;
         this.peerDoneFrame = m.f;
-        this.doneCbs.forEach((c) => c(m.f));
+        this.doneCbs.slice().forEach((c) => c(m.f));
         break;
       case 'desync':
         if (this.gotDesync || typeof m.f !== 'number' || !Number.isInteger(m.f) || m.f < 0 || typeof m.d !== 'string' || m.d.length > DESYNC_MSG) break;
         this.gotDesync = true;
-        this.desyncSubs.forEach((c) => c(m.f, m.d));
+        this.desyncSubs.slice().forEach((c) => c(m.f, m.d));
         break;
       case 'again':
         if (!this.peerWantsRematch) {
           this.peerWantsRematch = true;
-          this.rematchCbs.forEach((c) => c());
+          this.rematchCbs.slice().forEach((c) => c());
         }
         this.maybeRematch();
         break;
@@ -423,10 +427,13 @@ export class OnlineMatch {
     }
   }
 
-  onHello(cb: () => void): void {
+  // Todo on* devolve como desligar (TEC-12): a sala vive várias partidas, e a cena que ouviu tem de sair da lista.
+
+  onHello(cb: () => void): Off {
     // Vale o hello, não o nome: quem usa o nome padrão manda nome vazio (MPV3-01).
-    if (this.gotHello) cb();
-    else this.helloCbs.push(cb);
+    if (!this.gotHello) return listen(this.helloCbs, cb);
+    cb();
+    return () => {};
   }
 
   /**
@@ -458,9 +465,10 @@ export class OnlineMatch {
   }
 
   /** O amigo pediu revanche (ou a PRÓXIMA FASE) antes deste jogo (V6: "✔ {nome} quer!"). Se já pediu, `cb` roda na hora. */
-  onPeerRematch(cb: () => void): void {
-    this.rematchCbs.push(cb);
+  onPeerRematch(cb: () => void): Off {
+    const off = listen(this.rematchCbs, cb);
     if (this.peerWantsRematch) cb();
+    return off;
   }
 
   /** A escolha da sala como o 'start' a descreveria (para assinatura e edição local). */
@@ -501,7 +509,7 @@ export class OnlineMatch {
     this.roomKey = key;
     this.roomN++;
     this.room = c;
-    this.roomCbs.forEach((cb) => cb(c));
+    this.roomCbs.slice().forEach((cb) => cb(c));
     if (typeof m.sig === 'number') {
       const same = this.sameSig(m.sig, this.choiceStart(c));
       if (!same && this.nopedSig !== m.sig) {
@@ -525,12 +533,12 @@ export class OnlineMatch {
     if (!on) this.mismatchEdit = null;
     if (this.mismatch === on) return;
     this.mismatch = on;
-    this.mismatchCbs.forEach((c) => c(on));
+    this.mismatchCbs.slice().forEach((c) => c(on));
   }
 
   /** A fase ficou diferente nos dois aparelhos (true) ou voltou a bater (false). */
-  onMismatch(cb: (on: boolean) => void): void {
-    this.mismatchCbs.push(cb);
+  onMismatch(cb: (on: boolean) => void): Off {
+    return listen(this.mismatchCbs, cb);
   }
 
   /**
@@ -574,13 +582,14 @@ export class OnlineMatch {
   }
 
   /** Convidado: a escolha da sala mudou (já validada). Se uma já chegou, `cb` recebe essa na hora. */
-  onRoom(cb: (c: RoomChoice) => void): void {
-    this.roomCbs.push(cb);
+  onRoom(cb: (c: RoomChoice) => void): Off {
+    const off = listen(this.roomCbs, cb);
     if (this.seat === 1 && this.room) cb(this.room);
+    return off;
   }
 
-  onStart(cb: (m: StartedMatch) => void): void {
-    this.startCbs.push(cb);
+  onStart(cb: (m: StartedMatch) => void): Off {
+    return listen(this.startCbs, cb);
   }
 
   /**
@@ -616,9 +625,10 @@ export class OnlineMatch {
   }
 
   /** O outro terminou a fase (quadro dele). Se já chegou, `cb` recebe na hora. */
-  onPeerDone(cb: (f: number) => void): void {
-    this.doneCbs.push(cb);
+  onPeerDone(cb: (f: number) => void): Off {
+    const off = listen(this.doneCbs, cb);
     if (this.peerDoneFrame !== undefined) cb(this.peerDoneFrame);
+    return off;
   }
 
   /** Divergência (V7): manda o próprio detalhe ao outro (uma vez por partida) e recebe o dele. */
@@ -638,11 +648,14 @@ export class OnlineMatch {
     this.nextLevel = undefined;
     this.myDoneFrame = undefined;
     this.peerDoneFrame = undefined;
+    // Só as listas desta partida: as outras têm ouvintes da sala inteira (bindOnline) e se desligam pelo Off.
     this.doneCbs = [];
+    this.desyncSubs = [];
+    this.sessionLeftCbs = [];
     this.gotDesync = false;
     this.lastLevel = m.level;
     this.lastDelay = m.delay;
-    this.startCbs.forEach((c) => c(m));
+    this.startCbs.slice().forEach((c) => c(m));
   }
 
   /** Por onde a sessão do jogo manda e recebe os pacotes (só os do jogo). */
@@ -651,12 +664,28 @@ export class OnlineMatch {
       send: (d) => this.link.send(d),
       // Uma sessão por vez: a da partida anterior para de ouvir.
       onMessage: (cb) => (this.gameSubs = [cb]),
-      onClose: (cb) => this.leftCbs.push(cb),
+      onClose: (cb) => void (this.sessionLeftCbs = [cb]),
     };
   }
 
-  onPeerLeft(cb: () => void): void {
-    this.leftCbs.push(cb);
+  onPeerLeft(cb: () => void): Off {
+    return listen(this.leftCbs, cb);
+  }
+
+  /** Quantos ouvintes cada lista guarda (para os testes de memória, TEC-12). */
+  get listeners(): Record<'hello' | 'start' | 'room' | 'mismatch' | 'done' | 'rematch' | 'left' | 'session' | 'desync' | 'game', number> {
+    return {
+      hello: this.helloCbs.length,
+      start: this.startCbs.length,
+      room: this.roomCbs.length,
+      mismatch: this.mismatchCbs.length,
+      done: this.doneCbs.length,
+      rematch: this.rematchCbs.length,
+      left: this.leftCbs.length,
+      session: this.sessionLeftCbs.length,
+      desync: this.desyncSubs.length,
+      game: this.gameSubs.length,
+    };
   }
 
   get peerLeft(): boolean {
@@ -689,6 +718,6 @@ export class OnlineMatch {
     this.gone = true;
     this.stopTimers();
     this.leftReason = why;
-    this.leftCbs.forEach((c) => c());
+    [...this.leftCbs, ...this.sessionLeftCbs].forEach((c) => c());
   }
 }

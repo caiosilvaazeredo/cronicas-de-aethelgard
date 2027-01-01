@@ -4,6 +4,12 @@ import {
   BAL,
   BALLOON_UP,
   CAM_GRACE,
+  COCOON_APART,
+  COCOON_AWAY,
+  COCOON_CUT_MIN,
+  COCOON_GRACE,
+  COCOON_HOLD,
+  COCOON_WARN,
   LIVES,
   PARRY,
   PARRY_GAP,
@@ -29,6 +35,7 @@ import {
   hashCoop,
   stepBossCoop,
   type BossView,
+  type CocoonView,
   type CoopEvent,
   type CoopInput,
   type CoopLevelView,
@@ -716,5 +723,110 @@ describe('coop: Troll do Vau', () => {
 describe('coop: utilidades', () => {
   it('center usa os pés e a altura da caixa', () => {
     expect(center(pico({ x: 10, feet: 100, bodyH: 40 }))).toEqual({ x: 10, y: 80 });
+  });
+});
+
+// ---------- casulo (coop_3 c2) ----------
+
+describe('casulo', () => {
+  const view = (o: Partial<CocoonView> = {}): CocoonView => ({ wallX: 832, top: 400, lit: false, lever: false, cut: [false, false], climb: [false, false], passClimb: false, away: [false, false], ...o });
+  const L = (o: Partial<CocoonView> = {}, l: Partial<CoopLevelView> = {}) => lvl({ cocoon: view(o), ...l });
+  /** Pico (P1) em cima do paredão, Bolota (P2) no fundo. */
+  const sep = (a: PvOpts = {}, b: PvOpts = {}): [CoopPlayerView, CoopPlayerView] => [pico({ x: 900, feet: 400, ...a }), bolota({ x: 300, feet: 624, ...b })];
+  const preso = () => {
+    const s = createCoopState('normal');
+    const ev = run(s, COCOON_APART + COCOON_WARN, () => sep(), () => L());
+    expect(kinds(ev)).toEqual(['cocoonWarn', 'cocoonHold']);
+    return s;
+  };
+  const why = (ev: CoopEvent[]) => find(ev, 'cocoonFree')?.why;
+
+  it('separou: avisa em COCOON_APART e prende COCOON_WARN depois', () => {
+    const s = createCoopState('normal');
+    expect(run(s, COCOON_APART - 1, () => sep(), () => L())).toEqual([]);
+    expect(kinds(run(s, 1, () => sep(), () => L()))).toEqual(['cocoonWarn']);
+    expect(run(s, COCOON_WARN - 1, () => sep(), () => L())).toEqual([]);
+    expect(run(s, 1, () => sep(), () => L())).toEqual([{ k: 'cocoonHold', who: 1, x: 300, floor: 624 }]);
+  });
+
+  it('solta pela alavanca, pelo golpe (depois do mínimo) e por um passe que chega ao preso', () => {
+    expect(why(coopStep(preso(), sep(), L({ lever: true, lit: true })))).toBe('lever');
+    const s = preso();
+    expect(run(s, COCOON_CUT_MIN - 1, () => sep(), () => L({ cut: [true, false] }))).toEqual([]);
+    expect(why(coopStep(s, sep(), L({ cut: [true, false] })))).toBe('cut');
+    const q = preso();
+    coopStep(q, sep({ x: 500, form: 'spider', input: { reserve: true } }), L());
+    expect(why(run(q, 80, () => sep({ x: 500 }), () => L()))).toBe('pass');
+  });
+
+  it('nunca trava: tempo, morte do parceiro, parceiro na borda de saída, cenário que mudou', () => {
+    const s = preso();
+    expect(run(s, COCOON_HOLD - 1, () => sep(), () => L())).toEqual([]);
+    expect(why(coopStep(s, sep(), L()))).toBe('time');
+    expect(why(coopStep(preso(), sep({ alive: false }), L({}, { died: [{ x: 900, y: 400 }, undefined] })))).toBe('mateDown');
+    const b = preso();
+    expect(run(b, COCOON_AWAY - 1, () => sep(), () => L({ away: [true, false] }))).toEqual([]);
+    expect(why(coopStep(b, sep(), L({ away: [true, false] })))).toBe('mateAway');
+    expect(why(coopStep(preso(), sep(), lvl()))).toBe('mateAway');
+  });
+
+  it('uma vez por tentativa; alavanca já golpeada: não cai', () => {
+    const s = preso();
+    coopStep(s, sep(), L({ lever: true }));
+    expect(run(s, 1000, () => sep(), () => L())).toEqual([]);
+    expect(run(createCoopState('normal'), 1000, () => sep(), () => L({ lit: true }))).toEqual([]);
+  });
+
+  it('aviso desiste se o parceiro desce, se quem ficou sobe ou se a aranha vai para ele, e pode voltar depois', () => {
+    for (const [v, c] of [
+      [sep({ x: 700, feet: 624 }), {}],
+      [sep({}, { x: 900, feet: 400 }), {}],
+      [sep(), { passClimb: true }],
+      [sep(), { climb: [false, true] as [boolean, boolean] }],
+    ] as Array<[[CoopPlayerView, CoopPlayerView], Partial<CocoonView>]>) {
+      const s = createCoopState('normal');
+      run(s, COCOON_APART + 10, () => sep(), () => L());
+      expect(s.cocoon.phase).toBe('warn');
+      expect(kinds(coopStep(s, v, L(c)))).toEqual(['cocoonCancel']);
+      expect(kinds(run(s, COCOON_APART + COCOON_WARN, () => sep(), () => L()))).toEqual(['cocoonWarn', 'cocoonHold']);
+    }
+  });
+
+  it('no ar (pulo, escada) não prende: espera o pé no chão', () => {
+    const s = createCoopState('normal');
+    run(s, COCOON_APART, () => sep(), () => L());
+    expect(run(s, COCOON_WARN + 30, () => sep({}, { grounded: false, feet: 560 }), () => L())).toEqual([]);
+    expect(kinds(coopStep(s, sep({}, { x: 340 }), L()))).toEqual(['cocoonHold']);
+    expect(s.cocoon.x).toBe(340);
+  });
+
+  it('caminho da aranha (C2): quem subiu com ela tem COCOON_GRACE para passar; passe perdido devolve o prazo', () => {
+    const s = createCoopState('normal');
+    const climb: [boolean, boolean] = [true, false];
+    expect(run(s, COCOON_GRACE - 1, () => sep({ form: 'spider' }), () => L({ climb }))).toEqual([]);
+    expect(kinds(coopStep(s, sep({ form: 'spider' }), L({ climb })))).toEqual(['cocoonWarn']);
+    const q = createCoopState('normal');
+    coopStep(q, sep({ form: 'spider', input: { reserve: true } }), L({ passClimb: true }));
+    const ev = run(q, 200, () => sep({}, { x: -900 }), () => L({ passClimb: !!q.pass }));
+    expect(kinds(ev)).toContain('passDrop');
+    expect(q.cocoon.phase).toBe('idle');
+    expect(kinds(run(q, COCOON_GRACE, () => sep(), () => L()))).toContain('cocoonWarn');
+  });
+
+  it('clone e hash: o casulo é copiado e entra no resumo; duas simulações iguais', () => {
+    const a = preso();
+    const b = cloneCoop(a);
+    expect(hashCoop(b)).toBe(hashCoop(a));
+    b.cocoon.left--;
+    expect(hashCoop(b)).not.toBe(hashCoop(a));
+    expect(a.cocoon.left).toBe(COCOON_HOLD);
+    const [x, y] = [createCoopState('normal'), createCoopState('normal')];
+    for (let f = 0; f < 1100; f++) {
+      const v = () => sep({}, { x: 300 + (f % 50) });
+      coopStep(x, v(), L());
+      coopStep(y, v(), L());
+      expect(hashCoop(y)).toBe(hashCoop(x));
+    }
+    expect(x.cocoon.phase).toBe('done');
   });
 });

@@ -30,15 +30,22 @@ import { SeededRng } from '../net/rng';
 import { hashValues } from '../net/hash';
 import {
   BAL,
+  COCOON_DROP,
+  COCOON_HOLD,
+  COCOON_INVULN,
+  COCOON_WARN,
   PERFECT_INVULN,
   PULL_F,
   REVIVE_INVULN,
   REVIVER_INVULN,
   THROW_INVULN,
+  cocooned,
   coopStep,
   createCoopState,
   hashCoop,
   suppressAttack,
+  type CocoonState,
+  type CocoonView,
   type CoopBase,
   type CoopDifficulty,
   type CoopEvent,
@@ -49,7 +56,7 @@ import {
   type CoopState,
   type Pi,
 } from './coop';
-import { COOP_BEATS, COOP_BOSS as BOSS_LINES, COOP_PASS, COOP_REVIVE, COOP_REVIVE_EARLY, COOP_REVIVE_LATE, COOP_WAIT, COOP_WIPE, type CoopBeat, type CoopLevelId, type CoopLine } from '../data/coop';
+import { COOP_BEATS, COOP_LEVEL_IDS, COOP_BOSS as BOSS_LINES, COOP_PASS, COOP_REVIVE, COOP_REVIVE_EARLY, COOP_REVIVE_LATE, COOP_WAIT, COOP_WIPE, type CoopBeat, type CoopBeatKind, type CoopBeatOn, type CoopLevelId, type CoopLine } from '../data/coop';
 import { COOP_BOSS as BOSS_SPOT, COOP_LEVEL_META, type CoopLevelMeta } from './coopLevels';
 import { CoopBoss, type BossAct, type BossPlayer } from './coopboss';
 import { markCoopDone } from './coopsave';
@@ -104,6 +111,9 @@ export const COOP_SFX: Record<string, Sfx> = {
   rock: 'hit',
   defeated: 'boom',
   jump: 'jump',
+  // Casulo: o fio range descendo e o baque ao fechar.
+  silk: 'attack',
+  cocoon: 'door',
 };
 /** Vinhetas que o host toca com `jingle`. */
 export const COOP_JINGLES = ['win', 'lose'] as const;
@@ -118,8 +128,33 @@ export const COOP_BASES: readonly [CoopBase, CoopBase] = ['pico', 'bolota'];
  */
 export const COOP_KIT_DROP: ReadonlySet<string> = new Set(['pickaxe', 'flip']);
 const other = (p: Pi): Pi => (p === 0 ? 1 : 0);
+/** "Goblin volta, lembra?" só vale nas fases depois do casulo (coop_3): coop_4 e o troll. */
+export const reviveLate = (id: CoopLevelId): boolean => COOP_LEVEL_IDS.indexOf(id) > COOP_LEVEL_IDS.indexOf('coop_3');
 /** Distância entre os dois que conta como "se separaram" para o gatilho 'split' das falas (6 tiles). */
 export const COOP_SPLIT_PX = 6 * TILE;
+/**
+ * Casulo (MECANICAS §7.1): cenário, 1º tile e altura do paredão, e a alavanca que o abre (a mesma do puzzle).
+ * As medidas são as da LevelDef em coopLevels.ts.
+ */
+export const COOP_COCOON: Partial<Record<CoopLevelId, { screen: number; wall: [tile: number, h: number]; lever: [tile: number, h: number] }>> = {
+  coop_3: { screen: 2, wall: [13, 3.5], lever: [9, 4] },
+};
+/** Caixa do casulo no chão (golpe e tiro do parceiro; alta, para o arco da bolota não passar por cima). */
+export const COCOON_BOX = { half: 28, h: 100 };
+/** Passos no ar da fala de quem o casulo vai prender ("Vai na frente, eu..."). */
+const HELD_LINE_F = 170;
+/**
+ * Põe o lutador em (x, y do sprite). `Body.reset` mede o corpo pelo canto do sprite girado: no meio da cambalhota
+ * os pés saíam até 142 px abaixo do chão e o teste de água matava. Refaz a medida logo em seguida.
+ */
+function place(f: CoopFighter, x: number, y: number): void {
+  f.body.reset(x, y);
+  f.body.updateFromGameObject?.();
+  // O fim do quadro soma (position - prevFrame) ao sprite: sem igualar, o erro do reset iria para ele.
+  const { position, prevFrame, autoFrame } = f.body;
+  if (!position) return;
+  for (const p of [prevFrame, autoFrame]) if (p) ((p.x = position.x), (p.y = position.y));
+}
 /** O kit da dupla a partir da lista de habilidades da história (igual nos dois aparelhos). */
 export const coopKit = (all: readonly string[]): string[] => all.filter((id) => !COOP_KIT_DROP.has(id));
 
@@ -150,6 +185,11 @@ export interface CoopFighter {
     velocity: { x: number; y: number };
     setVelocityY(v: number): unknown;
     reset(x: number, y: number): unknown;
+    /** Refaz a posição do corpo pelo sprite, sem contar o giro (o Body do Phaser tem). */
+    updateFromGameObject?(): void;
+    position?: { x: number; y: number };
+    prevFrame?: { x: number; y: number };
+    autoFrame?: { x: number; y: number };
   };
   onHurt?: (f: never) => void;
   protect(ms: number): void;
@@ -170,6 +210,9 @@ export interface CoopFx {
   balloon?(owner: Pi, x: number, y: number, frac: number, revive: number): void;
   balloonEnd?(owner: Pi, how: 'revive' | 'pop' | 'wipe'): void;
   puff?(x: number, y: number): void;
+  /** Casulo no aviso ou fechado (a cada passo) e quando some: 'free' = abriu, 'cancel' = voltou a subir. */
+  cocoon?(c: CocoonState): void;
+  cocoonEnd?(how: 'free' | 'cancel'): void;
   /** Reanimou: o elo brilha entre os dois jogadores. */
   link?(x: number, y: number): void;
 }
@@ -194,6 +237,10 @@ export interface CoopHost {
   dryAt?(x: number): boolean;
   /** Portões da dupla FECHADOS agora (retângulos do mundo). A forma que escala cai ao encostar (FASES §6.8). */
   closedGates?(): ReadonlyArray<{ x1: number; x2: number; top: number; bottom: number }>;
+  /** Cor ativa da alavanca da fase ('red' no começo, 'blue' depois do golpe). Só no cenário do casulo. */
+  lever?(): string | undefined;
+  /** Um tiro do jogador `pi` está na caixa? Gasta o tiro. */
+  shotIn?(pi: Pi, box: HitBox): boolean;
   /** Chão/parede sólido (o osso em voo cai ao encostar). */
   solidAt(x: number, y: number): boolean;
   /** Pés abaixo disto = água/queda (com a maré). */
@@ -303,7 +350,9 @@ export class CoopDirector {
    * Gatilhos das falas no cenário atual (C1/C5): quem pegou o 1º passe e quem foi na frente na 1ª separação.
    * Só apresentação (fora do hash): sai dos eventos e posições da regra, iguais nos dois aparelhos.
    */
-  private beatOn: { screen: number; pass?: Pi } = { screen: -1 };
+  private beatOn: { screen: number; pass?: Pi; lift?: Pi; freed?: Pi } = { screen: -1 };
+  /** Alavanca no passo anterior (muda = alguém golpeou). Sai do estado do puzzle, que já entra no resumo. */
+  private leverWas?: string;
   private bossLines: CoopLine[] = [];
   private bossStarted = false;
   private overF = 0;
@@ -405,6 +454,11 @@ export class CoopDirector {
     return suppressAttack(this.state, pi, f ? { x: f.x, feet: f.feet, bodyH: f.body.height } : undefined);
   }
 
+  /** Preso no casulo: a cena zera o comando dele. */
+  held(pi: number): boolean {
+    return (pi === 0 || pi === 1) && cocooned(this.state, pi);
+  }
+
   /** Levou dano (Fighter.onHurt ou golpe que derrubou). */
   noteHurt(pi: Pi): void {
     this.hurtAgo[pi] = 0;
@@ -476,6 +530,7 @@ export class CoopDirector {
     }
     this.apply(ev);
     if (acts.length) this.applyBoss(acts);
+    this.cocoonHold();
     this.formSources();
     this.updateFx();
     this.noteBeatTriggers();
@@ -488,7 +543,7 @@ export class CoopDirector {
   private view(p: Pi): CoopPlayerView {
     const f = this.fs[p];
     const base = COOP_BASES[p];
-    const input = toCoopInput(this.raw[p], this.latch[p]);
+    const input = cocooned(this.state, p) ? { ...HELD } : toCoopInput(this.raw[p], this.latch[p]);
     return {
       x: f.x,
       feet: f.feet,
@@ -543,7 +598,48 @@ export class CoopDirector {
       solidAt: (x, y) => this.host.solidAt(x, y),
       deathY: Math.max(this.host.deathY(), DEATH_Y - 400),
       died: this.diedAt[0] || this.diedAt[1] ? [this.diedAt[0], this.diedAt[1]] : undefined,
+      cocoon: this.cocoonView(sc),
     };
+  }
+
+  /** Retrato do cenário do casulo (undefined fora dele). */
+  private cocoonView(sc: number): CocoonView | undefined {
+    const spot = COOP_COCOON[this.id];
+    const lever = this.host.lever?.();
+    const turned = this.leverWas !== undefined && lever !== this.leverWas;
+    this.leverWas = lever;
+    if (!spot || sc !== spot.screen || this.host.transitioning()) return undefined;
+    const c = this.state.cocoon;
+    const climbs = (id: string) => !!CHARS[id as CharId]?.climb;
+    const box: HitBox = { x1: c.x - COCOON_BOX.half, x2: c.x + COCOON_BOX.half, y1: c.floor - COCOON_BOX.h, y2: c.floor };
+    const cut = (p: Pi): boolean => {
+      const f = this.fs[p];
+      if (c.phase !== 'held' || c.who === p || !f.alive) return false;
+      const h = f.activeHitBox();
+      return (!!h && h.x1 < box.x2 && h.x2 > box.x1 && h.y1 < box.y2 && h.y2 > box.y1) || !!this.host.shotIn?.(p, box);
+    };
+    const away = (p: Pi) => this.fs[p].x >= (sc + 1) * W - EDGE_PX;
+    return {
+      wallX: sc * W + spot.wall[0] * TILE,
+      top: FLOOR_Y - spot.wall[1] * TILE,
+      lit: lever === 'blue',
+      lever: turned,
+      cut: [cut(0), cut(1)],
+      climb: [climbs(this.fs[0].def.id), climbs(this.fs[1].def.id)],
+      passClimb: !!this.state.pass && climbs(this.state.pass.form),
+      away: [away(0), away(1)],
+    };
+  }
+
+  /** Enquanto preso: parado, sem dano e com um sinal na alavanca de tempos em tempos. */
+  private cocoonHold(): void {
+    const c = this.state.cocoon;
+    if (c.phase !== 'held') return;
+    const f = this.fs[c.who];
+    f.body.velocity.x = 0;
+    f.protect(STEP_MS * 6);
+    const spot = COOP_COCOON[this.id];
+    if (spot && c.left % 90 === 0) this.host.popText(this.host.tileX(spot.screen, spot.lever[0]), FLOOR_Y - spot.lever[1] * TILE - 80, '!', '#ffe066');
   }
 
   // ---------- telas (no lugar de updateStoryScreens) ----------
@@ -560,8 +656,12 @@ export class CoopDirector {
     const b = last ? Infinity : (sc + 1) * W - WALL_PX;
     for (const f of this.fs) {
       if (!f.alive) continue;
-      if (f.x < a) f.body.reset(a, f.sprite.y);
-      else if (f.x > b) f.body.reset(b, f.sprite.y);
+      const edge = f.x < a ? a : f.x > b ? b : undefined;
+      if (edge === undefined) continue;
+      const vy = f.body.velocity.y;
+      place(f, edge, f.sprite.y);
+      // `reset` para o corpo: devolve a subida, para o pulo na borda não grudar.
+      f.body.setVelocityY(vy);
     }
   }
 
@@ -584,7 +684,7 @@ export class CoopDirector {
   /**
    * Porta da dupla (FASES §6.8): a forma que escala parede (aranha) não sobe o portão fechado. Ao encostar
    * nele, a forma cai (vira item no chão, como o passe perdido) e o jogador volta à base: o portão só abre
-   * com o parceiro na placa.
+   * com o parceiro na placa. A que voa (morcego) perde a forma em qualquer altura: não passa por cima.
    */
   private gateDrop(): void {
     const gates = this.host.closedGates?.();
@@ -592,9 +692,10 @@ export class CoopDirector {
     const fs = this.fs;
     for (const p of [0, 1] as Pi[]) {
       const f = fs[p];
-      if (!f.alive || f.def.id === f.baseChar || !CHARS[f.def.id]?.climb) continue;
+      const fly = !!CHARS[f.def.id]?.fly;
+      if (!f.alive || f.def.id === f.baseChar || !(CHARS[f.def.id]?.climb || fly)) continue;
       const hw = f.body.width / 2 + GATE_TOUCH;
-      const touch = gates.some((g) => f.x >= g.x1 - hw && f.x <= g.x2 + hw && f.feet > g.top && f.feet - f.body.height < g.bottom);
+      const touch = gates.some((g) => f.x >= g.x1 - hw && f.x <= g.x2 + hw && (fly || f.feet > g.top) && f.feet - f.body.height < g.bottom);
       if (!touch) continue;
       const form = f.def.id;
       this.host.transform(p, f.baseChar, true);
@@ -728,28 +829,36 @@ export class CoopDirector {
     const pass = this.beatOn.screen === sc ? this.beatOn.pass : undefined;
     const split = this.splitAhead();
     const apart = this.splitAhead(false);
-    const i = this.beats.findIndex((b) => {
+    const on = this.beatOn.screen === sc ? this.beatOn : undefined;
+    const c = this.state.cocoon;
+    /** Quem é o 'x' de um gatilho agora (undefined = ainda não aconteceu). */
+    const ahead = (t: CoopBeatOn, k: CoopBeatKind): Pi | undefined => {
+      // No passe, quem jogou é o outro de quem pegou.
+      if (t === 'pass') return pass === undefined ? undefined : other(pass);
+      if (t === 'split') return split;
+      if (t === 'apart') return apart;
+      if (t === 'lift') return on?.lift;
+      if (t === 'freed') return on?.freed;
+      // Casulo: o preso fala já no aviso; a resposta espera prender (e ainda vale se o resgate foi rápido).
+      if (t === 'held') return c.phase === 'held' || (k === 'f' && c.phase === 'warn') ? other(c.who) : k === 'x' ? on?.freed : undefined;
+      return this.fs[1].x > this.fs[0].x ? 1 : 0;
+    };
+    // O casulo não espera: a fala dele passa na frente das de chegada que sobraram.
+    const now = this.beats.findIndex((b) => b[0] === sc && b[3] === 'held' && ahead('held', b[1]) !== undefined);
+    const i = now >= 0 ? now : this.beats.findIndex((b) => {
       const t = b[3] ?? 'arrive';
-      return t === 'arrive' ? b[0] <= sc : b[0] === sc && (t === 'pass' ? pass : t === 'apart' ? apart : split) !== undefined;
+      return t === 'arrive' ? b[0] <= sc : b[0] === sc && ahead(t, b[1]) !== undefined;
     });
     if (i >= 0) {
       const b = this.beats.splice(i, 1)[0];
       const t = b[3] ?? 'arrive';
-      // 'x'/'f': no passe, quem jogou é o outro de quem pegou; na separação e na chegada, quem está na frente.
-      const ahead: Pi =
-        t === 'pass'
-          ? other(pass as Pi)
-          : t === 'split'
-            ? (split as Pi)
-            : t === 'apart'
-              ? (apart as Pi)
-              : this.fs[1].x > this.fs[0].x
-                ? 1
-                : 0;
       const k = b[1];
+      const front = ahead(t, k) as Pi;
       const who: CoopSpeakerAt =
-        k === 'p' ? 0 : k === 'b' ? 1 : k === 'd' ? 'both' : k === 'x' ? ahead : k === 'f' ? other(ahead) : 'caption';
-      const ms = this.say(who, b[2]);
+        k === 'p' ? 0 : k === 'b' ? 1 : k === 'd' ? 'both' : k === 'x' ? front : k === 'f' ? other(front) : 'caption';
+      const text = typeof b[2] === 'string' ? b[2] : b[2][COOP_BASES[who as Pi]];
+      // A fala do aviso do casulo é cortada pela queda dele: fica pouco, para a resposta vir logo.
+      const ms = this.say(who, text, t === 'held' && k === 'f' ? HELD_LINE_F - 90 - text.length * 3 : 0);
       if (k === 'v') this.showVision(ms);
       return;
     }
@@ -914,6 +1023,10 @@ export class CoopDirector {
           // Gatilho 'pass' das falas: o 1º passe pego no cenário (quem pegou; 'x' = quem jogou).
           if (this.beatOn.screen !== this.host.screen()) this.beatOn = { screen: this.host.screen() };
           if (this.beatOn.pass === undefined) this.beatOn.pass = e.to;
+          // Gatilho 'lift': no cenário do casulo, de cima do paredão para quem ficou no fundo.
+          const spot = COOP_COCOON[this.id];
+          const from = other(e.to);
+          if (spot && this.beatOn.screen === spot.screen && this.state.cocoon.phase === 'idle' && f.feet - fs[from].feet > 2 * TILE) this.beatOn.lift = from;
           break;
         }
         case 'passDrop': {
@@ -943,7 +1056,7 @@ export class CoopDirector {
           {
             // O sorteio não muda (o rng está no resumo); só o texto, conforme a fase.
             const line = this.pick(COOP_REVIVE[COOP_BASES[e.by]]);
-            this.quip(e.by, line === COOP_REVIVE_LATE && this.id !== 'coop_boss' ? COOP_REVIVE_EARLY : line);
+            this.quip(e.by, line === COOP_REVIVE_LATE && !reviveLate(this.id) ? COOP_REVIVE_EARLY : line);
           }
           break;
         }
@@ -1037,7 +1150,7 @@ export class CoopDirector {
             if (f.alive && m.alive) {
               this.host.fx?.puff?.(f.x, f.feet - 30);
               const x = this.host.nearestGround(m.x - BEHIND_MATE * m.facing, -1);
-              f.body.reset(x, f.sprite.y + (m.feet - f.feet));
+              place(f, x, f.sprite.y + (m.feet - f.feet));
               f.body.setVelocityY(0);
               this.host.fx?.puff?.(x, m.feet - 30);
             }
@@ -1055,6 +1168,31 @@ export class CoopDirector {
         }
         case 'bossOpen':
           break;
+        case 'cocoonWarn':
+          this.host.sfx?.('silk', 0.5);
+          break;
+        case 'cocoonCancel':
+          this.host.fx?.cocoonEnd?.('cancel');
+          break;
+        case 'cocoonHold':
+          fs[e.who].setShown?.(false);
+          this.host.sfx?.('cocoon', 0.8);
+          this.host.shake?.(90, 0.003);
+          break;
+        case 'cocoonFree': {
+          const f = fs[e.who];
+          this.host.fx?.cocoonEnd?.('free');
+          if (f.alive) {
+            f.setShown?.(true);
+            f.protect(COCOON_INVULN * STEP_MS);
+          }
+          this.host.sfx?.('pop', 1.3);
+          if (e.why === 'lever' || e.why === 'cut' || e.why === 'pass') {
+            if (this.beatOn.screen !== this.host.screen()) this.beatOn = { screen: this.host.screen() };
+            this.beatOn.freed = e.by;
+          }
+          break;
+        }
       }
     }
   }
@@ -1065,6 +1203,8 @@ export class CoopDirector {
     if (!fx) return;
     const o = this.state.pass;
     if (o) fx.pass?.(o.x, o.y);
+    const c = this.state.cocoon;
+    if (c.phase === 'warn' || c.phase === 'held') fx.cocoon?.(c);
     const [dur, need] = BAL[this.diff];
     for (const p of [0, 1] as Pi[]) {
       const b = this.state.balloons[p];
@@ -1103,7 +1243,58 @@ export function makeCoopFx(scene: Phaser.Scene): CoopFx {
   let boneF = 0;
   let boneAt = { x: 0, y: 0 };
   const balloons: Array<Phaser.GameObjects.Image | undefined> = [undefined, undefined];
+  let silk: { img: Phaser.GameObjects.Image; g: Phaser.GameObjects.Graphics } | undefined;
   return {
+    cocoon(c) {
+      const full = `coop_cocoon_${COOP_BASES[c.who]}`;
+      const empty = has('coop_cocoon') ? 'coop_cocoon' : 'cocoon';
+      if (!has(full) && !has(empty)) return;
+      silk ??= { img: scene.add.image(c.x, c.floor, has(empty) ? empty : full).setOrigin(0.5, 1).setDepth(DEPTH.fighters + 1), g: scene.add.graphics().setDepth(DEPTH.fighters + 0.9) };
+      const { img, g } = silk;
+      g.clear();
+      if (c.phase === 'warn') {
+        // Desce devagar balançando, para um instante, e cai. A sombra no chão cresce junto.
+        const k = Math.min(1, (COCOON_WARN - c.left) / (COCOON_WARN - COCOON_DROP));
+        const fall = c.left < COCOON_DROP ? 1 - c.left / COCOON_DROP : 0;
+        const up = (420 - 220 * k) * (1 - fall * fall);
+        const x = Math.round(c.x + (fall ? 0 : c.left % 8 < 4 ? 2 : -2));
+        const y = Math.round(c.floor - up);
+        img.setPosition(x, y);
+        const w = Math.round((18 + 34 * Math.max(k * 0.6, fall)) / 2) * 2;
+        g.fillStyle(0x1d1a2b, 0.45).fillRect(Math.round(c.x) - w / 2, c.floor - 2, w, 6);
+        g.fillRect(Math.round(c.x) - w / 2 + 4, c.floor - 4, w - 8, 10);
+        const top = y - img.displayHeight + 4;
+        if (top > 0) {
+          g.fillStyle(0x1d1a2b, 1).fillRect(x - 3, 0, 6, top);
+          g.fillStyle(0xeef6f8, 1).fillRect(x - 1, 0, 3, top);
+        }
+        return;
+      }
+      if (has(full) && img.texture.key !== full) img.setTexture(full);
+      // Chegou: achata um instante. Preso: sacode a cada 1,5 s e sem parar nos 2 s finais (vai abrir sozinho).
+      const age = COCOON_HOLD - c.left;
+      const shake = c.left < 120 || age % 90 > 74;
+      img.setScale(1, age < 5 ? 0.85 : 1).setPosition(Math.round(c.x) + (shake ? (age % 6 < 3 ? 2 : -2) : 0), c.floor + 4);
+    },
+    cocoonEnd(how) {
+      if (!silk) return;
+      const { img, g } = silk;
+      silk = undefined;
+      g.destroy();
+      if (how === 'cancel') {
+        // Ninguém ficou para trás: o fio recolhe.
+        scene.tweens.add({ targets: img, y: -40, duration: 350, ease: 'Quad.easeIn', onComplete: () => img.destroy() });
+        return;
+      }
+      // Abre: pedaços de seda para os lados e um sopro.
+      for (let i = 0; i < 8; i++) {
+        const dir = i % 2 ? 1 : -1;
+        const s = scene.add.rectangle(img.x + dir * 8, img.y - 10 - i * 7, 8, i % 3 ? 6 : 10, i % 3 ? 0xeef6f8 : 0xb9c6cc).setStrokeStyle(2, 0x1d1a2b).setDepth(DEPTH.fighters + 1);
+        scene.tweens.add({ targets: s, x: s.x + dir * (30 + i * 6), y: s.y + 46, angle: dir * 90, alpha: 0, duration: 420 + i * 20, ease: 'Quad.easeOut', onComplete: () => s.destroy() });
+      }
+      this.puff?.(img.x, img.y - 30);
+      img.destroy();
+    },
     passStart(form, x, y, by = 0) {
       bone?.destroy();
       const item = CHAR_TO_ITEM[form];

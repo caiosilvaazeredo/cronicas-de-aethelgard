@@ -1,6 +1,6 @@
 /**
  * e2e do COOP ONLINE (rodada 2, MR2-02 / MPJ2-11; v1.2 B4 e B11), como dois jogadores fariam, pela sala de verdade,
- * a campanha inteira: coop_1 → coop_2 → coop_3 → coop_boss → final.
+ * a campanha inteira: coop_1 → coop_2 → coop_3 → coop_4 → coop_boss → final.
  *  1. Contexto 0 cria a sala e escolhe COOP (a fase vem a primeira não vencida do save dele: coop_1); contexto 1
  *     entra com o código e tem que VER a escolha ("COOP · FASE 1 …") antes do COMEÇAR.
  *  2. coop_1 (B4): robôs de teclado (cada contexto comanda o seu boneco); 0 diferenças de resumo; a câmera da
@@ -8,7 +8,7 @@
  *     quadro do lockstep, nos dois, o boneco 1 é posto em cima da cabeça do 0 (injeção igual nos dois lados, não
  *     quebra o determinismo) e os dois contam o mesmo degrau. Fim → PRÓXIMA FASE.
  *  3. coop_2 (caixotes): robôs, caixotes na mesma altura nos dois; queda da dupla e recomeço no mesmo quadro; fim.
- *  4. coop_3 (águas-vivas, maré) sem divergência; fim → PRÓXIMA FASE leva ao chefe.
+ *  4. coop_3 (águas-vivas, maré) sem divergência; fim → PRÓXIMA FASE leva à coop_4, e ela ao chefe.
  *  5. coop_boss (B4): robôs, 0 diferenças; vitória no mesmo quadro → os DOIS vão sozinhos ao final do coop
  *     (cena 'coop', etapa 'ending'), com a sala desfeita.
  *  Em cada fim os dois veem o menu do fim, ninguém vê "O AMIGO SAIU", e PRÓXIMA (Enter) começa a fase seguinte
@@ -26,6 +26,7 @@
  * pé (420×860) e com o processador THROTTLE× (padrão 4) mais lento. Os resumos têm que bater quadro a quadro.
  *
  * Uso: node scripts/multiplayer/e2e-coop-online.cjs [--base http://localhost:5177] [--secs 40] [--devtools coop_1]
+ *      BANCO=emulador usa o SDK do Firebase contra os emuladores (docs/online/LIGAR.md) no lugar do banco de mentira.
  *      env: LAG=150 JIT=40 LOSS=0.02 SHOT_DIR=/tmp/x THROTTLE=4
  */
 const { chromium } = require('playwright');
@@ -33,7 +34,7 @@ const arg = (k, d) => { const i = process.argv.indexOf('--' + k); if (i < 0) ret
 const BASE = arg('base', 'http://localhost:5177');
 const SECS = +arg('secs', 40);
 const DEVTOOLS = arg('devtools', false);
-const URL = BASE.replace(/\/$/, '') + '/?lang=pt-BR&online=local';
+const URL = BASE.replace(/\/$/, '') + '/?lang=pt-BR&online=' + (process.env.BANCO || 'local');
 const NET = { lag: +(process.env.LAG ?? 150), jit: +(process.env.JIT ?? 40), loss: +(process.env.LOSS ?? 0.02) };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const results = [];
@@ -79,6 +80,8 @@ function initScript(net) {
  */
 function hook() {
   const g = window.__skullshift.scene.getScene('game');
+  // A sessão só guarda os últimos resumos (TEC-13): aqui são comparados todos.
+  if (g.net) g.net.keepAll = true;
   window.__inj = window.__inj || { at: {}, done: [], crates: {}, cams: {}, restarts: 0 };
   if (g.events.listeners('preupdate').some((l) => l.__e2e)) return;
   const fn = () => {
@@ -279,6 +282,13 @@ async function devtools(level) {
   const injected = (a) => both((a) => window.__inj.done.filter((d) => d[1] === a).map((d) => d[0]), a);
   const endText = () => both(() => window.__skullshift.scene.getScene('game').children.list.filter((o) => o.type === 'Text').map((o) => o.text).filter((x) => /PRÓXIMA|esperando|MAPA|saiu/.test(x)));
   const hasNext = () => window.__skullshift.scene.getScene('game').children.list.some((o) => o.type === 'Text' && /PRÓXIMA FASE/.test(o.text));
+  /** TEC-12: ouvintes da sala e da sessão no meio da fase (iguais em toda fase e depois de um recomeço). */
+  let ears0;
+  const ears = async (label) => {
+    const e = JSON.stringify(await both(async () => { const n = window.__skullshift.scene.getScene('game').net.sizes; return { ...(await import('/src/net/online.ts')).currentOnline().listeners, close: n.close, netDesync: n.desync }; }));
+    ears0 ??= e;
+    check(`${label}: os ouvintes do online não se acumulam`, e === ears0, e === ears0 ? e : `${ears0} → ${e}`);
+  };
   /** Vitória no mesmo quadro nos dois → PRÓXIMA FASE e MAPA nos dois, os DOIS saves (cada um no seu contexto) com a fase. */
   const winLevel = async (level) => {
     await both(() => { window.__coopWrites = []; });
@@ -329,6 +339,7 @@ async function devtools(level) {
   console.log(`[${t()}] coop_1 com robôs por ${Math.max(15, SECS / 2)} s (rede: ${JSON.stringify(NET)})`);
   await runRobots(Math.max(15, SECS / 2) * 1000);
   let c = await compare('coop_1', 120);
+  await ears('coop_1');
   const cams = c.s.map((x) => x.cams);
   const camK = Object.keys(cams[0]).filter((f) => f in cams[1]);
   const camDiff = camK.filter((f) => JSON.stringify(cams[0][f]) !== JSON.stringify(cams[1][f]));
@@ -358,6 +369,7 @@ async function devtools(level) {
   const fAfter = Math.max(...(await frames()));
   await runRobots(Math.max(12, SECS / 2) * 1000);
   c = await compare('depois do recomeço', fAfter + 30);
+  await ears('depois do recomeço');
   const sc = await both(() => { const g = window.__skullshift.scene.getScene('game'); return { lives: g.coop.state.lives, screen: g.screen, level: g.coopArgs.level }; });
   check('depois do recomeço: mesma fase e mesmas vidas nos dois', sc[0].level === 'coop_2' && JSON.stringify(sc[0]) === JSON.stringify(sc[1]), JSON.stringify(sc));
   await winLevel('coop_2');
@@ -367,7 +379,14 @@ async function devtools(level) {
   // coop_3 (águas-vivas e maré).
   await runRobots(Math.max(15, SECS / 2) * 1000);
   c = await compare('coop_3', 45);
+  await ears('coop_3');
   await winLevel('coop_3');
+  await nextLevel('coop_4');
+
+  // coop_4 (abismo e escuro; o escuro é só desenho, fora do resumo).
+  await runRobots(Math.max(15, SECS / 2) * 1000);
+  c = await compare('coop_4', 45);
+  await winLevel('coop_4');
   await nextLevel('coop_boss');
 
   // coop_boss: os dois na borda do 1º cenário → arena; o troll entra; robôs; final nos dois.
@@ -376,6 +395,7 @@ async function devtools(level) {
   for (const p of pages) await waitFor(p, () => !!window.__skullshift.scene.getScene('game').coop.boss, null, 90000, 'coop_boss: o troll não entrou na arena');
   await runRobots(Math.max(15, SECS / 2) * 1000);
   c = await compare('coop_boss', 45);
+  await ears('coop_boss');
   // (o estado do troll entra no resumo do lockstep, comparado acima quadro a quadro)
   const boss = await both(() => { const g = window.__skullshift.scene.getScene('game'); return { troll: !!g.coop.boss, screen: g.screen }; });
   check('coop_boss: o troll na arena nos dois', boss.every((x) => x.troll && x.screen === 1), JSON.stringify(boss));

@@ -502,6 +502,58 @@ troque a faixa do teste junto.
 | Pausa | Do jogador | Qualquer um pausa os dois; local = pausa real; online = pausa só se os dois confirmarem (lockstep). |
 | CPU parceira (testes) | n/a | `CpuController` segue o humano a ≤ 200 px, faz degrau quando o humano para embaixo de plataforma, reanima balão a < 300 px, passa a forma quando ouve `passThrow`… (detalhe com o `coop-testador`). |
 
+### 7.1 Casulo (`coop_3`, cenário 2; v1.4)
+
+Um subiu o paredão e o outro ficou: um casulo cai sobre quem ficou e só quem subiu pode soltar. Regra em
+`stepCocoon` (`coop.ts`), estado `CoopState.cocoon` (no `cloneCoop` e no `hashCoop`), medidas do cenário em
+`COOP_COCOON` (`coopscene.ts`, iguais às da fase; um teste confere).
+
+| Item | Valor |
+|---|---|
+| Separados | Um com os pés no alto do paredão (tile 13 em diante, h3,5) e o outro no fundo, os dois vivos. |
+| Quando avisa | 30 f separados (`COCOON_APART`). Vale para os dois personagens. |
+| Aviso | 60 f (`COCOON_WARN`): sombra no chão e um casulo descendo pelo fio, que segue quem ficou; nos últimos 14 f ele cai. Só prende com o pé no chão (pulo e escada terminam antes). |
+| O aviso desiste | Quem subiu desceu, quem ficou também subiu, ou a aranha chegou (ou está no ar) para quem ficou. Não gasta a vez. |
+| Preso | Sem comandos, parado, sem dano nenhum (protegido a cada passo). Não é balão, não gasta vida, não conta no tempo parado. Um `!` pisca na alavanca. |
+| Quem solta | (1) o parceiro golpeia a alavanca do galho, que também acende a escada azul; (2) o parceiro golpeia ou atira no casulo, depois de 12 f; (3) uma forma passada pelo parceiro chega ao preso e rasga a seda. |
+| Nunca trava | Abre sozinho se o parceiro cai (na hora), se ele fica 120 f na borda de saída ou o cenário muda, ou depois de 900 f (15 s; a seda treme nos 2 s finais). |
+| Depois | 60 f de proteção para quem saiu. |
+| Quantas vezes | Uma por tentativa da fase: depois de prender, não cai de novo nem com a queda da dupla; recomeçar a fase (fim de jogo) devolve. |
+| Alavanca já golpeada | O casulo não cai: a saída de quem ficou já está aberta. |
+
+**Caminho da aranha (C2).** Quem chega de aranha sobe sozinho e passa a forma para o outro subir. Isso é jogar bem,
+então não é punido: com a aranha na mão de quem subiu, o aviso espera 300 f (5 s, `COCOON_GRACE`); com o passe no ar
+ou a aranha na mão de quem ficou, não há casulo. Se o passe cai no chão, o prazo de 5 s volta. Passados os 5 s sem
+passe, quem subiu deixou o outro para trás, e o casulo vale como para todos. No resgate pela forma, quem jogou ganha
+fala própria (gatilho `lift`).
+
+### 7.2 Gatilhos das falas da fase (`CoopBeat[3]`)
+
+| Gatilho | Quando sai | 'x' / 'f' |
+|---|---|---|
+| `arrive` (padrão) | A câmera chega no cenário. | maior x / o outro |
+| `pass` | Depois do 1º passe pego no cenário. | quem jogou / quem pegou |
+| `split` | Os dois vivos, a 384 px ou mais (`COOP_SPLIT_PX`, 6 tiles), **e quem está na frente está numa forma**. Serve para pedir a forma: sem forma na frente não há o que passar, e a fala não sai. | na frente / atrás, lidos na hora da fala |
+| `apart` | A mesma distância, **sem exigir forma**. Serve para "fiquei para trás" sem pedir nada. Hoje nenhuma fala de `coop_1` a `coop_3` usa. | na frente / atrás |
+| `held` | O casulo: a de 'f' já no aviso, a de 'x' depois que prendeu. Passa na frente das falas de chegada. | quem volta / o preso |
+| `freed` | O parceiro soltou o preso. Se o casulo abriu sozinho, não sai. | quem soltou / quem saiu |
+| `lift` | No cenário do casulo, quem subiu passou a forma para quem ficou embaixo. | quem jogou / quem pegou |
+
+A fala com gatilho que não aconteceu até a câmera sair do cenário é descartada. Uma fala de 'x' ou 'f' pode ter o
+texto em duas vozes, `{ pico, bolota }`: sai a de quem fala na hora. Cada voz é um texto inteiro entre aspas em
+`data/coop.ts`, para a coleta de textos (`scripts/i18n/extract.py`) achar, e passa por `tr()` ao mostrar.
+
+### 7.3 Escuro e portão (`coop_4`)
+
+- `haunt: { dark: true }` funciona no coop (só desenho, fora do resumo). Cada jogador tem a sua luz: 140 px, ou 300 px
+  na forma do goblin da tocha. Também brilham a tocha no chão (130), a forma no ar (200 a tocha, 70 as outras), o
+  osso-balão (90), itens, a chave e os inimigos perto de qualquer um dos dois. Portas, alavancas e pisos do `haunt`
+  não servem no coop (só enxergam o P1 e não entram no resumo): use o `puzzle`.
+- Porta da dupla: a forma que voa (morcego) cai no portão fechado em qualquer altura; a que escala, ao encostar.
+- "De pé! Goblin volta, lembra?" vale em toda fase depois de `coop_3` (`reviveLate`).
+
+---
+
 ## 8. Métricas (para `coop-testador`, em `CoopState.stats`)
 
 `passes`, `passDrops`, `perfectCatches`, `deaths[2]`, `revives`, `balloonPops`, `wipes`, `steps`, `pulls[2]`,

@@ -38,7 +38,7 @@ import { pillRows, pillScale, pillWidth } from '../ui/pillscale';
  *
  *   intro   → abertura do modo (COOP_INTRO), na primeira vez (e no botão HISTÓRIA do mapa)
  *   team    → a dupla: quem joga de Pico (P1, azul) e de Bolota (P2, vermelho), controles, dificuldade
- *   map     → faixa das 4 fases (coop_1..coop_3 e o Troll do Vau), liberadas em sequência
+ *   map     → faixa das 5 fases (coop_1..coop_4 e o Troll do Vau), liberadas em sequência
  *   chapter → falas do capítulo (COOP_CHAPTERS) antes de entrar na fase
  *   ending  → final da v1 (COOP_ENDING) depois do troll, e o cartão "continua"
  *
@@ -81,7 +81,7 @@ function writeSave(patch: Partial<CoopSave>): void {
   saveCoop({ ...loadCoop(), ...patch });
 }
 
-/** `coop_1` sempre; cada fase libera a seguinte (o troll depois de `coop_3`). */
+/** `coop_1` sempre; cada fase libera a seguinte (o troll já depois de `coop_3`). */
 function unlocked(id: CoopLevelId, done: CoopLevelId[]): boolean {
   return coopUnlocked(id, { ...loadCoop(), done });
 }
@@ -116,7 +116,7 @@ const HERO: Array<{ name: string; role: string; short: string }> = [
   { name: 'BOLOTA', role: 'Gnoma de funda · bolota de longe, conta tudo', short: 'Gnoma · atira de longe' },
 ];
 /** Cor de cada fase no mapa (fundo do selo). */
-const LEVEL_TINT: Record<CoopLevelId, number> = { coop_1: 0x8a6a3a, coop_2: 0x2a8fd1, coop_3: 0x6a8a3a, coop_boss: 0x8a4a6a };
+const LEVEL_TINT: Record<CoopLevelId, number> = { coop_1: 0x8a6a3a, coop_2: 0x2a8fd1, coop_3: 0x6a8a3a, coop_4: 0x5a4a8a, coop_boss: 0x8a4a6a };
 
 /** Bichos que só são baixados sob demanda (lazytex.BEASTS): a Bolota (gnomo) e o troll dos retratos. */
 const LAZY_CHARS: CharId[] = ['gnome', 'troll'];
@@ -177,6 +177,7 @@ export class CoopScene extends Phaser.Scene {
   private walkers: Phaser.GameObjects.Sprite[] = [];
   /** Onde termina o nome de fase mais baixo do mapa (em pé, o painel começa depois dele). */
   private namesEnd = 0;
+  private nameBoxes: Phaser.Geom.Rectangle[] = [];
   private nodeXY: Array<[number, number]> = [];
 
   constructor() {
@@ -479,7 +480,7 @@ export class CoopScene extends Phaser.Scene {
   }
 
   // =============================================================================================
-  // Mapa das 4 fases
+  // Mapa das 5 fases
   // =============================================================================================
 
   private createMap(): void {
@@ -488,8 +489,9 @@ export class CoopScene extends Phaser.Scene {
     const HH = this.scale.height;
     const n = COOP_LEVEL_IDS.length;
     // Deitado: o nome em 2 linhas embaixo da fase 1 não encosta no painel (no celular a letra é maior).
-    const midY = P ? HH * 0.3 : cssScale() < 0.8 ? 280 : 288;
-    const wave = P ? 72 : cssScale() < 0.8 ? 30 : 40;
+    // Em pé, com 5 nós: a onda é alta o bastante para o nome do nó de cima caber acima dos nós vizinhos.
+    const midY = P ? Math.max(640, HH * 0.35) : cssScale() < 0.8 ? 280 : 288;
+    const wave = P ? (HH < 1900 ? 140 : 172) : cssScale() < 0.8 ? 30 : 40;
     // Em pé: 880, para as pontas (bonecos e o nome do chefe) não passarem da borda da tela.
     const span = P ? 880 : 960;
     this.nodeXY = COOP_LEVEL_IDS.map((_, i) => [W / 2 - span / 2 + (i * span) / (n - 1), midY + (i % 2 ? -wave : wave)]);
@@ -497,6 +499,9 @@ export class CoopScene extends Phaser.Scene {
     // Quadradinhos de pixel com contorno escuro (como a trilha do mapa de fases), em posição par.
     const path = this.add.graphics();
     const sq = P ? 10 : 8;
+    this.namesEnd = 0;
+    this.nameBoxes = [];
+    COOP_LEVEL_IDS.forEach((id, i) => this.drawNode(id, i));
     for (let i = 0; i < n - 1; i++) {
       const [x0, y0] = this.nodeXY[i];
       const [x1, y1] = this.nodeXY[i + 1];
@@ -504,13 +509,13 @@ export class CoopScene extends Phaser.Scene {
       for (let t = 0.12; t < 0.9; t += 0.08) {
         const x = Math.round((x0 + (x1 - x0) * t) / 2) * 2;
         const y = Math.round((y0 + (y1 - y0) * t) / 2) * 2;
+        // A trilha não passa por cima do nome de uma fase.
+        if (this.nameBoxes.some((b) => b.contains(x, y))) continue;
         path.fillStyle(INK, 1).fillRect(x - sq / 2 - 2, y - sq / 2 - 2, sq + 4, sq + 4);
         path.fillStyle(open ? 0xfff7dc : 0x5a6878, 1).fillRect(x - sq / 2, y - sq / 2, sq, sq);
         if (open) path.fillStyle(0xc8bca4, 1).fillRect(x - sq / 2, y + sq / 2 - 2, sq, 2);
       }
     }
-    this.namesEnd = 0;
-    COOP_LEVEL_IDS.forEach((id, i) => this.drawNode(id, i));
 
     // Pico e Bolota em pé sobre a fase escolhida.
     this.walkers = BASE_CHAR.map((c, i) => {
@@ -529,7 +534,7 @@ export class CoopScene extends Phaser.Scene {
     // Painel da fase.
     const py = P ? Math.round(this.namesEnd + 44) : 470;
     const pw = P ? 1120 : 1000;
-    const ph = P ? 420 : 120;
+    const ph = P ? Phaser.Math.Clamp(pillRows(HH).y1 - 150 - py, 260, 420) : 120;
     const g = this.add.graphics();
     g.fillStyle(0x10223a, 0.92).fillRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
     g.lineStyle(3, 0xfff7dc, 0.8).strokeRoundedRect(W / 2 - pw / 2, py, pw, ph, 18);
@@ -598,6 +603,7 @@ export class CoopScene extends Phaser.Scene {
     // Deitado, 2 linhas: o painel vem logo abaixo.
     if (cssScale() < 0.95) fitInto(name, P ? 330 : 240, P ? Infinity : 462 - y - r - 22);
     this.namesEnd = Math.max(this.namesEnd, y + name.y + name.displayHeight);
+    this.nameBoxes.push(new Phaser.Geom.Rectangle(x - name.displayWidth / 2 - 10, y + name.y - 10, name.displayWidth + 20, name.displayHeight + 16));
     parts.push(name);
     const c = this.add.container(x, y, parts).setSize(r * 2, r * 2).setInteractive({ useHandCursor: true });
     c.on('pointerdown', () => {

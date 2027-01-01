@@ -11,16 +11,19 @@
  *
  * Uso (com o servidor de desenvolvimento rodando: npx vite --port 5173):
  *   node tests/e2e/online-lobby.cjs
+ * BANCO=emulador: o SDK do Firebase contra os emuladores (docs/online/LIGAR.md), com uma identidade por aba
+ * (MESMO=1: as duas abas do mesmo navegador, que o Firebase vê como a mesma pessoa).
  */
 const { chromium } = require('playwright');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=local';
+const URL = (process.env.URL || 'http://localhost:5173/') + '?lang=pt-BR&online=' + (process.env.BANCO || 'local');
+const APART = process.env.BANCO === 'emulador' && !process.env.MESMO;
 
 async function run(MODE) {
   console.log(`--- ${MODE.toUpperCase()} ---`);
   const b = await chromium.launch({ args: ['--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows'] });
   const ctx = await b.newContext();
-  const pages = [await ctx.newPage(), await ctx.newPage()];
+  const pages = [await ctx.newPage(), await (APART ? await b.newContext() : ctx).newPage()];
   await pages[0].setViewportSize({ width: 1280, height: 720 });
   await pages[1].setViewportSize({ width: 1280, height: 720 });
   const errs = [];

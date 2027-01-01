@@ -38,10 +38,13 @@ Pico: *"Goblin não volta pra buscar ninguém."* Bolota: *"Gnomo volta. E você 
 segura o portão e o outro passa; o passe sob a maré vira orgulho ("somos bons nisso, não conta pra ninguém").
 Os planos secretos aparecem: os dois reis querem o elo. Antes da mata, confissão mútua e um combinado: ninguém leva
 escondido, porque o elo "não fica leve na mão de rei nenhum, só na nossa". Na mata, a aranha troca de lado várias
-vezes; Bolota fica presa num casulo e manda Pico ir na frente — **ele volta** ("regra nova da mina: goblin volta").
+vezes; quem fica para trás é preso num casulo e manda o outro ir na frente — **ele volta**
+(Pico: "regra nova da mina: goblin volta"; Bolota: "gnomo volta, lembra?"; v1.4).
 No alto da mata, a única aparição do Xamã: **de longe**, do outro lado da ilha, uma figura roxa com uma caveira
 pequena ao lado.
 Bolota vê; Pico prefere não ter visto. Ninguém fala com eles.
+Entre a mata e o vau, a fenda (`coop_4`, v1.4): uma mina goblin velha e escura. Pico enfim acha "uma tocha só minha" e
+a divide: "eu no claro e tu no escuro não presta".
 
 **Ato 3 — Só passa um (`coop_boss` O Troll do Vau).** A ponte do Vau Fundo caiu; o troll cobra pedágio: "uma
 coisa brilhante, ou um de vocês; só passa um". A dupla recusa: "passa os dois ou não passa ninguém". A luta é a

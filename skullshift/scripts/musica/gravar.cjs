@@ -27,43 +27,52 @@ import { compile } from './score';
 import { menuSong } from './themes/menu';
 window.render = async ({ track, level, mood, max, dry }) => {
   const c = track === 'menu' ? menuSong() : compile(THEMES[track], level);
-  const seq = [...c.intro, ...c.stages.flatMap((b, i) => (c.stages.length > 1 ? b : [...b, ...c.alts[i]]))];
+  const seq = [...c.intro.map((b) => ({ b, et: -1 })), ...c.stages.flatMap((s, i) => (c.stages.length > 1 ? s : [...s, ...c.alts[i]]).map((b) => ({ b, et: i })))];
   const e8 = 60 / (c.bpm * (mood === 'tense' ? 1.08 : 1)) / 2;
   const sr = 44100;
-  let total = seq.reduce((s, b) => s + b.size * e8, 0.1);
+  let total = 0.1; const at = seq.map(({ b }) => { const x = total; total += b.size * e8; return x; });
   if (max) total = Math.min(total, max);
-  const ctx = new OfflineAudioContext(2, Math.ceil((total + 2.5) * sr), sr);
-  const lp = ctx.createBiquadFilter();
-  lp.type = 'lowpass'; lp.frequency.value = c.lp ?? 3600; lp.Q.value = 0.4; lp.connect(ctx.destination);
-  const band = new Band(ctx, await loadBank(ctx), lp, dry ? 0 : spaceOf(track));
-  const marks = [];
-  let t = 0.1;
-  for (const b of seq) {
-    if (t > total - 0.05) break;
-    if (marks.at(-1)?.s !== b.section) marks.push({ s: b.section, t });
-    for (const e of b.events) {
-      const on = mood === 'calm' ? e.layer === 'calm' : e.layer !== 'calm' && (e.layer !== 'tense' || mood === 'tense');
-      if (on) band.play({ inst: e.inst, midi: e.midi, time: t + e.at * e8, dur: e.len * e8, vel: mood === 'tense' && e.inst !== 'ocarina' ? Math.min(127, Math.round(e.vel * 1.15)) : e.vel, lead: e.lead });
+  const N = Math.ceil((total + 2.5) * sr), L = new Float32Array(N), R = new Float32Array(N);
+  const bankCtx = new OfflineAudioContext(2, 1, sr);
+  window.bank ??= await loadBank(bankCtx);
+  // De 8 em 8 compassos, somando as caudas: uma música inteira de uma vez leva minutos.
+  const STEP = 8;
+  for (let k = 0; k < seq.length && at[k] < total; k += STEP) {
+    const t0 = at[k], part = seq.slice(k, k + STEP), len = part.reduce((s, x) => s + x.b.size * e8, 0) + 2.5;
+    const ctx = new OfflineAudioContext(2, Math.ceil(len * sr), sr);
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = c.lp ?? 3600; lp.Q.value = 0.4; lp.connect(ctx.destination);
+    const band = new Band(ctx, window.bank, lp, dry ? 0 : spaceOf(track));
+    let t = 0;
+    for (const { b } of part) {
+      for (const e of b.events) {
+        const on = mood === 'calm' ? e.layer === 'calm' : e.layer !== 'calm' && (e.layer !== 'tense' || mood === 'tense');
+        if (on) band.play({ inst: e.inst, midi: e.midi, time: Math.max(0, t + e.at * e8), dur: e.len * e8, vel: mood === 'tense' && e.inst !== 'ocarina' ? Math.min(127, Math.round(e.vel * 1.15)) : e.vel, lead: e.lead });
+      }
+      t += b.size * e8;
     }
-    t += b.size * e8;
+    const buf = await ctx.startRendering();
+    const l = buf.getChannelData(0), r = buf.getChannelData(1), o = Math.round(t0 * sr);
+    for (let i = 0; i < l.length && o + i < N; i++) { L[o + i] += l[i]; R[o + i] += r[i]; }
   }
-  const buf = await ctx.startRendering();
-  const [L, R] = [buf.getChannelData(0), buf.getChannelData(1)];
   let peak = 0;
-  for (let i = 0; i < L.length; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
-  const k = 1 / Math.max(1, peak);
-  const pcm = new Int16Array(L.length * 2);
-  for (let i = 0; i < L.length; i++) { pcm[2 * i] = L[i] * k * 32000; pcm[2 * i + 1] = R[i] * k * 32000; }
-  const db = marks.map((m, i) => {
-    const a = Math.floor(m.t * sr), z = Math.floor(Math.min(marks[i + 1]?.t ?? t, total) * sr);
-    let s = 0;
-    for (let j = a; j < z; j++) s += L[j] * L[j] + R[j] * R[j];
-    return { ...m, db: 10 * Math.log10(s / Math.max(1, 2 * (z - a)) + 1e-12) };
+  for (let i = 0; i < N; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  const rms = (a, z) => { a = Math.floor(a * sr); z = Math.floor(Math.min(z, total) * sr); let s = 0; for (let j = a; j < z; j++) s += L[j] * L[j] + R[j] * R[j]; return 10 * Math.log10(s / Math.max(1, 2 * (z - a)) + 1e-12); };
+  const end = (i) => at[i + 1] ?? total;
+  const db = [], et = [];
+  seq.forEach(({ b, et: e }, i) => {
+    if (at[i] >= total) return;
+    const nova = !i || seq[i - 1].b.section !== b.section || seq[i - 1].et !== e;
+    if (nova) db.push({ s: b.section, et: e, t: at[i], z: end(i) }); else db.at(-1).z = end(i);
+    const q = et.find((x) => x.e === e); if (q) q.z = end(i); else et.push({ e, t: at[i], z: end(i) });
   });
+  db.forEach((m) => (m.db = rms(m.t, m.z))); et.forEach((m) => (m.db = rms(m.t, m.z)));
+  const k = 1 / Math.max(1, peak), pcm = new Int16Array(N * 2);
+  for (let i = 0; i < N; i++) { pcm[2 * i] = L[i] * k * 32000; pcm[2 * i + 1] = R[i] * k * 32000; }
   const bytes = new Uint8Array(pcm.buffer);
   let bin = '';
   for (let i = 0; i < bytes.length; i += 32768) bin += String.fromCharCode(...bytes.subarray(i, i + 32768));
-  return { peak, db, b64: btoa(bin) };
+  return { peak, db, et, b64: btoa(bin) };
 };`;
 
 (async () => {
@@ -97,6 +106,7 @@ window.render = async ({ track, level, mood, max, dry }) => {
     h.writeUInt32LE(44100, 24); h.writeUInt32LE(176400, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write('data', 36); h.writeUInt32LE(pcm.length, 40);
     fs.writeFileSync(out, Buffer.concat([h, pcm]));
     console.log(`pico ${r.peak.toFixed(2)} (acima de 1,0 satura no jogo com volume no máximo)`);
+    if (r.et.length > 1) console.log(`volume por etapa (dB): ${r.et.map((m) => `${m.e < 0 ? 'I' : m.e} ${m.db.toFixed(1)}`).join('  ')}`);
     for (const m of r.db) console.log(`  ${m.t.toFixed(1).padStart(6)}s ${m.s.padEnd(12)} ${(m.db - r.db[0].db).toFixed(1).padStart(5)} dB  ${'#'.repeat(Math.max(1, Math.round(20 + 2 * (m.db - r.db[0].db))))}`);
   } finally {
     await b.close();

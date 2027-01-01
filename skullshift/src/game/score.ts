@@ -62,6 +62,8 @@ export interface Section {
   leadAlt?: string;
   /** Segunda ocarina: 'tercas' ou 'sextas' abaixo (graus da escala), ou uma melodia escrita. */
   lead2?: string;
+  /** Segunda ocarina das voltas ímpares (melodia escrita). */
+  lead2Alt?: string;
   groove: Groove | Groove[];
   /** Energia do trecho: 0 (sussurro) a 1 (auge). Muda a força das notas. `[de, até]` cresce ou morre. */
   dyn: number | [number, number];
@@ -333,8 +335,9 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
   const chords = bars(sec.chords);
   const lead = parseLead(alt && sec.leadAlt ? sec.leadAlt : sec.lead, th.mode, size, name);
   if (lead.length && lead.length !== chords.length) throw new Error(`${name}: ${chords.length} acordes e ${lead.length} compassos de melodia`);
-  const auto = sec.lead2 === 'tercas' ? -2 : sec.lead2 === 'sextas' ? -5 : 0;
-  const second = sec.lead2 && !auto ? parseLead(sec.lead2, th.mode, size, `${name} (2ª voz)`) : [];
+  const two = alt && sec.lead2Alt ? sec.lead2Alt : sec.lead2;
+  const auto = two === 'tercas' ? -2 : two === 'sextas' ? -5 : 0;
+  const second = two && !auto ? parseLead(two, th.mode, size, `${name} (2ª voz)`) : [];
   if (second.length && second.length !== chords.length) throw new Error(`${name}: 2ª voz com ${second.length} compassos, esperados ${chords.length}`);
   // Tônica da ocarina: entre Fá3 e Mi4.
   let tonic = root;

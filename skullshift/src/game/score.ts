@@ -1,3 +1,5 @@
+import type { Timbre } from './instruments';
+
 /**
  * Partituras da trilha: DUETO de ocarina e violão clássico em todas as músicas, como na tela inicial.
  *
@@ -19,7 +21,8 @@
  *   (outra ordem das seções nas voltas ímpares, com o mesmo total de compassos).
  */
 
-export type Inst = 'ocarina' | 'guitar' | 'golpe';
+/** Na partitura só existem estes três; `vestir` (ensemble.ts) entrega as notas aos instrumentos de cada música. */
+export type Inst = 'ocarina' | 'guitar' | 'golpe' | Timbre;
 /** sem camada: sempre (menos no calmo). 'tense': chefe, fuga. 'calm': pausa e conversa. */
 export type Layer = 'tense' | 'calm';
 export interface Ev {
@@ -33,6 +36,18 @@ export interface Ev {
   layer?: Layer;
   /** Melodia principal. */
   lead?: boolean;
+  /** Voz escrita do violão (`gui`). */
+  solo?: boolean;
+  /** Reforço da melodia (segunda voz, dobra): a mesa conta como canto. */
+  voz?: boolean;
+}
+/** Um acorde dentro do compasso. */
+export interface Harm {
+  at: number;
+  span: number;
+  /** Nota do baixo (MIDI 40 a 52) e classes do acorde, com a fundamental na frente. */
+  bass: number;
+  pcs: number[];
 }
 export interface Bar {
   events: Ev[];
@@ -40,6 +55,11 @@ export interface Bar {
   size: number;
   chordPcs: number[];
   section: string;
+  harm?: Harm[];
+  /** Energia escrita (0 a 1) e fim de frase: quem orquestra usa para entrar, sair e virar. */
+  dyn?: number;
+  end?: boolean;
+  corte?: boolean;
 }
 
 /**
@@ -50,9 +70,10 @@ export interface Bar {
  *  rasgueado  acordes varridos com acento 3+3+2           campanella cascata de semicolcheias
  *  marcha     baixo no tempo, acorde seco no contratempo  pedal      tônica insistente e acordes cortantes
  *  sincopa    acorde sincopado sobre baixo firme          respiro    um acorde arpejado e silêncio
+ *  silencio   nada: só o que estiver escrito em `gui` e `golpe`
  */
 export type Groove =
-  | 'arpejo' | 'lento' | 'valsa' | 'alternado' | 'galope' | 'tremolo' | 'rasgueado' | 'campanella' | 'marcha' | 'pedal' | 'sincopa' | 'respiro';
+  | 'arpejo' | 'lento' | 'valsa' | 'alternado' | 'galope' | 'tremolo' | 'rasgueado' | 'campanella' | 'marcha' | 'pedal' | 'sincopa' | 'respiro' | 'silencio';
 
 export interface Section {
   chords: string;
@@ -74,6 +95,8 @@ export interface Section {
   gui?: string;
   /** Batidas no tampo do violão (golpe), por compasso: uma casa por colcheia, X grave, x aguda, . nada. */
   golpe?: string;
+  /** A banda cala: nem percussão, nem cama, nem guitarra de peso, nem a camada de tensão. Para o corte antes do golpe. */
+  corte?: boolean;
 }
 
 /** O jeito de uma fase: tudo opcional, por cima do tema do mundo. */
@@ -319,6 +342,8 @@ function strumOn(
       if (span > 3) p(span / 2, b, 1.5, 84);
       for (const h of [0, 1, 2.5, 4, 5, 6.5]) if (h < span) chordAt(h, 0.9, h % 1 ? 70 : 58, 0.02);
       break;
+    case 'silencio':
+      break;
     case 'respiro':
       p(0, b, span, 74);
       [f, i, m, a].forEach((n, k) => p(0.2 * (k + 1), n, span, 56 - k * 3));
@@ -413,7 +438,7 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
         return e.at >= n.at - 0.05 && e.at < n.at + n.len - 0.05 && (w < 57 ? e.midi <= Math.max(52, w + 2) : e.midi >= w - 2);
       }));
       g.length = 0;
-      g.push(...k, ...own.map((n): Ev => ({ inst: 'guitar', at: n.at, midi: root + n.semi!, len: n.len * 1.05, vel: v(92) })));
+      g.push(...k, ...own.map((n): Ev => ({ inst: 'guitar', at: n.at, midi: root + n.semi!, len: n.len * 1.05, vel: v(92), solo: true })));
     }
     // Tensão: rasgueado de dedo nos acentos por cima da levada, e o tampo marcando.
     const pcsOf = (c: Chord) => c.tones.map((t) => (((root + t) % 12) + 12) % 12);
@@ -464,7 +489,13 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
       if (c === 'X' || c === 'x') ev.push({ inst: 'golpe', at: (k * size) / gp.length, midi: c === 'X' ? 0 : 1, len: 0.5, vel: v(c === 'X' ? 84 : 60) });
     });
     for (const e of leads) if (e.len >= 2.8) ev.push({ inst: 'ocarina', at: e.at, midi: e.midi, len: e.len, vel: 40, layer: 'calm' });
-    return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name };
+    const harm = half.map((ch, k): Harm => {
+      let low = root + (ch.bass ?? ch.tones[0]);
+      while (low > 52) low -= 12;
+      while (low < 40) low += 12;
+      return { at: k * span, span, bass: low, pcs: pcsOf(ch) };
+    });
+    return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name, harm, dyn: d, end, ...(sec.corte ? { corte: true } : {}) };
   });
 }
 

@@ -4,7 +4,7 @@ description: Pesquisa por que as melodias e as formas das trilhas de outros jogo
 tools: Read, Grep, Glob, Write, WebSearch, WebFetch
 ---
 Leia antes `skullshift/docs/musica/GUIA.md` (regras do dono) e o topo de `skullshift/src/game/score.ts` (formato). Regras que não
-se discutem: só ocarina, violão clássico e golpe no tampo; sem agudos estridentes; nenhuma melodia copiada, nem um trecho
+se discutem: pluralidade de instrumentos (o dono pediu: cada música tem o seu conjunto, em `src/game/ensembles.ts`, no espírito de Mario Kart World, em que cada lugar tem gênero e banda próprios); ocarina é exceção fora do menu; sem agudos estridentes; nenhuma melodia copiada, nem um trecho
 reconhecível (referência serve para aprender técnica); a música da tela inicial já foi aprovada. Você não ouve: mede e lê
 notas, então separe o que mediu do que supõe.
 

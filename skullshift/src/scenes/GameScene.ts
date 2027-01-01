@@ -8,7 +8,7 @@ import { trf } from '../i18n';
 import { finishVillageGame } from '../game/villagegames';
 import Phaser from 'phaser';
 import { playFx } from '../game/fx';
-import { duckMusic, jingle, playMusic, setMusicIntensity, type Track, setMusicStage } from '../game/music';
+import { duckMusic, jingle, playMusic, prepareMusic, setMusicIntensity, type Track, setMusicStage } from '../game/music';
 import { between, chance, pickOne, rand, randState } from '../net/random';
 import { coopPeerGone, type NetSession } from '../net/session';
 import { coopMapData, LEVEL_MISMATCH, nextCoopLevel, type OnlineMatch } from '../net/match';
@@ -587,6 +587,10 @@ export class GameScene extends Phaser.Scene {
     // Oficina (item 8): a trilha que o criador escolheu (fora de voo, vila e dungeon).
     else if (!def.dungeon && moodMusic) playMusic(moodMusic as Track, def.id);
     else playMusic(((def.dungeon ? getRun()?.area : undefined) ?? def.prologue?.world ?? def.trial?.world ?? areaOfLevel(this.levelIndex)?.id ?? 'mare') as Track, def.dungeon ? 'dungeon' : def.id);
+    // Os instrumentos do chefe chegam antes dele.
+    if (def.boss) prepareMusic(def.boss.kind === 'shaman' ? 'final' : 'boss', def.boss.kind === 'shaman' ? undefined : def.id);
+    else if (this.mode === 'coop' && def.id === 'coop_boss') prepareMusic('boss', 'coop_boss');
+    else prepareMusic('story');
     this.physics.world.setBounds(0, -400, this.level.width, H + 800);
     this.physics.world.setBoundsCollision(true, true, false, false);
     this.input.addPointer(4); // multitoque

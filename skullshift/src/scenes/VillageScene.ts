@@ -551,7 +551,7 @@ export class VillageScene extends Phaser.Scene {
     if (!this.noteClock) notes.length = 0;
     this.noteClock = now;
     for (const n of notes) {
-      if (n.inst === 'guitar' && n.midi < 52) this.strike();
+      if (n.midi < 52) this.strike();
       else if (this.bard && Math.random() < 0.6) this.note(n.midi);
     }
   }

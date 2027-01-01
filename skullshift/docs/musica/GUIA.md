@@ -1,6 +1,12 @@
 # Guia de composição da trilha
 
-Todas as músicas do jogo são um **dueto de ocarina e violão clássico** (mais o golpe no tampo), como
+**Cada música tem o seu conjunto** (`src/game/ensembles.ts`, com as tabelas em `src/game/conjuntos/`): grupo regional, orquestra, jazz, banda, metal melódico, piano sozinho.
+A partitura é escrita a duas vozes, `lead` (o canto, escrito na região da ocarina) e violão; `vestir` (`ensemble.ts`) entrega o canto,
+o acompanhamento, o baixo e as respostas (`gui`) aos instrumentos e acrescenta cama, guitarras de peso e percussão conforme o `dyn`
+do trecho. Os desenhos de percussão estão em `beats.ts`, os instrumentos e ganhos em `instruments.ts`, e o acerto de volume entre
+músicas em `volumes.ts` (gerado por `mesa.cjs --volumes`). O menu não passa por isso: é sempre ocarina e violão.
+
+A escrita a duas vozes segue um **dueto de ocarina e violão clássico** (mais o golpe no tampo), como
 a tela inicial, que o dono do jogo aprovou. Referências de espírito (nunca copiar melodias): dança da
 tempestade em roda, flamenco de deserto, Tárrega e Villa-Lobos no violão, aventura de fantasia.
 O formato está comentado no topo de `src/game/score.ts`; leia o arquivo inteiro antes de compor.
@@ -54,3 +60,10 @@ escura: respiro, lento, melodia rara. Quebra-cabeça: leve, não pode cansar em 
   mesmo tocador do jogo e mede o volume por seção. Direto, com mais opções (`--tenso`, `--calmo`,
   `--segundos N`, `--seco`; serve para o `menu`): `node scripts/musica/gravar.cjs <tema> <fase|-> <x.wav>`.
 - `npx vitest run src/game/score.test.ts -t "tema <tema>"`: o contrato (regiões, apoio, fases cobertas).
+
+## Recursos de conjunto (rodada 2)
+- `leadIn`, `secondIn`, `soloIn`, `compIn`: troca de instrumento por seção (nome da seção -> instrumento); a oitava do cantor de uma seção é a que serve àquela seção.
+- `gui` grave (até MIDI 52) vai ao baixo quando o conjunto não tem `solo`, ou quando `soloIn` daquela seção aponta para o próprio baixo; a cavalgada dele espera.
+- `corte: true` na seção: percussão, cama, guitarra de peso e camada de tensão calam. Levada `silencio`: só o que estiver escrito.
+- Guitarra de peso toca sempre a fundamental do acorde, mesmo com baixo invertido.
+- `mesa.cjs` conta segunda voz, dobra e resposta que conduz sozinha como canto.

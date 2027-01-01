@@ -220,12 +220,14 @@ function strumOn(
   root: number,
   from: number,
   span: number,
-  o: { alt: boolean; bi: number; end: boolean; v: (x: number) => number },
-): void {
+  o: { alt: boolean; bi: number; end: boolean; v: (x: number) => number; prev?: number },
+): number {
   // Baixo entre Mi2 e Mi3; dedos em posição fechada, entre Sol3 e Mi5.
   let b = root + (ch.bass ?? ch.tones[0]);
   while (b > 52) b -= 12;
   while (b < 40) b += 12;
+  // O Mi cabe nas duas pontas: vai na mais perto do baixo anterior (Lá Sol Fá Mi desce de verdade).
+  if (b === 52 && o.prev !== undefined && o.prev < 46) b = 40;
   let f = root + ch.tones[2];
   while (f > b + 11) f -= 12;
   while (f < b) f += 12;
@@ -246,7 +248,7 @@ function strumOn(
     p(0, b, span, 84);
     [f, i, m, a].forEach((n, k) => p(0.12 * (k + 1), n, span, 62 - k * 3));
     [a, m, i].forEach((n, k) => p(span / 2 + k, n, 2, 52));
-    return;
+    return b;
   }
   switch (groove) {
     case 'arpejo':
@@ -320,6 +322,7 @@ function strumOn(
       [f, i, m, a].forEach((n, k) => p(0.2 * (k + 1), n, span, 56 - k * 3));
       break;
   }
+  return b;
 }
 
 const bars = (s: string) => s.trim().split(/\s+/);
@@ -344,6 +347,7 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
   const gui = sec.gui ? parseLead(sec.gui, th.mode, size, `${name} (violão)`) : [];
   if (gui.length && gui.length !== chords.length) throw new Error(`${name}: violão com ${gui.length} compassos, esperados ${chords.length}`);
   const v = (x: number) => Math.max(18, Math.min(120, Math.round(x * force + (hum() - 0.5) * 7)));
+  let prev: number | undefined;
   return chords.map((tok, bi) => {
     const d = d0 + ((d1 - d0) * bi) / Math.max(1, chords.length - 1);
     force = 0.58 + 0.58 * Math.max(0, Math.min(1, d));
@@ -387,9 +391,9 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     const g: Ev[] = [];
     const end = bi % 4 === 3 || bi === chords.length - 1;
     const span = size / half.length;
-    half.forEach((ch, k) =>
-      strumOn((at, midi, len, vel, layer) => g.push({ inst: 'guitar', at, midi, len, vel, layer }), grooves[bi % grooves.length], ch, root, k * span, span, { alt, bi, end: end && half.length === 1, v }),
-    );
+    half.forEach((ch, k) => {
+      prev = strumOn((at, midi, len, vel, layer) => g.push({ inst: 'guitar', at, midi, len, vel, layer }), grooves[bi % grooves.length], ch, root, k * span, span, { alt, bi, end: end && half.length === 1, v, prev });
+    });
     // Com dois acordes no compasso, a nota do primeiro que não está no segundo também é abafada.
     half.forEach((_, k) => {
       const next = half[k + 1];

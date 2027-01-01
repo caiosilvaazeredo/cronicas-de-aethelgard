@@ -46,6 +46,11 @@ describe('recursos do motor', () => {
     expect(low('1')).toBe(57 % 12);
     expect(low('1.3')).toBe((57 + 3) % 12);
   });
+  it('baixo que desce por grau desce até o fim (o Mi não pula para a oitava de cima)', () => {
+    const c = compile(song({ lead: '1:8 | 5:8 | 4:8 | 5:8', chords: '1 5m.b7 4.b6 5M' }, { root: 45 })).stages[0];
+    const low = c.map((b) => Math.min(...gui(b).filter((e) => e.at < 0.1).map((e) => e.midi)));
+    for (let i = 1; i < low.length; i++) expect(low[i], low.join(' ')).toBeLessThan(low[i - 1]);
+  });
   it('a voz escrita do violão entra e a levada cala na região dela', () => {
     const b = compile(song({ gui: '1,:4 5,:4 | -:8' })).stages[0][0];
     expect(gui(b).filter((e) => e.midi === 45 && e.at === 0)).toHaveLength(1);

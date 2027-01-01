@@ -22,7 +22,7 @@ Tudo em `skullshift/docs/musica/rodadas/<N>/`. Você recebe UMA das fases:
    original curto que passe no `compile`. Marque o que é fonte e o que é suposição. Não mexa no jogo.
 2. **Crítica** -> `criticas/nobuo-uematsu.md`: seus temas, seção por seção onde houver problema, com compasso, evidência e proposta pronta.
    Diga também o que está ótimo e fica.
-3. **Criação** -> edite só os seus arquivos em `skullshift/src/game/themes/`: flight.ts e voo-*.ts, reino.ts, centro.ts, final.ts. Retoque o que a crítica pediu; arranjo primeiro,
+3. **Criação** -> edite só os seus arquivos em `skullshift/src/game/themes/`: flight.ts e voo-*.ts, centro.ts, final.ts. Retoque o que a crítica pediu; arranjo primeiro,
    melodia nova só onde a atual é fraca. Motivo do mundo, tom, modo e andamento ficam. Rode `npx tsc --noEmit` e
    `npx vitest run src/game/score.test.ts src/game/music.test.ts`, grave antes e depois (`scripts/musica/gravar.cjs`, uma por vez) e
    escreva `composicao/nobuo-uematsu.md`.

@@ -5,22 +5,22 @@ Como arranjos famosos dessa escola (*Street Fighter II*, *Kingdom Hearts*, *Mari
 transcrita; as progressões citadas servem para entender, **não para usar**. Fontes de ouvido de fã (KHWiki, TheoryTab) estão marcadas com †.
 Não repito `ref-melodia.md` e `ref-arranjo.md`: quando a técnica encosta numa de lá, digo o que é novo.
 
-## O que medi nos meus temas (retrato antes do fim da rodada 1: os outros compositores ainda editam)
+## O que medi nos meus temas (a rodada 1 ainda edita; forja já mudou, boss e versus ainda não: refazer na crítica)
 
-| | boss (81 seções) | versus (7) | forja (45) |
+| | boss (81 seções) | versus (7) | forja (46) |
 |---|---|---|---|
-| Compassos com baixo invertido · seções com `gui` · com `leadAlt` · com `dyn` em rampa | 0 · 0 · 0 · 0 | 0 · 0 · 0 · 0 | 0 · 0 · 0 · 0 |
-| Compassos que abrem com nota **fora** do acorde (apojatura de verdade) | 3 de 577 | 0 de 35 | 5 de 295 |
+| Compassos com baixo invertido · seções com `gui` · com `leadAlt` · com `dyn` em rampa | 0 · 0 · 0 · 0 | 0 · 0 · 0 · 0 | 32 · 20 · 42 · 2 |
+| Compassos que abrem com nota **fora** do acorde (apojatura de verdade) | 3 de 577 | 0 de 35 | 5 de 298 |
 | Tempo cantado em nota longa (3 colcheias ou mais), mediana das seções | 35% | 12% | 51% |
 
 - **Cada rei tem gesto próprio? Seis de dez.** Tubarão, Gnomo, Mercador e Tocha abrem a luta com a coroa (`1 1 2 1`) no compasso 1. Mercador
   e Tocha têm o compasso 1 **idêntico** (`1 1 2 1 5:3 4`) e o mesmo modo. Os outros seis têm gesto deles.
 - **A luta canta?** Pouco: `G`, `veneno`, `feitico` e `gorro` têm menos de 20% do canto em nota longa. `asas`, `fio` e `duelo` passam de 50%.
-- **A tensão é harmônica?** Não: baixo sempre na fundamental, quase nenhuma apojatura. Ela vem de volume, levada e golpe.
+- **A tensão é harmônica?** Nos chefes e no versus, não: baixo sempre na fundamental, quase nenhuma apojatura. Ela vem de volume, levada e golpe.
 
 ## As 8 técnicas
 Os exemplos são originais, 4/4, e passaram pelo `compile`: somas certas, ocarina entre MIDI 53 e 74, saltos até 9 semitons, sem quintas ou oitavas
-paralelas entre baixo e melodia no tempo 1. O tom é o do rei indicado. São demonstração, não trechos para colar.
+paralelas entre baixo e melodia no tempo 1. O tom é o do rei indicado. Nos reis de tom mais alto, confira o teto (Fá5). São demonstração, não trechos para colar.
 
 ### 1. Lugar e levada primeiro, melodia depois · *Street Fighter II*
 - **Como é feito.** *Fonte*: cada tema parte do país do lutador, imaginado e não copiado [1]; os desenhos do cenário foram o que mais ajudou [2]. Em Blanka
@@ -88,9 +88,9 @@ paralelas entre baixo e melodia no tempo 1. O tom é o do rei indicado. São dem
   tons vizinhos sobre o mesmo ostinato [3]. Na entrevista, a energia baixa pede a música mais rápida e desesperada [1].
 - **Por que funciona.** *Suponho*: o gancho não cansa porque o chão muda; o fim aberto esconde a emenda.
 - **Escrever.** O **mesmo** gesto de 1 compasso desce por tons inteiros (`1 7 6m`, com acidentes) e `5M` devolve. A última seção da forma acaba em `5M`, `2` ou `7`, não no `1`: o tema comum do chefe
-  (`A B A C`) já acaba em `7/2`; `versus` e as etapas 1 e 2 comuns acabam no `1`. No desespero, como o andamento é fixo, divida as notas e encurte a célula (`ref-melodia` 10).
+  (`A B A C`) já acaba em `7/2`; `versus` e a etapa 2 de **todos** os reis acabam no `1`. No desespero, como o andamento é fixo, divida as notas e encurte a célula (`ref-melodia` 10).
 - **Exemplo** (`PHRYGIAN`, `pedal` e `rasgueado`, dyn 0.75), `1 7 6m 5M`:
-  `3 4 3 1 5:2 3:2 | 2 3 2 7, 4:2 2:2 | #7, 2 #7, 6, 3:2 #7,:2 | #7,:2 #2:2 5:3 -` (desce a Fá3: em Ferreiro, Tocha, Lagarto e Troll, uma oitava acima)
+  `3 4 3 1 5:2 3:2 | 2 3 2 7, 4:2 2:2 | #7, 2 #7, 6, 3:2 #7,:2 | #7,:2 #2:2 5:3 -` (desce a Fá3: em Ferreiro, Lagarto e Troll, uma oitava acima)
 
 ## O que levo para a crítica
 1. **Gesto**: Tubarão, Gnomo, Mercador e Tocha precisam de 2 compassos só deles; a coroa vai para o baixo (1 e 5).

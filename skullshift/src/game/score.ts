@@ -417,19 +417,23 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     };
     const chordAt = (at: number) => half[Math.min(half.length - 1, Math.floor((at / size) * half.length))];
     const c0 = pcsOf(half[0]);
-    for (const at of size === 8 ? [0, 3, 6] : [0, 3]) {
-      highOf(chordAt(at)).forEach((m, k) => g.push({ inst: 'guitar', at: at + k * 0.03, midi: m, len: 1.1, vel: 66 - k * 3, layer: 'tense' }));
+    // Segue o dyn do trecho; no respiro (abaixo de 0.5) sobra só o ataque do 1, senão o rasgueado apaga a calma escrita.
+    for (const at of d < 0.5 ? [0] : size === 8 ? [0, 3, 6] : [0, 3]) {
+      highOf(chordAt(at)).forEach((m, k) => g.push({ inst: 'guitar', at: at + k * 0.03, midi: m, len: 1.1, vel: Math.round((66 - k * 3) * force), layer: 'tense' }));
       const casas = golpe.length ? golpe[bi % golpe.length] : '';
       const ja = /x/i.test(casas[Math.round((at * casas.length) / size)] ?? '');
-      if (!ja) ev.push({ inst: 'golpe', at, midi: at ? 1 : 0, len: 0.5, vel: at ? 58 : 80, layer: 'tense' });
+      if (!ja) ev.push({ inst: 'golpe', at, midi: at ? 1 : 0, len: 0.5, vel: Math.round((at ? 58 : 80) * force), layer: 'tense' });
     }
-    // Calmo (pausa, conversa): um arpejo lento e baixinho.
+    // Calmo (pausa, conversa): um arpejo lento e baixinho, e só as notas longas da melodia, no ar.
     half.forEach((ch, h) => {
       let low = root + (ch.bass ?? ch.tones[0]);
       while (low > 52) low -= 12;
       while (low < 40) low += 12;
       const notes = half.length > 1 ? [low, highOf(ch)[1]] : [low, ...highOf(ch)];
-      notes.forEach((m, k) => g.push({ inst: 'guitar', at: h * span + (k * span) / notes.length, midi: m, len: 3, vel: 38 - k * 2, layer: 'calm' }));
+      notes.forEach((m, k) => {
+        if (k === 1 && notes.length > 2 && bi % 2) return;
+        g.push({ inst: 'guitar', at: h * span + (k * span) / notes.length, midi: m, len: 3, vel: 50 - k * 2, layer: 'calm' });
+      });
     });
     // O violão nunca cobre a melodia: nota que bate junto e fica acima (ou a um semitom) desce ou sai.
     const leads = ev.filter((e) => e.lead);
@@ -452,6 +456,7 @@ function sectionBars(th: Theme, name: string, sec: Section, root: number, alt: b
     [...gp].forEach((c, k) => {
       if (c === 'X' || c === 'x') ev.push({ inst: 'golpe', at: (k * size) / gp.length, midi: c === 'X' ? 0 : 1, len: 0.5, vel: v(c === 'X' ? 84 : 60) });
     });
+    for (const e of leads) if (e.len >= 2.8) ev.push({ inst: 'ocarina', at: e.at, midi: e.midi, len: e.len, vel: 40, layer: 'calm' });
     return { events: ev.sort((x, y) => x.at - y.at), size, chordPcs: c0, section: name };
   });
 }

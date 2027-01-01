@@ -43,6 +43,10 @@ escura: respiro, lento, melodia rara. Quebra-cabeça: leve, não pode cansar em 
 - O tocador (`src/game/band.ts`) já liga as notas da melodia que se encostam, vibra nas longas (mais de 0,4 s) e
   põe sala. Pausa (`-`) é respiração de verdade: sem ela tudo sai ligado.
 
+- Chefe e `final`: a introdução toca cheia na apresentação do rei e a etapa 0 sempre abre no compasso 1. A camada tensa
+  (luta, fuga) segue o `dyn`; abaixo de 0.5 só marca o 1. A calma (conversa, pausa) deixa no ar as notas longas da melodia.
+- Uma fase de correr dura uns 40 s e um voo sem chefe, 34 s: o melhor tem de tocar antes disso.
+
 ## Ferramentas
 - `node scripts/musica/analisar.mjs <tema>`: resumo de todas as fases e avisos.
 - `node scripts/musica/analisar.mjs <tema> <fase> --notas`: as notas de cada compasso.

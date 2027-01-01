@@ -111,6 +111,12 @@ function barOf(s: Song, i: number): Bar {
   return (Math.floor(j / bars.length) % 2 ? s.alts[k] : bars)[j % bars.length];
 }
 let current: Song | null = null;
+/**
+ * Chefe e luta final: a entrada toca cheia durante a apresentação do rei (que é uma conversa, e deixaria tudo
+ * calmo), e a luta abre no começo do tema, não no meio da frase.
+ */
+const ENTERS: Track[] = ['boss', 'final'];
+let opened = true;
 let pending: Song | null = null;
 /** Compasso tocando e o instante (no relógio do áudio) em que ele começou. */
 let barIdx = 0;
@@ -210,13 +216,14 @@ function schedule(): void {
   for (let guard = 0; guard < 8; guard++) {
     const bar = barOf(current, barIdx);
     const e8 = eighth();
+    const mood: Intensity = intensity === 'calm' && barIdx < current.intro.length && ENTERS.includes(current.track) ? 'normal' : intensity;
     while (evIdx < bar.events.length) {
       const ev = bar.events[evIdx];
       const t = barStart + ev.at * e8;
       if (t > horizon) return;
-      const on = intensity === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || intensity === 'tense');
+      const on = mood === 'calm' ? ev.layer === 'calm' : ev.layer !== 'calm' && (ev.layer !== 'tense' || mood === 'tense');
       if (on && t >= a.currentTime - 0.02) {
-        const vel = intensity === 'tense' && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
+        const vel = mood === 'tense' && ev.inst !== 'ocarina' ? Math.min(127, Math.round(ev.vel * 1.15)) : ev.vel;
         band?.play({ inst: ev.inst, midi: ev.midi, time: Math.max(t, a.currentTime), dur: ev.len * e8, vel, lead: ev.lead });
         if (ev.inst !== 'golpe') played.push({ t, midi: ev.midi, inst: ev.inst });
         if (played.length > 64) played.shift();
@@ -234,7 +241,12 @@ function schedule(): void {
       pending = null;
       barIdx = 0;
       stage = wantStage;
+      opened = !ENTERS.includes(current.track);
       tone(a, end);
+    }
+    if (!opened && barIdx >= current.intro.length && intensity !== 'calm') {
+      opened = true;
+      barIdx = current.intro.length;
     }
     const loc = barIdx - current.intro.length;
     if (stage !== wantStage && loc >= 0 && loc % 2 === 0) {
@@ -269,6 +281,7 @@ export function playMusic(track: Track, variant?: string): void {
     current = song;
     stage = 0;
     bpm = song.bpm;
+    opened = !ENTERS.includes(song.track);
     barIdx = 0;
     barStart = a.currentTime + 0.15;
     evIdx = 0;
